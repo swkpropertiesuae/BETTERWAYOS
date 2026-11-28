@@ -4,18 +4,34 @@ const PUBLIC_PATHS = [
   '/login',
   '/api/health',
   '/api/v1/auth/login',
+  '/api/v1/auth/me',
   '/api/v1/auth/demo-switch',
   '/api/v1/intake/',
   '/api/v1/public/',
   '/api/v1/attendance/hikvision',
+  '/api/v1/utilities/daily-backup',
   '/manifest.webmanifest',
   '/favicon',
+  '/apple-touch-icon.png',
   '/brand/',
   '/banks/',
+  '/fonts/',
   '/staff/',
   '/images/',
   '/projects/',
   '/_next/',
+];
+
+const OWNER_ONLY_PREFIXES = [
+  '/os/executive',
+  '/os/place',
+  '/os/corner',
+  '/api/v1/executive',
+  '/api/v1/approvals',
+  '/api/v1/workspace/closings',
+  '/api/v1/workspace/commissions-expenses',
+  '/api/v1/workspace/catalog-studio',
+  '/api/v1/workspace/team-daily',
 ];
 
 function base64UrlToUint8Array(str: string): Uint8Array {
@@ -26,9 +42,11 @@ function base64UrlToUint8Array(str: string): Uint8Array {
   return out;
 }
 
-async function verifyEdgeSessionCookie(token: string): Promise<{ userId: string; role: string; exp?: number } | null> {
+async function verifyEdgeSessionCookie(token: string): Promise<{ userId: string; role: string; exp: number } | null> {
   if (!token || !token.includes('.')) return null;
-  const [encoded, sig] = token.split('.');
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
 
   const secret =
@@ -59,12 +77,30 @@ async function verifyEdgeSessionCookie(token: string): Promise<{ userId: string;
       role?: string;
       exp?: number;
     };
-    if (!parsed.userId || !parsed.role) return null;
-    if (parsed.exp && parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!parsed.userId || !parsed.role || typeof parsed.exp !== 'number') return null;
+    if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
     return { userId: parsed.userId, role: parsed.role, exp: parsed.exp };
   } catch {
     return null;
   }
+}
+
+function isAllowedCsrfOrigin(req: NextRequest): boolean {
+  const method = req.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
+  const origin = req.headers.get('origin');
+  if (!origin) return true; // Non-browser / same-origin clients without Origin header
+  try {
+    const reqOrigin = new URL(req.url).origin;
+    if (origin === reqOrigin) return true;
+    const configuredApp = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (configuredApp && origin === new URL(configuredApp).origin) return true;
+    const host = req.headers.get('host');
+    if (host && (origin === `https://${host}` || origin === `http://${host}`)) return true;
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 export async function middleware(req: NextRequest) {
@@ -80,6 +116,10 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname.startsWith('/api/') && !isAllowedCsrfOrigin(req)) {
+    return NextResponse.json({ error: 'CSRF_BLOCKED: Untrusted request origin' }, { status: 403 });
+  }
+
   const raw = req.cookies.get('bw_os_session')?.value;
   const session = raw ? await verifyEdgeSessionCookie(raw) : null;
   if (!session) {
@@ -89,7 +129,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url));
   }
 
-  if (pathname.startsWith('/os/executive') || pathname.startsWith('/api/v1/executive')) {
+  if (OWNER_ONLY_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
     if (session.role !== 'OWNER') {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'OWNER_ONLY: Restricted to Warda Kapadia & Shabib Siraj' }, { status: 403 });

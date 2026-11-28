@@ -5,6 +5,7 @@ import { getChecklistForProfile, PIPELINE_STAGES, type BorrowerProfileType } fro
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
+import { clampString, isAllowedUploadFileName, parseFiniteNumber } from '@/lib/security/guards';
 
 export function assertPipelineScope(user: SessionUser) {
   const caps = getCapabilitiesForRole(user.role);
@@ -151,65 +152,74 @@ export async function createMortgageCaseWithVault(
   const db = await getSupabaseAdmin();
 
   let resolvedPhone = String(input.borrowerPhone || '').trim();
-  if (input.leadId && (!resolvedPhone || resolvedPhone.includes('•') || resolvedPhone.includes('*'))) {
+  if (input.leadId) {
     const { data: srcLead } = await db
       .from('leads')
       .select('contact_phone,assigned_to')
       .eq('id', input.leadId)
+      .eq('deleted_soft', false)
       .maybeSingle();
-    if (srcLead) {
-      if (scope === 'OWN' && srcLead.assigned_to !== actor.id) {
-        throw new Error('FORBIDDEN: Advisors can only convert their own assigned leads.');
-      }
+    if (!srcLead) {
+      throw new Error('NOT_FOUND: Source lead not found.');
+    }
+    if (scope === 'OWN' && srcLead.assigned_to !== actor.id) {
+      throw new Error('FORBIDDEN: Advisors can only convert their own assigned leads.');
+    }
+    if (!resolvedPhone || resolvedPhone.includes('•') || resolvedPhone.includes('*')) {
       resolvedPhone = srcLead.contact_phone;
     }
   }
 
+  const propertyPriceAed = parseFiniteNumber(input.propertyPriceAed, { fallback: 0, min: 100_000, max: 500_000_000 });
+  const requestedLoanAed = parseFiniteNumber(input.requestedLoanAed, { fallback: 0, min: 50_000, max: 400_000_000 });
+  const monthlyIncomeAed = parseFiniteNumber(input.monthlyIncomeAed, { fallback: 0, min: 1_000, max: 50_000_000 });
+  const assignedAdvisorId = scope === 'OWN' ? actor.id : input.advisorId || actor.id;
+
   const profile: BorrowerProfileType = input.borrowerProfile || 'salaried';
   const residency = input.residencyStatus || (profile === 'non_resident' ? 'non_resident' : 'expat_resident');
   const math = calculateCbuaeEligibility({
-    propertyPriceAed: input.propertyPriceAed,
-    monthlyIncomeAed: input.monthlyIncomeAed,
-    existingEmisAed: input.existingEmisAed ?? 0,
-    creditCardLimitsAed: input.cardLimitsAed ?? 0,
+    propertyPriceAed,
+    monthlyIncomeAed,
+    existingEmisAed: parseFiniteNumber(input.existingEmisAed, { fallback: 0, min: 0, max: 5_000_000 }),
+    creditCardLimitsAed: parseFiniteNumber(input.cardLimitsAed, { fallback: 0, min: 0, max: 20_000_000 }),
     residency,
     borrowerProfile: profile,
-    ageYears: input.borrowerAge ?? 35,
+    ageYears: Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 21, max: 75 })),
     isFirstHome: true,
-    requestedLoanAed: input.requestedLoanAed,
+    requestedLoanAed,
   });
 
-  const caseCode = `BW-${new Date().getFullYear()}-M${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const caseCode = `BW-${new Date().getFullYear()}-M${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const { data: mortgageCase, error } = await db
     .from('mortgage_cases')
     .insert({
       case_code: caseCode,
       lead_id: input.leadId || null,
-      borrower_name: input.borrowerName.trim(),
-      borrower_phone: resolvedPhone,
-      borrower_email: (input.borrowerEmail || '').trim(),
+      borrower_name: clampString(input.borrowerName, 160),
+      borrower_phone: clampString(resolvedPhone, 40),
+      borrower_email: clampString(input.borrowerEmail, 160),
       residency_status: residency,
       borrower_profile: profile,
-      mortgage_type: input.mortgageType || 'Resale Purchase (Secondary)',
+      mortgage_type: clampString(input.mortgageType || 'Resale Purchase (Secondary)', 80),
       stage_code: '01_ENQUIRY',
-      emirate: input.emirate || 'Dubai',
-      community: input.community || '',
-      project_name: input.projectName || '',
-      unit_door: input.unitDoor || '',
-      developer: input.developer || '',
-      property_price_aed: input.propertyPriceAed,
-      requested_loan_aed: input.requestedLoanAed,
-      monthly_income_aed: input.monthlyIncomeAed,
-      existing_emis_aed: input.existingEmisAed ?? 0,
-      card_limits_aed: input.cardLimitsAed ?? 0,
-      borrower_age: input.borrowerAge ?? 35,
+      emirate: clampString(input.emirate || 'Dubai', 40),
+      community: clampString(input.community, 120),
+      project_name: clampString(input.projectName, 140),
+      unit_door: clampString(input.unitDoor, 60),
+      developer: clampString(input.developer, 120),
+      property_price_aed: propertyPriceAed,
+      requested_loan_aed: requestedLoanAed,
+      monthly_income_aed: monthlyIncomeAed,
+      existing_emis_aed: parseFiniteNumber(input.existingEmisAed, { fallback: 0, min: 0, max: 5_000_000 }),
+      card_limits_aed: parseFiniteNumber(input.cardLimitsAed, { fallback: 0, min: 0, max: 20_000_000 }),
+      borrower_age: Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 21, max: 75 })),
       ltv_pct: math.actualLtvPct,
       dbr_pct: math.stressedDbrPct,
-      primary_bank_key: input.primaryBankKey || 'emirates-nbd',
-      partner_agency: input.partnerAgency || '',
-      referrer_name: input.referrerName || '',
+      primary_bank_key: clampString(input.primaryBankKey || 'emirates-nbd', 40),
+      partner_agency: clampString(input.partnerAgency, 120),
+      referrer_name: clampString(input.referrerName, 120),
       is_swk_relay: String(input.partnerAgency || '').toLowerCase().includes('swk'),
-      advisor_id: input.advisorId || actor.id,
+      advisor_id: assignedAdvisorId,
       operations_id: 'USR-04', // Elton Frank — Operations Manager
     })
     .select('*')
@@ -313,6 +323,9 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
   }
 
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+  if (!isAllowedUploadFileName(safeName)) {
+    throw new Error('UNSUPPORTED_FILE_TYPE: Only PDF, JPG, PNG, WEBP, Excel, CSV, Word, or TXT files are permitted in the vault.');
+  }
   const storagePath = `${mc?.case_code || doc.case_id}/${doc.id}-${Date.now()}-${safeName}`;
   const { data: signed, error: signErr } = await db.storage.from('client-vault').createSignedUploadUrl(storagePath);
   if (signErr || !signed) throw new Error(`Storage signed URL error: ${signErr?.message}`);
@@ -329,10 +342,11 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
     })
     .eq('id', docId);
 
+  const vaultId = `VLT-${String(doc.id).replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
   await db.from('master_vault_index').upsert(
     {
-      id: `VLT-${doc.id.slice(0, 8).toUpperCase()}`,
-      code: `VLT-${doc.id.slice(0, 8).toUpperCase()}`,
+      id: vaultId,
+      code: vaultId.slice(0, 24),
       file_name: safeName,
       bucket: 'client-vault',
       storage_path: storagePath,
@@ -343,6 +357,11 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
     },
     { onConflict: 'id' },
   );
+
+  await logAudit(actor, 'case_documents', doc.id, 'VAULT_UPLOAD_URL_SIGNED', {
+    caseId: doc.case_id,
+    fileName: safeName,
+  });
 
   return { signedUrl: signed.signedUrl, token: signed.token, storagePath };
 }

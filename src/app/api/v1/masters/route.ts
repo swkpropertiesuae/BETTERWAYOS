@@ -8,18 +8,23 @@ export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
 
-  const counts = await getMasterRegistryCounts();
+  const counts = await getMasterRegistryCounts(auth.user);
   const db = await getSupabaseAdmin();
-  const { count: pendingProposals } = await db
-    .from('master_change_requests')
-    .select('*', { count: 'exact', head: true })
-    .eq('status', 'PENDING');
+  const canSeeProposals = auth.user.role === 'OWNER' || auth.user.role === 'OFFICE_ADMIN';
+  let pendingProposals = 0;
+  if (canSeeProposals) {
+    const { count } = await db
+      .from('master_change_requests')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'PENDING');
+    pendingProposals = count ?? 0;
+  }
 
   return NextResponse.json({
     categories: MASTER_CATEGORIES,
     registries: MASTER_REGISTRIES.map((r) => ({ ...r, count: counts[r.key] ?? 0 })),
-    pendingProposals: pendingProposals ?? 0,
+    pendingProposals,
     canWriteDirect: auth.user.role === 'OWNER',
-    canPropose: auth.user.role === 'OWNER' || auth.user.role === 'OFFICE_ADMIN',
+    canPropose: canSeeProposals,
   });
 }

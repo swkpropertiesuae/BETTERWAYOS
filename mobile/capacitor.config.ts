@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
       'betterwayos.vercel.app',
       'betterwaymortgages.com',
       '*.betterwaymortgages.com',
-      '*.supabase.co',
+      'qazglyqlpmenedqmiczg.supabase.co',
       'maps.google.com',
       'wa.me',
     ],

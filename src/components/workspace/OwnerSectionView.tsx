@@ -48,7 +48,7 @@ const TAB_META: Record<OwnerTab, { title: string; desc: string }> = {
   approvals: { title: 'Owner Approvals (1-of-2 & 2-of-2)', desc: 'Master Log change proposals, corporate seals, payouts & delete bin releases.' },
   vat: { title: 'Consolidated P&L & UAE VAT 201', desc: 'Private Owner view combining standard company ledger + private fast-track revenue.' },
   bulkai: { title: 'Batch Client Sheet Importer', desc: 'Paste WhatsApp enquiries or spreadsheet rows for structured parsing & duplicate checks.' },
-  goldrush: { title: 'Gold-Rush 12-Stage Kanban & Audit', desc: 'Executive 12-stage live deal flow combining standard pipeline & private VIP cases.' },
+  goldrush: { title: 'Executive 12-Stage Kanban & Audit', desc: 'Executive 12-stage live deal flow combining standard pipeline & private VIP cases.' },
 };
 
 export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
@@ -112,8 +112,8 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
   if (!user?.isOwner) {
     return (
       <div className="bw-card p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
-        <Lock size={28} className="mx-auto text-red-600" />
-        <h2 className="text-lg font-extrabold">Owner-Only Sanctuary</h2>
+        <Lock size={28} className="mx-auto text-[#9f243b]" />
+        <h2 className="text-lg font-extrabold">Restricted Executive Workspace</h2>
         <p className="text-xs text-[var(--bw-muted)]">
           This workspace is strictly restricted to Warda Kapadia (Owner, Founder &amp; MD) and Shabib Siraj (Executive Director).
         </p>

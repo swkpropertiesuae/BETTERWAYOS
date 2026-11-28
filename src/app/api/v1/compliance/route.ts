@@ -1,28 +1,43 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createOwnerApproval } from '@/lib/auth/approvals';
+import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
 import { generateGoAmlXml } from '@/lib/compliance/statutory';
+import { clampString, sanitizeHeaderFileName } from '@/lib/security/guards';
+
+const ALLOWED_DELETE_BIN_TABLES = new Set(['leads', 'mortgage_cases', 'case_documents', 'contacts']);
 
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
-    return NextResponse.json({ error: 'FORBIDDEN: Compliance & Audit Shield is restricted to Owners & Office Admin.' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Compliance & Audit Shield is restricted to Owners & Office Admin.' },
+      { status: 403 },
+    );
   }
   const url = new URL(req.url);
   const goamlId = url.searchParams.get('goamlId');
   const db = await getSupabaseAdmin();
 
   if (goamlId) {
-    const { data: chk } = await db.from('compliance_checks').select('*').eq('id', goamlId).single();
+    const cleanId = clampString(goamlId, 80);
+    const { data: chk } = await db.from('compliance_checks').select('*').eq('id', cleanId).maybeSingle();
+    if (!chk) {
+      return NextResponse.json({ error: 'Compliance check record not found.' }, { status: 404 });
+    }
     const xml = generateGoAmlXml({
-      reportId: chk?.id || goamlId,
-      subjectName: chk?.subject_name || 'Subject',
-      reason: chk?.evidence_note || 'UAE FIU STR compliance report',
+      reportId: chk.id,
+      subjectName: chk.subject_name || 'Subject',
+      reason: chk.evidence_note || 'UAE FIU STR compliance report',
     });
+    const safeFile = sanitizeHeaderFileName(`goAML-${chk.id.slice(0, 8)}.xml`, 'goAML-STR.xml');
     return new NextResponse(xml, {
-      headers: { 'Content-Type': 'application/xml', 'Content-Disposition': `attachment; filename="goAML-${goamlId.slice(0, 8)}.xml"` },
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${safeFile}"`,
+        'Cache-Control': 'no-store',
+      },
     });
   }
 
@@ -57,7 +72,10 @@ export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
-    return NextResponse.json({ error: 'FORBIDDEN: Compliance actions are restricted to Owners & Office Admin.' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Compliance actions are restricted to Owners & Office Admin.' },
+      { status: 403 },
+    );
   }
   try {
     const body = await req.json();
@@ -66,24 +84,46 @@ export async function POST(req: Request) {
     if (body.kind === 'sanctions_import') {
       const names = String(body.rawNames || '')
         .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+        .map((s) => s.trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(0, 5000);
+      if (names.length === 0) {
+        return NextResponse.json({ error: 'Provide at least one watchlist entry to import.' }, { status: 400 });
+      }
+      const source = clampString(body.source || 'UAE EOCN / UN', 120);
       const { data, error } = await db
         .from('sanctions_entries')
-        .insert(names.map((n) => ({ list_source: body.source || 'UAE EOCN / UN', full_name: n, imported_by: auth.user.id })))
+        .insert(names.map((n) => ({ list_source: source, full_name: n, imported_by: auth.user.id })))
         .select('*');
       if (error) throw new Error(error.message);
+      await logAudit(auth.user, 'sanctions_entries', source, 'SANCTIONS_WATCHLIST_IMPORTED', {
+        count: (data ?? []).length,
+      });
       return NextResponse.json({ ok: true, imported: (data ?? []).length }, { status: 201 });
     }
 
     if (body.kind === 'delete_bin') {
+      const entityTable = String(body.entityTable || '').trim();
+      const entityId = clampString(body.entityId, 80);
+      const recordLabel = clampString(body.recordLabel, 180);
+      const reason = clampString(body.reason, 500);
+      if (!ALLOWED_DELETE_BIN_TABLES.has(entityTable)) {
+        return NextResponse.json(
+          { error: 'FORBIDDEN: Delete Bin only supports leads, mortgage_cases, case_documents, and contacts.' },
+          { status: 400 },
+        );
+      }
+      if (!entityId || !recordLabel || !reason) {
+        return NextResponse.json({ error: 'entityId, recordLabel, and reason are required.' }, { status: 400 });
+      }
+
       const { data: delReq, error } = await db
         .from('delete_bin_requests')
         .insert({
-          entity_table: body.entityTable,
-          entity_id: body.entityId,
-          record_label: body.recordLabel,
-          reason: body.reason,
+          entity_table: entityTable,
+          entity_id: entityId,
+          record_label: recordLabel,
+          reason,
           requested_by: auth.user.id,
           status: 'PENDING_DUAL_APPROVAL',
         })
@@ -95,20 +135,25 @@ export async function POST(req: Request) {
         approvalKind: 'DELETE_PURGE',
         referenceTable: 'delete_bin_requests',
         referenceId: delReq.id,
-        title: `Permanent Delete Purge: ${body.recordLabel}`,
-        summary: `Requested by ${auth.user.name} — Reason: ${body.reason}. Requires 2-of-2 Owner sign-off (Warda + Shabib).`,
+        title: `Permanent Delete Purge: ${recordLabel}`,
+        summary: `Requested by ${auth.user.name} — Reason: ${reason}. Requires 2-of-2 Owner sign-off (Warda + Shabib).`,
         requestedBy: auth.user.id,
       });
       await db.from('delete_bin_requests').update({ approval_id: approval.id }).eq('id', delReq.id);
+      await logAudit(auth.user, 'delete_bin_requests', delReq.id, 'DELETE_BIN_QUEUED', {
+        entityTable,
+        entityId,
+        reason,
+      });
       return NextResponse.json({ ok: true, deleteRequest: delReq, approval }, { status: 201 });
     }
 
     // Screen subject against imported sanctions list
-    const cleanSubject = String(body.subjectName || '').trim();
+    const cleanSubject = clampString(body.subjectName, 180);
     if (cleanSubject.length < 2) {
       return NextResponse.json({ error: 'Subject name must be at least 2 characters.' }, { status: 400 });
     }
-    const { data: list } = await db.from('sanctions_entries').select('full_name');
+    const { data: list } = await db.from('sanctions_entries').select('full_name').limit(5000);
     const q = cleanSubject.toLowerCase();
     const hit = (list ?? []).find((s) => s.full_name.toLowerCase().includes(q) || q.includes(s.full_name.toLowerCase()));
     const allowedTypes = new Set(['KFS_SIGN', 'SANCTIONS_SCREEN', 'PDPL_CONSENT', 'GOAML_STR']);
@@ -126,6 +171,10 @@ export async function POST(req: Request) {
       .select('*')
       .single();
     if (error) throw new Error(error.message);
+    await logAudit(auth.user, 'compliance_checks', chk.id, 'COMPLIANCE_SCREENED', {
+      checkType: safeType,
+      status: chk.status,
+    });
     return NextResponse.json({ ok: true, check: chk }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Compliance action failed' }, { status: 400 });

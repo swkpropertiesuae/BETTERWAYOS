@@ -4,10 +4,11 @@ import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { buildMasterBackupWorkbook } from '@/lib/backup/master-workbook';
+import { timingSafeStringEqual } from '@/lib/security/guards';
 
-async function runDailyBackupJob(actorRole: string, actorLabel: string) {
+async function runDailyBackupJob(actorId: string | null, actorRole: string, actorLabel: string) {
   const db = await getSupabaseAdmin();
-  const result = await buildMasterBackupWorkbook(db, null);
+  const result = await buildMasterBackupWorkbook(db, null, { systemCron: true });
 
   let localSavedPath: string | null = null;
   try {
@@ -36,11 +37,13 @@ async function runDailyBackupJob(actorRole: string, actorLabel: string) {
 
   try {
     await db.from('audit_events').insert({
+      actor_id: actorId,
+      actor_name: actorLabel,
       actor_role: actorRole,
       action: 'DAILY_BACKUP_COMPLETED',
       entity_table: 'master_backup_excel',
       entity_id: result.filename,
-      metadata: {
+      details: {
         actor: actorLabel,
         generatedAtDubai: result.generatedAtDubai,
         sheetCount: result.sheetCount,
@@ -70,22 +73,28 @@ async function runDailyBackupJob(actorRole: string, actorLabel: string) {
 }
 
 export async function GET(req: Request) {
-  // Support automated Vercel Cron execution (00:00 Dubai GST / 20:00 UTC daily)
-  const isVercelCron = req.headers.get('x-vercel-cron') === '1';
-  const cronSecret = process.env.CRON_SECRET;
-  const bearer = req.headers.get('authorization');
-  if (isVercelCron || (cronSecret && bearer === `Bearer ${cronSecret}`)) {
-    const out = await runDailyBackupJob('SYSTEM_CRON', 'Automated 00:00 Dubai GST Daily Backup');
+  // Support automated Vercel Cron execution strictly via cryptographically matched CRON_SECRET Bearer token.
+  // Never trust spoofable x-vercel-cron header alone.
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  const bearer = req.headers.get('authorization')?.trim() || '';
+  if (cronSecret && bearer && timingSafeStringEqual(bearer, `Bearer ${cronSecret}`)) {
+    const out = await runDailyBackupJob(null, 'SYSTEM_CRON', 'Automated 00:00 Dubai GST Daily Backup');
     return NextResponse.json(out);
   }
 
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Daily backup history is restricted to Owners & Office Admin.' },
+      { status: 403 },
+    );
+  }
 
   const db = await getSupabaseAdmin();
   const { data: logs } = await db
     .from('audit_events')
-    .select('id,action,entity_id,metadata,created_at')
+    .select('id,action,entity_id,details,created_at')
     .eq('action', 'DAILY_BACKUP_COMPLETED')
     .order('created_at', { ascending: false })
     .limit(15);
@@ -119,6 +128,6 @@ export async function POST() {
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
     return NextResponse.json({ error: 'Only Owners & Office Admin can trigger company-wide backups.' }, { status: 403 });
   }
-  const out = await runDailyBackupJob(auth.user.role, auth.user.name);
+  const out = await runDailyBackupJob(auth.user.id, auth.user.role, auth.user.name);
   return NextResponse.json(out);
 }

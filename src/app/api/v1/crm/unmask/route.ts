@@ -4,6 +4,10 @@ import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { maskPhoneNumber } from '@/lib/auth/masking';
+import { clampString } from '@/lib/security/guards';
+
+const ALLOWED_ENTITY_TYPES = new Set(['lead', 'vault_lead', 'case']);
+const ALLOWED_CHANNELS = new Set(['Call', 'WhatsApp', 'Unmask']);
 
 export async function POST(req: Request) {
   const auth = await requireSession();
@@ -13,30 +17,38 @@ export async function POST(req: Request) {
   }
   try {
     const body = (await req.json()) as {
-      entityType: 'lead' | 'vault_lead' | 'case';
-      entityId: string;
-      channel: 'Call' | 'WhatsApp' | 'Unmask';
+      entityType?: string;
+      entityId?: string;
+      channel?: string;
       notes?: string;
     };
+    const entityType = String(body.entityType || '');
+    const entityId = clampString(body.entityId, 80);
+    const channel = body.channel && ALLOWED_CHANNELS.has(body.channel) ? body.channel : 'Unmask';
+
+    if (!ALLOWED_ENTITY_TYPES.has(entityType) || !entityId) {
+      return NextResponse.json({ error: 'Valid entityType (lead | vault_lead | case) and entityId are required.' }, { status: 400 });
+    }
+
     const db = await getSupabaseAdmin();
     let phone = '';
     let contactName = '';
     let assignedTo: string | null = null;
 
-    if (body.entityType === 'lead') {
-      const { data } = await db.from('leads').select('contact_name,contact_phone,assigned_to').eq('id', body.entityId).single();
+    if (entityType === 'lead') {
+      const { data } = await db.from('leads').select('contact_name,contact_phone,assigned_to').eq('id', entityId).single();
       if (!data) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
       phone = data.contact_phone;
       contactName = data.contact_name;
       assignedTo = data.assigned_to;
-    } else if (body.entityType === 'vault_lead') {
-      const { data } = await db.from('vault_leads').select('client_name,raw_phone,assigned_to').eq('id', body.entityId).single();
+    } else if (entityType === 'vault_lead') {
+      const { data } = await db.from('vault_leads').select('client_name,raw_phone,assigned_to').eq('id', entityId).single();
       if (!data) return NextResponse.json({ error: 'Vault lead not found' }, { status: 404 });
       phone = data.raw_phone;
       contactName = data.client_name;
       assignedTo = data.assigned_to;
     } else {
-      const { data } = await db.from('mortgage_cases').select('borrower_name,borrower_phone,advisor_id').eq('id', body.entityId).single();
+      const { data } = await db.from('mortgage_cases').select('borrower_name,borrower_phone,advisor_id').eq('id', entityId).single();
       if (!data) return NextResponse.json({ error: 'Case not found' }, { status: 404 });
       phone = data.borrower_phone;
       contactName = data.borrower_name;
@@ -49,16 +61,16 @@ export async function POST(req: Request) {
 
     await db.from('call_logs').insert({
       user_id: auth.user.id,
-      entity_type: body.entityType,
-      entity_id: body.entityId,
+      entity_type: entityType,
+      entity_id: entityId,
       contact_name: contactName,
       masked_phone: maskPhoneNumber(phone),
-      channel: body.channel,
+      channel,
       outcome: 'Logged',
-      notes: body.notes || `PDPL audited ${body.channel}`,
+      notes: clampString(body.notes || `PDPL audited ${channel}`, 500),
     });
 
-    await logAudit(auth.user, body.entityType, body.entityId, `PDPL_PHONE_${body.channel.toUpperCase()}`, {
+    await logAudit(auth.user, entityType, entityId, `PDPL_PHONE_${channel.toUpperCase()}`, {
       masked: maskPhoneNumber(phone),
     });
 

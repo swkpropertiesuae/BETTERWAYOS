@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Edit3, FileText, Image as ImageIcon, Printer, Stamp } from 'lucide-react';
 import { useOs } from '@/components/os/OsProvider';
 import { StatusPill } from '@/components/os/UiKit';
@@ -21,6 +21,8 @@ export function LegalFormsStudioTab() {
   const [mode, setMode] = useState<'form' | 'edit'>('form');
   const [saving, setSaving] = useState(false);
 
+  const initializedRef = useRef(false);
+
   const load = useCallback(async () => {
     const r = await fetch('/api/v1/utilities/word-studio', { cache: 'no-store' });
     if (r.ok) {
@@ -29,14 +31,15 @@ export function LegalFormsStudioTab() {
       setTemplates(tpls);
       setSavedDocs(d.docs ?? []);
       const first = tpls.find((t) => t.code === 'BW-MANDATE-KFS') || tpls[0];
-      if (first && !rawTemplate) {
+      if (first && !initializedRef.current) {
+        initializedRef.current = true;
         setSelectedCode(first.code);
         setTitle(first.title);
         setCategory(first.category || 'CBUAE Mortgage Mandate');
         setRawTemplate(first.body_template || '');
       }
     }
-  }, [rawTemplate]);
+  }, []);
 
   useEffect(() => {
     void load();

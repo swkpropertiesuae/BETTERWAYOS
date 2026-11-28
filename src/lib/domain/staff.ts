@@ -51,7 +51,7 @@ export const OFFICIAL_ROSTER: readonly StaffProfileSeed[] = [
     name: 'Shabib Siraj',
     nameAr: 'شبيب سراج',
     email: 'shabib@betterwaymortgages.com',
-    phone: '+971551554680',
+    phone: '+971501000002',
     role: 'OWNER',
     tier: 'Owner',
     designation: 'Executive Director',

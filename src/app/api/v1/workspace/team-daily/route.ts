@@ -4,6 +4,9 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { getFieldVerifiers, type FieldVerifierEntry } from '@/lib/workspace/verifiers';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
+import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
+
+const VALID_TASK_STATUSES = new Set(['Todo', 'In Progress', 'Done']);
 
 function dubaiToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
@@ -14,7 +17,8 @@ export async function GET(req: Request) {
   if ('error' in auth) return auth.error;
 
   const url = new URL(req.url);
-  const dateStr = url.searchParams.get('date') || dubaiToday();
+  const rawDate = url.searchParams.get('date') || '';
+  const dateStr = rawDate && ISO_DATE_RE.test(rawDate) ? rawDate : dubaiToday();
   const db = await getSupabaseAdmin();
 
   const [{ data: users }, { data: tasks }, { data: attendance }, verifiers] = await Promise.all([
@@ -33,13 +37,13 @@ export async function GET(req: Request) {
   ]);
 
   const verifierIds = new Set(verifiers.map((v) => v.user_id));
-  const allTasks = await hydrateTasksWithMeta(db, tasks ?? []);
+  const allTasks = await hydrateTasksWithMeta(db, tasks ?? [], auth.user);
   const allAtt = attendance ?? [];
 
   const staffBoard = (users ?? []).map((u) => {
     const mine = allTasks.filter((t) => t.assigned_to === u.id);
     const doneToday = mine.filter(
-      (t) => t.status === 'Done' && (!t.completed_at || String(t.completed_at).slice(0, 10) === dateStr || t.due_date === dateStr),
+      (t) => t.status === 'Done' && (t.completed_at ? String(t.completed_at).slice(0, 10) === dateStr : t.due_date === dateStr),
     );
     const openToday = mine.filter((t) => t.status !== 'Done' && t.due_date <= dateStr);
     const upcoming = mine.filter((t) => t.status !== 'Done' && t.due_date > dateStr);
@@ -93,8 +97,11 @@ export async function POST(req: Request) {
     const today = dubaiToday();
 
     if (body.action === 'toggle_task') {
-      const taskId = String(body.taskId || '');
-      const nextStatus = body.status === 'Done' ? 'Done' : body.status === 'In Progress' ? 'In Progress' : 'Todo';
+      const taskId = clampString(body.taskId, 80);
+      const nextStatus = String(body.status || '');
+      if (!taskId || !VALID_TASK_STATUSES.has(nextStatus)) {
+        return NextResponse.json({ error: 'Valid taskId and status (Todo | In Progress | Done) are required.' }, { status: 400 });
+      }
       const { data, error } = await db
         .from('tasks')
         .update({
@@ -143,7 +150,10 @@ export async function POST(req: Request) {
 
       const { error } = await db
         .from('app_settings')
-        .upsert({ key: 'owner:field_verifiers', value: { verifiers: next }, updated_by: auth.user.id, updated_at: new Date().toISOString() });
+        .upsert(
+          { key: 'owner:field_verifiers', value: { verifiers: next }, updated_by: auth.user.id, updated_at: new Date().toISOString() },
+          { onConflict: 'key' },
+        );
       if (error) throw new Error(error.message);
 
       await db.from('notifications').insert({
@@ -164,12 +174,13 @@ export async function POST(req: Request) {
     }
 
     // Default: assign_task (supports individual OR entire team)
-    const title = String(body.title || '').trim();
+    const title = clampString(body.title, 200);
     if (!title) return NextResponse.json({ error: 'Task title is required' }, { status: 400 });
 
-    const dueDate = String(body.dueDate || today);
+    const rawDue = String(body.dueDate || '');
+    const dueDate = ISO_DATE_RE.test(rawDue) ? rawDue : today;
     const priority = ['Critical', 'High', 'Normal', 'Low'].includes(body.priority) ? body.priority : 'High';
-    const description = String(body.description || '');
+    const description = clampString(body.description, 2000);
 
     if (body.scope === 'team') {
       const { data: activeStaff } = await db.from('users').select('id').eq('active', true);

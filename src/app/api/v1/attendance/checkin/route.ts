@@ -3,6 +3,7 @@ import { requireSession } from '@/lib/auth/session';
 import { processOfficeQrCheckIn } from '@/lib/attendance/hikvision';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
+import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
 
 export async function POST(req: Request) {
   const auth = await requireSession();
@@ -20,11 +21,11 @@ export async function POST(req: Request) {
           {
             user_id: auth.user.id,
             report_date_dubai: today,
-            calls_made: Number(body.callsMade || 0),
-            enquiries_logged: Number(body.enquiriesLogged || 0),
-            cases_progressed: Number(body.casesProgressed || 0),
-            summary_today: String(body.summaryToday || ''),
-            plan_tomorrow: String(body.planTomorrow || ''),
+            calls_made: Math.round(parseFiniteNumber(body.callsMade, { fallback: 0, min: 0, max: 5000 })),
+            enquiries_logged: Math.round(parseFiniteNumber(body.enquiriesLogged, { fallback: 0, min: 0, max: 2000 })),
+            cases_progressed: Math.round(parseFiniteNumber(body.casesProgressed, { fallback: 0, min: 0, max: 500 })),
+            summary_today: clampString(body.summaryToday, 2000),
+            plan_tomorrow: clampString(body.planTomorrow, 2000),
           },
           { onConflict: 'user_id,report_date_dubai' },
         )
@@ -69,16 +70,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, event: ev, dubaiTimeStr });
     }
 
-    const clientIp =
-      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      req.headers.get('x-real-ip')?.trim() ||
-      '127.0.0.1';
+    const clientIp = extractTrustedClientIp(req);
     const res = await processOfficeQrCheckIn({
       user: auth.user,
-      qrToken: String(body.qrToken || ''),
+      qrToken: clampString(body.qrToken, 80),
       clientIp,
-      latitude: typeof body.latitude === 'number' ? body.latitude : undefined,
-      longitude: typeof body.longitude === 'number' ? body.longitude : undefined,
+      latitude: typeof body.latitude === 'number' && Number.isFinite(body.latitude) ? body.latitude : undefined,
+      longitude: typeof body.longitude === 'number' && Number.isFinite(body.longitude) ? body.longitude : undefined,
     });
     return NextResponse.json({ ok: true, ...res }, { status: 201 });
   } catch (err: unknown) {

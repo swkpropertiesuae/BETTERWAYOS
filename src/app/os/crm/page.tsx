@@ -73,7 +73,8 @@ const WHATSAPP_TEMPLATES = [
 ];
 
 export default function CrmPage() {
-  const { user, toast } = useOs();
+  const { user, capabilities, toast } = useOs();
+  const canAccessPipeline = capabilities?.pipelineScope !== 'NONE';
   const [subTab, setSubTab] = useState<CrmSubTab>('leads');
   const [data, setData] = useState<{ todayDubai: string; todayCount: number; leads: any[]; vaultLeads: any[] }>({
     todayDubai: '',
@@ -117,6 +118,7 @@ export default function CrmPage() {
   });
 
   const load = useCallback(async () => {
+    if (!canAccessPipeline) return;
     const q = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
     const [leadRes, caseRes, taskRes] = await Promise.all([
       fetch(`/api/v1/crm/leads${q}`),
@@ -132,7 +134,7 @@ export default function CrmPage() {
       const t = await taskRes.json();
       setFollowUpTasks(t.tasks ?? []);
     }
-  }, [dateFilter]);
+  }, [dateFilter, canAccessPipeline]);
 
   useEffect(() => {
     void load();
@@ -222,7 +224,9 @@ export default function CrmPage() {
     if (channel === 'Call' && out.phone) {
       dialViaSip({ number: out.phone, name: displayName || 'CRM Borrower', category: 'Borrower' });
     }
-    if (channel === 'WhatsApp' && out.whatsappUrl) window.open(out.whatsappUrl, '_blank');
+    if (channel === 'WhatsApp' && typeof out.whatsappUrl === 'string' && out.whatsappUrl.startsWith('https://wa.me/')) {
+      window.open(out.whatsappUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const convertToPipeline = async (lead: any) => {
@@ -430,11 +434,11 @@ export default function CrmPage() {
               {data.vaultLeads.map((v) => (
                 <div key={v.id} className="p-4 rounded-2xl border border-[#c49a45]/45 bg-[var(--bw-soft)]/50 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-sm">{v.contact_name}</span>
+                    <span className="font-extrabold text-sm">{v.client_name || v.contact_name}</span>
                     <StatusPill label="PDPL Masked" tone="navy" />
                   </div>
                   <div className="text-[11px] text-[var(--bw-muted)]">{v.community || 'UAE'} · {fmtAed(v.property_price_aed, true)}</div>
-                  <button type="button" onClick={() => void outreach('vault_lead', v.id, 'Call', v.contact_name)} className="px-3 py-1.5 rounded-full bg-[#0b192c] text-[#64c4a8] font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <button type="button" onClick={() => void outreach('vault_lead', v.id, 'Call', v.client_name || v.contact_name)} className="px-3 py-1.5 rounded-lg bg-[#0b192c] text-[#64c4a8] font-bold inline-flex items-center gap-1 cursor-pointer">
                     <PhoneCall size={11} /> Audited SIP Call
                   </button>
                 </div>

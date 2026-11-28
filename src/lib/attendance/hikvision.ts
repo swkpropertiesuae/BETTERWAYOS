@@ -27,6 +27,7 @@ function ipv4ToInt(ip: string): number | null {
   if (parts.length !== 4) return null;
   let num = 0;
   for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null;
     const n = Number(p);
     if (!Number.isInteger(n) || n < 0 || n > 255) return null;
     num = (num << 8) | n;
@@ -36,23 +37,32 @@ function ipv4ToInt(ip: string): number | null {
 
 export function ipMatchesCidrList(clientIp: string, cidrList: string): boolean {
   const ip = clientIp.replace(/^::ffff:/i, '').trim();
-  const entries = cidrList
+  if (!ip) return false;
+  const entries = String(cidrList || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (entries.length === 0) return true;
-  if (ip === '::1' && entries.some((e) => e.startsWith('127.0.0.1') || e === '::1')) return true;
+  // Fail-closed when CIDR list is empty
+  if (entries.length === 0) return false;
+  if (ip === '::1' && entries.some((e) => e === '::1' || e === '127.0.0.1' || e === '127.0.0.1/32')) return true;
 
   const clientNum = ipv4ToInt(ip);
   for (const entry of entries) {
     if (entry === ip) return true;
-    const [net, bitsStr] = entry.split('/');
+    const slashParts = entry.split('/');
+    if (slashParts.length > 2) continue;
+    const [net, bitsStr] = slashParts;
     const netNum = ipv4ToInt(net);
-    const bits = bitsStr !== undefined ? Number(bitsStr) : 32;
-    if (clientNum !== null && netNum !== null && Number.isInteger(bits) && bits >= 0 && bits <= 32) {
-      const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
-      if ((clientNum & mask) === (netNum & mask)) return true;
+    if (clientNum === null || netNum === null) continue;
+    let bits = 32;
+    if (bitsStr !== undefined) {
+      if (!/^\d{1,2}$/.test(bitsStr)) continue;
+      bits = Number(bitsStr);
+      // Disallow /0..7 overly broad wildcards (prevents 10.0.0.0/ trailing-slash /0 bypass)
+      if (!Number.isInteger(bits) || bits < 8 || bits > 32) continue;
     }
+    const mask = (~0 << (32 - bits)) >>> 0;
+    if ((clientNum & mask) === (netNum & mask)) return true;
   }
   return false;
 }
@@ -81,12 +91,15 @@ export function generateRotatingQrToken(nowMs = Date.now()) {
 
 export function verifyRotatingQrToken(token: string, nowMs = Date.now()): boolean {
   if (!token || !token.startsWith('BWQR-')) return false;
-  const [, bucketStr, sig] = token.split('-');
+  const parts = token.split('-');
+  if (parts.length !== 3) return false;
+  const [, bucketStr, sig] = parts;
+  if (!/^\d{1,12}$/.test(bucketStr) || !/^[0-9a-f]{16}$/i.test(sig)) return false;
   const bucket = Number(bucketStr);
-  if (!Number.isFinite(bucket) || !sig) return false;
   const currentBucket = Math.floor(nowMs / 20_000);
-  // Allow current window or previous 20s window for scan latency
-  if (Math.abs(currentBucket - bucket) > 1) return false;
+  // Allow current window or previous 20s window for scan latency; reject future buckets
+  const diff = currentBucket - bucket;
+  if (diff < 0 || diff > 1) return false;
   const expected = crypto.createHmac('sha256', getQrSecret()).update(`BW-QR:${bucket}`).digest('hex').slice(0, 16);
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
@@ -106,25 +119,26 @@ export function haversineDistanceMeters(lat1: number, lng1: number, lat2: number
 }
 
 function getDubaiTimeAndLateMinutes(shiftStart = '09:00', graceMinutes = 15, date = new Date()) {
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dubai',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
-  }).formatToParts(date);
-  const h = Number(parts.find((p) => p.type === 'hour')?.value || 9);
-  const m = Number(parts.find((p) => p.type === 'minute')?.value || 0);
+    hourCycle: 'h23',
+  }).formatToParts(safeDate);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 9);
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
   const dubaiTimeStr = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dubai',
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
   })
-    .format(date)
+    .format(safeDate)
     .toUpperCase();
 
-  const [sh, sm] = shiftStart.split(':').map(Number);
-  const shiftMins = (sh || 9) * 60 + (sm || 0) + graceMinutes;
+  const [sh, sm] = String(shiftStart || '09:00').split(':').map(Number);
+  const shiftMins = (Number.isFinite(sh) ? sh : 9) * 60 + (Number.isFinite(sm) ? sm : 0) + graceMinutes;
   const curMins = h * 60 + m;
   const lateMinutes = Math.max(0, curMins - shiftMins);
   return { dubaiTimeStr, lateMinutes };
@@ -194,7 +208,8 @@ export async function processHikvisionDoorEvent(payload: HikvisionEventPayload) 
     eventKind = 'DOOR_REENTRY';
   }
 
-  const when = payload.eventTime ? new Date(payload.eventTime) : new Date();
+  const parsedTime = payload.eventTime ? new Date(payload.eventTime) : new Date();
+  const when = Number.isNaN(parsedTime.getTime()) ? new Date() : parsedTime;
   const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
     branch?.shift_start_gst || '09:00',
     branch?.grace_minutes ?? 15,

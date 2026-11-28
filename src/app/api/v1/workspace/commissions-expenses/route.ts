@@ -3,7 +3,18 @@ import { NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
-import { computeAgentSettlementSummary, type CommissionExpenseEntry } from '@/lib/workspace/domain';
+import {
+  COMMISSION_ENTRY_TYPES,
+  COMMISSION_PAYMENT_MODES,
+  COMMISSION_STATUSES,
+  computeAgentSettlementSummary,
+  type CommissionExpenseEntry,
+} from '@/lib/workspace/domain';
+import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+
+const VALID_STATUSES = new Set<string>(COMMISSION_STATUSES);
+const VALID_ENTRY_TYPES = new Set<string>(COMMISSION_ENTRY_TYPES);
+const VALID_PAYMENT_MODES = new Set<string>(COMMISSION_PAYMENT_MODES);
 
 export async function GET() {
   const auth = await requireOwner();
@@ -49,15 +60,20 @@ export async function POST(req: Request) {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
 
     if (body.action === 'update_status') {
-      const id = String(body.id || '');
-      const status = ['Pending', 'Received', 'Paid'].includes(body.status) ? body.status : 'Paid';
+      const id = clampString(body.id, 80);
+      const status = String(body.status || '');
+      if (!id || !VALID_STATUSES.has(status)) {
+        return NextResponse.json({ error: 'Valid id and status (Pending | Received | Paid) are required.' }, { status: 400 });
+      }
       const patch: Record<string, unknown> = {
         status,
         settled_date: status === 'Paid' || status === 'Received' ? today : null,
         updated_at: new Date().toISOString(),
       };
-      if (body.paymentMode) patch.payment_mode = body.paymentMode;
-      if (body.paymentReference !== undefined) patch.payment_reference = String(body.paymentReference);
+      if (body.paymentMode && VALID_PAYMENT_MODES.has(String(body.paymentMode))) {
+        patch.payment_mode = String(body.paymentMode);
+      }
+      if (body.paymentReference !== undefined) patch.payment_reference = clampString(body.paymentReference, 160);
 
       const { data, error } = await db
         .from('owner_commission_expenses')
@@ -71,7 +87,8 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'delete') {
-      const id = String(body.id || '');
+      const id = clampString(body.id, 80);
+      if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 });
       const { error } = await db.from('owner_commission_expenses').delete().eq('id', id);
       if (error) throw new Error(error.message);
       await logAudit(auth.user, 'owner_commission_expenses', id, 'COMMISSION_EXPENSE_DELETED', {});
@@ -79,35 +96,38 @@ export async function POST(req: Request) {
     }
 
     // Create Advisor DSA Commission / Expense / RERA Partner Referral Split Entry
-    const agentName = String(body.agentName || '').trim();
+    const agentName = clampString(body.agentName, 140);
     if (!agentName) return NextResponse.json({ error: 'Mortgage advisor name is required' }, { status: 400 });
 
-    const gross = Number(body.grossAmountAed || 0);
-    const splitPct = Number(body.splitPct ?? 100);
+    const gross = parseFiniteNumber(body.grossAmountAed, { fallback: 0, min: 0, max: 100_000_000 });
+    const splitPct = parseFiniteNumber(body.splitPct, { fallback: 100, min: 0, max: 100 });
+    const explicitNet = parseFiniteNumber(body.netAmountAed, { fallback: 0, min: 0, max: 100_000_000 });
     const computedNet =
-      body.netAmountAed !== undefined && Number(body.netAmountAed) > 0
-        ? Number(body.netAmountAed)
+      body.netAmountAed !== undefined && explicitNet > 0
+        ? explicitNet
         : Number(((gross * splitPct) / 100).toFixed(2));
 
-    const entryNo = `DSA-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-    const status = ['Pending', 'Received', 'Paid'].includes(body.status) ? body.status : 'Pending';
+    const entryNo = `DSA-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const status = VALID_STATUSES.has(String(body.status)) ? String(body.status) : 'Pending';
+    const entryType = VALID_ENTRY_TYPES.has(String(body.entryType)) ? String(body.entryType) : 'Advisor DSA Commission';
+    const paymentMode = VALID_PAYMENT_MODES.has(String(body.paymentMode)) ? String(body.paymentMode) : 'Bank Transfer (BT)';
 
     const { data, error } = await db
       .from('owner_commission_expenses')
       .insert({
         entry_no: entryNo,
-        entry_type: body.entryType || 'Advisor DSA Commission',
+        entry_type: entryType,
         agent_user_id: body.agentUserId || null,
         agent_name: agentName,
-        deal_ref: String(body.dealRef || '').trim(),
-        property_label: String(body.propertyLabel || '').trim(),
-        track: body.track || 'Ready Purchase Mortgage',
+        deal_ref: clampString(body.dealRef, 80),
+        property_label: clampString(body.propertyLabel, 180),
+        track: clampString(body.track || 'Ready Purchase Mortgage', 80),
         gross_amount_aed: gross,
         split_pct: splitPct,
         net_amount_aed: computedNet,
         status,
-        payment_mode: body.paymentMode || 'Bank Transfer (BT)',
-        payment_reference: String(body.paymentReference || '').trim(),
+        payment_mode: paymentMode,
+        payment_reference: clampString(body.paymentReference, 160),
         entry_date: body.entryDate || today,
         settled_date: status === 'Paid' || status === 'Received' ? body.settledDate || today : null,
         expense_category: String(body.expenseCategory || '').trim(),

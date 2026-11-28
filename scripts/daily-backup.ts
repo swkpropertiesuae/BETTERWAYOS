@@ -11,7 +11,7 @@ import { buildUpdated2026BankMatrixWorkbook } from '../src/lib/backup/bank-matri
 async function main() {
   const db = await getSupabaseAdmin();
   const [result, matrix] = await Promise.all([
-    buildMasterBackupWorkbook(db, null),
+    buildMasterBackupWorkbook(db, null, { systemCron: true }),
     buildUpdated2026BankMatrixWorkbook(),
   ]);
 

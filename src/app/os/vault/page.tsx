@@ -6,12 +6,14 @@ import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 
 export default function ClientDocumentVaultPage() {
-  const { toast } = useOs();
+  const { capabilities, toast } = useOs();
+  const canAccessVault = capabilities?.pipelineScope !== 'NONE';
   const [cases, setCases] = useState<any[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
   const [docs, setDocs] = useState<any[]>([]);
 
   const load = useCallback(async (cid?: string) => {
+    if (!canAccessVault) return;
     const q = cid ? `?caseId=${encodeURIComponent(cid)}` : '';
     const r = await fetch(`/api/v1/vault/documents${q}`);
     if (r.ok) {
@@ -20,35 +22,39 @@ export default function ClientDocumentVaultPage() {
       setSelectedCaseId(d.selectedCaseId || '');
       setDocs(d.documents ?? []);
     }
-  }, []);
+  }, [canAccessVault]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const handleFileUpload = async (docId: string, file: File) => {
-    const r = await fetch('/api/v1/vault/documents', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'upload_url', docId, fileName: file.name }),
-    });
-    const out = await r.json();
-    if (!r.ok) {
-      toast(out.error || 'Could not generate signed upload URL', 'err');
-      return;
+    try {
+      const r = await fetch('/api/v1/vault/documents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'upload_url', docId, fileName: file.name }),
+      });
+      const out = await r.json();
+      if (!r.ok) {
+        toast(out.error || 'Could not generate signed upload URL', 'err');
+        return;
+      }
+      // Direct upload to Supabase Private Storage (handles 20MB+ bank statements cleanly!)
+      const put = await fetch(out.signedUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/pdf' },
+        body: file,
+      });
+      if (!put.ok) {
+        toast('Direct storage upload failed', 'err');
+        return;
+      }
+      toast(`Uploaded "${file.name}" directly into encrypted Supabase Private Storage!`);
+      await load(selectedCaseId);
+    } catch {
+      toast('Upload interrupted — please retry', 'err');
     }
-    // Direct upload to Supabase Private Storage (handles 20MB+ bank statements cleanly!)
-    const put = await fetch(out.signedUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': file.type || 'application/pdf' },
-      body: file,
-    });
-    if (!put.ok) {
-      toast('Direct storage upload failed', 'err');
-      return;
-    }
-    toast(`Uploaded "${file.name}" directly into encrypted Supabase Private Storage!`);
-    await load(selectedCaseId);
   };
 
   const verifyDoc = async (docId: string) => {
@@ -70,8 +76,11 @@ export default function ClientDocumentVaultPage() {
       body: JSON.stringify({ action: 'download_url', docId }),
     });
     const out = await r.json();
-    if (r.ok && out.signedUrl) window.open(out.signedUrl, '_blank');
-    else toast(out.error || 'No file uploaded yet', 'err');
+    if (r.ok && typeof out.signedUrl === 'string' && out.signedUrl.startsWith('https://')) {
+      window.open(out.signedUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      toast(out.error || 'No file uploaded yet', 'err');
+    }
   };
 
   const verifiedCount = docs.filter((d) => d.status === 'Verified').length;
@@ -156,6 +165,7 @@ export default function ClientDocumentVaultPage() {
                       className="hidden"
                       onChange={(e) => {
                         const f = e.target.files?.[0];
+                        e.target.value = '';
                         if (f) void handleFileUpload(d.id, f);
                       }}
                     />

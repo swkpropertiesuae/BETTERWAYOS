@@ -2,6 +2,12 @@ import { NextResponse } from 'next/server';
 import { requireOwner } from '@/lib/auth/session';
 import { createFastTrackDoc, createFastTrackJob, listFastTrackJobs } from '@/lib/executive/service';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/auth/approvals';
+import { PIPELINE_STAGES } from '@/lib/domain/workflow';
+import { clampString } from '@/lib/security/guards';
+
+const VALID_STAGES = new Set<string>(PIPELINE_STAGES.map((s) => s.code));
+const VALID_CASH_STATUSES = new Set(['ARRANGING', 'INVOICED', 'COLLECTED']);
 
 export async function GET() {
   const auth = await requireOwner();
@@ -56,18 +62,29 @@ export async function PATCH(req: Request) {
 
     const nextStage = body.stage_code || body.stageCode;
     const nextCash = body.cash_status || body.cashStatus;
+    if (nextStage && !VALID_STAGES.has(nextStage)) {
+      return NextResponse.json({ error: 'Invalid stage_code value.' }, { status: 400 });
+    }
+    if (nextCash && !VALID_CASH_STATUSES.has(nextCash)) {
+      return NextResponse.json({ error: 'Invalid cash_status value.' }, { status: 400 });
+    }
     const { data, error } = await db
       .from('privacy_fast_track_jobs')
       .update({
         ...(nextStage ? { stage_code: nextStage } : {}),
         ...(nextCash ? { cash_status: nextCash } : {}),
-        ...(body.notes !== undefined ? { notes: body.notes } : {}),
+        ...(body.notes !== undefined ? { notes: clampString(body.notes, 4000) } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('id', body.id)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
+    await logAudit(auth.user, 'privacy_fast_track_jobs', body.id, 'FAST_TRACK_UPDATED', {
+      stageCode: nextStage ?? null,
+      cashStatus: nextCash ?? null,
+      privateToMeOnly: Boolean(existing.private_to_owner_id),
+    });
     return NextResponse.json({ ok: true, job: data });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Fast-Track update failed' }, { status: 400 });

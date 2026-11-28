@@ -1,8 +1,9 @@
 import ExcelJS from 'exceljs';
 import { UAE_BANK_POLICIES, UAE_BANK_RMS } from '@/lib/domain/bank-intelligence';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
+import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
 
-function styleHeaderRow(row: ExcelJS.Row, fillHex = 'FF080C12', fontHex = 'FF34F0BC') {
+function styleHeaderRow(row: ExcelJS.Row, fillHex = 'FF0B192C', fontHex = 'FFDFC285') {
   row.font = { bold: true, size: 10.5, color: { argb: fontHex } };
   row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillHex } };
   row.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
@@ -39,14 +40,14 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   const s1 = wb.addWorksheet('2026 Rates Summary', { views: [{ state: 'frozen', ySplit: 3, xSplit: 1 }] });
   s1.mergeCells('A1:P1');
   s1.getCell('A1').value = `BETTERWAY MORTGAGES LLC — UPDATED UAE MORTGAGE BANK MATRIX (${todayDubai} · 3M EIBOR ${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}% · CBUAE Base 3.90%)`;
-  s1.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FFFBE8A4' } };
-  s1.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF070A0F' } };
+  s1.getCell('A1').font = { bold: true, size: 13, color: { argb: 'FFDFC285' } };
+  s1.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   s1.getRow(1).height = 30;
 
   s1.mergeCells('A2:P2');
   s1.getCell('A2').value = 'Cross-checked & reconciled against Updated_Bank_Rates_(1).xlsx, Bank_Matrixx..xlsx, matrix_sheet_Betterway.xlsx & late-2026 UAE CBUAE benchmarks.';
   s1.getCell('A2').font = { italic: true, size: 9.5, color: { argb: 'FF334155' } };
-  s1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBF6E6' } };
+  s1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F5F8' } };
   s1.getRow(2).height = 20;
 
   const h1 = s1.addRow([
@@ -98,8 +99,8 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   const s2 = wb.addWorksheet('Salaried (2026 Updated)', { views: [{ state: 'frozen', ySplit: 2, xSplit: 2 }] });
   s2.mergeCells(1, 1, 1, UAE_BANK_POLICIES.length + 2);
   s2.getCell(1, 1).value = `SALARIED RESIDENT UAE MORTGAGE POLICY MATRIX — UPDATED ${todayDubai}`;
-  s2.getCell(1, 1).font = { bold: true, size: 12, color: { argb: 'FFFBE8A4' } };
-  s2.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF080C12' } };
+  s2.getCell(1, 1).font = { bold: true, size: 12, color: { argb: 'FFDFC285' } };
+  s2.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   s2.getRow(1).height = 28;
 
   const s2Head = s2.addRow(['Policy Parameter', 'Description', ...UAE_BANK_POLICIES.map((b) => b.name)]);
@@ -151,8 +152,8 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   const s3 = wb.addWorksheet('Self Employed (2026 Updated)', { views: [{ state: 'frozen', ySplit: 2, xSplit: 1 }] });
   s3.mergeCells('A1:K1');
   s3.getCell('A1').value = `SELF-EMPLOYED RESIDENT UAE MORTGAGE MATRIX — UPDATED ${todayDubai}`;
-  s3.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFFBE8A4' } };
-  s3.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF080C12' } };
+  s3.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFDFC285' } };
+  s3.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   s3.getRow(1).height = 28;
 
   const h3 = s3.addRow([
@@ -198,8 +199,8 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   const s4 = wb.addWorksheet('Commercial Properties (2026)', { views: [{ state: 'frozen', ySplit: 2, xSplit: 1 }] });
   s4.mergeCells('A1:H1');
   s4.getCell('A1').value = `COMMERCIAL, RETAIL, OFFICE & LAND FINANCE MATRIX — UPDATED ${todayDubai}`;
-  s4.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFFBE8A4' } };
-  s4.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF080C12' } };
+  s4.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFDFC285' } };
+  s4.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   s4.getRow(1).height = 28;
 
   const h4 = s4.addRow([
@@ -235,8 +236,8 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   const s5 = wb.addWorksheet('Non-Resident (2026 Updated)', { views: [{ state: 'frozen', ySplit: 2, xSplit: 1 }] });
   s5.mergeCells('A1:J1');
   s5.getCell('A1').value = `NON-RESIDENT UAE MORTGAGE POLICY MATRIX — UPDATED ${todayDubai}`;
-  s5.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFFBE8A4' } };
-  s5.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF080C12' } };
+  s5.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFDFC285' } };
+  s5.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   s5.getRow(1).height = 28;
 
   const h5 = s5.addRow([
@@ -276,8 +277,8 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   const s6 = wb.addWorksheet('Bank Point of Contact (159 RMs)', { views: [{ state: 'frozen', ySplit: 2, xSplit: 1 }] });
   s6.mergeCells('A1:H1');
   s6.getCell('A1').value = `BETTERWAY MORTGAGES LLC — DIRECT BANK RM & ESCALATION DIRECTORY (${UAE_BANK_RMS.length} VERIFIED CONTACTS · ${todayDubai})`;
-  s6.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFFBE8A4' } };
-  s6.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF080C12' } };
+  s6.getCell('A1').font = { bold: true, size: 12, color: { argb: 'FFDFC285' } };
+  s6.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
   s6.getRow(1).height = 28;
 
   const h6 = s6.addRow([
@@ -293,16 +294,18 @@ export async function buildUpdated2026BankMatrixWorkbook(): Promise<{
   styleHeaderRow(h6);
 
   for (const rm of UAE_BANK_RMS) {
-    const r = s6.addRow([
-      rm.bank,
-      rm.desk,
-      rm.rmName,
-      rm.phone,
-      rm.email,
-      rm.escalationName || '',
-      rm.escalationPhone || '',
-      rm.escalationEmail || '',
-    ]);
+    const r = s6.addRow(
+      sanitizeSpreadsheetRow([
+        rm.bank,
+        rm.desk,
+        rm.rmName,
+        rm.phone,
+        rm.email,
+        rm.escalationName || '',
+        rm.escalationPhone || '',
+        rm.escalationEmail || '',
+      ]),
+    );
     r.alignment = { vertical: 'middle' };
   }
   autoSizeSheet(s6, 36);

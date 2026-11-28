@@ -124,29 +124,29 @@ export function CustomiseUiDrawer({
   return (
     <div className="fixed inset-0 z-[80] flex justify-end no-print">
       {/* Subtle click-away scrim (keeps live UI visible behind!) */}
-      <div className="flex-1 bg-black/25 backdrop-blur-[1px]" onClick={onClose} />
+      <div className="flex-1 bg-[#071120]/40" onClick={onClose} />
 
       {/* Slide-Over Customise UI Studio */}
       <aside
-        className="w-full max-w-[430px] h-full bg-white dark:bg-[#0b0f16] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[420px] h-full bg-white dark:bg-[#0e1a2b] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
         aria-label="Customise UI Studio"
       >
-        {/* Dark Glossy Drawer Header */}
-        <div className="px-5 py-4 bg-[#0a1627] text-white border-b border-[#47a88d]/30 flex items-center justify-between gap-2">
+        {/* Enterprise Drawer Header */}
+        <div className="px-5 py-3.5 bg-[#0b192c] text-white border-b border-[#1e3350] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="size-9 rounded-xl bg-white/10 border border-[#47a88d]/40 text-[#64c4a8] flex items-center justify-center">
-              <Palette size={18} />
+            <span className="size-8.5 rounded-md bg-white/10 border border-[#c49a45]/40 text-[#dfc285] flex items-center justify-center">
+              <Palette size={16} />
             </span>
             <div>
-              <h2 className="font-display text-sm font-extrabold text-white">Customise UI Studio</h2>
-              <p className="text-[10.5px] text-slate-300">Live colors, fonts, sizes, highlights &amp; drag/pin layout</p>
+              <h2 className="font-display text-sm font-bold text-white">Customise Workspace</h2>
+              <p className="text-[10.5px] text-slate-300">Theme tokens, typography, density &amp; pinned modules</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onReset}
-              className="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] font-bold text-[#dfc285] inline-flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[#dfc285] inline-flex items-center gap-1 cursor-pointer"
               title="Reset to default Betterway theme"
             >
               <RotateCcw size={12} /> Reset
@@ -154,10 +154,10 @@ export function CustomiseUiDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="size-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+              className="size-7.5 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
               aria-label="Close Customise UI"
             >
-              <X size={16} />
+              <X size={15} />
             </button>
           </div>
         </div>

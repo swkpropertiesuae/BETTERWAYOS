@@ -1,11 +1,108 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import type { SessionUser } from '@/lib/domain/types';
+import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
+import { normalizeAttachmentUrl } from '@/lib/workspace/attachments-types';
 
-const ALLOWED_KINDS = new Set(['TEXT', 'CHECKIN_CARD', 'ALERT', 'SOS']);
+// Users may only post TEXT or ALERT directly; CHECKIN_CARD and SOS are system-dispatched via attendance/GPS routes.
+const USER_ALLOWED_KINDS = new Set(['TEXT', 'ALERT']);
+const FORBIDDEN_EMOJI_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function isOwnerPrivateChannel(channel: string): boolean {
-  return channel === 'owners-private';
+function normalizeChannel(raw: string): string {
+  return String(raw || '').trim().toLowerCase();
+}
+
+function canAccessChannel(channel: string, user: SessionUser): { ok: true } | { ok: false; reason: string } {
+  const norm = normalizeChannel(channel);
+  if (!norm || norm.length > 80) {
+    return { ok: false, reason: 'Invalid channel name.' };
+  }
+  if (norm === 'owners-private' || norm.startsWith('owners-private:')) {
+    return user.isOwner ? { ok: true } : { ok: false, reason: 'Owners-only private channel' };
+  }
+  if (norm.startsWith('dm:')) {
+    const parts = channel.trim().split(':');
+    const uid = user.id.trim().toLowerCase();
+    const isExactParticipant =
+      parts.length === 3 &&
+      parts[0].toLowerCase() === 'dm' &&
+      parts[1].trim().length > 0 &&
+      parts[2].trim().length > 0 &&
+      (parts[1].trim().toLowerCase() === uid || parts[2].trim().toLowerCase() === uid);
+    return isExactParticipant
+      ? { ok: true }
+      : { ok: false, reason: 'Direct message thread restricted to exact participants' };
+  }
+  return { ok: true };
+}
+
+function sanitizeChatMetadata(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const src = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+
+  if (src.cardType === 'LOCATION' || src.cardType === 'CASE_CARD') {
+    out.cardType = src.cardType;
+  }
+  if (src.mapsLink !== undefined) {
+    const safeMap = sanitizeSafeMapsUrl(src.mapsLink);
+    if (safeMap) out.mapsLink = safeMap;
+  }
+  if (typeof src.lat === 'number' && Number.isFinite(src.lat) && src.lat >= -90 && src.lat <= 90) {
+    out.lat = src.lat;
+  }
+  if (typeof src.lng === 'number' && Number.isFinite(src.lng) && src.lng >= -180 && src.lng <= 180) {
+    out.lng = src.lng;
+  }
+  if (typeof src.caseCode === 'string') out.caseCode = clampString(src.caseCode, 60);
+  if (typeof src.bankName === 'string') out.bankName = clampString(src.bankName, 80);
+  if (typeof src.loanAmount === 'string') out.loanAmount = clampString(src.loanAmount, 40);
+
+  if (src.replyTo && typeof src.replyTo === 'object' && !Array.isArray(src.replyTo)) {
+    const r = src.replyTo as Record<string, unknown>;
+    out.replyTo = {
+      id: clampString(r.id, 80),
+      senderName: clampString(r.senderName, 100),
+      excerpt: clampString(r.excerpt, 240),
+    };
+  }
+
+  if (Array.isArray(src.attachments)) {
+    out.attachments = src.attachments.slice(0, 10).map((att) => {
+      const a = (att && typeof att === 'object' ? att : {}) as Record<string, unknown>;
+      const id = clampString(a.id, 80);
+      const name = clampString(a.name ?? a.fileName, 160);
+      const scope = clampString(a.scope || 'inside-chat', 60);
+      const entityId = clampString(a.entityId, 100);
+      const mimeType = clampString(a.mimeType || 'application/octet-stream', 100);
+      const sizeBytes = typeof a.sizeBytes === 'number' && Number.isFinite(a.sizeBytes) ? Math.max(0, a.sizeBytes) : 0;
+      const uploadedAt = typeof a.uploadedAt === 'string' && a.uploadedAt.trim() ? clampString(a.uploadedAt, 40) : new Date().toISOString();
+      const downloadUrl = normalizeAttachmentUrl({
+        id,
+        name,
+        scope,
+        entityId,
+        mimeType,
+        sizeBytes,
+        uploadedAt,
+        downloadUrl: typeof a.downloadUrl === 'string' ? a.downloadUrl : null,
+        dataUrl: typeof a.dataUrl === 'string' ? a.dataUrl : null,
+      });
+      return {
+        id,
+        name,
+        scope,
+        entityId,
+        mimeType,
+        sizeBytes,
+        uploadedAt,
+        downloadUrl,
+      };
+    });
+  }
+
+  return out;
 }
 
 export async function GET(req: Request) {
@@ -29,8 +126,7 @@ export async function GET(req: Request) {
 
     for (const row of data ?? []) {
       const ch = String(row.channel || 'general');
-      if (isOwnerPrivateChannel(ch) && !auth.user.isOwner) continue;
-      if (ch.startsWith('dm:') && !ch.includes(auth.user.id)) continue;
+      if (!canAccessChannel(ch, auth.user).ok) continue;
       if (!latestByChannel[ch]) {
         latestByChannel[ch] = {
           id: row.id,
@@ -48,12 +144,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ channels: latestByChannel });
   }
 
-  const channel = url.searchParams.get('channel') || 'attendance-checkin';
-  if (isOwnerPrivateChannel(channel) && !auth.user.isOwner) {
-    return NextResponse.json({ error: 'Owners-only private channel' }, { status: 403 });
-  }
-  if (channel.startsWith('dm:') && !channel.includes(auth.user.id)) {
-    return NextResponse.json({ error: 'Direct message thread restricted to participants' }, { status: 403 });
+  const channel = (url.searchParams.get('channel') || 'attendance-checkin').trim();
+  const access = canAccessChannel(channel, auth.user);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.reason }, { status: 403 });
   }
 
   const { data } = await db
@@ -77,18 +171,19 @@ export async function POST(req: Request) {
       metadata?: Record<string, unknown>;
     };
     const channel = (body.channel || 'general').trim();
-    if (!body.body?.trim()) {
-      return NextResponse.json({ error: 'Message body required' }, { status: 400 });
-    }
-    if (isOwnerPrivateChannel(channel) && !auth.user.isOwner) {
-      return NextResponse.json({ error: 'Owners-only private channel' }, { status: 403 });
-    }
-    if (channel.startsWith('dm:') && !channel.includes(auth.user.id)) {
-      return NextResponse.json({ error: 'Direct message thread restricted to participants' }, { status: 403 });
+    const access = canAccessChannel(channel, auth.user);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.reason }, { status: 403 });
     }
 
-    const safeKind = body.messageKind && ALLOWED_KINDS.has(body.messageKind) ? body.messageKind : 'TEXT';
-    const safeMetadata = body.metadata && typeof body.metadata === 'object' ? body.metadata : {};
+    const safeBody = clampString(body.body, 4000);
+    const safeMetadata = sanitizeChatMetadata(body.metadata);
+    const hasAttachments = Array.isArray(safeMetadata.attachments) && safeMetadata.attachments.length > 0;
+    if (!safeBody && !hasAttachments) {
+      return NextResponse.json({ error: 'Message body or attachment required' }, { status: 400 });
+    }
+
+    const safeKind = body.messageKind && USER_ALLOWED_KINDS.has(body.messageKind) ? body.messageKind : 'TEXT';
 
     const db = await getSupabaseAdmin();
     const { data, error } = await db
@@ -100,7 +195,7 @@ export async function POST(req: Request) {
         sender_role: auth.user.role,
         sender_avatar: auth.user.avatarUrl || '',
         message_kind: safeKind,
-        body: body.body.trim(),
+        body: safeBody || 'Shared attachment(s)',
         metadata: safeMetadata,
       })
       .select('*')
@@ -118,29 +213,45 @@ export async function PATCH(req: Request) {
   if ('error' in auth) return auth.error;
   try {
     const body = (await req.json()) as { messageId?: string; emoji?: string };
-    if (!body.messageId || !body.emoji) {
-      return NextResponse.json({ error: 'messageId and emoji are required' }, { status: 400 });
+    const messageId = clampString(body.messageId, 80);
+    const emoji = clampString(body.emoji, 16);
+    if (!messageId || !emoji || FORBIDDEN_EMOJI_KEYS.has(emoji)) {
+      return NextResponse.json({ error: 'Valid messageId and emoji are required' }, { status: 400 });
     }
 
     const db = await getSupabaseAdmin();
     const { data: existing, error: fetchErr } = await db
       .from('chat_messages')
       .select('id,channel,metadata')
-      .eq('id', body.messageId)
+      .eq('id', messageId)
       .single();
 
     if (fetchErr || !existing) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 });
     }
 
+    // Critical IDOR fix: verify channel access before mutating or returning reaction state
+    const access = canAccessChannel(String(existing.channel || ''), auth.user);
+    if (!access.ok) {
+      return NextResponse.json({ error: access.reason }, { status: 403 });
+    }
+
     const meta = (existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {}) as Record<
       string,
       unknown
     >;
-    const reactions = {
-      ...((meta.reactions && typeof meta.reactions === 'object' ? meta.reactions : {}) as Record<string, string[]>),
-    };
-    const currentUsers = Array.isArray(reactions[body.emoji]) ? [...reactions[body.emoji]] : [];
+    const reactions: Record<string, string[]> = Object.create(null);
+    const rawReactions = meta.reactions && typeof meta.reactions === 'object' ? (meta.reactions as Record<string, unknown>) : {};
+    for (const [k, v] of Object.entries(rawReactions)) {
+      if (FORBIDDEN_EMOJI_KEYS.has(k) || !Array.isArray(v)) continue;
+      reactions[k] = v.filter((u): u is string => typeof u === 'string').slice(0, 100);
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(reactions, emoji) && Object.keys(reactions).length >= 30) {
+      return NextResponse.json({ error: 'Maximum unique reaction limit reached on this message.' }, { status: 400 });
+    }
+
+    const currentUsers = reactions[emoji] ? [...reactions[emoji]] : [];
     const idx = currentUsers.indexOf(auth.user.id);
     if (idx >= 0) {
       currentUsers.splice(idx, 1);
@@ -148,21 +259,20 @@ export async function PATCH(req: Request) {
       currentUsers.push(auth.user.id);
     }
     if (currentUsers.length === 0) {
-      delete reactions[body.emoji];
+      delete reactions[emoji];
     } else {
-      reactions[body.emoji] = currentUsers;
+      reactions[emoji] = currentUsers;
     }
 
-    const nextMeta = { ...meta, reactions };
-    const { data: updated, error: updErr } = await db
+    const nextReactions = { ...reactions };
+    const nextMeta = { ...meta, reactions: nextReactions };
+    const { error: updErr } = await db
       .from('chat_messages')
       .update({ metadata: nextMeta })
-      .eq('id', body.messageId)
-      .select('*')
-      .single();
+      .eq('id', messageId);
 
     if (updErr) throw new Error(updErr.message);
-    return NextResponse.json({ ok: true, message: updated });
+    return NextResponse.json({ ok: true, id: existing.id, reactions: nextReactions });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Reaction failed' }, { status: 400 });
   }

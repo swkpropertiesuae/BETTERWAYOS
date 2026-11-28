@@ -1,18 +1,34 @@
 import { NextResponse } from 'next/server';
 import { signPortalUploadUrl } from '@/lib/cms/service';
+import { checkRateLimit, extractTrustedClientIp, isAllowedUploadFileName } from '@/lib/security/guards';
 
 export async function POST(req: Request) {
+  const clientIp = extractTrustedClientIp(req);
+  const rate = checkRateLimit(`public-vault-upload:${clientIp}`, 15, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many upload requests. Please retry shortly.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+    );
+  }
   try {
-    const body = await req.json();
+    const body = (await req.json()) as { portalToken?: string; docType?: string; fileName?: string };
+    const fileName = String(body.fileName || 'document.pdf').trim();
+    if (!isAllowedUploadFileName(fileName)) {
+      return NextResponse.json({ error: 'Unsupported file type. Allowed: PDF, JPG, PNG, WEBP, XLSX, CSV, DOC, DOCX.' }, { status: 400 });
+    }
     const res = await signPortalUploadUrl({
-      portalToken: String(body.portalToken || ''),
-      docType: String(body.docType || 'Passport'),
-      fileName: String(body.fileName || 'document.pdf'),
+      portalToken: String(body.portalToken || '').trim(),
+      docType: String(body.docType || 'Passport').trim(),
+      fileName,
     });
     return NextResponse.json({ ok: true, ...res }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Upload URL error';
-    const status = msg.includes('INVALID_PORTAL_TOKEN') ? 401 : 400;
-    return NextResponse.json({ error: msg }, { status });
+    const isInvalidToken = msg.includes('INVALID_PORTAL_TOKEN');
+    return NextResponse.json(
+      { error: isInvalidToken ? 'INVALID_PORTAL_TOKEN: Check your secure borrower portal link.' : 'Unable to generate upload URL.' },
+      { status: isInvalidToken ? 401 : 400 },
+    );
   }
 }

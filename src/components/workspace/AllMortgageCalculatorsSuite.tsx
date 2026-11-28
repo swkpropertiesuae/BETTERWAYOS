@@ -431,7 +431,7 @@ export function AllMortgageCalculatorsSuite() {
               </div>
               <div className="p-3.5 rounded-xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10px] text-slate-400 uppercase font-bold">Max Allowed Loan</div>
-                <div className="font-mono-num text-xl font-extrabold text-[#64c4a8] mt-0.5">{fmtAed(dbrOut.requestedLoanAed, true)}</div>
+                <div className="font-mono-num text-xl font-extrabold text-[#64c4a8] mt-0.5">{fmtAed(dbrOut.eligibleLoanAed, true)}</div>
                 <div className="text-[10px] text-slate-300">Max LTV {dbrOut.maxLtvPct}% · {dbrOut.maxTenureYears} yrs</div>
               </div>
               <div className="p-3.5 rounded-xl bg-white/[0.06] border border-white/10">

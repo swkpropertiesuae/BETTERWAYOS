@@ -29,6 +29,7 @@ async function pushToBetterwayOs(events) {
       'x-betterway-hikvision-sig': sig,
     },
     body: raw,
+    signal: AbortSignal.timeout(10_000),
   });
   const text = await res.text();
   console.log(`[${new Date().toISOString()}] Forwarded ${events.length} door event(s) -> HTTP ${res.status}: ${text.slice(0, 200)}`);
@@ -62,6 +63,7 @@ async function pollHikvision() {
         'Content-Type': 'application/json',
       },
       body,
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
       console.error(`[Hikvision Relay] ISAPI HTTP ${res.status}`);
@@ -70,11 +72,11 @@ async function pollHikvision() {
     const json = await res.json();
     const list = json?.AcsEvent?.InfoList ?? [];
     const fresh = [];
+    const freshUids = [];
     for (const item of list) {
       const uid = `${item.serialNo || item.time}-${item.employeeNoString}`;
       if (!item.employeeNoString || seenEventIds.has(uid)) continue;
-      if (seenEventIds.size > 2000) seenEventIds.clear();
-      seenEventIds.add(uid);
+      freshUids.push(uid);
       fresh.push({
         employeeNoString: item.employeeNoString,
         eventTime: item.time || nowIso,
@@ -86,7 +88,16 @@ async function pollHikvision() {
       lastSyncIso = nowIso;
     } else {
       const delivered = await pushToBetterwayOs(fresh);
-      if (delivered) lastSyncIso = nowIso;
+      if (delivered) {
+        for (const uid of freshUids) {
+          if (seenEventIds.size >= 2000) {
+            const oldest = seenEventIds.values().next().value;
+            if (oldest !== undefined) seenEventIds.delete(oldest);
+          }
+          seenEventIds.add(uid);
+        }
+        lastSyncIso = nowIso;
+      }
     }
   } catch (err) {
     console.error('[Hikvision Relay] Poll error:', err.message);

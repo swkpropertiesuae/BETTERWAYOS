@@ -11,7 +11,7 @@ export interface UnifiedSearchHit {
 
 export function sanitizePostgrestQuery(raw: string): string {
   return String(raw || '')
-    .replace(/[(),%*\\'"`]/g, ' ')
+    .replace(/[(),%*\\_'"`]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 80);
@@ -54,7 +54,9 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     db.from('communities').select('id,code,name,emirate').or(`name.ilike.${pattern},code.ilike.${pattern}`).limit(5),
     db.from('developers').select('id,code,name,emirate').or(`name.ilike.${pattern},code.ilike.${pattern}`).limit(5),
     db.from('banks').select('id,name,bank_type').ilike('name', pattern).limit(5),
-    db.from('case_study_scenarios').select('id,scenario_code,title,category').or(`title.ilike.${pattern},challenge.ilike.${pattern}`).limit(5),
+    caps.pipelineScope !== 'NONE'
+      ? db.from('case_study_scenarios').select('id,scenario_code,title,category').or(`title.ilike.${pattern},challenge.ilike.${pattern}`).limit(5)
+      : Promise.resolve({ data: [] }),
   ]);
 
   for (const c of casesRes.data ?? []) {
@@ -73,7 +75,7 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     hits.push({ type: 'Bank', title: b.name, subtitle: b.bank_type, href: '/os/mortgage-desk' });
   }
   for (const cs of csRes.data ?? []) {
-    hits.push({ type: 'AI Case Study', title: `${cs.scenario_code} · ${cs.title}`, subtitle: cs.category, href: '/os/ai' });
+    hits.push({ type: 'Case Study', title: `${cs.scenario_code} · ${cs.title}`, subtitle: cs.category, href: '/os/ai' });
   }
 
   // 4. Privacy Fast Track — STRICTLY OWNER ONLY! Never queried for non-Owners!
@@ -85,6 +87,7 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
       .or(`client_name.ilike.${pattern},job_code.ilike.${pattern}`)
       .limit(8);
     for (const j of ft ?? []) {
+      if (j.private_to_owner_id && j.private_to_owner_id !== user.id) continue;
       hits.push({
         type: 'Privacy Fast Track',
         title: `${j.job_code} · ${j.client_name}`,

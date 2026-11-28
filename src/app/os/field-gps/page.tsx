@@ -62,6 +62,8 @@ export default function FieldGpsPage() {
       toast(`Field Visit GPS Check-In active${visitFiles.length > 0 ? ` (${visitFiles.length} file attached)` : ''} — Owners & Operations can track live!`);
       setVisitFiles([]);
       await load();
+    } else {
+      toast(out.error || 'Could not start GPS field visit', 'err');
     }
   };
 
@@ -75,6 +77,9 @@ export default function FieldGpsPage() {
     if (r.ok) {
       toast('Live GPS waypoint pinned!');
       await load();
+    } else {
+      const out = await r.json().catch(() => ({}));
+      toast(out.error || 'Could not log GPS waypoint', 'err');
     }
   };
 
@@ -87,6 +92,9 @@ export default function FieldGpsPage() {
     if (r.ok) {
       toast('Field visit ended and logged!');
       await load();
+    } else {
+      const out = await r.json().catch(() => ({}));
+      toast(out.error || 'Could not end field visit', 'err');
     }
   };
 
@@ -99,6 +107,9 @@ export default function FieldGpsPage() {
     if (r.ok) {
       toast('SOS ALERT sent to Warda Kapadia, Shabib Siraj & #urgent-alerts!', 'err');
       await load();
+    } else {
+      const out = await r.json().catch(() => ({}));
+      toast(out.error || 'Failed to dispatch SOS alert — call Owners directly!', 'err');
     }
   };
 

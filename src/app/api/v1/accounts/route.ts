@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createOwnerApproval } from '@/lib/auth/approvals';
+import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
 import { generatePintAeXml, validateCorporateAccountChannel } from '@/lib/compliance/statutory';
+import { clampString, sanitizeHeaderFileName } from '@/lib/security/guards';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -29,10 +30,12 @@ export async function GET(req: Request) {
       vatAmountAed: Number(inv.vat_amount_aed),
       totalAed: Number(inv.total_aed),
     });
+    const safeInvFile = sanitizeHeaderFileName(`${inv.invoice_no}-PINT-AE.xml`, 'invoice-PINT-AE.xml');
     return new NextResponse(xml, {
       headers: {
-        'Content-Type': 'application/xml',
-        'Content-Disposition': `attachment; filename="${inv.invoice_no}-PINT-AE.xml"`,
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Content-Disposition': `attachment; filename="${safeInvFile}"`,
+        'Cache-Control': 'no-store',
       },
     });
   }
@@ -47,9 +50,10 @@ export async function GET(req: Request) {
   ]);
 
   const invoices = invRes.data ?? [];
+  const activeInvoices = invoices.filter((i) => !['Cancelled', 'Void'].includes(String(i.status || '')));
   const expenses = expRes.data ?? [];
-  const revenue = invoices.reduce((s, i) => s + Number(i.subtotal_aed || 0), 0);
-  const outputVat = invoices.reduce((s, i) => s + Number(i.vat_amount_aed || 0), 0);
+  const revenue = activeInvoices.reduce((s, i) => s + Number(i.subtotal_aed || 0), 0);
+  const outputVat = activeInvoices.reduce((s, i) => s + Number(i.vat_amount_aed || 0), 0);
   const totalExp = expenses.reduce((s, e) => s + Number(e.amount_aed || 0), 0);
   const inputVat = expenses.reduce((s, e) => s + Number(e.vat_aed || 0), 0);
 
@@ -119,7 +123,7 @@ export async function POST(req: Request) {
         bankLetterVerified: Boolean(broker.corporate_bank_verified),
       });
 
-      const code = `PAY-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      const code = `PAY-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       const { data: payout, error } = await db
         .from('payout_requests')
         .insert({
@@ -150,6 +154,7 @@ export async function POST(req: Request) {
         requestedBy: auth.user.id,
       });
       await db.from('payout_requests').update({ approval_id: approval.id }).eq('id', payout.id);
+      await logAudit(auth.user, 'payout_requests', payout.id, 'PAYOUT_REQUESTED', { code, amountAed, brokerId: broker.id });
       return NextResponse.json({ ok: true, payout, approval }, { status: 201 });
     }
 
@@ -162,9 +167,9 @@ export async function POST(req: Request) {
       const { data: exp, error } = await db
         .from('expenses')
         .insert({
-          vendor_name: body.vendorName,
-          account_code: body.accountCode || '5200',
-          description: body.description,
+          vendor_name: clampString(body.vendorName, 160),
+          account_code: clampString(body.accountCode || '5200', 20),
+          description: clampString(body.description, 500),
           amount_aed: amt,
           vat_aed: vat,
           payment_channel: 'Betterway Mortgages LLC Corporate Bank Account (AED)',
@@ -173,21 +178,36 @@ export async function POST(req: Request) {
         .select('*')
         .single();
       if (error) throw new Error(error.message);
+      await logAudit(auth.user, 'expenses', exp.id, 'EXPENSE_RECORDED', { amountAed: amt, vatAed: vat });
       return NextResponse.json({ ok: true, expense: exp }, { status: 201 });
     }
 
-    // Standard Bank DSA / Advisory Invoice (strictly Corporate IBAN)
+    // Standard Bank DSA / Advisory Invoice (strictly whitelisted Betterway Corporate IBAN)
     const subtotal = Number(body.subtotalAed);
     if (!Number.isFinite(subtotal) || subtotal <= 0) {
       return NextResponse.json({ error: 'Invoice subtotalAed must be a positive number.' }, { status: 400 });
     }
     const vatAmount = Number(((subtotal * 5) / 100).toFixed(2));
     const total = Number((subtotal + vatAmount).toFixed(2));
-    const invoiceNo = `BW-INV-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-    const receivingIban = String(body.receivingCorporateIban || 'AE460260001015889900101');
+    const invoiceNo = `BW-INV-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+    const { data: ibanSetting } = await db.from('app_settings').select('value').eq('key', 'corporate_ibans').maybeSingle();
+    const whitelistedIbans = (
+      ((ibanSetting?.value as { whitelisted?: string[] } | undefined)?.whitelisted ?? ['AE460260001015889900101'])
+        .map((s) => String(s).replace(/\s+/g, '').toUpperCase())
+    );
+    const requestedIban = String(body.receivingCorporateIban || whitelistedIbans[0] || 'AE460260001015889900101')
+      .replace(/\s+/g, '')
+      .toUpperCase();
+    if (!whitelistedIbans.includes(requestedIban)) {
+      return NextResponse.json(
+        { error: 'CORPORATE_ACCOUNT_GUARD: Receiving IBAN must match a whitelisted Betterway Mortgages LLC corporate bank account.' },
+        { status: 400 },
+      );
+    }
     validateCorporateAccountChannel({
       payeeAccountType: 'CORPORATE',
-      destinationIban: receivingIban,
+      destinationIban: requestedIban,
       channelNote: 'Betterway Corporate Bank Account',
       ornVerified: true,
       bankLetterVerified: true,
@@ -197,15 +217,15 @@ export async function POST(req: Request) {
       .from('invoices')
       .insert({
         invoice_no: invoiceNo,
-        invoice_type: body.invoiceType || 'BANK_DSA',
-        counterparty_name: body.counterpartyName,
-        counterparty_trn: body.counterpartyTrn || '',
+        invoice_type: clampString(body.invoiceType || 'BANK_DSA', 40),
+        counterparty_name: clampString(body.counterpartyName, 160),
+        counterparty_trn: clampString(body.counterpartyTrn, 40),
         subtotal_aed: subtotal,
         vat_rate_pct: 5,
         vat_amount_aed: vatAmount,
         total_aed: total,
-        receiving_corporate_iban: receivingIban,
-        payment_term: body.paymentTerm || 'Net 30',
+        receiving_corporate_iban: requestedIban,
+        payment_term: clampString(body.paymentTerm || 'Net 30', 40),
         created_by: auth.user.id,
       })
       .select('*')
@@ -213,17 +233,18 @@ export async function POST(req: Request) {
     if (error || !inv) throw new Error(error?.message || 'Invoice create failed');
 
     await db.from('journal_entries').insert({
-      entry_no: `JE-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
-      description: `Invoice ${invoiceNo} — ${body.counterpartyName}`,
+      entry_no: `JE-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+      description: `Invoice ${invoiceNo} — ${clampString(body.counterpartyName, 120)}`,
       debit_account_code: '1100',
       credit_account_code: '4000',
       amount_aed: total,
       vat_code: 'STD-5',
       vat_amount_aed: vatAmount,
-      corporate_account_ref: receivingIban,
+      corporate_account_ref: requestedIban,
       created_by: auth.user.id,
     });
 
+    await logAudit(auth.user, 'invoices', inv.id, 'INVOICE_ISSUED', { invoiceNo, totalAed: total });
     return NextResponse.json({ ok: true, invoice: inv }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Accounting error' }, { status: 400 });

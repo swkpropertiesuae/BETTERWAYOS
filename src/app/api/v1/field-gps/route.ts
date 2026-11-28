@@ -3,6 +3,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { endFieldVisit, pingFieldWaypoint, startFieldVisit, triggerFieldSos } from '@/lib/attendance/field-gps';
+import { assertCaseAccess } from '@/lib/pipeline/service';
 
 export async function GET() {
   const auth = await requireSession();
@@ -22,11 +23,18 @@ export async function POST(req: Request) {
     const body = await req.json();
     if (body.action === 'waypoint' || body.action === 'end' || body.action === 'sos') {
       const db = await getSupabaseAdmin();
-      const { data: existing } = await db.from('field_visits').select('id,user_id').eq('id', body.visitId).maybeSingle();
+      const { data: existing } = await db
+        .from('field_visits')
+        .select('id,user_id,status')
+        .eq('id', body.visitId)
+        .maybeSingle();
       if (!existing) return NextResponse.json({ error: 'Field visit not found' }, { status: 404 });
       const caps = getCapabilitiesForRole(auth.user.role);
       if (!caps.canViewFieldGpsAll && existing.user_id !== auth.user.id) {
         return NextResponse.json({ error: 'FORBIDDEN: You can only update your own field visits.' }, { status: 403 });
+      }
+      if (existing.status === 'COMPLETED') {
+        return NextResponse.json({ error: 'Field visit is already completed.' }, { status: 409 });
       }
     }
     if (body.action === 'waypoint') {
@@ -41,6 +49,9 @@ export async function POST(req: Request) {
       const visit = await triggerFieldSos(body.visitId, String(body.reason || 'Field Emergency SOS'), auth.user);
       return NextResponse.json({ ok: true, visit });
     }
+    if (body.caseId) {
+      await assertCaseAccess(String(body.caseId), auth.user);
+    }
     const visit = await startFieldVisit(
       {
         purpose: body.purpose || 'Bank / Valuation Field Visit',
@@ -54,6 +65,10 @@ export async function POST(req: Request) {
     );
     return NextResponse.json({ ok: true, visit }, { status: 201 });
   } catch (err: unknown) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Field GPS error' }, { status: 400 });
+    const msg = err instanceof Error ? err.message : 'Field GPS error';
+    return NextResponse.json(
+      { error: msg },
+      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : 400 },
+    );
   }
 }

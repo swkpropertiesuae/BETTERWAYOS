@@ -49,7 +49,6 @@ const EXACT_LOGO_KEY_BY_POLICY_CODE: Record<string, string> = {
 };
 
 export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
-  // Exact logo matching by bank code / short name (prevents "Arab Bank" from colliding with "United Arab Bank")
   const bankSlides = UAE_BANK_POLICIES.map((p) => {
     const mappedKey = EXACT_LOGO_KEY_BY_POLICY_CODE[p.code.toUpperCase()];
     const logoHit =
@@ -74,38 +73,38 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
 
   return (
     <section
-      className="w-full rounded-[20px] overflow-hidden border border-[#47a88d]/25 bg-[#091526] text-white shadow-lg no-print"
+      className="w-full rounded-[var(--bw-card-radius,10px)] overflow-hidden border border-[#1e3350] bg-[#0b192c] text-white shadow-[var(--bw-shadow-raised)] no-print"
       aria-label="Live UAE Banks & CBUAE Mortgage Marquee"
     >
-      {/* Row 1: Calm Luxury Pace Live UAE 18-Bank Logo & 2026 Rate Marquee */}
+      {/* Row 1: Institutional 18-Bank Rate Ribbon */}
       <div className="flex items-center border-b border-white/10">
-        <div className="shrink-0 px-3.5 py-2.5 bg-gradient-to-r from-[#0a3f34] to-[#0a3f34] text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[#dfc285] flex items-center gap-1.5 border-e border-[#47a88d]/30 z-10">
-          <span className="size-2 rounded-full bg-[#64c4a8] animate-pulse" />
-          <span className="hidden sm:inline">Live UAE Banks</span>
+        <div className="shrink-0 px-3.5 py-2 bg-[#0a3f34] text-[10px] font-bold uppercase tracking-[0.12em] text-[#dfc285] flex items-center gap-1.5 border-e border-white/10 z-10">
+          <span className="size-1.5 rounded-full bg-[#64c4a8]" />
+          <span className="hidden sm:inline">UAE Bank Rates</span>
           <span className="sm:hidden">Banks</span>
         </div>
-        <div className="flex-1 overflow-hidden py-2">
-          <div className="bw-ticker-track items-center gap-3 px-3" style={{ animationDuration: '92s' }}>
+        <div className="flex-1 overflow-hidden py-1.5">
+          <div className="bw-ticker-track items-center gap-2.5 px-3" style={{ animationDuration: '92s' }}>
             {[...bankSlides, ...bankSlides].map((b, i) => (
               <Link
                 key={`${b.code}-${i}`}
                 href="/os/mortgage-desk?tab=matrix"
-                className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 hover:border-[#47a88d]/60 transition shrink-0"
+                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 hover:border-[#c49a45]/60 transition shrink-0"
               >
                 {b.logo ? (
-                  <span className="h-5 px-1.5 rounded bg-white flex items-center justify-center shrink-0">
-                    <img src={b.logo} alt={b.short} className="h-3.5 max-w-[54px] object-contain" />
+                  <span className="h-4.5 px-1.5 rounded-xs bg-white flex items-center justify-center shrink-0">
+                    <img src={b.logo} alt={b.short} className="h-3 max-w-[50px] object-contain" />
                   </span>
                 ) : (
-                  <span className="px-1.5 py-0.5 rounded bg-[#47a88d]/20 text-[#64c4a8] text-[10px] font-extrabold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#0e5a49] text-white text-[10px] font-bold">
                     {b.short}
                   </span>
                 )}
-                <span className="text-[11px] font-extrabold text-white">{b.short}</span>
-                <span className="font-mono-num text-[11.5px] font-extrabold text-[#64c4a8]">{b.rate}</span>
-                <span className="text-[9.5px] text-slate-300 font-semibold">{b.loanType}</span>
+                <span className="text-[11px] font-bold text-white">{b.short}</span>
+                <span className="font-mono-num text-[11px] font-bold text-[#64c4a8]">{b.rate}</span>
+                <span className="text-[9.5px] text-slate-300 font-medium">{b.loanType}</span>
                 {b.fastPass && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#dfc285] text-[#0b192c] text-[9px] font-extrabold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[#dfc285] text-[#0b192c] text-[9px] font-bold">
                     {b.tat} FAST
                   </span>
                 )}
@@ -115,12 +114,12 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
         </div>
       </div>
 
-      {/* Row 2: Calm Pace CBUAE Benchmarks, DLD Fees & UAE Mortgage Rules */}
+      {/* Row 2: CBUAE Benchmarks & Statutory Thresholds */}
       {!compact && (
-        <div className="flex items-center bg-[#0c1c31]">
-          <div className="shrink-0 px-3.5 py-1.5 bg-[#132742] text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#64c4a8] flex items-center gap-1.5 border-e border-white/10 z-10">
+        <div className="flex items-center bg-[#081322]">
+          <div className="shrink-0 px-3.5 py-1.5 bg-[#122642] text-[10px] font-bold uppercase tracking-[0.12em] text-[#64c4a8] flex items-center gap-1.5 border-e border-white/10 z-10">
             <Activity size={11} className="text-[#dfc285]" />
-            <span className="hidden sm:inline">Dubai Pulse</span>
+            <span className="hidden sm:inline">CBUAE Pulse</span>
           </div>
           <div className="flex-1 overflow-hidden py-1.5">
             <div className="bw-ticker-track items-center gap-5 px-3" style={{ animationDuration: '104s' }}>
@@ -131,8 +130,8 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
                   ) : (
                     <ShieldCheck size={11} className="text-[#dfc285]" />
                   )}
-                  <span className="text-slate-400 font-bold">{m.label}:</span>
-                  <span className={`font-mono-num font-extrabold ${m.tone === 'emerald' ? 'text-[#64c4a8]' : 'text-[#dfc285]'}`}>
+                  <span className="text-slate-400 font-semibold">{m.label}:</span>
+                  <span className={`font-mono-num font-bold ${m.tone === 'emerald' ? 'text-[#64c4a8]' : 'text-[#dfc285]'}`}>
                     {m.value}
                   </span>
                 </div>
@@ -141,7 +140,7 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
           </div>
           <Link
             href="/os/calculators"
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0a3f34] hover:bg-[#0e5a49] text-[#dfc285] hover:text-white text-[10px] font-extrabold whitespace-nowrap border-s border-[#47a88d]/30 transition shrink-0"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0a3f34] hover:bg-[#0e5a49] text-[#dfc285] hover:text-white text-[10px] font-bold whitespace-nowrap border-s border-white/10 transition shrink-0"
           >
             <Calculator size={11} /> 12 Calculators →
           </Link>

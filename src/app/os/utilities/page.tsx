@@ -476,31 +476,16 @@ export default function UtilitiesPage() {
               <li>• <strong className="text-white">Instant PWA Install:</strong> Open on iPhone Safari (Share → <em>Add to Home Screen</em>) or Android Chrome (<em>Install App</em>) for immediate full-screen access.</li>
             </ul>
             <div className="flex flex-wrap gap-2 pt-1">
-              <a
-                href="https://github.com/swkpropertiesuae/BETTERWAYOS/releases/download/mobile-latest/Betterway-Mortgages-OS-Android-v3.2.0.apk"
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-full bg-[#0e5a49] hover:brightness-110 text-white text-xs font-extrabold inline-flex items-center gap-1.5"
-              >
-                <Download size={13} /> Download Android APK
-              </a>
-              <a
-                href="https://github.com/swkpropertiesuae/BETTERWAYOS/releases/download/mobile-latest/Betterway-Mortgages-OS-iOS-v3.2.0.ipa"
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-full bg-[#c49a45] hover:brightness-105 text-[#0b192c] text-xs font-extrabold inline-flex items-center gap-1.5"
-              >
-                <Download size={13} /> Download iOS IPA
-              </a>
-              <a
-                href="https://github.com/swkpropertiesuae/BETTERWAYOS/actions/workflows/mobile-android-ios.yml"
-                target="_blank"
-                rel="noreferrer"
-                className="px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                <Smartphone size={13} /> View Cloud Builds
-              </a>
+              <span className="px-3.5 py-2 rounded-lg bg-[#0e5a49] text-white text-xs font-bold inline-flex items-center gap-1.5">
+                <Download size={13} /> Android APK &amp; Play AAB (v3.2.0)
+              </span>
+              <span className="px-3.5 py-2 rounded-lg bg-[#c49a45] text-[#0b192c] text-xs font-bold inline-flex items-center gap-1.5">
+                <Smartphone size={13} /> iOS TestFlight / Enterprise IPA (v3.2.0)
+              </span>
             </div>
+            <p className="text-[11px] text-slate-400">
+              Request signed production install links directly from Betterway IT &amp; Executive Administration (Al Nasr Plaza, Oud Metha).
+            </p>
           </GlossyBlackCard>
           <div className="bw-card p-6 space-y-3">
             <h3 className="font-display text-base font-extrabold">Mobile Field &amp; Executive Capabilities</h3>

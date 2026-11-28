@@ -188,14 +188,19 @@ export default function BetterwaySipCallsPage() {
   };
 
   const exportCdrCsv = () => {
+    const csvCell = (val: unknown) => {
+      const raw = String(val ?? '');
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const header = 'ID,Direction,Category,Contact,Number,Extension,Status,Outcome,DurationSec,CaseRef,Recorded,StartedAt,Notes';
     const rows = filteredHistory.map((r) =>
       [
         r.id,
         r.direction,
         r.category,
-        `"${r.remoteName.replace(/"/g, '""')}"`,
-        `"${formatPhoneForDisplay(r.remoteNumber, maskPdpl)}"`,
+        r.remoteName,
+        formatPhoneForDisplay(r.remoteNumber, maskPdpl),
         r.extensionUsed,
         r.status,
         r.outcome,
@@ -203,16 +208,18 @@ export default function BetterwaySipCallsPage() {
         r.caseRef || '',
         r.recorded ? 'Yes' : 'No',
         r.startedAt,
-        `"${(r.notes || '').replace(/"/g, '""')}"`,
-      ].join(','),
+        r.notes || '',
+      ]
+        .map(csvCell)
+        .join(','),
     );
-    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\ufeff', [header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `Betterway_SIP_Call_Log_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
     toast('Exported SIP Call History (.csv)');
   };
 
@@ -254,8 +261,8 @@ export default function BetterwaySipCallsPage() {
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#47a88d]/15 border border-[#47a88d]/40 text-[#64c4a8] text-[10px] font-extrabold uppercase tracking-wider">
-                  <span className="size-1.5 rounded-full bg-[#64c4a8] animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#0e5a49]/35 border border-[#64c4a8]/40 text-[#64c4a8] text-[10px] font-bold uppercase tracking-wider">
+                  <span className="size-1.5 rounded-full bg-[#64c4a8]" />
                   {config.registered ? 'SIP Registered · Live' : 'SIP Offline'}
                 </span>
                 <span className="text-[11px] font-mono-num text-[#dfc285] font-bold">

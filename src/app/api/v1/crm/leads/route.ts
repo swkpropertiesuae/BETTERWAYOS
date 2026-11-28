@@ -4,13 +4,15 @@ import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { ingestDailyEnquiry, todayDubaiIso } from '@/lib/pipeline/service';
+import { ISO_DATE_RE } from '@/lib/security/guards';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
 
   const url = new URL(req.url);
-  const dateFilter = url.searchParams.get('date') || '';
+  const rawDate = url.searchParams.get('date') || '';
+  const dateFilter = rawDate && ISO_DATE_RE.test(rawDate) ? rawDate : '';
   const caps = getCapabilitiesForRole(auth.user.role);
   if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM is restricted from your role.' }, { status: 403 });
@@ -52,16 +54,22 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+  const caps = getCapabilitiesForRole(auth.user.role);
+  if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM writes are restricted from your role.' }, { status: 403 });
   }
   try {
     const body = await req.json();
     const lead = await ingestDailyEnquiry({
       ...body,
-      assignedTo: body.assignedTo || (auth.user.role === 'ADVISOR' ? auth.user.id : undefined),
+      assignedTo: caps.pipelineScope === 'OWN' ? auth.user.id : body.assignedTo || undefined,
     });
-    return NextResponse.json({ ok: true, lead }, { status: 201 });
+    const safeLead = {
+      ...lead,
+      contact_phone_masked: maskPhoneForRole(lead.contact_phone, auth.user, false),
+      contact_phone: auth.user.isOwner ? lead.contact_phone : maskPhoneForRole(lead.contact_phone, auth.user, false),
+    };
+    return NextResponse.json({ ok: true, lead: safeLead }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Lead log failed' }, { status: 400 });
   }

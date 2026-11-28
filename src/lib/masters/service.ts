@@ -6,7 +6,54 @@ import { createOwnerApproval, decideOwnerApproval, logAudit } from '@/lib/auth/a
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 
-const PROTECTED_EMPLOYEE_FIELDS = new Set(['role', 'basic_salary_aed', 'monthly_target_aed', 'password_hash']);
+const PROTECTED_EMPLOYEE_FIELDS = new Set([
+  'id',
+  'email',
+  'role',
+  'tier',
+  'active',
+  'basic_salary_aed',
+  'monthly_target_aed',
+  'password_hash',
+  'totp_secret',
+]);
+
+const SAFE_USER_COLS_OWNER =
+  'id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,monthly_target_aed,basic_salary_aed,active';
+const SAFE_USER_COLS_STAFF =
+  'id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active';
+
+const ADMIN_READ_ONLY_REGISTRIES = new Set<MasterRegistryKey>([
+  'office_branches',
+  'roles_permissions',
+  'lead_routing_rules',
+  'rera_brokers',
+  'chart_of_accounts',
+]);
+
+// Additional non-form metadata columns safely allowed for catalog / record updates
+const EXTRA_ALLOWED_FIELDS: Partial<Record<MasterRegistryKey, readonly string[]>> = {
+  communities: ['status', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
+  developers: ['status', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
+  master_properties: ['status', 'bank_apl_approved', 'community_id', 'developer_id', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
+  property_units: ['status', 'property_id', 'asking_price_aed', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
+  contacts: ['status', 'residency_status', 'pdpl_consent', 'assigned_to'],
+  employees: ['name_ar', 'avatar_url', 'portrait_url', 'initials', 'active', 'tier'],
+  rera_brokers: ['status', 'corporate_bank_verified'],
+  banks: ['status'],
+  departments: ['status'],
+  currencies: ['status', 'is_base'],
+  vat_codes: ['status'],
+  chart_of_accounts: ['status'],
+  payment_terms: ['status'],
+  document_checklists: ['mandatory', 'stage_required'],
+  lead_routing_rules: ['active'],
+  custom_fields: ['required', 'status'],
+  document_templates: ['requires_owner_seal', 'status'],
+  master_vault_index: ['verified', 'uploaded_by', 'storage_path', 'entity_id'],
+  case_study_scenarios: ['verified'],
+  office_branches: ['wifi_lock_enabled', 'geofence_lock_enabled', 'grace_minutes', 'hikvision_device_serial', 'hikvision_local_ip', 'hikvision_reader_mode'],
+};
 
 export interface MasterWriteResult {
   mode: 'COMMITTED' | 'QUEUED_FOR_OWNER_APPROVAL';
@@ -14,10 +61,27 @@ export interface MasterWriteResult {
   changeRequestId?: string;
 }
 
-export async function getMasterRegistryCounts(): Promise<Record<string, number>> {
+function stripSensitiveUserFields(row: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!row) return null;
+  const copy = { ...row };
+  delete copy.password_hash;
+  delete copy.totp_secret;
+  return copy;
+}
+
+export async function getMasterRegistryCounts(viewer?: SessionUser): Promise<Record<string, number>> {
   const db = await getSupabaseAdmin();
+  const caps = viewer ? getCapabilitiesForRole(viewer.role) : null;
   const entries = await Promise.all(
     MASTER_REGISTRIES.map(async (reg) => {
+      if (viewer) {
+        if (ADMIN_READ_ONLY_REGISTRIES.has(reg.key) && viewer.role !== 'OWNER' && viewer.role !== 'OFFICE_ADMIN') {
+          return [reg.key, 0] as const;
+        }
+        if ((reg.key === 'contacts' || reg.key === 'master_vault_index') && caps?.pipelineScope === 'NONE') {
+          return [reg.key, 0] as const;
+        }
+      }
       const { count } = await db.from(reg.table).select('*', { count: 'exact', head: true });
       return [reg.key, count ?? 0] as const;
     }),
@@ -30,9 +94,7 @@ export async function listMasterRecords(registryKey: MasterRegistryKey, user: Se
   if (!def) throw new Error(`Unknown master registry: ${registryKey}`);
   const caps = getCapabilitiesForRole(user.role);
 
-  // Security & admin-only master registries
-  const adminReadOnly = new Set(['office_branches', 'roles_permissions', 'lead_routing_rules', 'rera_brokers', 'chart_of_accounts']);
-  if (adminReadOnly.has(registryKey) && user.role !== 'OWNER' && user.role !== 'OFFICE_ADMIN') {
+  if (ADMIN_READ_ONLY_REGISTRIES.has(registryKey) && user.role !== 'OWNER' && user.role !== 'OFFICE_ADMIN') {
     throw new Error(`FORBIDDEN: Master registry ${def.label} is restricted to Owners & Office Admin.`);
   }
   if ((registryKey === 'contacts' || registryKey === 'master_vault_index') && caps.pipelineScope === 'NONE') {
@@ -43,8 +105,8 @@ export async function listMasterRecords(registryKey: MasterRegistryKey, user: Se
   const selectCols =
     registryKey === 'employees'
       ? user.role === 'OWNER'
-        ? 'id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,monthly_target_aed,basic_salary_aed,active'
-        : 'id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active'
+        ? SAFE_USER_COLS_OWNER
+        : SAFE_USER_COLS_STAFF
       : '*';
 
   let q = db.from(def.table).select(selectCols);
@@ -67,11 +129,33 @@ export async function listMasterRecords(registryKey: MasterRegistryKey, user: Se
   return rows;
 }
 
-function sanitizePayloadForTable(registryKey: MasterRegistryKey, payload: Record<string, unknown>) {
-  const clean: Record<string, unknown> = { ...payload };
-  delete clean.password_hash;
-  if (registryKey === 'employees') {
-    delete clean.totp_secret;
+function sanitizePayloadForTable(
+  registryKey: MasterRegistryKey,
+  rawPayload: Record<string, unknown>,
+  actor: SessionUser,
+): Record<string, unknown> {
+  const def = getMasterRegistry(registryKey);
+  if (!def) return {};
+  const allowed = new Set<string>([
+    ...def.fields.map((f) => f.key),
+    ...(EXTRA_ALLOWED_FIELDS[registryKey] ?? []),
+  ]);
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(rawPayload)) {
+    if (k === 'password_hash' || k === 'totp_secret' || k === 'reason' || k === '__proto__' || k === 'constructor') {
+      continue;
+    }
+    if (!allowed.has(k)) continue;
+    clean[k] = v;
+  }
+
+  const caps = getCapabilitiesForRole(actor.role);
+  if (registryKey === 'contacts' && caps.pipelineScope === 'OWN') {
+    clean.assigned_to = actor.id;
+  }
+  if (registryKey === 'master_vault_index' && actor.role !== 'OWNER') {
+    clean.verified = false;
+    clean.uploaded_by = actor.id;
   }
   return clean;
 }
@@ -87,7 +171,21 @@ export async function writeMasterRecord(
   const def = getMasterRegistry(registryKey);
   if (!def) throw new Error(`Unknown master registry: ${registryKey}`);
 
-  const payload = sanitizePayloadForTable(registryKey, rawPayload);
+  if (action === 'ARCHIVE' && (registryKey === 'roles_permissions' || registryKey === 'office_branches')) {
+    throw new Error(`FORBIDDEN: ${def.label} records are immutable security masters and cannot be archived.`);
+  }
+
+  // Check rawPayload before allowlist stripping too so Admin cannot smuggle protected employee fields
+  if (actor.role !== 'OWNER' && def.writePolicy === 'OWNER_ONLY_SALARY_ROLE') {
+    const rawKeys = Object.keys(rawPayload || {});
+    if (rawKeys.some((k) => PROTECTED_EMPLOYEE_FIELDS.has(k))) {
+      throw new Error(
+        'OWNER_ONLY_SECURITY_MASTER: Office Admin cannot edit employee roles, email, active state, targets, or salaries. Strictly restricted to Owners.',
+      );
+    }
+  }
+
+  const payload = action === 'ARCHIVE' ? {} : sanitizePayloadForTable(registryKey, rawPayload, actor);
 
   // Enforce strict RBAC + Security-Critical Master Protection
   if (actor.role !== 'OWNER') {
@@ -111,9 +209,9 @@ export async function writeMasterRecord(
       }
       if (def.writePolicy === 'OWNER_ONLY_SALARY_ROLE') {
         const touchesProtected = Object.keys(payload).some((k) => PROTECTED_EMPLOYEE_FIELDS.has(k));
-        if (touchesProtected || action === 'CREATE') {
+        if (touchesProtected || action === 'CREATE' || action === 'ARCHIVE') {
           throw new Error(
-            'OWNER_ONLY_SECURITY_MASTER: Office Admin cannot edit employee roles, targets, or salaries. Strictly restricted to Owners.',
+            'OWNER_ONLY_SECURITY_MASTER: Office Admin cannot create, deactivate, or edit employee roles, targets, or salaries. Strictly restricted to Owners.',
           );
         }
       }
@@ -122,8 +220,9 @@ export async function writeMasterRecord(
       const db = await getSupabaseAdmin();
       let beforePayload: Record<string, unknown> | null = null;
       if (recordId) {
-        const { data: before } = await db.from(def.table).select('*').eq('id', recordId).maybeSingle();
-        beforePayload = (before as Record<string, unknown>) ?? null;
+        const selectCols = def.table === 'users' ? SAFE_USER_COLS_STAFF : '*';
+        const { data: before } = await db.from(def.table).select(selectCols).eq('id', recordId).maybeSingle();
+        beforePayload = stripSensitiveUserFields((before as unknown as Record<string, unknown>) ?? null);
       }
 
       const { data: reqRow, error: reqErr } = await db
@@ -178,6 +277,8 @@ async function commitMasterMutation(
   recordId?: string,
 ) {
   const db = await getSupabaseAdmin();
+  const returnCols = table === 'users' ? SAFE_USER_COLS_OWNER : '*';
+
   if (action === 'CREATE') {
     const needsTextId = table !== 'case_study_scenarios';
     const row = {
@@ -186,17 +287,29 @@ async function commitMasterMutation(
         : {}),
       ...payload,
     };
-    const { data, error } = await db.from(table).insert(row).select('*').single();
+    const { data, error } = await db.from(table).insert(row).select(returnCols).single();
     if (error) throw new Error(`Master CREATE failed on ${table}: ${error.message}`);
-    return data as Record<string, unknown>;
+    return stripSensitiveUserFields(data as unknown as Record<string, unknown>) ?? {};
   }
 
   if (!recordId) throw new Error('recordId is required for UPDATE or ARCHIVE');
 
-  const patch = action === 'ARCHIVE' ? { status: 'Archived' } : payload;
-  const { data, error } = await db.from(table).update(patch).eq('id', recordId).select('*').single();
+  let patch: Record<string, unknown>;
+  if (action === 'ARCHIVE') {
+    if (table === 'users' || table === 'lead_routing_rules') {
+      patch = { active: false };
+    } else if (table === 'roles_permissions' || table === 'office_branches') {
+      throw new Error(`FORBIDDEN: ${table} cannot be archived.`);
+    } else {
+      patch = { status: 'Archived' };
+    }
+  } else {
+    patch = payload;
+  }
+
+  const { data, error } = await db.from(table).update(patch).eq('id', recordId).select(returnCols).single();
   if (error) throw new Error(`Master ${action} failed on ${table}: ${error.message}`);
-  return data as Record<string, unknown>;
+  return stripSensitiveUserFields(data as unknown as Record<string, unknown>) ?? {};
 }
 
 export async function decideMasterChangeRequest(
@@ -220,17 +333,7 @@ export async function decideMasterChangeRequest(
   const def = getMasterRegistry(reqRow.registry_key);
   if (!def) throw new Error(`Invalid registry key: ${reqRow.registry_key}`);
 
-  let committedRecord: Record<string, unknown> | null = null;
-  if (decision === 'APPROVED') {
-    committedRecord = await commitMasterMutation(
-      def.table,
-      def.key,
-      reqRow.action,
-      reqRow.after_payload as Record<string, unknown>,
-      reqRow.record_id ?? undefined,
-    );
-  }
-
+  // Atomically claim the PENDING row first to eliminate TOCTOU double-commit races
   const now = new Date().toISOString();
   const { data: updated, error: updErr } = await db
     .from('master_change_requests')
@@ -241,9 +344,37 @@ export async function decideMasterChangeRequest(
       decided_at: now,
     })
     .eq('id', changeRequestId)
+    .eq('status', 'PENDING')
     .select('*')
     .single();
-  if (updErr) throw new Error(updErr.message);
+  if (updErr || !updated) {
+    throw new Error('Master change request was already decided concurrently; refresh and verify.');
+  }
+
+  let committedRecord: Record<string, unknown> | null = null;
+  if (decision === 'APPROVED') {
+    const safeAfterPayload = sanitizePayloadForTable(
+      def.key,
+      (reqRow.after_payload as Record<string, unknown>) || {},
+      owner,
+    );
+    try {
+      committedRecord = await commitMasterMutation(
+        def.table,
+        def.key,
+        reqRow.action,
+        safeAfterPayload,
+        reqRow.record_id ?? undefined,
+      );
+    } catch (commitErr) {
+      // Roll back decision state to PENDING if underlying table write failed
+      await db
+        .from('master_change_requests')
+        .update({ status: 'PENDING', decided_by: null, decision_note: '', decided_at: null })
+        .eq('id', changeRequestId);
+      throw commitErr;
+    }
+  }
 
   // Sync linked owner_approvals row if present
   const { data: linkedApproval } = await db

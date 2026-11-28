@@ -10,12 +10,18 @@ export function markClientHydrated(): void {
   clientHydrated = true;
 }
 
+const SENSITIVE_CACHE_PREFIXES = ['/api/v1/executive', '/api/v1/crm', '/api/v1/accounts', '/api/v1/compliance'];
+
+function isSensitiveCacheKey(key: string): boolean {
+  return SENSITIVE_CACHE_PREFIXES.some((p) => key.startsWith(p));
+}
+
 export function readCachedJson<T>(key: string, maxAgeMs = 120_000): T | null {
   const hit = memCache.get(key);
   if (hit && Date.now() - hit.ts <= maxAgeMs) {
     return hit.data as T;
   }
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isSensitiveCacheKey(key)) {
     try {
       const raw = window.sessionStorage.getItem(STORAGE_PREFIX + key);
       if (raw) {
@@ -35,7 +41,7 @@ export function readCachedJson<T>(key: string, maxAgeMs = 120_000): T | null {
 export function writeCachedJson<T>(key: string, data: T): void {
   const entry = { ts: Date.now(), data };
   memCache.set(key, entry);
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isSensitiveCacheKey(key)) {
     try {
       window.sessionStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(entry));
     } catch {

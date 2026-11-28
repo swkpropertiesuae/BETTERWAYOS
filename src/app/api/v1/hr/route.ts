@@ -1,7 +1,20 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/auth/approvals';
 import { calculateUaeEosbGratuity, generateMohreWpsSif } from '@/lib/compliance/statutory';
+import { clampString, ISO_DATE_RE, ISO_MONTH_RE, parseFiniteNumber } from '@/lib/security/guards';
+
+const VALID_LEAVE_DECISIONS = new Set(['Approved', 'Rejected']);
+const VALID_LEAVE_TYPES = new Set([
+  'Annual Leave',
+  'Sick Leave',
+  'Medical Leave',
+  'Off Day',
+  'Emergency Leave',
+  'Maternity / Paternity',
+  'Unpaid Leave',
+]);
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -10,16 +23,30 @@ export async function GET(req: Request) {
   const wpsPeriod = url.searchParams.get('wpsPeriod');
   const db = await getSupabaseAdmin();
 
+  const canSeeSalaries = auth.user.role === 'OWNER' || auth.user.role === 'HR_MANAGER';
+  const userCols = canSeeSalaries
+    ? 'id,emp_code,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,specialties,monthly_target_aed,active'
+    : 'id,emp_code,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,specialties,active';
+
+  let compQ = db.from('hr_staff_compliance').select('*');
+  let leaveQ = db.from('hr_leave_requests').select('*, users(name,designation)').order('created_at', { ascending: false });
+  if (!canSeeSalaries) {
+    compQ = compQ.eq('user_id', auth.user.id);
+    leaveQ = leaveQ.eq('user_id', auth.user.id);
+  }
+
   const [usersRes, compRes, leavesRes] = await Promise.all([
-    db.from('users').select('id,emp_code,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,specialties,monthly_target_aed,active').order('emp_code', { ascending: true }),
-    db.from('hr_staff_compliance').select('*'),
-    db.from('hr_leave_requests').select('*, users(name,designation)').order('created_at', { ascending: false }).limit(60),
+    db.from('users').select(userCols).order('emp_code', { ascending: true }),
+    compQ,
+    leaveQ.limit(60),
   ]);
 
-  const canSeeSalaries = auth.user.role === 'OWNER' || auth.user.role === 'HR_MANAGER';
   if (wpsPeriod) {
     if (!canSeeSalaries) {
       return NextResponse.json({ error: 'WPS payroll export is strictly restricted to Owners & HR Manager.' }, { status: 403 });
+    }
+    if (!ISO_MONTH_RE.test(wpsPeriod)) {
+      return NextResponse.json({ error: 'wpsPeriod must follow YYYY-MM format.' }, { status: 400 });
     }
     const rows = (compRes.data ?? []).filter((c) => Number(c.basic_salary_aed || 0) > 0);
     const sif = generateMohreWpsSif(
@@ -33,19 +60,21 @@ export async function GET(req: Request) {
         variableAed: Number(r.allowances_aed),
       })),
     );
+    await logAudit(auth.user, 'hr_staff_compliance', wpsPeriod, 'MOHRE_WPS_SIF_EXPORTED', {
+      employeeCount: rows.length,
+    });
     return new NextResponse(sif, {
       headers: {
-        'Content-Type': 'text/plain',
+        'Content-Type': 'text/plain; charset=utf-8',
         'Content-Disposition': `attachment; filename="Betterway-MOHRE-WPS-${wpsPeriod}.SIF"`,
+        'Cache-Control': 'no-store',
       },
     });
   }
 
-  const scopedCompliance = canSeeSalaries
-    ? compRes.data ?? []
-    : (compRes.data ?? []).filter((c) => c.user_id === auth.user.id);
-  const compliance = scopedCompliance.map((c) => {
-    const years = Math.max(0.5, (Date.now() - new Date(c.join_date).getTime()) / (365.25 * 86_400_000));
+  const compliance = (compRes.data ?? []).map((c) => {
+    const joinMs = c.join_date ? new Date(c.join_date).getTime() : NaN;
+    const years = Number.isFinite(joinMs) ? Math.max(0.5, (Date.now() - joinMs) / (365.25 * 86_400_000)) : 0;
     return {
       ...c,
       basic_salary_aed: canSeeSalaries ? c.basic_salary_aed : undefined,
@@ -54,14 +83,10 @@ export async function GET(req: Request) {
     };
   });
 
-  const scopedLeaves = canSeeSalaries
-    ? leavesRes.data ?? []
-    : (leavesRes.data ?? []).filter((l) => l.user_id === auth.user.id);
-
   return NextResponse.json({
     staff: usersRes.data ?? [],
     compliance,
-    leaves: scopedLeaves,
+    leaves: leavesRes.data ?? [],
     canManageHr: canSeeSalaries,
   });
 }
@@ -76,29 +101,48 @@ export async function POST(req: Request) {
       if (auth.user.role !== 'OWNER' && auth.user.role !== 'HR_MANAGER') {
         return NextResponse.json({ error: 'Only Owners or HR Manager can decide leave requests' }, { status: 403 });
       }
+      const decision = String(body.decision || '');
+      if (!VALID_LEAVE_DECISIONS.has(decision)) {
+        return NextResponse.json({ error: 'decision must be Approved or Rejected.' }, { status: 400 });
+      }
+      const leaveId = clampString(body.leaveId, 80);
+      if (!leaveId) return NextResponse.json({ error: 'leaveId is required.' }, { status: 400 });
+
       const { data, error } = await db
         .from('hr_leave_requests')
-        .update({ status: body.decision, decided_by: auth.user.id })
-        .eq('id', body.leaveId)
+        .update({ status: decision, decided_by: auth.user.id })
+        .eq('id', leaveId)
         .select('*')
         .single();
       if (error) throw new Error(error.message);
+      await logAudit(auth.user, 'hr_leave_requests', leaveId, `HR_LEAVE_${decision.toUpperCase()}`, {
+        employeeId: data.user_id,
+      });
       return NextResponse.json({ ok: true, leave: data });
     }
+
+    const fromDate = String(body.fromDate || '').trim();
+    const toDate = String(body.toDate || '').trim();
+    if (!ISO_DATE_RE.test(fromDate) || !ISO_DATE_RE.test(toDate) || toDate < fromDate) {
+      return NextResponse.json({ error: 'Valid ISO fromDate and toDate (toDate >= fromDate) are required.' }, { status: 400 });
+    }
+    const days = Math.round(parseFiniteNumber(body.days, { fallback: 1, min: 1, max: 365 }));
+    const leaveType = VALID_LEAVE_TYPES.has(String(body.leaveType)) ? String(body.leaveType) : 'Annual Leave';
 
     const { data, error } = await db
       .from('hr_leave_requests')
       .insert({
         user_id: auth.user.id,
-        leave_type: body.leaveType || 'Annual Leave',
-        from_date: body.fromDate,
-        to_date: body.toDate,
-        days: Number(body.days || 1),
-        reason: body.reason || '',
+        leave_type: leaveType,
+        from_date: fromDate,
+        to_date: toDate,
+        days,
+        reason: clampString(body.reason, 500),
       })
       .select('*')
       .single();
     if (error) throw new Error(error.message);
+    await logAudit(auth.user, 'hr_leave_requests', data.id, 'HR_LEAVE_REQUESTED', { leaveType, days, fromDate, toDate });
     return NextResponse.json({ ok: true, leave: data }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'HR action failed' }, { status: 400 });

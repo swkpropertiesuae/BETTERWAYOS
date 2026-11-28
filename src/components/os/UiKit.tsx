@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, type CSSProperties } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Landmark, WalletCards } from 'lucide-react';
 
@@ -24,13 +24,13 @@ export function StatusPill({
   const cls: Record<string, string> = {
     emerald: 'bg-[#eaf4f1] text-[#0a3f34] border-[#bddcd3] dark:bg-[#0e2d29] dark:text-[#64c4a8] dark:border-[#1c4b43]',
     gold: 'bg-[#faf6ed] text-[#7d5b1c] border-[#e0cca0] dark:bg-[#251f14] dark:text-[#dfc285] dark:border-[#5c4820]',
-    navy: 'bg-[#0b192c] text-[#dfc285] border-[#c49a45]/40 shadow-xs',
+    navy: 'bg-[#0b192c] text-[#dfc285] border-[#263f63]',
     red: 'bg-[#fdf2f4] text-[#881b30] border-[#f2c6cf] dark:bg-[#2c141c] dark:text-[#f2a3b3] dark:border-[#632537]',
     blue: 'bg-[#eef3f9] text-[#1b3a63] border-[#c7d6ea] dark:bg-[#11243d] dark:text-[#93b8e8] dark:border-[#244269]',
     slate: 'bg-[#eef2f7] text-[#33465e] border-[#d3dce7] dark:bg-[#15243a] dark:text-[#cbd5e1] dark:border-[#273c59]',
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[11px] font-semibold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
       {label}
     </span>
   );
@@ -47,26 +47,26 @@ export function StaffAvatar({
   initials: string;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const dims = size === 'sm' ? 'size-8 text-xs' : size === 'lg' ? 'size-14 text-base' : 'size-10 text-xs';
+  const dims = size === 'sm' ? 'size-8 text-xs' : size === 'lg' ? 'size-13 text-base' : 'size-10 text-xs';
   if (avatarUrl) {
     return (
       <img
         src={avatarUrl}
         alt={name}
-        className={`${dims} rounded-full object-cover object-top border-2 border-[#d9b356]/70 shadow-sm shrink-0`}
+        className={`${dims} rounded-lg object-cover object-top border border-[#c49a45]/60 shrink-0`}
       />
     );
   }
   return (
     <div
-      className={`${dims} rounded-full bg-[#0b192c] text-[#dfc285] border border-[#c49a45]/50 font-bold flex items-center justify-center shrink-0`}
+      className={`${dims} rounded-lg bg-[#0b192c] text-[#dfc285] border border-[#c49a45]/45 font-bold flex items-center justify-center shrink-0`}
     >
       {initials}
     </div>
   );
 }
 
-/** Sovereign Navy Glossy Executive Card with Subtle Specular Mouse Spotlight */
+/** Architectural Oxford Midnight Navy Executive Panel (Flat Private-Banking Discipline) */
 export function GlossyBlackCard({
   children,
   className = '',
@@ -76,43 +76,21 @@ export function GlossyBlackCard({
   className?: string;
   accent?: 'emerald' | 'gold' | 'dual';
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [hover, setHover] = useState(false);
-
-  const glowColor =
+  const topBorder =
     accent === 'gold'
-      ? 'rgba(196, 154, 69, 0.18)'
-      : accent === 'dual'
-        ? 'rgba(196, 154, 69, 0.15)'
-        : 'rgba(71, 168, 141, 0.16)';
+      ? 'border-t-[#c49a45]'
+      : accent === 'emerald'
+        ? 'border-t-[#47a88d]'
+        : 'border-t-[#c49a45]';
 
   return (
-    <div
-      ref={ref}
-      onMouseMove={(e) => {
-        if (!ref.current) return;
-        const rect = ref.current.getBoundingClientRect();
-        setPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-      }}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      className={`bw-glossy-black ${className}`}
-    >
-      <div
-        className="pointer-events-none absolute -inset-px rounded-[22px] transition-opacity duration-300"
-        style={{
-          opacity: hover ? 1 : 0,
-          background: `radial-gradient(460px circle at ${pos.x}px ${pos.y}px, ${glowColor}, transparent 48%)`,
-          zIndex: 1,
-        }}
-      />
+    <div className={`bw-glossy-black ${topBorder} ${className}`}>
       <div className="relative z-10">{children}</div>
     </div>
   );
 }
 
-/** 21st.dev Interactive Shine Hover Button / Link */
+/** Institutional Action Link */
 export function ShineLink({
   href,
   children,
@@ -135,7 +113,7 @@ export function ShineLink({
   return (
     <Link href={href} className={`group ${map[variant]} ${className}`}>
       <span>{children}</span>
-      {showArrow && <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" />}
+      {showArrow && <ArrowRight size={14} className="transition-transform duration-150 group-hover:translate-x-0.5" />}
     </Link>
   );
 }
@@ -155,27 +133,24 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[var(--bw-line)]">
-      <div className="space-y-1.5 max-w-3xl">
-        <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49] dark:text-[#dfc285]">
-          <span className="size-1.5 rounded-full bg-[#c49a45]" />
+    <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[var(--bw-line)]">
+      <div className="space-y-1 max-w-3xl">
+        <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#0e5a49] dark:text-[#dfc285]">
+          <span className="w-2 h-0.5 bg-[#c49a45]" />
           {eyebrow}
         </div>
-        <h1 className="font-display text-2xl sm:text-[34px] font-extrabold tracking-[-0.03em] leading-[1.12] text-[var(--bw-ink)]">
+        <h1 className="font-display text-xl sm:text-[26px] font-extrabold tracking-[-0.025em] leading-[1.16] text-[var(--bw-ink)]">
           {title}{' '}
-          {accent && (
-            <span className="text-[#0e5a49] dark:text-[#dfc285]">
-              {accent}
-            </span>
-          )}
+          {accent && <span className="text-[#0e5a49] dark:text-[#dfc285]">{accent}</span>}
         </h1>
-        <p className="text-xs sm:text-[14px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
+        <p className="text-xs sm:text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
     </div>
   );
 }
 
+/** Enterprise Odoo/Zoho KPI Tile with High-Contrast Accent Strip */
 export function MetricTile({
   label,
   value,
@@ -187,68 +162,50 @@ export function MetricTile({
   hint?: string;
   tone?: 'default' | 'navy' | 'emerald' | 'gold' | 'red';
 }) {
-  if (tone === 'navy') {
-    return (
-      <GlossyBlackCard className="p-5 space-y-1.5" accent="dual">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#cbd5e1]">{label}</div>
-          <span className="size-2 rounded-full bg-[#c49a45]" />
-        </div>
-        <div className="font-display text-2xl sm:text-[30px] font-extrabold font-mono-num tracking-[-0.03em] leading-tight text-white">
-          {value}
-        </div>
-        {hint && <div className="text-[11.5px] font-medium text-[#dfc285]">{hint}</div>}
-      </GlossyBlackCard>
-    );
-  }
-
-  if (tone === 'emerald') {
-    return (
-      <GlossyBlackCard className="p-5 space-y-1.5" accent="emerald">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#b4ded2]">{label}</div>
-          <span className="size-2 rounded-full bg-[#64c4a8]" />
-        </div>
-        <div className="font-display text-2xl sm:text-[30px] font-extrabold font-mono-num tracking-[-0.03em] leading-tight text-[#64c4a8]">
-          {value}
-        </div>
-        {hint && <div className="text-[11.5px] text-[#cbd5e1]">{hint}</div>}
-      </GlossyBlackCard>
-    );
-  }
-
-  if (tone === 'gold') {
-    return (
-      <GlossyBlackCard className="p-5 space-y-1.5" accent="gold">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#dfc285]">{label}</div>
-          <span className="size-2 rounded-full bg-[#c49a45]" />
-        </div>
-        <div className="font-display text-2xl sm:text-[30px] font-extrabold font-mono-num tracking-[-0.03em] leading-tight text-[#dfc285]">
-          {value}
-        </div>
-        {hint && <div className="text-[11.5px] text-[#cbd5e1]">{hint}</div>}
-      </GlossyBlackCard>
-    );
-  }
-
-  const cls =
-    tone === 'red'
-      ? 'bg-[#fdf2f4] dark:bg-[#2c141c] text-[#881b30] dark:text-[#f2a3b3] border-[#f2c6cf] dark:border-[#632537]'
-      : 'bg-[var(--bw-card)] text-[var(--bw-ink)] border-[var(--bw-line)] hover:border-[#0e5a49]/50';
+  const styles: Record<string, { wrap: string; bar: string; val: string }> = {
+    navy: {
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[#0b192c] dark:bg-[#dfc285]',
+      val: 'text-[var(--bw-ink)]',
+    },
+    emerald: {
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[#0e5a49] dark:bg-[#64c4a8]',
+      val: 'text-[#0a3f34] dark:text-[#64c4a8]',
+    },
+    gold: {
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[#c49a45]',
+      val: 'text-[#7d5b1c] dark:text-[#dfc285]',
+    },
+    red: {
+      wrap: 'bg-[#fdf2f4] dark:bg-[#2c141c] border-[#f2c6cf] dark:border-[#632537]',
+      bar: 'bg-[#9f243b]',
+      val: 'text-[#881b30] dark:text-[#f2a3b3]',
+    },
+    default: {
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[#5a6b82]',
+      val: 'text-[var(--bw-ink)]',
+    },
+  };
+  const s = styles[tone] || styles.default;
 
   return (
-    <div className={`rounded-[20px] border p-5 space-y-1.5 shadow-[var(--bw-shadow-raised)] transition hover:-translate-y-0.5 ${cls}`}>
-      <div className="text-[11.5px] font-bold uppercase tracking-[0.05em] text-[var(--bw-muted)]">{label}</div>
-      <div className="font-display text-2xl sm:text-[30px] font-extrabold font-mono-num tracking-[-0.03em] leading-tight">
-        {value}
+    <div className={`relative overflow-hidden rounded-[var(--bw-card-radius,10px)] border p-4 shadow-[var(--bw-shadow-raised)] ${s.wrap}`}>
+      <span className={`absolute inset-y-0 start-0 w-[3px] ${s.bar}`} aria-hidden />
+      <div className="ps-1.5 space-y-1">
+        <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">{label}</div>
+        <div className={`font-display text-xl sm:text-[24px] font-extrabold font-mono-num tracking-[-0.025em] leading-tight ${s.val}`}>
+          {value}
+        </div>
+        {hint && <div className="text-[11px] text-[var(--bw-muted)] truncate">{hint}</div>}
       </div>
-      {hint && <div className="text-[11.5px] text-[var(--bw-muted)]">{hint}</div>}
     </div>
   );
 }
 
-/** 21st.dev 3D-Tilt Shining Glossy Black Wallet Card with Betterway 4K Logo Jewel */
+/** Flat Institutional Loan-Book Ledger Card */
 export function WalletLoanCard({
   label,
   amount,
@@ -264,48 +221,32 @@ export function WalletLoanCard({
   footerHref: string;
   footerLinkLabel: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
   return (
-    <div
-      ref={ref}
-      style={{ '--rx': '0deg', '--ry': '0deg', perspective: '1100px' } as CSSProperties}
-      onPointerMove={(e) => {
-        if (e.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const b = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty('--rx', `${(-(e.clientY - b.top - b.height / 2) / b.height) * 7}deg`);
-        e.currentTarget.style.setProperty('--ry', `${((e.clientX - b.left - b.width / 2) / b.width) * 7}deg`);
-      }}
-      onPointerLeave={() => {
-        ref.current?.style.setProperty('--rx', '0deg');
-        ref.current?.style.setProperty('--ry', '0deg');
-      }}
-    >
-      <section className="bw-cash-card">
-        <div className="relative z-10 flex items-center justify-between text-xs">
-          <span className="inline-flex items-center gap-2 font-bold text-[#dfc285]">
-            <Landmark size={15} className="text-[#64c4a8]" /> {label}
-          </span>
-          <div className="flex items-center gap-2">
-            <img src="/brand/betterway-icon.svg" alt="" aria-hidden className="size-6 drop-shadow-[0_2px_8px_rgba(196,154,69,0.35)]" />
-            <WalletCards size={18} strokeWidth={1.6} className="text-[#c49a45]" />
-          </div>
+    <section className="bw-cash-card">
+      <div className="flex items-center justify-between text-xs">
+        <span className="inline-flex items-center gap-2 font-bold text-[#dfc285]">
+          <Landmark size={15} className="text-[#64c4a8]" /> {label}
+        </span>
+        <div className="flex items-center gap-2">
+          <img src="/brand/betterway-icon.svg" alt="" aria-hidden className="size-5" />
+          <WalletCards size={16} strokeWidth={1.6} className="text-[#c49a45]" />
         </div>
-        <div className="relative z-10 my-5">
-          <div className="font-display text-3xl sm:text-[36px] font-extrabold tracking-[-0.035em] font-mono-num leading-none bg-gradient-to-r from-white via-[#eef3f9] to-[#dfc285] bg-clip-text text-transparent">
-            {amount}
-          </div>
-          {subLabel && <div className="text-xs text-[#cbd5e1] mt-2 font-medium">{subLabel}</div>}
+      </div>
+      <div className="my-4">
+        <div className="font-display text-2xl sm:text-[32px] font-extrabold tracking-[-0.03em] font-mono-num leading-none text-white">
+          {amount}
         </div>
-        <div className="relative z-10 flex items-center justify-between gap-2 pt-3 border-t border-white/12 text-[11.5px] text-[#cbd5e1]">
-          <span className="font-semibold">{footerLeft}</span>
-          <Link
-            href={footerHref}
-            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 hover:bg-[#c49a45] text-[#dfc285] hover:text-[#0b192c] font-bold transition"
-          >
-            {footerLinkLabel} <ArrowUpRight size={13} />
-          </Link>
-        </div>
-      </section>
-    </div>
+        {subLabel && <div className="text-xs text-[#cbd5e1] mt-1.5 font-medium">{subLabel}</div>}
+      </div>
+      <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 text-[11px] text-[#cbd5e1]">
+        <span className="font-semibold">{footerLeft}</span>
+        <Link
+          href={footerHref}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#c49a45] text-[#dfc285] hover:text-[#0b192c] font-bold transition"
+        >
+          {footerLinkLabel} <ArrowUpRight size={13} />
+        </Link>
+      </div>
+    </section>
   );
 }

@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { fmtAed, PageHeader, StatusPill } from '@/components/os/UiKit';
+import { useOs } from '@/components/os/OsProvider';
 
 interface StudioPayload {
   offers: Array<Record<string, unknown>>;
@@ -25,6 +26,8 @@ interface StudioPayload {
 }
 
 export default function WebsiteStudioPage() {
+  const { user } = useOs();
+  const canAccessStudio = user?.role === 'OWNER' || user?.role === 'IT_MARKETING' || user?.role === 'OFFICE_ADMIN';
   const [data, setData] = useState<StudioPayload | null>(null);
   const [tab, setTab] = useState<'offers' | 'banners' | 'rates' | 'social' | 'team'>('offers');
   const [notice, setNotice] = useState('');
@@ -71,6 +74,7 @@ export default function WebsiteStudioPage() {
   );
 
   const load = useCallback(async () => {
+    if (!canAccessStudio) return;
     const r = await fetch('/api/v1/website-studio', { cache: 'no-store' });
     if (r.ok) {
       const j = (await r.json()) as StudioPayload;
@@ -83,7 +87,7 @@ export default function WebsiteStudioPage() {
         setBnrCtaHref(String(top.cta_href || '/hot-offers'));
       }
     }
-  }, []);
+  }, [canAccessStudio]);
 
   useEffect(() => {
     load();

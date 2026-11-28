@@ -30,8 +30,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ registry: stri
 
   try {
     const body = (await req.json()) as { payload?: Record<string, unknown>; reason?: string };
-    const payload = body.payload ?? (body as Record<string, unknown>);
-    const res = await writeMasterRecord(def.key, 'CREATE', payload, auth.user, undefined, body.reason || '');
+    const { reason: bodyReason, ...rest } = body as Record<string, unknown>;
+    const payload =
+      body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+        ? body.payload
+        : rest;
+    const res = await writeMasterRecord(def.key, 'CREATE', payload, auth.user, undefined, String(bodyReason || ''));
     return NextResponse.json({ ok: true, ...res }, { status: res.mode === 'COMMITTED' ? 201 : 202 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Master write failed';
