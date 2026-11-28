@@ -25,11 +25,13 @@ function getSecret(): string {
 }
 
 export function signSessionToken(payload: SessionTokenPayload): string {
+  const nowSec = Math.floor(Date.now() / 1000);
   const body = {
     userId: payload.userId,
     role: payload.role,
     email: payload.email,
-    exp: payload.exp ?? Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+    iat: nowSec,
+    exp: payload.exp ?? nowSec + SESSION_TTL_SECONDS,
   };
   const encoded = Buffer.from(JSON.stringify(body), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', getSecret()).update(encoded).digest('base64url');
@@ -38,7 +40,9 @@ export function signSessionToken(payload: SessionTokenPayload): string {
 
 export function verifySessionToken(token: string | null | undefined): SessionTokenPayload | null {
   if (!token || !token.includes('.')) return null;
-  const [encoded, sig] = token.split('.');
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
   const expected = crypto.createHmac('sha256', getSecret()).update(encoded).digest('base64url');
   const a = Buffer.from(sig);
@@ -46,8 +50,8 @@ export function verifySessionToken(token: string | null | undefined): SessionTok
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionTokenPayload;
-    if (!parsed.userId || !parsed.role || !parsed.email) return null;
-    if (parsed.exp && parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!parsed.userId || !parsed.role || !parsed.email || typeof parsed.exp !== 'number') return null;
+    if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
     return parsed;
   } catch {
     return null;

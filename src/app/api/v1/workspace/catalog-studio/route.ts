@@ -8,6 +8,9 @@ import {
   DEFAULT_BROCHURE_THEME,
   normalizeBrochureTheme,
 } from '@/lib/workspace/domain';
+import { clampString, parseFiniteNumber, sanitizeSafeHref } from '@/lib/security/guards';
+
+const VALID_CATALOG_ENTITIES = new Set(['community', 'developer', 'property', 'unit']);
 
 export async function GET() {
   const auth = await requireOwner();
@@ -46,7 +49,10 @@ export async function POST(req: Request) {
       assertCleanBetterwayPublicText(theme);
       const { error } = await db
         .from('app_settings')
-        .upsert({ key: 'catalog:default_brochure_theme', value: theme, updated_by: auth.user.id, updated_at: new Date().toISOString() });
+        .upsert(
+          { key: 'catalog:default_brochure_theme', value: theme, updated_by: auth.user.id, updated_at: new Date().toISOString() },
+          { onConflict: 'key' },
+        );
       if (error) throw new Error(error.message);
       await logAudit(auth.user, 'app_settings', 'catalog:default_brochure_theme', 'BROCHURE_DEFAULT_THEME_UPDATED', { preset: theme.preset });
       return NextResponse.json({ ok: true, defaultTheme: theme });
@@ -78,13 +84,18 @@ export async function POST(req: Request) {
 
     // Unified 4-Entity Creator (Community / Developer / Project / Unit) with full details, materials & brochure theme
     const entity = String(body.entity || 'property');
+    if (!VALID_CATALOG_ENTITIES.has(entity)) {
+      return NextResponse.json({ error: 'Invalid catalog entity type.' }, { status: 400 });
+    }
     const theme = normalizeBrochureTheme(body.brochureTheme);
     const materialsSpec = body.materialsSpec ?? {};
     const marketingDetails = body.marketingDetails ?? {};
-    assertCleanBetterwayPublicText({ name: body.name, description: body.description, theme, materialsSpec, marketingDetails });
+    assertCleanBetterwayPublicText(body);
 
-    const uid = crypto.randomBytes(3).toString('hex').toUpperCase();
-    const cleanCode = String(body.code || `${entity.slice(0, 3).toUpperCase()}-${uid}`).toUpperCase();
+    const safeCoverUrl = body.coverImageUrl ? sanitizeSafeHref(body.coverImageUrl, '') : '';
+    const safeWebsiteUrl = body.website ? sanitizeSafeHref(body.website, '') : '';
+    const uid = crypto.randomBytes(4).toString('hex').toUpperCase();
+    const cleanCode = clampString(body.code || `${entity.slice(0, 3).toUpperCase()}-${uid}`, 40).toUpperCase();
 
     if (entity === 'community') {
       const id = `COM-${uid}`;
@@ -93,18 +104,18 @@ export async function POST(req: Request) {
         .insert({
           id,
           code: cleanCode,
-          name: String(body.name || '').trim(),
-          name_ar: String(body.nameAr || '').trim(),
-          emirate: body.emirate || 'Dubai',
-          area_zone: String(body.areaZone || '').trim(),
-          rera_code: String(body.reraCode || '').trim(),
-          avg_sqft_aed: Number(body.avgSqftAed || 0),
-          gross_yield_pct: Number(body.grossYieldPct || 0),
-          mortgage_demand: body.mortgageDemand || 'High',
-          stock_type: String(body.stockType || 'Apartments & Villas'),
-          major_developers: String(body.majorDevelopers || ''),
-          image_url: String(body.coverImageUrl || ''),
-          description: String(body.description || ''),
+          name: clampString(body.name, 140),
+          name_ar: clampString(body.nameAr, 140),
+          emirate: clampString(body.emirate || 'Dubai', 40),
+          area_zone: clampString(body.areaZone, 80),
+          rera_code: clampString(body.reraCode, 60),
+          avg_sqft_aed: parseFiniteNumber(body.avgSqftAed, { fallback: 0, min: 0, max: 100_000 }),
+          gross_yield_pct: parseFiniteNumber(body.grossYieldPct, { fallback: 0, min: 0, max: 50 }),
+          mortgage_demand: clampString(body.mortgageDemand || 'High', 40),
+          stock_type: clampString(body.stockType || 'Apartments & Villas', 80),
+          major_developers: clampString(body.majorDevelopers, 200),
+          image_url: safeCoverUrl,
+          description: clampString(body.description, 2000),
           brochure_theme_json: theme,
           materials_spec_json: materialsSpec,
           marketing_details_json: marketingDetails,
@@ -123,15 +134,15 @@ export async function POST(req: Request) {
         .insert({
           id,
           code: cleanCode,
-          name: String(body.name || '').trim(),
-          emirate: body.emirate || 'Dubai',
-          rera_dev_no: String(body.reraDevNo || '').trim(),
-          apl_tier: String(body.aplTier || 'Tier 1 — All 24 Banks'),
-          noc_portal: String(body.nocPortal || ''),
-          escrow_banks: String(body.escrowBanks || ''),
-          website: String(body.website || ''),
-          logo_url: String(body.coverImageUrl || ''),
-          description: String(body.description || ''),
+          name: clampString(body.name, 140),
+          emirate: clampString(body.emirate || 'Dubai', 40),
+          rera_dev_no: clampString(body.reraDevNo, 60),
+          apl_tier: clampString(body.aplTier || 'Tier 1 — All 24 Banks', 80),
+          noc_portal: clampString(body.nocPortal, 140),
+          escrow_banks: clampString(body.escrowBanks, 200),
+          website: safeWebsiteUrl,
+          logo_url: safeCoverUrl,
+          description: clampString(body.description, 2000),
           brochure_theme_json: theme,
           materials_spec_json: materialsSpec,
           marketing_details_json: marketingDetails,
@@ -151,18 +162,18 @@ export async function POST(req: Request) {
           id,
           code: cleanCode,
           property_id: body.propertyId || null,
-          unit_number: String(body.unitNumber || body.name || '').trim(),
-          floor_no: String(body.floorNo || '').trim(),
-          bedrooms: String(body.bedrooms || '2BR').trim(),
-          area_sqft: Number(body.areaSqft || 0),
-          title_deed_no: String(body.titleDeedNo || '').trim(),
-          oqood_no: String(body.oqoodNo || '').trim(),
-          asking_price_aed: Number(body.askingPriceAed || 0),
-          yearly_rent_aed: Number(body.yearlyRentAed || 0),
-          unit_type: String(body.unitType || 'Apartment'),
-          view_label: String(body.viewLabel || ''),
-          cover_image_url: String(body.coverImageUrl || ''),
-          description: String(body.description || ''),
+          unit_number: clampString(body.unitNumber || body.name, 60),
+          floor_no: clampString(body.floorNo, 30),
+          bedrooms: clampString(body.bedrooms || '2BR', 30),
+          area_sqft: parseFiniteNumber(body.areaSqft, { fallback: 0, min: 0, max: 1_000_000 }),
+          title_deed_no: clampString(body.titleDeedNo, 80),
+          oqood_no: clampString(body.oqoodNo, 80),
+          asking_price_aed: parseFiniteNumber(body.askingPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+          yearly_rent_aed: parseFiniteNumber(body.yearlyRentAed, { fallback: 0, min: 0, max: 100_000_000 }),
+          unit_type: clampString(body.unitType || 'Apartment', 60),
+          view_label: clampString(body.viewLabel, 120),
+          cover_image_url: safeCoverUrl,
+          description: clampString(body.description, 2000),
           brochure_theme_json: theme,
           materials_spec_json: materialsSpec,
           marketing_details_json: marketingDetails,
@@ -181,19 +192,19 @@ export async function POST(req: Request) {
       .insert({
         id,
         code: cleanCode,
-        name: String(body.name || '').trim(),
+        name: clampString(body.name, 140),
         community_id: body.communityId || null,
         developer_id: body.developerId || null,
-        emirate: body.emirate || 'Dubai',
-        plot_dm_number: String(body.plotDmNumber || '').trim(),
-        property_class: String(body.propertyClass || 'Residential Tower'),
-        completion_status: body.completionStatus || 'Off-Plan',
+        emirate: clampString(body.emirate || 'Dubai', 40),
+        plot_dm_number: clampString(body.plotDmNumber, 60),
+        property_class: clampString(body.propertyClass || 'Residential Tower', 60),
+        completion_status: clampString(body.completionStatus || 'Off-Plan', 40),
         bank_apl_approved: body.bankAplApproved !== false,
-        starting_price_aed: Number(body.startingPriceAed || 0),
-        handover_quarter: String(body.handoverQuarter || '').trim(),
-        payment_plan_summary: String(body.paymentPlanSummary || '').trim(),
-        cover_image_url: String(body.coverImageUrl || ''),
-        description: String(body.description || ''),
+        starting_price_aed: parseFiniteNumber(body.startingPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+        handover_quarter: clampString(body.handoverQuarter, 40),
+        payment_plan_summary: clampString(body.paymentPlanSummary, 300),
+        cover_image_url: safeCoverUrl,
+        description: clampString(body.description, 2000),
         brochure_theme_json: theme,
         materials_spec_json: materialsSpec,
         marketing_details_json: marketingDetails,

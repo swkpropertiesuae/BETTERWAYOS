@@ -37,7 +37,7 @@ export const BROCHURE_THEME_PRESETS: Record<
   emerald_heritage: {
     preset: 'emerald_heritage',
     primaryHex: '#0A4A3E',
-    accentHex: '#34DFAC',
+    accentHex: '#0E5A49',
     surfaceHex: '#F4FBF8',
     inkHex: '#071F1A',
     coverLayout: 'editorial_split',
@@ -53,7 +53,7 @@ export const BROCHURE_THEME_PRESETS: Record<
   obsidian_private: {
     preset: 'obsidian_private',
     primaryHex: '#070E1A',
-    accentHex: '#FCF1B7',
+    accentHex: '#DFC285',
     surfaceHex: '#111A2E',
     inkHex: '#F8FAFC',
     coverLayout: 'executive_band',
@@ -79,10 +79,21 @@ export const DEFAULT_BROCHURE_THEME: BrochureThemeConfig = {
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
+const VALID_PRESETS = new Set<BrochurePresetKey>([
+  'navy_gold',
+  'emerald_heritage',
+  'warm_pearl',
+  'obsidian_private',
+  'royal_champagne',
+  'custom',
+]);
+
 export function normalizeBrochureTheme(input?: Partial<BrochureThemeConfig> | null): BrochureThemeConfig {
+  const safePreset: BrochurePresetKey =
+    input?.preset && VALID_PRESETS.has(input.preset) ? input.preset : DEFAULT_BROCHURE_THEME.preset;
   const base =
-    input?.preset && input.preset !== 'custom' && BROCHURE_THEME_PRESETS[input.preset]
-      ? { ...DEFAULT_BROCHURE_THEME, ...BROCHURE_THEME_PRESETS[input.preset] }
+    safePreset !== 'custom' && Object.prototype.hasOwnProperty.call(BROCHURE_THEME_PRESETS, safePreset)
+      ? { ...DEFAULT_BROCHURE_THEME, ...BROCHURE_THEME_PRESETS[safePreset] }
       : { ...DEFAULT_BROCHURE_THEME };
 
   const layout =
@@ -91,7 +102,7 @@ export function normalizeBrochureTheme(input?: Partial<BrochureThemeConfig> | nu
       : base.coverLayout;
 
   return {
-    preset: input?.preset || base.preset,
+    preset: safePreset,
     primaryHex: input?.primaryHex && HEX_RE.test(input.primaryHex) ? input.primaryHex : base.primaryHex,
     accentHex: input?.accentHex && HEX_RE.test(input.accentHex) ? input.accentHex : base.accentHex,
     surfaceHex: input?.surfaceHex && HEX_RE.test(input.surfaceHex) ? input.surfaceHex : base.surfaceHex,
@@ -108,7 +119,7 @@ export function normalizeBrochureTheme(input?: Partial<BrochureThemeConfig> | nu
 /** Zero-SWK public brochure & client export safety guard (consistent with Task 12 CMS guard). */
 export function assertCleanBetterwayPublicText(payload: unknown): void {
   const serialized = JSON.stringify(payload ?? '').toLowerCase();
-  if (/\bswk\b|swkproperties/i.test(serialized)) {
+  if (/\bs[\s._-]*w[\s._-]*k\b|swkproperties/i.test(serialized)) {
     throw new Error('ZERO_SWK_GUARD: Public Betterway brochures and exports must only use Betterway Mortgages LLC branding.');
   }
 }
@@ -309,8 +320,9 @@ export function extractTemplatePlaceholders(templateBody: string): TemplateField
 export function fillTemplateText(templateBody: string, values: Record<string, string>): string {
   return templateBody.replace(/\[([A-Za-z0-9_]+)\]/g, (full, token: string) => {
     if (token.toLowerCase() === 'x') return full;
+    if (!Object.prototype.hasOwnProperty.call(values, token)) return full;
     const val = values[token];
-    return val !== undefined && val.trim() !== '' ? val.trim() : full;
+    return typeof val === 'string' && val.trim() !== '' ? val.trim() : full;
   });
 }
 

@@ -3,6 +3,12 @@ import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { PIPELINE_STAGES } from '@/lib/domain/workflow';
+import {
+  clampString,
+  isAllowedUploadFileName,
+  parseFiniteNumber,
+  sanitizeSafeHref,
+} from '@/lib/security/guards';
 
 function sanitizePublicText(val: unknown): string {
   return String(val ?? '')
@@ -153,22 +159,22 @@ export async function upsertWebsiteOffer(
   actor: SessionUser,
 ) {
   const db = await getSupabaseAdmin();
-  const id = input.id || `OFF-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const id = input.id || `OFF-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const cleanRow = {
     id,
-    slug: sanitizePublicText(input.slug).toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
-    tab_label: sanitizePublicText(input.tab_label),
-    badge: sanitizePublicText(input.badge),
-    headline: sanitizePublicText(input.headline),
-    summary: sanitizePublicText(input.summary),
-    highlights: (input.highlights || []).map((h) => sanitizePublicText(h)).filter(Boolean),
-    bank_key: input.bank_key || 'emirates-nbd',
-    rate_badge: sanitizePublicText(input.rate_badge || '3.89% Fixed'),
-    cta_href: input.cta_href || '/get-started',
-    cta_label: sanitizePublicText(input.cta_label || 'Check Eligibility'),
+    slug: sanitizePublicText(input.slug).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 80),
+    tab_label: clampString(sanitizePublicText(input.tab_label), 80),
+    badge: clampString(sanitizePublicText(input.badge), 80),
+    headline: clampString(sanitizePublicText(input.headline), 180),
+    summary: clampString(sanitizePublicText(input.summary), 600),
+    highlights: (input.highlights || []).slice(0, 10).map((h) => clampString(sanitizePublicText(h), 180)).filter(Boolean),
+    bank_key: clampString(input.bank_key || 'emirates-nbd', 40),
+    rate_badge: clampString(sanitizePublicText(input.rate_badge || '3.89% Fixed'), 60),
+    cta_href: sanitizeSafeHref(input.cta_href, '/get-started'),
+    cta_label: clampString(sanitizePublicText(input.cta_label || 'Check Eligibility'), 80),
     spotlight: Boolean(input.spotlight),
     published: input.published !== false,
-    sort_order: Number(input.sort_order ?? 10),
+    sort_order: Math.round(parseFiniteNumber(input.sort_order, { fallback: 10, min: 0, max: 999 })),
     updated_by: actor.id,
     updated_at: new Date().toISOString(),
   };
@@ -199,11 +205,11 @@ export async function upsertWebsiteBanner(
     .upsert(
       {
         id,
-        placement: input.placement || 'top_bar',
-        badge: sanitizePublicText(input.badge),
-        message: sanitizePublicText(input.message),
-        cta_label: sanitizePublicText(input.cta_label || 'Compare Rates'),
-        cta_href: input.cta_href || '/hot-offers',
+        placement: clampString(input.placement || 'top_bar', 40),
+        badge: clampString(sanitizePublicText(input.badge), 80),
+        message: clampString(sanitizePublicText(input.message), 300),
+        cta_label: clampString(sanitizePublicText(input.cta_label || 'Compare Rates'), 80),
+        cta_href: sanitizeSafeHref(input.cta_href, '/hot-offers'),
         active: input.active !== false,
         updated_by: actor.id,
         updated_at: new Date().toISOString(),
@@ -240,13 +246,13 @@ export async function upsertWebsiteBankRate(
     .upsert(
       {
         id,
-        bank_key: input.bank_key,
-        bank_name: sanitizePublicText(input.bank_name),
-        product_name: sanitizePublicText(input.product_name),
-        rate_pct: Number(input.rate_pct),
-        fixed_years: Number(input.fixed_years ?? 3),
-        revert_margin_pct: Number(input.revert_margin_pct ?? 1.49),
-        max_ltv_pct: Number(input.max_ltv_pct ?? 80),
+        bank_key: clampString(input.bank_key, 40),
+        bank_name: clampString(sanitizePublicText(input.bank_name), 120),
+        product_name: clampString(sanitizePublicText(input.product_name), 120),
+        rate_pct: parseFiniteNumber(input.rate_pct, { fallback: 3.99, min: 0.1, max: 25 }),
+        fixed_years: Math.round(parseFiniteNumber(input.fixed_years, { fallback: 3, min: 0, max: 30 })),
+        revert_margin_pct: parseFiniteNumber(input.revert_margin_pct, { fallback: 1.49, min: 0, max: 15 }),
+        max_ltv_pct: parseFiniteNumber(input.max_ltv_pct, { fallback: 80, min: 10, max: 95 }),
         islamic: Boolean(input.islamic),
         featured: Boolean(input.featured),
         published: input.published !== false,
@@ -278,13 +284,13 @@ export async function createSocialCampaign(
   const { data, error } = await db
     .from('social_campaigns')
     .insert({
-      title: sanitizePublicText(input.title),
-      platform: input.platform || 'Instagram',
-      campaign_utm: input.campaign_utm.trim(),
-      target_url: input.target_url || 'https://betterwaymortgages.com/hot-offers',
-      status: input.status || 'Live',
-      budget_aed: Number(input.budget_aed || 0),
-      caption: sanitizePublicText(input.caption || ''),
+      title: clampString(sanitizePublicText(input.title), 160),
+      platform: clampString(input.platform || 'Instagram', 40),
+      campaign_utm: clampString(input.campaign_utm, 120),
+      target_url: sanitizeSafeHref(input.target_url, 'https://betterwaymortgages.com/hot-offers'),
+      status: clampString(input.status || 'Live', 30),
+      budget_aed: parseFiniteNumber(input.budget_aed, { fallback: 0, min: 0, max: 50_000_000 }),
+      caption: clampString(sanitizePublicText(input.caption || ''), 2000),
       owner_id: actor.id,
     })
     .select('*')
@@ -318,6 +324,9 @@ export async function signPortalUploadUrl(input: {
   const safeName = String(input.fileName || 'document.pdf')
     .replace(/[^a-zA-Z0-9._-]+/g, '_')
     .slice(0, 80);
+  if (!isAllowedUploadFileName(safeName)) {
+    throw new Error('UNSUPPORTED_FILE_TYPE: Only PDF, JPG, PNG, WEBP, Excel, CSV, Word, or TXT uploads are permitted.');
+  }
   const storagePath = `cases/${caseRow.id}/portal-${Date.now()}-${safeName}`;
 
   const { data: signed, error } = await db.storage.from('client-vault').createSignedUploadUrl(storagePath);
@@ -325,12 +334,14 @@ export async function signPortalUploadUrl(input: {
     throw new Error(`Storage upload signing failed: ${error?.message}`);
   }
 
-  const cleanDocHint = String(input.docType || 'Passport').replace(/[(),%*\\]/g, '').trim();
-  await db
-    .from('case_documents')
-    .update({ status: 'Uploaded', storage_path: storagePath, file_name: safeName, updated_at: new Date().toISOString() })
-    .eq('case_id', caseRow.id)
-    .ilike('doc_name', `%${cleanDocHint}%`);
+  const cleanDocHint = String(input.docType || 'Passport').replace(/[(),%*\\_]/g, '').trim().slice(0, 60);
+  if (cleanDocHint.length >= 2) {
+    await db
+      .from('case_documents')
+      .update({ status: 'Uploaded', storage_path: storagePath, file_name: safeName, updated_at: new Date().toISOString() })
+      .eq('case_id', caseRow.id)
+      .ilike('doc_name', `%${cleanDocHint}%`);
+  }
 
   return {
     caseCode: caseRow.case_code,

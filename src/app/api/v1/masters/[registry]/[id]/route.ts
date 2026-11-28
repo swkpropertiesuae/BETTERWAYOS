@@ -13,8 +13,12 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ registry: str
 
   try {
     const body = (await req.json()) as { payload?: Record<string, unknown>; reason?: string };
-    const payload = body.payload ?? (body as Record<string, unknown>);
-    const res = await writeMasterRecord(def.key, 'UPDATE', payload, auth.user, id, body.reason || '');
+    const { reason: bodyReason, ...rest } = body as Record<string, unknown>;
+    const payload =
+      body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+        ? body.payload
+        : rest;
+    const res = await writeMasterRecord(def.key, 'UPDATE', payload, auth.user, id, String(bodyReason || ''));
     return NextResponse.json({ ok: true, ...res }, { status: res.mode === 'COMMITTED' ? 200 : 202 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Master update failed';

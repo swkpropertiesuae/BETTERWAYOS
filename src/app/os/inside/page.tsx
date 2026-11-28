@@ -200,25 +200,34 @@ function BetterwayInsideInner() {
     }
   }, [dmParam, user?.id]);
 
-  // Persist pinned/muted thread preferences
+  // Persist pinned/muted thread preferences per authenticated user
   useEffect(() => {
+    if (!user?.id) return;
     try {
-      const savedPins = window.localStorage.getItem('bw_inside_pins_v1');
-      const savedMutes = window.localStorage.getItem('bw_inside_mutes_v1');
-      if (savedPins) setPinnedThreads(JSON.parse(savedPins));
-      if (savedMutes) setMutedThreads(JSON.parse(savedMutes));
+      const savedPins = window.localStorage.getItem(`bw_inside_pins_v1:${user.id}`);
+      const savedMutes = window.localStorage.getItem(`bw_inside_mutes_v1:${user.id}`);
+      if (savedPins) {
+        const parsed = JSON.parse(savedPins);
+        if (Array.isArray(parsed)) setPinnedThreads(parsed.filter((x): x is string => typeof x === 'string'));
+      }
+      if (savedMutes) {
+        const parsed = JSON.parse(savedMutes);
+        if (Array.isArray(parsed)) setMutedThreads(parsed.filter((x): x is string => typeof x === 'string'));
+      }
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [user?.id]);
 
   const togglePinThread = (id: string) => {
     setPinnedThreads((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
-      try {
-        window.localStorage.setItem('bw_inside_pins_v1', JSON.stringify(next));
-      } catch {
-        /* ignore */
+      if (user?.id) {
+        try {
+          window.localStorage.setItem(`bw_inside_pins_v1:${user.id}`, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
       }
       return next;
     });
@@ -227,34 +236,45 @@ function BetterwayInsideInner() {
   const toggleMuteThread = (id: string) => {
     setMutedThreads((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        window.localStorage.setItem('bw_inside_mutes_v1', JSON.stringify(next));
-      } catch {
-        /* ignore */
+      if (user?.id) {
+        try {
+          window.localStorage.setItem(`bw_inside_mutes_v1:${user.id}`, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
       }
       return next;
     });
   };
 
-  const loadThread = useCallback(async (ch: string) => {
-    const [msgRes, sumRes] = await Promise.all([
-      fetch(`/api/v1/chat?channel=${encodeURIComponent(ch)}`, { cache: 'no-store' }),
-      fetch('/api/v1/chat?summary=1', { cache: 'no-store' }),
-    ]);
-    if (msgRes.ok) {
-      const d = await msgRes.json();
-      setMessages(d.messages ?? []);
-    }
-    if (sumRes.ok) {
-      const s = await sumRes.json();
-      setSummaries(s.channels ?? {});
+  const loadThread = useCallback(async (ch: string, signal?: AbortSignal) => {
+    try {
+      const [msgRes, sumRes] = await Promise.all([
+        fetch(`/api/v1/chat?channel=${encodeURIComponent(ch)}`, { cache: 'no-store', signal }),
+        fetch('/api/v1/chat?summary=1', { cache: 'no-store', signal }),
+      ]);
+      if (signal?.aborted) return;
+      if (msgRes.ok) {
+        const d = await msgRes.json();
+        if (!signal?.aborted) setMessages(d.messages ?? []);
+      }
+      if (sumRes.ok) {
+        const s = await sumRes.json();
+        if (!signal?.aborted) setSummaries(s.channels ?? {});
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
     }
   }, []);
 
   useEffect(() => {
-    void loadThread(activeThread);
-    const id = setInterval(() => void loadThread(activeThread), 8000);
-    return () => clearInterval(id);
+    const controller = new AbortController();
+    void loadThread(activeThread, controller.signal);
+    const id = setInterval(() => void loadThread(activeThread, controller.signal), 8000);
+    return () => {
+      controller.abort();
+      clearInterval(id);
+    };
   }, [activeThread, loadThread]);
 
   useEffect(() => {
@@ -375,7 +395,16 @@ function BetterwayInsideInner() {
     });
     if (r.ok) {
       const d = await r.json();
-      setMessages((prev) => prev.map((m) => (m.id === messageId ? d.message : m)));
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          if (d.message) return d.message;
+          if (d.reactions && typeof d.reactions === 'object') {
+            return { ...m, metadata: { ...(m.metadata || {}), reactions: d.reactions } };
+          }
+          return m;
+        }),
+      );
     }
   };
 
@@ -762,12 +791,13 @@ function BetterwayInsideInner() {
                               <AttachmentChips attachments={m.metadata.attachments} compact />
                             )}
 
-                            {m.metadata?.mapsLink && (
+                            {typeof m.metadata?.mapsLink === 'string' &&
+                              /^https:\/\/(maps\.google\.com|www\.google\.com|google\.com|maps\.app\.goo\.gl)\//i.test(m.metadata.mapsLink) && (
                               <a
                                 href={m.metadata.mapsLink}
                                 target="_blank"
-                                rel="noreferrer"
-                                className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0e5a49] text-white text-[10.5px] font-bold hover:brightness-110"
+                                rel="noopener noreferrer"
+                                className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#0e5a49] text-white text-[10.5px] font-semibold hover:bg-[#0a4638]"
                               >
                                 <MapPin size={11} /> Open Live Pin in Google Maps <ExternalLink size={10} />
                               </a>
@@ -927,20 +957,21 @@ function BetterwayInsideInner() {
               </button>
               <button
                 type="button"
+                disabled={sending}
                 onClick={() =>
                   void postMessage({
                     text: body.trim() || 'Priority SLA reminder — please review pending FOL & valuation timeline.',
                     messageKind: 'ALERT',
                   })
                 }
-                className="px-2.5 py-1 rounded-full bg-[#faf6ed] hover:bg-[#0b192c] hover:text-[#dfc285] text-[#7d5b1c] border border-[#e0cca0] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                className="px-2.5 py-1 rounded-md bg-[#faf6ed] hover:bg-[#0b192c] hover:text-[#dfc285] text-[#7d5b1c] border border-[#e0cca0] font-semibold inline-flex items-center gap-1 cursor-pointer transition disabled:opacity-50"
               >
                 <ShieldAlert size={11} /> SLA Alert
               </button>
               <button
                 type="button"
                 onClick={() => setShowEmojiBar((v) => !v)}
-                className="px-2.5 py-1 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] font-semibold inline-flex items-center gap-1 cursor-pointer"
               >
                 <Smile size={11} /> Emoji
               </button>
@@ -957,12 +988,12 @@ function BetterwayInsideInner() {
                     ? `Direct message ${activeDmPeer.name}...`
                     : `Message #${activeChannelDef?.label || activeThread}...`
                 }
-                className="flex-1 h-10 px-4 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-xs outline-none focus:border-[#0e5a49]"
+                className="flex-1 h-9 px-3.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-xs outline-none focus:border-[#0e5a49]"
               />
               <button
                 type="submit"
-                disabled={sending || !body.trim()}
-                className="bw-btn bw-btn-obsidian h-10 px-5 text-xs disabled:opacity-50"
+                disabled={sending || (!body.trim() && chatFiles.length === 0)}
+                className="bw-btn bw-btn-obsidian h-9 px-4 text-xs disabled:opacity-50"
               >
                 <Send size={13} className="text-[#64c4a8]" /> Send
               </button>

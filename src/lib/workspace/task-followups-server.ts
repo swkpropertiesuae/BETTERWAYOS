@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SessionUser } from '@/lib/domain/types';
+import { maskPhoneForRole } from '@/lib/auth/masking';
 import type {
   AttachmentItem,
   TaskFollowUpChannel,
@@ -14,7 +15,8 @@ const TASK_META_PREFIX = 'task_meta:';
 const SCOPE_ATT_PREFIX = 'bw_attachments:';
 
 export function taskMetaKey(taskId: string): string {
-  return `${TASK_META_PREFIX}${taskId}`;
+  const safeTask = String(taskId || '').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, 96);
+  return `${TASK_META_PREFIX}${safeTask}`;
 }
 
 export function scopeAttachmentsKey(scope: string, entityId: string): string {
@@ -39,6 +41,7 @@ export async function getTaskMeta(
   db: SupabaseClient,
   taskId: string,
   fallbackStatus?: string,
+  viewer?: SessionUser | null,
 ): Promise<TaskMetaRecord> {
   const { data } = await db
     .from('app_settings')
@@ -49,10 +52,13 @@ export async function getTaskMeta(
   const base = defaultTaskMeta(taskId, fallbackStatus);
   if (!data?.value || typeof data.value !== 'object') return base;
   const raw = data.value as Partial<TaskMetaRecord>;
+  const safePhone =
+    viewer && raw.contactPhone ? maskPhoneForRole(raw.contactPhone, viewer, false) : (raw.contactPhone ?? '');
   return {
     ...base,
     ...raw,
     taskId,
+    contactPhone: safePhone,
     attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
     followUps: Array.isArray(raw.followUps) ? raw.followUps : [],
   };
@@ -63,12 +69,15 @@ export async function saveTaskMeta(
   meta: TaskMetaRecord,
   updatedBy: string,
 ): Promise<TaskMetaRecord> {
-  const { error } = await db.from('app_settings').upsert({
-    key: taskMetaKey(meta.taskId),
-    value: meta,
-    updated_by: updatedBy,
-    updated_at: new Date().toISOString(),
-  });
+  const { error } = await db.from('app_settings').upsert(
+    {
+      key: taskMetaKey(meta.taskId),
+      value: meta,
+      updated_by: updatedBy,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' },
+  );
   if (error) throw new Error(error.message);
   return meta;
 }
@@ -76,6 +85,7 @@ export async function saveTaskMeta(
 export async function hydrateTasksWithMeta<T extends { id: string; status?: string }>(
   db: SupabaseClient,
   tasks: T[],
+  viewer?: SessionUser | null,
 ): Promise<Array<T & {
   followUpStage: TaskFollowUpStage;
   nextFollowUpDate: string | null;
@@ -90,16 +100,19 @@ export async function hydrateTasksWithMeta<T extends { id: string; status?: stri
   attachmentCount: number;
 }>> {
   if (!tasks || tasks.length === 0) return [];
-  const keys = tasks.map((t) => taskMetaKey(t.id));
-  const { data } = await db
-    .from('app_settings')
-    .select('key,value')
-    .in('key', keys);
-
+  const keys = Array.from(new Set(tasks.map((t) => taskMetaKey(t.id))));
   const metaByKey = new Map<string, Partial<TaskMetaRecord>>();
-  for (const row of data ?? []) {
-    if (row?.key && row?.value && typeof row.value === 'object') {
-      metaByKey.set(String(row.key), row.value as Partial<TaskMetaRecord>);
+
+  // Chunk .in() queries to 50 keys per batch to stay well under PostgREST URL limits
+  const CHUNK_SIZE = 50;
+  for (let i = 0; i < keys.length; i += CHUNK_SIZE) {
+    const chunk = keys.slice(i, i + CHUNK_SIZE);
+    const { data, error } = await db.from('app_settings').select('key,value').in('key', chunk);
+    if (error) continue;
+    for (const row of data ?? []) {
+      if (row?.key && row?.value && typeof row.value === 'object') {
+        metaByKey.set(String(row.key), row.value as Partial<TaskMetaRecord>);
+      }
     }
   }
 
@@ -118,6 +131,9 @@ export async function hydrateTasksWithMeta<T extends { id: string; status?: stri
     const totalAttachments =
       attachments.length + followUps.reduce((s, f) => s + (Array.isArray(f.attachments) ? f.attachments.length : 0), 0);
 
+    const rawPhone = raw?.contactPhone ?? '';
+    const safePhone = viewer && rawPhone ? maskPhoneForRole(rawPhone, viewer, false) : rawPhone;
+
     return {
       ...t,
       followUpStage,
@@ -125,7 +141,7 @@ export async function hydrateTasksWithMeta<T extends { id: string; status?: stri
       nextFollowUpTime: raw?.nextFollowUpTime ?? null,
       lastFollowUpAt: raw?.lastFollowUpAt ?? null,
       contactName: raw?.contactName ?? '',
-      contactPhone: raw?.contactPhone ?? '',
+      contactPhone: safePhone,
       bankName: raw?.bankName ?? '',
       attachments,
       followUps,
@@ -218,12 +234,15 @@ export async function saveScopeAttachments(
   }
   const existing = await listScopeAttachments(db, scope, entityId);
   const merged = [...newItems, ...existing].slice(0, 50);
-  const { error } = await db.from('app_settings').upsert({
-    key: scopeAttachmentsKey(scope, entityId),
-    value: { scope, entityId, attachments: merged },
-    updated_by: userId,
-    updated_at: new Date().toISOString(),
-  });
+  const { error } = await db.from('app_settings').upsert(
+    {
+      key: scopeAttachmentsKey(scope, entityId),
+      value: { scope, entityId, attachments: merged },
+      updated_by: userId,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' },
+  );
   if (error) throw new Error(error.message);
   return merged;
 }
@@ -243,12 +262,15 @@ export async function deleteScopeAttachment(
   }
   const existing = await listScopeAttachments(db, scope, entityId);
   const next = existing.filter((a) => a.id !== attachmentId);
-  const { error } = await db.from('app_settings').upsert({
-    key: scopeAttachmentsKey(scope, entityId),
-    value: { scope, entityId, attachments: next },
-    updated_by: userId,
-    updated_at: new Date().toISOString(),
-  });
+  const { error } = await db.from('app_settings').upsert(
+    {
+      key: scopeAttachmentsKey(scope, entityId),
+      value: { scope, entityId, attachments: next },
+      updated_by: userId,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' },
+  );
   if (error) throw new Error(error.message);
   return next;
 }

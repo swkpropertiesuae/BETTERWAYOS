@@ -7,12 +7,15 @@ import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
 
+const TASK_SUPERVISOR_ROLES = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER']);
+
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
 
   const db = await getSupabaseAdmin();
   const caps = getCapabilitiesForRole(auth.user.role);
+  const isSupervisor = TASK_SUPERVISOR_ROLES.has(auth.user.role);
   const todayDubai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
 
   let casesQ = db.from('mortgage_cases').select('*').eq('deleted_soft', false);
@@ -20,6 +23,21 @@ export async function GET() {
   if (caps.pipelineScope === 'OWN') {
     casesQ = casesQ.eq('advisor_id', auth.user.id);
     leadsQ = leadsQ.eq('assigned_to', auth.user.id);
+  }
+
+  let tasksQ = db.from('tasks').select('*').order('due_date', { ascending: true }).limit(200);
+  if (!isSupervisor) {
+    tasksQ = tasksQ.eq('assigned_to', auth.user.id);
+  }
+
+  let fieldQ = db.from('field_visits').select('*').in('status', ['ACTIVE', 'SOS']).order('started_at', { ascending: false });
+  if (!caps.canViewFieldGpsAll) {
+    fieldQ = fieldQ.eq('user_id', auth.user.id);
+  }
+
+  let eventsQ = db.from('calendar_events').select('*').eq('status', 'Scheduled').order('starts_at', { ascending: true }).limit(15);
+  if (caps.pipelineScope === 'OWN') {
+    eventsQ = eventsQ.eq('assigned_to', auth.user.id);
   }
 
   const [
@@ -35,20 +53,20 @@ export async function GET() {
   ] = await Promise.all([
     caps.pipelineScope === 'NONE' ? Promise.resolve({ data: [] }) : casesQ,
     caps.pipelineScope === 'NONE' ? Promise.resolve({ data: [] }) : leadsQ.order('created_at', { ascending: false }).limit(200),
-    db.from('tasks').select('*').order('due_date', { ascending: true }).limit(200),
+    tasksQ,
     db.from('notifications').select('*').eq('recipient_user_id', auth.user.id).order('created_at', { ascending: false }).limit(30),
-    db.from('attendance_events').select('*').eq('attendance_date_dubai', todayDubai).order('created_at', { ascending: false }),
-    db.from('field_visits').select('*').in('status', ['ACTIVE', 'SOS']).order('started_at', { ascending: false }),
+    db.from('attendance_events').select('id,user_id,event_kind,attendance_date_dubai').eq('attendance_date_dubai', todayDubai).order('created_at', { ascending: false }),
+    fieldQ,
     auth.user.isOwner
       ? db.from('owner_approvals').select('id,approval_kind,approval_mode,title,status').in('status', ['PENDING', 'OWNER_1_APPROVED'])
       : Promise.resolve({ data: [] }),
-    db.from('users').select('id,emp_code,name,designation,department,role,avatar_url,portrait_url,initials,monthly_target_aed').eq('active', true),
-    db.from('calendar_events').select('*').eq('status', 'Scheduled').order('starts_at', { ascending: true }).limit(15),
+    db.from('users').select('id,emp_code,name,designation,department,role,avatar_url,portrait_url,initials').eq('active', true),
+    caps.pipelineScope === 'NONE' ? Promise.resolve({ data: [] }) : eventsQ,
   ]);
 
   const cases = casesRes.data ?? [];
   const leads = leadsRes.data ?? [];
-  const allTasks = await hydrateTasksWithMeta(db, tasksRes.data ?? []);
+  const allTasks = await hydrateTasksWithMeta(db, tasksRes.data ?? [], auth.user);
   const myTasks = allTasks.filter((t) => t.assigned_to === auth.user.id);
   const staffList = usersRes.data ?? [];
 
@@ -73,7 +91,11 @@ export async function GET() {
   const checkedInUserIds = new Set((attendanceRes.data ?? []).filter((a) => a.event_kind === 'CHECK_IN').map((a) => a.user_id));
 
   const teamTaskSummary = staffList.map((s) => {
-    const stTasks = allTasks.filter((t) => t.assigned_to === s.id);
+    const stTasks = isSupervisor
+      ? allTasks.filter((t) => t.assigned_to === s.id)
+      : s.id === auth.user.id
+        ? myTasks
+        : [];
     return {
       userId: s.id,
       name: s.name,
@@ -117,7 +139,7 @@ export async function GET() {
     },
     stageCounts,
     myTasks,
-    teamTasks: allTasks,
+    teamTasks: isSupervisor ? allTasks : myTasks,
     teamTaskSummary,
     assignedClients,
     upcomingDeadlines: eventsRes.data ?? [],

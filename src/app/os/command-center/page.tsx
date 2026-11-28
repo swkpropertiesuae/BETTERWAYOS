@@ -28,7 +28,7 @@ const COMMAND_SUB_TABS: ReadonlyArray<SubFeatureItem<CommandSubTab>> = [
 ];
 
 export default function CommandCenterPage() {
-  const { user } = useOs();
+  const { user, capabilities } = useOs();
   const [subTab, setSubTab] = useState<CommandSubTab>('warroom');
   const [data, setData] = useState<any>(null);
   const [execData, setExecData] = useState<any>(null);
@@ -37,12 +37,16 @@ export default function CommandCenterPage() {
 
   useEffect(() => {
     fetch('/api/v1/dashboard/overview').then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => {});
-    fetch('/api/v1/compliance').then((r) => (r.ok ? r.json() : null)).then(setCompData).catch(() => {});
-    fetch('/api/v1/mortgage-desk').then((r) => (r.ok ? r.json() : null)).then(setDeskData).catch(() => {});
+    if (user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN') {
+      fetch('/api/v1/compliance').then((r) => (r.ok ? r.json() : null)).then(setCompData).catch(() => {});
+    }
+    if (capabilities?.pipelineScope !== 'NONE') {
+      fetch('/api/v1/mortgage-desk').then((r) => (r.ok ? r.json() : null)).then(setDeskData).catch(() => {});
+    }
     if (user?.isOwner) {
       fetch('/api/v1/executive/overview').then((r) => (r.ok ? r.json() : null)).then(setExecData).catch(() => {});
     }
-  }, [user?.isOwner]);
+  }, [user?.isOwner, user?.role, capabilities?.pipelineScope]);
 
   const pendingApprovals = (execData?.pendingApprovals?.length ?? 0) + (execData?.pendingMasterRequests?.length ?? 0);
 

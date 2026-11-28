@@ -70,7 +70,7 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
         <button
           type="button"
           onClick={() => setSipDockExpanded(true)}
-          className="h-10 px-3.5 rounded-full bg-[#0b192c]/95 hover:bg-[#142946] text-white border border-[#47a88d]/45 shadow-2xl backdrop-blur-xl inline-flex items-center gap-2 text-[11.5px] font-extrabold cursor-pointer transition"
+          className="h-9.5 px-3.5 rounded-lg bg-[#0b192c] hover:bg-[#142946] text-white border border-[#1e3350] hover:border-[#c49a45] shadow-[var(--bw-shadow-floating)] inline-flex items-center gap-2 text-[11.5px] font-bold cursor-pointer transition"
           title="Open Betterway SIP Softphone"
         >
           <span className="size-2 rounded-full bg-[#64c4a8]" />
@@ -85,14 +85,14 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
   return (
     <aside
       aria-label="Betterway SIP Softphone Dock"
-      className="fixed bottom-20 sm:bottom-5 end-5 z-[75] w-[328px] max-w-[calc(100vw-2rem)] rounded-[22px] bg-[#0a1627]/97 text-white border border-[#47a88d]/40 shadow-[0_28px_60px_-16px_rgba(3,7,14,0.9)] backdrop-blur-xl overflow-hidden no-print"
+      className="fixed bottom-20 sm:bottom-5 end-5 z-[75] w-[324px] max-w-[calc(100vw-2rem)] rounded-[10px] bg-[#0b192c] text-white border border-[#1e3350] border-t-2 border-t-[#c49a45] shadow-[var(--bw-shadow-floating)] overflow-hidden no-print"
     >
-      {/* Top Glossy Bar */}
-      <div className="px-4 py-3 bg-gradient-to-r from-[#112540] to-[#0a1627] border-b border-white/10 flex items-center justify-between gap-2">
+      {/* Top Bar */}
+      <div className="px-4 py-3 bg-[#081322] border-b border-white/10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`size-2.5 rounded-full shrink-0 ${
-              activeCall ? 'bg-[#64c4a8] animate-pulse' : config.registered ? 'bg-[#47a88d]' : 'bg-amber-400'
+            className={`size-2 rounded-full shrink-0 ${
+              activeCall ? 'bg-[#64c4a8]' : config.registered ? 'bg-[#47a88d]' : 'bg-[#c49a45]'
             }`}
           />
           <div className="min-w-0">

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createOwnerApproval } from '@/lib/auth/approvals';
+import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
 import {
   createSocialCampaign,
   getPublicCmsPayload,
@@ -72,22 +72,27 @@ export async function POST(req: Request) {
 
     if (body.kind === 'revalidate') {
       const res = await triggerWebsiteRevalidate();
+      await logAudit(auth.user, 'website_offers', 'revalidate', 'WEBSITE_REVALIDATED', { triggered: res.triggered });
       return NextResponse.json({ ok: true, revalidate: res });
     }
     if (body.kind === 'offer') {
       const res = await upsertWebsiteOffer(body.offer, auth.user);
+      await logAudit(auth.user, 'website_offers', res.offer.id, 'WEBSITE_OFFER_PUBLISHED', { slug: res.offer.slug });
       return NextResponse.json({ ok: true, ...res }, { status: 201 });
     }
     if (body.kind === 'banner') {
       const res = await upsertWebsiteBanner(body.banner, auth.user);
+      await logAudit(auth.user, 'website_banners', res.banner.id, 'WEBSITE_BANNER_PUBLISHED', { placement: res.banner.placement });
       return NextResponse.json({ ok: true, ...res }, { status: 201 });
     }
     if (body.kind === 'rate') {
       const res = await upsertWebsiteBankRate(body.rate, auth.user);
+      await logAudit(auth.user, 'website_bank_rates', res.rate.id, 'WEBSITE_RATE_PUBLISHED', { bankKey: res.rate.bank_key });
       return NextResponse.json({ ok: true, ...res }, { status: 201 });
     }
     if (body.kind === 'campaign') {
       const campaign = await createSocialCampaign(body.campaign, auth.user);
+      await logAudit(auth.user, 'social_campaigns', campaign.id, 'SOCIAL_CAMPAIGN_CREATED', { platform: campaign.platform });
       return NextResponse.json({ ok: true, campaign }, { status: 201 });
     }
     return NextResponse.json({ error: 'Unknown website studio action' }, { status: 400 });

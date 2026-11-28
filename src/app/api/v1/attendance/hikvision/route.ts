@@ -10,6 +10,9 @@ import { getCurrentSessionUser } from '@/lib/auth/session';
 export async function POST(req: Request) {
   try {
     const rawText = await req.text();
+    if (rawText.length > 128_000) {
+      return NextResponse.json({ error: 'Payload too large (max 128KB).' }, { status: 413 });
+    }
     const sig = req.headers.get('x-betterway-hikvision-sig');
 
     if (sig) {
@@ -27,7 +30,11 @@ export async function POST(req: Request) {
     }
 
     const body = JSON.parse(rawText || '{}');
-    const events = Array.isArray(body.events) ? body.events : [body];
+    const rawEvents = Array.isArray(body.events) ? body.events : [body];
+    if (rawEvents.length > 100) {
+      return NextResponse.json({ error: 'Maximum 100 Hikvision events per webhook batch.' }, { status: 400 });
+    }
+    const events = rawEvents;
     const results = [];
     for (const ev of events) {
       const res = await processHikvisionDoorEvent({

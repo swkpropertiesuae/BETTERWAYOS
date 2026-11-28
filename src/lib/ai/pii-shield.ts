@@ -1,7 +1,8 @@
 /**
  * UAE PDPL Decree-Law 45/2021 PII Shield:
- * Automatically strips Emirates IDs, IBANs, UAE/international phone numbers, emails & passport refs
- * before any text leaves Betterway's Supabase boundary to an external LLM API.
+ * Automatically strips Emirates IDs, IBANs (compact or spaced/hyphenated), UAE/international
+ * phone numbers, payment cards, emails & passport refs before any text leaves Betterway's
+ * Supabase boundary to an external LLM API.
  */
 export function scrubPiiForLlm(input: string): { sanitized: string; redactions: number } {
   let text = String(input || '');
@@ -14,14 +15,16 @@ export function scrubPiiForLlm(input: string): { sanitized: string; redactions: 
     });
   };
 
-  // UAE Emirates ID (784-YYYY-NNNNNNN-N or 15 digits starting with 784)
-  replacePattern(/\b784[-\s]?\d{4}[-\s]?\d{7}[-\s]?\d\b/g, '[REDACTED_EID]');
-  // UAE & International IBANs (case-insensitive)
-  replacePattern(/\b[A-Z]{2}\d{2}[A-Z0-9]{11,26}\b/gi, '[REDACTED_IBAN]');
+  // UAE Emirates ID (784-YYYY-NNNNNNN-N, dot/space/hyphen delimited, or 15 digits starting with 784)
+  replacePattern(/\b784[-.\s]?\d{4}[-.\s]?\d{7}[-.\s]?\d\b/g, '[REDACTED_EID]');
+  // UAE & International IBANs — compact OR spaced/hyphenated (e.g. AE46 0260 0010 1588 9900 101)
+  replacePattern(/\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){11,26}\b/gi, '[REDACTED_IBAN]');
   // Email addresses
   replacePattern(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]');
-  // UAE & International phone numbers (+971, +44, +91, local mobile formats)
-  replacePattern(/(?:\+\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)\d{3,4}[\s-]?\d{4,6}\b/g, '[REDACTED_PHONE]');
+  // Payment card numbers (13-19 digits grouped by spaces/hyphens or continuous)
+  replacePattern(/\b(?:\d{4}[\s-]){3}\d{1,7}\b|\b\d{13,19}\b/g, '[REDACTED_CARD]');
+  // UAE & International phone numbers (+971, 00971, +44, +91, local mobile formats)
+  replacePattern(/(?:(?:\+|00)\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)\d{3,4}[\s-]?\d{4,6}\b/g, '[REDACTED_PHONE]');
   // Passport numbers prefixed by label
   text = text.replace(/\b(passport(?:\s*(?:no|number|#))?[:\s]+)([A-Z0-9]{6,12})\b/gi, (_m: string, p1: string) => {
     redactions += 1;

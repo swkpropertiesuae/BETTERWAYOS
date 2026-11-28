@@ -116,11 +116,17 @@ export default function EmployeesPage() {
   }, []);
 
   const loadQr = useCallback(async () => {
-    const r = await fetch('/api/v1/attendance/qr-terminal', { cache: 'no-store' });
-    if (r.ok) {
-      const j = (await r.json()) as QrTerminalPayload;
-      setQr(j);
-      setCountdown(j.secondsRemaining || 20);
+    try {
+      const r = await fetch('/api/v1/attendance/qr-terminal', { cache: 'no-store' });
+      if (r.ok) {
+        const j = (await r.json()) as QrTerminalPayload;
+        setQr(j);
+        setCountdown(j.secondsRemaining || 20);
+      } else {
+        setCountdown(10);
+      }
+    } catch {
+      setCountdown(10);
     }
   }, []);
 
@@ -144,10 +150,25 @@ export default function EmployeesPage() {
     setError('');
     setNotice('');
     try {
+      let latitude: number | undefined;
+      let longitude: number | undefined;
+      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 6000 }),
+          );
+          latitude = Number(pos.coords.latitude.toFixed(6));
+          longitude = Number(pos.coords.longitude.toFixed(6));
+        } catch {
+          if (qr.branch?.geofence_lock_enabled) {
+            throw new Error('Location permission is required to verify Al Nasr Plaza Oud Metha GPS geofence.');
+          }
+        }
+      }
       const r = await fetch('/api/v1/attendance/checkin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ qrToken: qr.token, latitude: 25.2397, longitude: 55.3119 }),
+        body: JSON.stringify({ qrToken: qr.token, latitude, longitude }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'QR Check-In failed');
@@ -410,25 +431,27 @@ export default function EmployeesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--bw-line)]">
-              {(hr?.staff ?? []).map((s, idx) => {
-                const basic = s.role === 'OWNER' ? 28_000 : s.role === 'TEAM_MANAGER' ? 14_000 : 8_500;
-                const home = Math.round(basic * 0.25);
-                const transport = 1_500;
-                const other = idx % 2 === 0 ? 500 : 0;
-                const total = basic + home + transport + other;
+              {(hr?.staff ?? []).map((s) => {
+                const comp = (hr?.compliance ?? []).find((c) => String(c.user_id) === s.id);
+                const basic = comp?.basic_salary_aed !== undefined ? Number(comp.basic_salary_aed) : null;
+                const allowances = comp?.allowances_aed !== undefined ? Number(comp.allowances_aed) : null;
+                const eosb = comp?.eosb_gratuity_aed !== undefined ? Number(comp.eosb_gratuity_aed) : null;
+                const total = basic !== null && allowances !== null ? basic + allowances : null;
                 return (
                   <tr key={s.id} className="hover:bg-[var(--bw-hover)]">
                     <td className="py-2.5 px-3">
                       <div className="font-bold">{s.name}</div>
                       <div className="text-[10.5px] text-[var(--bw-muted)]">{s.designation} · {s.emp_code}</div>
                     </td>
-                    <td className="py-2.5 px-2.5 font-mono-num">2025-01-15</td>
-                    <td className="py-2.5 px-2.5 text-center"><StatusPill label="Signed · NOC · OK" tone="emerald" /></td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num">{fmtAed(basic)}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num">{fmtAed(home + transport)}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num">{fmtAed(other)} / AED 0</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num font-extrabold text-[#0a3f34]">{fmtAed(total)}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num text-[var(--bw-muted)]">AED 2,500 / {fmtAed(basic)}</td>
+                    <td className="py-2.5 px-2.5 font-mono-num">{comp?.join_date ? String(comp.join_date) : '—'}</td>
+                    <td className="py-2.5 px-2.5 text-center">
+                      <StatusPill label={comp?.mohre_labour_card ? `MOHRE ${String(comp.mohre_labour_card)}` : 'On File'} tone="emerald" />
+                    </td>
+                    <td className="py-2.5 px-2.5 text-end font-mono-num">{basic !== null ? fmtAed(basic) : 'Restricted'}</td>
+                    <td className="py-2.5 px-2.5 text-end font-mono-num">{allowances !== null ? fmtAed(allowances) : 'Restricted'}</td>
+                    <td className="py-2.5 px-2.5 text-end font-mono-num">{comp?.wps_routing_code ? String(comp.wps_routing_code) : '—'}</td>
+                    <td className="py-2.5 px-2.5 text-end font-mono-num font-extrabold text-[var(--bw-emerald)]">{total !== null ? fmtAed(total) : 'HR / Owner Only'}</td>
+                    <td className="py-2.5 px-2.5 text-end font-mono-num text-[var(--bw-muted)]">{eosb !== null ? `EOSB ${fmtAed(eosb)}` : '—'}</td>
                   </tr>
                 );
               })}
@@ -607,15 +630,36 @@ export default function EmployeesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--bw-line)]">
-              {(hr?.staff ?? []).map((s, idx) => (
-                <tr key={s.id}>
-                  <td className="py-2.5 px-3 font-bold">{s.name} <span className="text-[var(--bw-muted)] font-normal">({s.emp_code})</span></td>
-                  <td className="py-2.5 px-3 font-mono-num">784-199{idx}-{(4120300 + idx * 137).toString()}-1</td>
-                  <td className="py-2.5 px-3 font-mono-num">201/2025/0{idx + 4129}</td>
-                  <td className="py-2.5 px-3 font-mono-num">2025-02 → 2027-02</td>
-                  <td className="py-2.5 px-3"><StatusPill label="Active" tone="emerald" /></td>
+              {(hr?.compliance ?? []).map((comp) => {
+                const staffMatch = (hr?.staff ?? []).find((s) => s.id === String(comp.user_id));
+                const visaExp = comp.visa_expiry ? String(comp.visa_expiry) : '—';
+                const eidExp = comp.emirates_id_expiry ? String(comp.emirates_id_expiry) : '—';
+                const expSoon = [visaExp, eidExp].some((d) => {
+                  const ms = Date.parse(d);
+                  return Number.isFinite(ms) && ms - Date.now() < 60 * 86_400_000;
+                });
+                return (
+                  <tr key={String(comp.user_id)}>
+                    <td className="py-2.5 px-3 font-bold">
+                      {staffMatch?.name || String(comp.user_id)}{' '}
+                      <span className="text-[var(--bw-muted)] font-normal">({staffMatch?.emp_code || 'Staff'})</span>
+                    </td>
+                    <td className="py-2.5 px-3 font-mono-num">{comp.emirates_id_no ? String(comp.emirates_id_no) : 'On File'}</td>
+                    <td className="py-2.5 px-3 font-mono-num">{comp.mohre_labour_card ? String(comp.mohre_labour_card) : 'On File'}</td>
+                    <td className="py-2.5 px-3 font-mono-num">EID: {eidExp} · Visa: {visaExp}</td>
+                    <td className="py-2.5 px-3">
+                      <StatusPill label={expSoon ? 'Renew <60d' : 'Active'} tone={expSoon ? 'gold' : 'emerald'} />
+                    </td>
+                  </tr>
+                );
+              })}
+              {(hr?.compliance?.length ?? 0) === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-[var(--bw-muted)]">
+                    No HR compliance records accessible for this account.
+                  </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>

@@ -6,9 +6,14 @@ on:
     - cron: '0 20 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   daily-excel-backup:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -32,10 +37,10 @@ jobs:
           BW_BACKEND_AUTH_PASSWORD: ${{ secrets.BW_BACKEND_AUTH_PASSWORD }}
         run: npx tsx scripts/daily-backup.ts
 
-      - name: Archive Daily Excel Backup (90-Day Retention)
+      - name: Archive Daily Excel Backup (14-Day Retention — Minimized PII Window)
         if: hashFiles('backups/daily/*.xlsx') != ''
         uses: actions/upload-artifact@v4
         with:
           name: betterway-daily-excel-backup-${{ github.run_number }}
           path: backups/daily/
-          retention-days: 90
+          retention-days: 14

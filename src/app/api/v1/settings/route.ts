@@ -1,17 +1,58 @@
 import { NextResponse } from 'next/server';
 import { requireOwner, requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { logAudit } from '@/lib/auth/approvals';
+import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+
+const SAFE_READABLE_SETTINGS = new Set([
+  'company_trn',
+  'corporate_ibans',
+  'eibor_snapshot',
+  'catalog:default_brochure_theme',
+]);
+
+const SAFE_WRITABLE_SETTINGS = new Set([
+  'company_trn',
+  'corporate_ibans',
+  'eibor_snapshot',
+  'catalog:default_brochure_theme',
+]);
+
+const SHIFT_TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const VALID_READER_MODES = new Set(['SINGLE_ENTRY_READER', 'DUAL_READER']);
+
+function isValidCidrList(raw: string): boolean {
+  const entries = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  if (entries.length === 0 || entries.length > 32) return false;
+  for (const entry of entries) {
+    const parts = entry.split('/');
+    if (parts.length > 2) return false;
+    const octets = parts[0].split('.');
+    if (octets.length !== 4 || !octets.every((o) => /^\d{1,3}$/.test(o) && Number(o) <= 255)) {
+      return false;
+    }
+    if (parts.length === 2) {
+      if (!/^\d{1,2}$/.test(parts[1])) return false;
+      const bits = Number(parts[1]);
+      if (bits < 8 || bits > 32) return false;
+    }
+  }
+  return true;
+}
 
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
-    return NextResponse.json({ error: 'FORBIDDEN: Office security settings are restricted to Owners & Office Admin.' }, { status: 403 });
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Office security settings are restricted to Owners & Office Admin.' },
+      { status: 403 },
+    );
   }
   const db = await getSupabaseAdmin();
   const [{ data: branch }, { data: settings }] = await Promise.all([
     db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle(),
-    db.from('app_settings').select('*'),
+    db.from('app_settings').select('key,value').in('key', Array.from(SAFE_READABLE_SETTINGS)),
   ]);
   return NextResponse.json({
     branch,
@@ -28,30 +69,68 @@ export async function PATCH(req: Request) {
   try {
     const body = await req.json();
     const db = await getSupabaseAdmin();
-    if (body.branch) {
+    if (body.branch && typeof body.branch === 'object') {
+      const cidrRaw = clampString(body.branch.office_ip_cidr, 400);
+      if (cidrRaw && !isValidCidrList(cidrRaw)) {
+        return NextResponse.json(
+          { error: 'Invalid office_ip_cidr format. Use comma-separated IPv4 or CIDR (/8 to /32) entries.' },
+          { status: 400 },
+        );
+      }
+      const shiftStart = clampString(body.branch.shift_start_gst || '09:00', 8);
+      if (!SHIFT_TIME_RE.test(shiftStart)) {
+        return NextResponse.json({ error: 'shift_start_gst must be HH:MM (24-hour GST).' }, { status: 400 });
+      }
+      const readerMode = VALID_READER_MODES.has(String(body.branch.hikvision_reader_mode))
+        ? String(body.branch.hikvision_reader_mode)
+        : 'SINGLE_ENTRY_READER';
+
+      const geofenceRadius = Math.round(
+        parseFiniteNumber(body.branch.geofence_radius_m, { fallback: 150, min: 20, max: 5000 }),
+      );
+      const graceMinutes = Math.round(
+        parseFiniteNumber(body.branch.grace_minutes, { fallback: 15, min: 0, max: 120 }),
+      );
+
       const { error } = await db
         .from('office_branches')
         .update({
-          wifi_ssid: body.branch.wifi_ssid,
-          office_ip_cidr: body.branch.office_ip_cidr,
-          geofence_radius_m: Number(body.branch.geofence_radius_m || 150),
+          wifi_ssid: clampString(body.branch.wifi_ssid, 80),
+          office_ip_cidr: cidrRaw,
+          geofence_radius_m: geofenceRadius,
           wifi_lock_enabled: Boolean(body.branch.wifi_lock_enabled),
           geofence_lock_enabled: Boolean(body.branch.geofence_lock_enabled),
-          hikvision_device_serial: body.branch.hikvision_device_serial,
-          hikvision_local_ip: body.branch.hikvision_local_ip,
-          hikvision_reader_mode: body.branch.hikvision_reader_mode,
-          shift_start_gst: body.branch.shift_start_gst,
-          grace_minutes: Number(body.branch.grace_minutes ?? 15),
+          hikvision_device_serial: clampString(body.branch.hikvision_device_serial, 80),
+          hikvision_local_ip: clampString(body.branch.hikvision_local_ip, 64),
+          hikvision_reader_mode: readerMode,
+          shift_start_gst: shiftStart,
+          grace_minutes: graceMinutes,
           updated_at: new Date().toISOString(),
         })
         .eq('id', 'BR-OUDMETHA');
       if (error) throw new Error(error.message);
+
+      await logAudit(auth.user, 'office_branches', 'BR-OUDMETHA', 'SECURITY_SETTINGS_UPDATED', {
+        wifiLockEnabled: Boolean(body.branch.wifi_lock_enabled),
+        geofenceLockEnabled: Boolean(body.branch.geofence_lock_enabled),
+        geofenceRadius,
+        shiftStart,
+        graceMinutes,
+      });
     }
     if (body.settingKey && body.settingValue !== undefined) {
+      const key = String(body.settingKey).trim();
+      if (!SAFE_WRITABLE_SETTINGS.has(key)) {
+        return NextResponse.json(
+          { error: 'FORBIDDEN: Unsupported or protected app_settings key.' },
+          { status: 400 },
+        );
+      }
       await db.from('app_settings').upsert(
-        { key: body.settingKey, value: body.settingValue, updated_by: auth.user.id, updated_at: new Date().toISOString() },
+        { key, value: body.settingValue, updated_by: auth.user.id, updated_at: new Date().toISOString() },
         { onConflict: 'key' },
       );
+      await logAudit(auth.user, 'app_settings', key, 'APP_SETTING_UPDATED', { key });
     }
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {

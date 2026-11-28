@@ -40,6 +40,12 @@ interface EvidencePhoto {
   dataUrl: string;
 }
 
+const SAFE_IMAGE_DATA_URL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+function isSafePhotoDataUrl(val: unknown): val is string {
+  return typeof val === 'string' && val.length < 750_000 && SAFE_IMAGE_DATA_URL_RE.test(val.trim());
+}
+
 export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMode?: boolean }) {
   const { user, toast } = useOs();
   const [reports, setReports] = useState<any[]>([]);
@@ -525,10 +531,10 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
                   <div className="font-mono-num text-[11px] font-bold text-[#0e5243]">{selected.report_no} · {selected.report_type}</div>
                   <h3 className="text-base font-extrabold">{selected.building_or_project || selected.community} {selected.unit_no ? `— ${selected.unit_no}` : ''}</h3>
                   <a
-                    href={`https://maps.google.com/?q=${selected.gps_lat},${selected.gps_lng}`}
+                    href={`https://maps.google.com/?q=${encodeURIComponent(`${selected.gps_lat},${selected.gps_lng}`)}`}
                     target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-mono-num font-bold text-[#0e5243] hover:underline mt-0.5"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-mono-num font-bold text-[#0e5a49] hover:underline mt-0.5"
                   >
                     <MapPin size={12} /> GPS {selected.gps_lat}, {selected.gps_lng} (Open Map Pin) <ExternalLink size={10} />
                   </a>
@@ -607,24 +613,26 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
                 </div>
               )}
 
-              {(selected.photos_json ?? []).length > 0 && (
+              {(selected.photos_json ?? []).filter((ph: any) => isSafePhotoDataUrl(ph?.dataUrl)).length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="font-extrabold">Attached Evidence Photos ({selected.photos_json.length})</div>
+                  <div className="font-extrabold">Attached Evidence Photos ({(selected.photos_json ?? []).filter((ph: any) => isSafePhotoDataUrl(ph?.dataUrl)).length})</div>
                   <div className="grid grid-cols-3 gap-2">
-                    {selected.photos_json.map((ph: any, idx: number) => (
-                      <a key={idx} href={ph.dataUrl} download={ph.name} className="block rounded-xl overflow-hidden border border-[var(--bw-line)]">
-                        <img src={ph.dataUrl} alt={ph.caption} className="w-full h-24 object-cover" />
-                      </a>
-                    ))}
+                    {(selected.photos_json ?? [])
+                      .filter((ph: any) => isSafePhotoDataUrl(ph?.dataUrl))
+                      .map((ph: any, idx: number) => (
+                        <a key={idx} href={ph.dataUrl} download={ph.name} className="block rounded-lg overflow-hidden border border-[var(--bw-line)]">
+                          <img src={ph.dataUrl} alt={ph.caption} className="w-full h-24 object-cover" />
+                        </a>
+                      ))}
                   </div>
                 </div>
               )}
 
               {/* Authority Verification Box */}
               {isVerifier && (
-                <div className="p-3.5 rounded-2xl bg-[#0e5243] text-white space-y-2.5">
+                <div className="p-4 rounded-xl bg-[#0b192c] text-white border border-[#c49a45]/40 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[#ebd5a6] inline-flex items-center gap-1.5">
+                    <span className="font-extrabold text-[#dfc285] inline-flex items-center gap-1.5">
                       <ShieldCheck size={14} /> Authority Verification Decision
                     </span>
                     <StatusPill label={selected.verification_status} tone={selected.verification_status === 'Verified' ? 'emerald' : 'gold'} />
@@ -633,16 +641,16 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
                     value={verifyNote}
                     onChange={(e) => setVerifyNote(e.target.value)}
                     placeholder="Verification remarks (GPS confirmed, FOL/valuation proof checked, LTV validated)..."
-                    className="w-full h-9 px-3 rounded-xl bg-white/10 border border-white/15 text-white placeholder:text-slate-400"
+                    className="w-full h-9 px-3 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-slate-400"
                   />
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void verifyReport(selected.id, 'Verified')} className="px-4 py-1.5 rounded-full bg-[#0e5243] text-white font-extrabold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void verifyReport(selected.id, 'Verified')} className="px-4 py-1.5 rounded-lg bg-[#0e5a49] hover:bg-[#136e59] border border-[#64c4a8]/40 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       <CheckCircle2 size={13} /> Verify &amp; Stamp
                     </button>
-                    <button type="button" onClick={() => void verifyReport(selected.id, 'Flagged')} className="px-4 py-1.5 rounded-full bg-amber-500 text-[#0e5243] font-extrabold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void verifyReport(selected.id, 'Flagged')} className="px-4 py-1.5 rounded-lg bg-[#c49a45] text-[#0b192c] font-bold inline-flex items-center gap-1 cursor-pointer">
                       <Flag size={13} /> Flag for Review
                     </button>
-                    <button type="button" onClick={() => void verifyReport(selected.id, 'Rejected')} className="px-4 py-1.5 rounded-full bg-red-600 text-white font-extrabold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void verifyReport(selected.id, 'Rejected')} className="px-4 py-1.5 rounded-lg bg-[#9f243b] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       Reject
                     </button>
                   </div>

@@ -19,7 +19,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const r = await fetch(`/api/v1/masters/${registry}`);
+    const r = await fetch(`/api/v1/masters/${encodeURIComponent(registry)}`);
     if (r.ok) {
       const d = await r.json();
       setDef(d.registry);
@@ -55,7 +55,9 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
     e.preventDefault();
     setSaving(true);
     try {
-      const url = editId ? `/api/v1/masters/${registry}/${editId}` : `/api/v1/masters/${registry}`;
+      const url = editId
+        ? `/api/v1/masters/${encodeURIComponent(registry)}/${encodeURIComponent(editId)}`
+        : `/api/v1/masters/${encodeURIComponent(registry)}`;
       const method = editId ? 'PATCH' : 'POST';
       const res = await fetch(url, {
         method,

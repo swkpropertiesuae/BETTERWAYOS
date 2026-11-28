@@ -32,9 +32,15 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
-            signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            def allowDebugFallback = System.getenv("ALLOW_DEBUG_RELEASE_SIGNING") == "true"
+            if (hasReleaseKeystore) {
+                signingConfig signingConfigs.release
+            } else if (allowDebugFallback) {
+                signingConfig signingConfigs.debug
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

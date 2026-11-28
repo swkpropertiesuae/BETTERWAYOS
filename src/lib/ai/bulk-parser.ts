@@ -22,11 +22,17 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
   duplicatesSkipped: number;
   skippedLines: number;
 } {
-  const seen = new Set(existingPhones.map((p) => normalizePhone(p).replace(/\D/g, '')));
-  const lines = String(rawText || '')
+  const seen = new Set(
+    existingPhones
+      .map((p) => normalizePhone(p).replace(/\D/g, ''))
+      .filter((d) => d.length >= 7),
+  );
+  const clamped = String(rawText || '').slice(0, 200_000);
+  const lines = clamped
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, 1000);
 
   const items: ParsedBulkLead[] = [];
   let duplicatesSkipped = 0;
@@ -41,7 +47,9 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
       .map((p) => p.trim())
       .filter(Boolean);
 
-    const phoneMatch = line.match(/(?:\+?\d[\d\s\-()]{7,18}\d)/);
+    // Exclude UAE 15-digit Emirates IDs (784-YYYY-NNNNNNN-N) from phone matching
+    const lineWithoutEid = line.replace(/\b784[-.\s]?\d{4}[-.\s]?\d{7}[-.\s]?\d\b/g, ' ');
+    const phoneMatch = lineWithoutEid.match(/(?:\+?\d[\d\s\-()]{7,18}\d)/);
     const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     const numParts = parts.filter((p) => /^(?:AED\s*)?[\d,.]+(?:[mMkK])?$/i.test(p));
 
@@ -60,27 +68,35 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
     }
     if (digitsKey.length >= 7) seen.add(digitsKey);
 
-    // Parse price (handle 4.8M, 4800000, 3,450,000)
+    // Parse price (handle 4.8M, 4800000, 3,450,000) with finite NaN protection
     let price = 2_500_000;
     const priceToken = numParts.find((n) => {
       const clean = n.replace(/AED|\s|,/gi, '');
-      if (/[mM]$/.test(clean)) return true;
+      if (/[mM]$/.test(clean)) {
+        const v = Number(clean.slice(0, -1));
+        return Number.isFinite(v) && v > 0;
+      }
       const v = Number(clean);
       return Number.isFinite(v) && v >= 200_000;
     });
     if (priceToken) {
       const clean = priceToken.replace(/AED|\s|,/gi, '');
-      if (/[mM]$/.test(clean)) price = Math.round(Number(clean.slice(0, -1)) * 1_000_000);
-      else if (/[kK]$/.test(clean)) price = Math.round(Number(clean.slice(0, -1)) * 1_000);
-      else price = Math.round(Number(clean));
+      let candidate = price;
+      if (/[mM]$/.test(clean)) candidate = Math.round(Number(clean.slice(0, -1)) * 1_000_000);
+      else if (/[kK]$/.test(clean)) candidate = Math.round(Number(clean.slice(0, -1)) * 1_000);
+      else candidate = Math.round(Number(clean));
+      if (Number.isFinite(candidate) && candidate > 0 && candidate <= 500_000_000) {
+        price = candidate;
+      }
     }
 
+    const phonePrefix = digitsKey.length >= 7 ? digitsKey.slice(0, 7) : '';
     const textTokens = parts.filter(
       (p) =>
         p !== rawPhone &&
         (!emailMatch || !p.includes(emailMatch[0])) &&
         p !== priceToken &&
-        !p.replace(/\D/g, '').startsWith(digitsKey.slice(0, 7)),
+        (!phonePrefix || !p.replace(/\D/g, '').startsWith(phonePrefix)),
     );
 
     const contactName = textTokens[0] || parts[0] || 'Unnamed Enquiry';

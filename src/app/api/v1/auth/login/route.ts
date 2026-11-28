@@ -1,38 +1,78 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { verifyPassword } from '@/lib/auth/password';
+import { dummyVerifyPassword, verifyPassword } from '@/lib/auth/password';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
 import { logAudit } from '@/lib/auth/approvals';
+import {
+  checkLoginLockout,
+  checkRateLimit,
+  clearLoginFailures,
+  extractTrustedClientIp,
+  recordLoginFailure,
+} from '@/lib/security/guards';
 
 export async function POST(req: Request) {
   try {
+    const clientIp = extractTrustedClientIp(req);
+    const ipLimit = checkRateLimit(`login-ip:${clientIp}`, 25, 15 * 60 * 1000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many sign-in attempts. Please wait and retry.' },
+        { status: 429, headers: { 'Retry-After': String(ipLimit.retryAfterSec) } },
+      );
+    }
+
     const body = (await req.json()) as { email?: string; password?: string };
-    const email = String(body.email || '').trim().toLowerCase();
+    const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
     const password = String(body.password || '');
-    if (!email || !password) {
+    if (!email || !password || password.length > 256) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 });
+    }
+
+    const lockout = checkLoginLockout(email);
+    if (lockout.locked) {
+      return NextResponse.json(
+        { error: 'Account temporarily locked after 5 failed attempts. Retry in 15 minutes.' },
+        { status: 423, headers: { 'Retry-After': String(lockout.retryAfterSec) } },
+      );
     }
 
     const db = await getSupabaseAdmin();
     const { data: user } = await db
       .from('users')
-      .select('*')
+      .select('id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active,password_hash')
       .eq('email', email)
       .eq('active', true)
       .maybeSingle();
 
-    if (!user || !verifyPassword(password, user.password_hash)) {
+    const valid = user ? verifyPassword(password, user.password_hash) : (dummyVerifyPassword(password), false);
+    if (!user || !valid) {
+      const failState = recordLoginFailure(email);
+      await logAudit(
+        { id: user?.id || 'ANON', name: email, role: (user?.role as any) || 'ADVISOR' },
+        'users',
+        user?.id || email,
+        failState.locked ? 'LOGIN_LOCKED' : 'LOGIN_FAILED',
+        { email, clientIp, locked: failState.locked },
+      ).catch(() => {});
+      if (failState.locked) {
+        return NextResponse.json(
+          { error: 'Account temporarily locked after 5 failed attempts. Retry in 15 minutes.' },
+          { status: 423, headers: { 'Retry-After': String(failState.retryAfterSec) } },
+        );
+      }
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
+    clearLoginFailures(email);
     const sessionUser = toSessionUser(user);
     const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
-    await logAudit(sessionUser, 'users', sessionUser.id, 'LOGIN_SUCCESS', { email });
+    await logAudit(sessionUser, 'users', sessionUser.id, 'LOGIN_SUCCESS', { email, clientIp });
 
     const res = NextResponse.json({ ok: true, user: sessionUser });
     return attachSessionCookie(res, token);
-  } catch (err: unknown) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Login failed' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: 'Unable to sign in right now. Please retry.' }, { status: 500 });
   }
 }

@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Banknote,
-  Building2,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -93,7 +92,10 @@ export default function AccountsPage() {
   // Bank Matching state
   const [matchedIds, setMatchedIds] = useState<Record<string, boolean>>({});
 
+  const canAccessAccounts = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
+
   const load = useCallback(async () => {
+    if (!canAccessAccounts) return;
     setError('');
     const r = await fetch('/api/v1/accounts', { cache: 'no-store' });
     const j = await r.json();
@@ -108,7 +110,7 @@ export default function AccountsPage() {
       setPayName((prev) => prev || String(firstBroker.agency_name || ''));
       if (firstBroker.corporate_iban) setPayIban(String(firstBroker.corporate_iban));
     }
-  }, []);
+  }, [canAccessAccounts]);
 
   useEffect(() => {
     void load();

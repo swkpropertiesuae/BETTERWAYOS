@@ -13,6 +13,7 @@ import {
 } from '@/lib/ui-customizer';
 import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
 import { SipSoftphoneDock } from './SipSoftphoneDock';
+import { clearSipSessionData } from '@/lib/sip-store';
 
 interface ToastItem {
   id: string;
@@ -102,9 +103,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       setDemoAccounts(data.demoAccounts ?? []);
       if (data.user) {
         writeCachedJson('/api/v1/auth/me', data);
-        // Zero-loading background warm-up of primary workspaces
+        // Zero-loading background warm-up of role-permitted primary workspaces
         prefetchApi('/api/v1/dashboard/overview');
-        prefetchApi('/api/v1/mortgage-desk');
+        if (data.capabilities?.pipelineScope !== 'NONE') {
+          prefetchApi('/api/v1/mortgage-desk');
+        }
         if (data.user.isOwner) {
           prefetchApi('/api/v1/executive/overview');
         }
@@ -143,6 +146,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await fetch('/api/v1/auth/logout', { method: 'POST' });
     invalidateApiCache();
+    clearSipSessionData();
     setUser(null);
     window.location.href = '/login';
   }, []);
@@ -160,6 +164,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       invalidateApiCache();
+      clearSipSessionData();
       await refreshUser();
       toast(`Switched workspace to ${email}`);
       window.location.href = '/os';
@@ -207,16 +212,16 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
           toast('UI theme & layout reset to Betterway default');
         }}
       />
-      <div className="fixed bottom-32 sm:bottom-16 end-5 z-[90] flex flex-col gap-2 max-w-sm no-print">
+      <div className="fixed bottom-28 sm:bottom-14 end-5 z-[90] flex flex-col gap-2 max-w-sm no-print">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-4 py-3 rounded-2xl text-xs font-bold shadow-2xl border backdrop-blur-xl ${
+            className={`px-3.5 py-2.5 rounded-lg text-xs font-semibold shadow-lg border ${
               t.tone === 'err'
-                ? 'bg-[#1f0910]/95 text-[#ffc5cf] border-[#9f243b]/50'
+                ? 'bg-[#2a0c14] text-[#ffd4dc] border-[#9f243b]/60'
                 : t.tone === 'info'
-                  ? 'bg-[#0b192c]/95 text-[#dfc285] border-[#c49a45]/50'
-                  : 'bg-[#0b192c]/95 text-[#64c4a8] border-[#47a88d]/50'
+                  ? 'bg-[#0b192c] text-[#dfc285] border-[#c49a45]/60'
+                  : 'bg-[#0b192c] text-[#d5f2e8] border-[#0e5a49]'
             }`}
           >
             {t.text}

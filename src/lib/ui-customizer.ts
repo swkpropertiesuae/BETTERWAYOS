@@ -104,17 +104,17 @@ export const DEFAULT_UI_CONFIG: UiCustomConfig = {
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 20,
+  cardRadiusPx: 10,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',
   pinnedAppKeys: ['place', 'corner', 'mortgage-desk', 'coordinator'],
   appOrder: DEFAULT_APP_ORDER,
   pinnedShortcuts: [
-    ALL_QUICK_SHORTCUTS[2], // 3-Bank Proposal Maker
-    ALL_QUICK_SHORTCUTS[3], // 18-Bank 2026 Matrix
-    ALL_QUICK_SHORTCUTS[5], // Coordinator & Logins
-    ALL_QUICK_SHORTCUTS[7], // Full 17-Sheet Excel
+    ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-proposal')!,
+    ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-matrix')!,
+    ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-coord')!,
+    ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-excel')!,
   ],
   dockMode: 'hidden',
   dockPos: { x: 24, y: 82 },
@@ -229,39 +229,80 @@ export const UI_PRESETS: UiPreset[] = [
 const STORAGE_KEY = 'bw_customise_ui_v4';
 const LEGACY_STORAGE_KEY = 'bw_customise_ui_v3';
 
+const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+function safeHex(val: unknown, fallback: string): string {
+  const s = String(val ?? '').trim();
+  return SAFE_HEX_RE.test(s) ? s : fallback;
+}
+
+function sanitizeShortcuts(raw: unknown): PinnedShortcutItem[] {
+  if (!Array.isArray(raw)) return DEFAULT_UI_CONFIG.pinnedShortcuts;
+  const clean = raw
+    .filter(
+      (item): item is PinnedShortcutItem =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as PinnedShortcutItem).id === 'string' &&
+        typeof (item as PinnedShortcutItem).label === 'string' &&
+        typeof (item as PinnedShortcutItem).href === 'string' &&
+        (item as PinnedShortcutItem).href.startsWith('/') &&
+        !(item as PinnedShortcutItem).href.startsWith('//'),
+    )
+    .slice(0, 12);
+  return clean.length > 0 ? clean : DEFAULT_UI_CONFIG.pinnedShortcuts;
+}
+
+function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
+  const fontSize = Number(raw.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
+  const radius = Number(raw.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
+  return {
+    ...DEFAULT_UI_CONFIG,
+    ...raw,
+    bgColor: safeHex(raw.bgColor, DEFAULT_UI_CONFIG.bgColor),
+    cardBgColor: safeHex(raw.cardBgColor, DEFAULT_UI_CONFIG.cardBgColor),
+    heroBgColor: safeHex(raw.heroBgColor, DEFAULT_UI_CONFIG.heroBgColor),
+    textColor: safeHex(raw.textColor, DEFAULT_UI_CONFIG.textColor),
+    mutedColor: safeHex(raw.mutedColor, DEFAULT_UI_CONFIG.mutedColor),
+    highlightColor: safeHex(raw.highlightColor, DEFAULT_UI_CONFIG.highlightColor),
+    goldColor: safeHex(raw.goldColor, DEFAULT_UI_CONFIG.goldColor),
+    borderColor: safeHex(raw.borderColor, DEFAULT_UI_CONFIG.borderColor),
+    fontSizePct: Number.isFinite(fontSize) ? Math.min(125, Math.max(88, Math.round(fontSize))) : DEFAULT_UI_CONFIG.fontSizePct,
+    cardRadiusPx: Number.isFinite(radius) ? Math.min(20, Math.max(4, Math.round(radius))) : DEFAULT_UI_CONFIG.cardRadiusPx,
+    pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 16) : DEFAULT_UI_CONFIG.pinnedAppKeys,
+    appOrder: Array.isArray(raw.appOrder) && raw.appOrder.length > 0 ? raw.appOrder.filter((k) => typeof k === 'string') : DEFAULT_UI_CONFIG.appOrder,
+    pinnedShortcuts: sanitizeShortcuts(raw.pinnedShortcuts),
+    dockPos:
+      raw.dockPos && typeof raw.dockPos.x === 'number' && typeof raw.dockPos.y === 'number'
+        ? { x: Math.min(90, Math.max(0, raw.dockPos.x)), y: Math.min(92, Math.max(0, raw.dockPos.y)) }
+        : DEFAULT_UI_CONFIG.dockPos,
+  };
+}
+
 export function loadUiCustomConfig(): UiCustomConfig {
   if (typeof window === 'undefined') return DEFAULT_UI_CONFIG;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<UiCustomConfig>;
-      return {
-        ...DEFAULT_UI_CONFIG,
-        ...parsed,
-        pinnedAppKeys: Array.isArray(parsed.pinnedAppKeys) ? parsed.pinnedAppKeys : DEFAULT_UI_CONFIG.pinnedAppKeys,
-        appOrder: Array.isArray(parsed.appOrder) && parsed.appOrder.length > 0 ? parsed.appOrder : DEFAULT_UI_CONFIG.appOrder,
-        pinnedShortcuts: Array.isArray(parsed.pinnedShortcuts) ? parsed.pinnedShortcuts : DEFAULT_UI_CONFIG.pinnedShortcuts,
-        dockPos: parsed.dockPos && typeof parsed.dockPos.x === 'number' ? parsed.dockPos : DEFAULT_UI_CONFIG.dockPos,
-      };
+      return sanitizeUiConfig(parsed);
     }
-    // Preserve layout/pin/font preferences from v3 while upgrading to the new Sovereign Corporate color palette
     const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw) as Partial<UiCustomConfig>;
-      return {
-        ...DEFAULT_UI_CONFIG,
+      return sanitizeUiConfig({
         fontFamily: legacy.fontFamily ?? DEFAULT_UI_CONFIG.fontFamily,
         fontSizePct: legacy.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct,
         fontStyle: legacy.fontStyle ?? DEFAULT_UI_CONFIG.fontStyle,
         letterSpacing: legacy.letterSpacing ?? DEFAULT_UI_CONFIG.letterSpacing,
-        cardRadiusPx: legacy.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx,
+        cardRadiusPx: DEFAULT_UI_CONFIG.cardRadiusPx,
         density: legacy.density ?? DEFAULT_UI_CONFIG.density,
-        pinnedAppKeys: Array.isArray(legacy.pinnedAppKeys) ? legacy.pinnedAppKeys : DEFAULT_UI_CONFIG.pinnedAppKeys,
-        appOrder: Array.isArray(legacy.appOrder) && legacy.appOrder.length > 0 ? legacy.appOrder : DEFAULT_UI_CONFIG.appOrder,
-        pinnedShortcuts: Array.isArray(legacy.pinnedShortcuts) ? legacy.pinnedShortcuts : DEFAULT_UI_CONFIG.pinnedShortcuts,
+        pinnedAppKeys: legacy.pinnedAppKeys,
+        appOrder: legacy.appOrder,
+        pinnedShortcuts: legacy.pinnedShortcuts,
         dockMode: legacy.dockMode ?? DEFAULT_UI_CONFIG.dockMode,
-        dockPos: legacy.dockPos && typeof legacy.dockPos.x === 'number' ? legacy.dockPos : DEFAULT_UI_CONFIG.dockPos,
-      };
+        dockPos: legacy.dockPos,
+      });
     }
     return DEFAULT_UI_CONFIG;
   } catch {
@@ -272,7 +313,7 @@ export function loadUiCustomConfig(): UiCustomConfig {
 export function saveUiCustomConfig(cfg: UiCustomConfig): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeUiConfig(cfg)));
   } catch {
     /* ignore storage quota */
   }
@@ -305,8 +346,9 @@ const FONT_STACKS: Record<FontFamilyChoice, { sans: string; display: string }> =
   },
 };
 
-export function applyUiCustomConfigToDom(cfg: UiCustomConfig): void {
+export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
   if (typeof document === 'undefined') return;
+  const cfg = sanitizeUiConfig(rawCfg);
   const root = document.documentElement;
   const stack = FONT_STACKS[cfg.fontFamily] || FONT_STACKS.jakarta;
 

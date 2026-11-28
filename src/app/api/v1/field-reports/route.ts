@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { getFieldVerifiers, isFieldVerificationAuthority } from '@/lib/workspace/verifiers';
 import { MORTGAGE_DEAL_CATEGORIES, MORTGAGE_FIELD_MEETING_TYPES, MORTGAGE_MET_ROLES } from '@/lib/workspace/domain';
+import { clampString, parseFiniteNumber, sanitizeSafeImageDataUrl } from '@/lib/security/guards';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -126,16 +127,19 @@ export async function POST(req: Request) {
     const reportNo = `MFR-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
 
-    // Cap inline evidence photo thumbnails cleanly (max 6 photos, data URLs or https paths)
+    // Strictly validate inline evidence photo data URLs (JPG/PNG/WEBP base64 only; blocks SVG/HTML XSS)
     const rawPhotos = Array.isArray(body.photos) ? body.photos.slice(0, 6) : [];
-    const safePhotos = rawPhotos
-      .filter((p: any) => p && typeof p.dataUrl === 'string' && p.dataUrl.length < 750_000)
-      .map((p: any) => ({
-        name: String(p.name || 'mortgage-evidence.jpg').slice(0, 80),
-        caption: String(p.caption || 'Mortgage Evidence Photo').slice(0, 120),
-        dataUrl: String(p.dataUrl),
+    const safePhotos: Array<{ name: string; caption: string; dataUrl: string; uploadedAt: string }> = [];
+    for (const p of rawPhotos) {
+      const cleanDataUrl = sanitizeSafeImageDataUrl((p as { dataUrl?: unknown })?.dataUrl);
+      if (!cleanDataUrl) continue;
+      safePhotos.push({
+        name: clampString((p as { name?: unknown })?.name || 'mortgage-evidence.jpg', 80),
+        caption: clampString((p as { caption?: unknown })?.caption || 'Mortgage Evidence Photo', 120),
+        dataUrl: cleanDataUrl,
         uploadedAt: new Date().toISOString(),
-      }));
+      });
+    }
 
     const paymentStages = Array.isArray(body.paymentStages) ? body.paymentStages : [];
     const stageLog = Array.isArray(body.stageLog) && body.stageLog.length
@@ -162,9 +166,9 @@ export async function POST(req: Request) {
         community: String(body.community || '').trim(),
         building_or_project: String(body.buildingOrProject || '').trim(),
         unit_no: String(body.unitNo || '').trim(),
-        gps_lat: body.gpsLat !== undefined ? Number(body.gpsLat) : null,
-        gps_lng: body.gpsLng !== undefined ? Number(body.gpsLng) : null,
-        gps_accuracy_m: Number(body.gpsAccuracyM || 15),
+        gps_lat: body.gpsLat !== undefined && Number.isFinite(Number(body.gpsLat)) ? parseFiniteNumber(body.gpsLat, { min: -90, max: 90 }) : null,
+        gps_lng: body.gpsLng !== undefined && Number.isFinite(Number(body.gpsLng)) ? parseFiniteNumber(body.gpsLng, { min: -180, max: 180 }) : null,
+        gps_accuracy_m: parseFiniteNumber(body.gpsAccuracyM, { fallback: 15, min: 0, max: 50_000 }),
         gps_address_label: String(body.gpsAddressLabel || '').trim(),
         verification_status: isAutoOwnerVerified ? 'Verified' : 'Pending Verification',
         verified_by_user_id: isAutoOwnerVerified ? auth.user.id : null,
@@ -184,10 +188,10 @@ export async function POST(req: Request) {
         third_party_phone: String(body.thirdPartyPhone || '').trim(),
         third_party_email: String(body.thirdPartyEmail || '').trim(),
         deal_category: dealCategory,
-        asking_price_aed: Number(body.askingPriceAed || 0),
-        final_price_aed: Number(body.finalPriceAed || 0),
-        yearly_rent_aed: Number(body.yearlyRentAed || 0),
-        cheques_count: Number(body.chequesCount || 0),
+        asking_price_aed: parseFiniteNumber(body.askingPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+        final_price_aed: parseFiniteNumber(body.finalPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+        yearly_rent_aed: parseFiniteNumber(body.yearlyRentAed, { fallback: 0, min: 0, max: 100_000_000 }),
+        cheques_count: Math.round(parseFiniteNumber(body.chequesCount, { fallback: 0, min: 0, max: 24 })),
         outcome: body.outcome || 'Follow-Up Pending',
         not_closed_reason: String(body.notClosedReason || '').trim(),
         next_action_date: body.nextActionDate || null,

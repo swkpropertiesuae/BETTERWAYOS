@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createOwnerApproval } from '@/lib/auth/approvals';
+import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
 import { scrubPiiForLlm } from '@/lib/ai/pii-shield';
+import { clampString } from '@/lib/security/guards';
 
 const MORTGAGE_GLOSSARY: Record<string, Record<string, string>> = {
   ar: { 'Pre-Approval': 'الموافقة المبدئية', 'Down Payment': 'الدفعة المقدمة', 'Title Deed': 'سند الملكية', 'Valuation': 'تقييم العقار', 'Zero Broker Fee': 'بدون عمولة وسيط' },
@@ -20,8 +21,14 @@ export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   const db = await getSupabaseAdmin();
+
+  let docsQ = db.from('word_documents').select('*').order('created_at', { ascending: false }).limit(50);
+  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+    docsQ = docsQ.eq('created_by', auth.user.id);
+  }
+
   const [{ data: docs }, { data: templates }] = await Promise.all([
-    db.from('word_documents').select('*').order('created_at', { ascending: false }).limit(50),
+    docsQ,
     db.from('document_templates').select('*').eq('status', 'Active').order('code', { ascending: true }),
   ]);
   return NextResponse.json({ docs: docs ?? [], templates: templates ?? [] });
@@ -33,16 +40,16 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     if (body.kind === 'translate') {
-      const lang = String(body.targetLang || 'ar');
-      let out = String(body.text || '');
-      const dict = MORTGAGE_GLOSSARY[lang] || {};
+      const lang = clampString(body.targetLang || 'ar', 8).toLowerCase();
+      let out = clampString(body.text || '', 20_000);
+      const dict = Object.prototype.hasOwnProperty.call(MORTGAGE_GLOSSARY, lang) ? MORTGAGE_GLOSSARY[lang] : {};
       for (const [k, v] of Object.entries(dict)) {
         out = out.replace(new RegExp(k, 'gi'), `${v} (${k})`);
       }
       return NextResponse.json({ ok: true, translated: `[${lang.toUpperCase()} Glossary-Locked]\n${out}` });
     }
     if (body.kind === 'ocr') {
-      const text = String(body.rawOcrText || '');
+      const text = clampString(body.rawOcrText || '', 40_000);
       const eid = text.match(/784[-\s]?\d{4}[-\s]?\d{7}[-\s]?\d/)?.[0] || 'Not detected';
       const salary = text.match(/(?:AED|DHS)\s*([\d,]{4,9})/i)?.[1] || 'Not detected';
       const expiry = text.match(/\b(20\d{2}[-/]\d{2}[-/]\d{2}|\d{2}[-/]\d{2}[-/]20\d{2})\b/)?.[0] || 'Not detected';
@@ -53,16 +60,22 @@ export async function POST(req: Request) {
       });
     }
 
+    const title = clampString(body.title, 200);
+    const bodyText = clampString(body.bodyText, 40_000);
+    if (!title || !bodyText) {
+      return NextResponse.json({ error: 'Document title and bodyText are required.' }, { status: 400 });
+    }
+
     const db = await getSupabaseAdmin();
-    const code = `DOC-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const code = `DOC-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const { data: doc, error } = await db
       .from('word_documents')
       .insert({
         doc_code: code,
-        title: body.title,
-        template_category: body.category || 'Mortgage Quote',
-        locale: body.locale || 'en',
-        body_text: body.bodyText,
+        title,
+        template_category: clampString(body.category || 'Mortgage Quote', 80),
+        locale: body.locale === 'ar' ? 'ar' : 'en',
+        body_text: bodyText,
         created_by: auth.user.id,
         seal_status: auth.user.isOwner ? 'Sealed' : 'Pending Seal',
         sealed_by: auth.user.isOwner ? auth.user.id : null,
@@ -82,6 +95,11 @@ export async function POST(req: Request) {
         requestedBy: auth.user.id,
       });
     }
+
+    await logAudit(auth.user, 'word_documents', doc.id, 'WORD_DOCUMENT_CREATED', {
+      docCode: code,
+      sealStatus: doc.seal_status,
+    });
 
     return NextResponse.json({ ok: true, doc }, { status: 201 });
   } catch (err: unknown) {

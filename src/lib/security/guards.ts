@@ -1,0 +1,292 @@
+import crypto from 'node:crypto';
+
+/**
+ * Central defensive security, sanitization, validation, and rate-limiting primitives
+ * for Betterway Mortgages OS v3.
+ */
+
+export const SAFE_HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+export const ISO_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+export const ISO_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const SAFE_ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
+
+export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
+  'pdf',
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'xlsx',
+  'xls',
+  'csv',
+  'doc',
+  'docx',
+  'txt',
+]);
+
+export const ALLOWED_UPLOAD_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'text/csv',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+]);
+
+export const SAFE_INLINE_MIMES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+export function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+export function sanitizeHexColor(value: unknown, fallback: string): string {
+  const raw = String(value ?? '').trim();
+  return SAFE_HEX_COLOR_RE.test(raw) ? raw : fallback;
+}
+
+export function clampString(value: unknown, maxLen: number): string {
+  return String(value ?? '').trim().slice(0, maxLen);
+}
+
+export function parseFiniteNumber(
+  value: unknown,
+  opts: { fallback?: number; min?: number; max?: number } = {},
+): number {
+  const { fallback = 0, min = -1e15, max = 1e15 } = opts;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+/**
+ * Prevents CSV / Excel DDE & formula injection (=, +, -, @, tab, CR)
+ * while preserving numeric types cleanly.
+ */
+export function sanitizeSpreadsheetCell(value: unknown): string | number {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  const str = String(value);
+  if (str.length === 0) return '';
+  // Allow purely signed numbers like "-1500" or "+250" if strictly numeric? Neutralize leading formula triggers for strings.
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+export function sanitizeSpreadsheetRow(row: unknown[]): Array<string | number> {
+  return row.map((cell) => sanitizeSpreadsheetCell(cell));
+}
+
+export function sanitizeHeaderFileName(name: string, fallback = 'export'): string {
+  const clean = String(name ?? '')
+    .replace(/[\r\n"\\/;<>:*?|]/g, '_')
+    .replace(/\.{2,}/g, '_')
+    .replace(/[^A-Za-z0-9._ -]/g, '_')
+    .trim()
+    .slice(0, 96);
+  return clean || fallback;
+}
+
+export function isAllowedUploadFileName(fileName: string): boolean {
+  const base = String(fileName || '').trim().toLowerCase();
+  if (!base || base.includes('..') || base.includes('/') || base.includes('\\')) return false;
+  const parts = base.split('.');
+  if (parts.length < 2) return false;
+  const ext = parts[parts.length - 1];
+  return ALLOWED_UPLOAD_EXTENSIONS.has(ext);
+}
+
+export function sanitizeSafeHref(raw: unknown, fallback = '/'): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return fallback;
+  if (s.startsWith('/') && !s.startsWith('//')) {
+    return s.replace(/[\r\n\t]/g, '');
+  }
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') {
+      return u.toString();
+    }
+  } catch {
+    /* invalid URL */
+  }
+  return fallback;
+}
+
+export function sanitizeSafeMapsUrl(raw: unknown): string | null {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:') return null;
+    const host = u.hostname.toLowerCase();
+    if (host === 'maps.google.com' || host === 'www.google.com' || host === 'google.com' || host === 'maps.app.goo.gl') {
+      return u.toString();
+    }
+  } catch {
+    /* invalid URL */
+  }
+  return null;
+}
+
+export function sanitizeSafeImageDataUrl(raw: unknown): string | null {
+  const s = String(raw ?? '').trim();
+  if (!s || s.length > 750_000) return null;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) {
+    return s;
+  }
+  return null;
+}
+
+/**
+ * Strips dangerous active HTML constructs (script/iframe/object/svg/style, event handlers, javascript:/data: URIs)
+ * before storing or rendering server-side rich text.
+ */
+export function sanitizeSafeHtml(raw: unknown, maxLen = 60_000): string {
+  let html = String(raw ?? '').slice(0, maxLen);
+  html = html.replace(/<\s*(script|iframe|object|embed|applet|form|svg|math|style|link|meta|base)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
+  html = html.replace(/<\s*(script|iframe|object|embed|applet|form|svg|math|style|link|meta|base)[^>]*\/?>/gi, '');
+  html = html.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  html = html.replace(/\s(href|src|xlink:href|action|formaction)\s*=\s*(["']?)\s*(?:javascript|vbscript|data\s*:\s*text\/html|data\s*:\s*image\/svg)/gi, ' $1=$2#blocked:');
+  return html.trim();
+}
+
+export function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Validates UAE IBAN format + ISO 7064 Mod-97-10 checksum.
+ */
+export function isValidUaeIban(iban: string): boolean {
+  const clean = String(iban || '').replace(/\s+/g, '').toUpperCase();
+  if (!/^AE\d{21}$/.test(clean)) return false;
+  const rearranged = clean.slice(4) + clean.slice(0, 4);
+  let numeric = '';
+  for (const ch of rearranged) {
+    const code = ch.charCodeAt(0);
+    numeric += code >= 65 && code <= 90 ? String(code - 55) : ch;
+  }
+  let remainder = 0;
+  for (let i = 0; i < numeric.length; i++) {
+    remainder = (remainder * 10 + Number(numeric[i])) % 97;
+  }
+  return remainder === 1;
+}
+
+/**
+ * Extracts client IP preferring Vercel/Cloudflare trusted proxy headers over spoofable leftmost XFF.
+ */
+export function extractTrustedClientIp(req: Request): string {
+  const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+  if (vercelIp) return vercelIp;
+  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff) {
+    const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  return '127.0.0.1';
+}
+
+// In-memory sliding window rate limiter & login lockout store (per-instance defense-in-depth)
+interface RateBucket {
+  hits: number[];
+}
+interface LockoutEntry {
+  failures: number;
+  lockedUntilMs: number;
+  lastFailMs: number;
+}
+
+const rateBuckets = new Map<string, RateBucket>();
+const loginLockouts = new Map<string, LockoutEntry>();
+
+export function checkRateLimit(
+  key: string,
+  maxHits: number,
+  windowMs: number,
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  if (rateBuckets.size > 5000) {
+    for (const [k, v] of rateBuckets.entries()) {
+      if (v.hits.length === 0 || now - v.hits[v.hits.length - 1] > windowMs) {
+        rateBuckets.delete(k);
+      }
+    }
+  }
+  const bucket = rateBuckets.get(key) ?? { hits: [] };
+  bucket.hits = bucket.hits.filter((ts) => now - ts < windowMs);
+  if (bucket.hits.length >= maxHits) {
+    const oldest = bucket.hits[0];
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    rateBuckets.set(key, bucket);
+    return { allowed: false, retryAfterSec };
+  }
+  bucket.hits.push(now);
+  rateBuckets.set(key, bucket);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+const MAX_LOGIN_FAILURES = 5;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
+export function checkLoginLockout(email: string): { locked: boolean; retryAfterSec: number } {
+  const key = email.trim().toLowerCase();
+  const entry = loginLockouts.get(key);
+  if (!entry) return { locked: false, retryAfterSec: 0 };
+  const now = Date.now();
+  if (entry.lockedUntilMs > now) {
+    return { locked: true, retryAfterSec: Math.ceil((entry.lockedUntilMs - now) / 1000) };
+  }
+  if (now - entry.lastFailMs > LOGIN_LOCKOUT_MS) {
+    loginLockouts.delete(key);
+  }
+  return { locked: false, retryAfterSec: 0 };
+}
+
+export function recordLoginFailure(email: string): { locked: boolean; attemptsRemaining: number; retryAfterSec: number } {
+  const key = email.trim().toLowerCase();
+  const now = Date.now();
+  const prev = loginLockouts.get(key);
+  const failures = prev && now - prev.lastFailMs <= LOGIN_LOCKOUT_MS ? prev.failures + 1 : 1;
+  const locked = failures >= MAX_LOGIN_FAILURES;
+  const lockedUntilMs = locked ? now + LOGIN_LOCKOUT_MS : 0;
+  loginLockouts.set(key, { failures, lockedUntilMs, lastFailMs: now });
+  return {
+    locked,
+    attemptsRemaining: Math.max(0, MAX_LOGIN_FAILURES - failures),
+    retryAfterSec: locked ? Math.ceil(LOGIN_LOCKOUT_MS / 1000) : 0,
+  };
+}
+
+export function clearLoginFailures(email: string): void {
+  loginLockouts.delete(email.trim().toLowerCase());
+}
+
+export function resetSecurityRateLimitersForTest(): void {
+  rateBuckets.clear();
+  loginLockouts.clear();
+}

@@ -4,15 +4,17 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 export async function GET() {
   try {
     const db = await getSupabaseAdmin();
-    const { count } = await db.from('users').select('*', { count: 'exact', head: true });
+    const { error } = await db.from('users').select('id', { count: 'exact', head: true });
+    if (error) {
+      return NextResponse.json({ ok: false, status: 'degraded' }, { status: 503 });
+    }
     return NextResponse.json({
       ok: true,
       service: 'Betterway Mortgages OS v3',
-      database: 'Supabase Postgres (ap-south-1)',
-      staffCount: count ?? 0,
+      status: 'operational',
       timestamp: new Date().toISOString(),
     });
-  } catch (err: unknown) {
-    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Health failed' }, { status: 500 });
+  } catch {
+    return NextResponse.json({ ok: false, status: 'unavailable' }, { status: 503 });
   }
 }

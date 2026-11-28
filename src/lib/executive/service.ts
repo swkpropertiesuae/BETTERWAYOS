@@ -2,6 +2,16 @@ import crypto from 'node:crypto';
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
+import { PIPELINE_STAGES } from '@/lib/domain/workflow';
+import {
+  clampString,
+  ISO_DATE_RE,
+  parseFiniteNumber,
+  sanitizeSafeHtml,
+} from '@/lib/security/guards';
+
+const VALID_STAGE_CODES = new Set<string>(PIPELINE_STAGES.map((s) => s.code));
+const VALID_URGENCIES = new Set(['IMMEDIATE_CASH', 'VIP_PRIVATE', 'CONFIDENTIAL']);
 
 function assertOwner(user: SessionUser) {
   if (user.role !== 'OWNER') {
@@ -65,27 +75,33 @@ export async function createFastTrackJob(
   owner: SessionUser,
 ) {
   assertOwner(owner);
+  const clientName = clampString(input.clientName, 160);
+  if (!clientName) throw new Error('Client name is required.');
+  const urgency = input.urgency && VALID_URGENCIES.has(input.urgency) ? input.urgency : 'IMMEDIATE_CASH';
+  const stageCode = input.stageCode && VALID_STAGE_CODES.has(input.stageCode) ? input.stageCode : '01_ENQUIRY';
+  const targetCashDate = input.targetCashDate && ISO_DATE_RE.test(input.targetCashDate) ? input.targetCashDate : null;
+
   const db = await getSupabaseAdmin();
-  const code = `FT-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const code = `FT-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const { data, error } = await db
     .from('privacy_fast_track_jobs')
     .insert({
       job_code: code,
       created_by_owner_id: owner.id,
       private_to_owner_id: input.privateToMeOnly ? owner.id : null,
-      client_name: input.clientName.trim(),
-      client_phone: (input.clientPhone || '').trim(),
-      client_email: (input.clientEmail || '').trim(),
-      property_summary: input.propertySummary || '',
-      community_freeform: input.communityFreeform || '',
-      developer_freeform: input.developerFreeform || '',
-      property_price_aed: Number(input.propertyPriceAed || 0),
-      loan_amount_aed: Number(input.loanAmountAed || 0),
-      expected_fee_aed: Number(input.expectedFeeAed || 0),
-      urgency: input.urgency || 'IMMEDIATE_CASH',
-      stage_code: input.stageCode || '01_ENQUIRY',
-      target_cash_date: input.targetCashDate || null,
-      notes: input.notes || '',
+      client_name: clientName,
+      client_phone: clampString(input.clientPhone, 40),
+      client_email: clampString(input.clientEmail, 160),
+      property_summary: clampString(input.propertySummary, 240),
+      community_freeform: clampString(input.communityFreeform, 120),
+      developer_freeform: clampString(input.developerFreeform, 120),
+      property_price_aed: parseFiniteNumber(input.propertyPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+      loan_amount_aed: parseFiniteNumber(input.loanAmountAed, { fallback: 0, min: 0, max: 500_000_000 }),
+      expected_fee_aed: parseFiniteNumber(input.expectedFeeAed, { fallback: 0, min: 0, max: 50_000_000 }),
+      urgency,
+      stage_code: stageCode,
+      target_cash_date: targetCashDate,
+      notes: clampString(input.notes, 4000),
     })
     .select('*')
     .single();
@@ -121,11 +137,13 @@ export async function createFastTrackInvoice(
     throw new Error('OWNER_ONLY: Private single-owner job.');
   }
 
-  const vatRate = input.vatRatePct ?? 5;
-  const subtotal = Number(input.subtotalAed);
+  const vatRate = parseFiniteNumber(input.vatRatePct, { fallback: 5, min: 0, max: 25 });
+  const subtotal = parseFiniteNumber(input.subtotalAed, { fallback: 0, min: 0, max: 100_000_000 });
+  if (subtotal <= 0) throw new Error('Invoice subtotalAed must be greater than zero.');
   const vatAmount = Number(((subtotal * vatRate) / 100).toFixed(2));
   const total = Number((subtotal + vatAmount).toFixed(2));
-  const invoiceNo = `FT-INV-${new Date().getFullYear()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  const invoiceNo = `FT-INV-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const safeDueDate = input.dueDate && ISO_DATE_RE.test(input.dueDate) ? input.dueDate : null;
 
   const { data: ibanSetting } = await db.from('app_settings').select('value').eq('key', 'corporate_ibans').maybeSingle();
   const defaultIban = (ibanSetting?.value as { whitelisted?: string[] } | undefined)?.whitelisted?.[0] || 'AE460260001015889900101';
@@ -137,22 +155,26 @@ export async function createFastTrackInvoice(
       job_id: job.id,
       created_by_owner_id: owner.id,
       private_to_owner_id: job.private_to_owner_id,
-      bill_to_name: input.billToName,
-      description: input.description,
+      bill_to_name: clampString(input.billToName, 160),
+      description: clampString(input.description, 500),
       subtotal_aed: subtotal,
       vat_rate_pct: vatRate,
       vat_amount_aed: vatAmount,
       total_aed: total,
       corporate_iban: defaultIban,
       status: 'Issued',
-      due_date: input.dueDate || null,
+      due_date: safeDueDate,
     })
     .select('*')
     .single();
 
   if (error || !data) throw new Error(`Fast-Track invoice create failed: ${error?.message}`);
   await db.from('privacy_fast_track_jobs').update({ cash_status: 'INVOICED' }).eq('id', job.id);
-  await logAudit(owner, 'privacy_fast_track_invoices', data.id, 'FAST_TRACK_INVOICE_ISSUED', { invoiceNo, total });
+  await logAudit(owner, 'privacy_fast_track_invoices', data.id, 'FAST_TRACK_INVOICE_ISSUED', {
+    invoiceNo,
+    total,
+    privateToMeOnly: Boolean(job.private_to_owner_id),
+  });
   return data;
 }
 
@@ -174,21 +196,30 @@ export async function createFastTrackDoc(
     throw new Error('OWNER_PRIVATE_LOCK: Strictly locked to the creating Co-Owner.');
   }
 
+  const safeTitle = clampString(input.docTitle, 200);
+  const safeType = clampString(input.docType || 'Executive Letter', 80);
+  const safeHtml = sanitizeSafeHtml(input.bodyHtml);
+  if (!safeTitle || !safeHtml) throw new Error('Document title and content are required.');
+
   const { data, error } = await db
     .from('privacy_fast_track_docs')
     .insert({
       job_id: job.id,
       created_by_owner_id: owner.id,
       private_to_owner_id: job.private_to_owner_id,
-      doc_title: input.docTitle,
-      doc_type: input.docType,
-      body_html: input.bodyHtml,
+      doc_title: safeTitle,
+      doc_type: safeType,
+      body_html: safeHtml,
       sealed_by: input.applySeal ? owner.id : null,
       sealed_at: input.applySeal ? new Date().toISOString() : null,
     })
     .select('*')
     .single();
   if (error || !data) throw new Error(error?.message);
+  await logAudit(owner, 'privacy_fast_track_docs', data.id, 'FAST_TRACK_DOC_CREATED', {
+    docTitle: safeTitle,
+    privateToMeOnly: Boolean(job.private_to_owner_id),
+  });
   return data;
 }
 
@@ -209,13 +240,15 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
       .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`),
   ]);
 
+  const activeStdInvoices = (stdInvoices ?? []).filter((r) => !['Void', 'Cancelled'].includes(String(r.status || '')));
+  const activeFtInvoices = (ftInvoices ?? []).filter((r) => !['Void', 'Cancelled'].includes(String(r.status || '')));
   const sum = (rows: Array<Record<string, unknown>> | null, key: string) =>
     (rows ?? []).reduce((acc, r) => acc + Number(r[key] || 0), 0);
 
-  const standardRevenueAed = sum(stdInvoices, 'subtotal_aed');
-  const standardOutputVatAed = sum(stdInvoices, 'vat_amount_aed');
-  const fastTrackRevenueAed = sum(ftInvoices, 'subtotal_aed');
-  const fastTrackOutputVatAed = sum(ftInvoices, 'vat_amount_aed');
+  const standardRevenueAed = sum(activeStdInvoices, 'subtotal_aed');
+  const standardOutputVatAed = sum(activeStdInvoices, 'vat_amount_aed');
+  const fastTrackRevenueAed = sum(activeFtInvoices, 'subtotal_aed');
+  const fastTrackOutputVatAed = sum(activeFtInvoices, 'vat_amount_aed');
   const standardExpensesAed = sum(stdExpenses, 'amount_aed');
   const inputVatRecoverableAed = sum(stdExpenses, 'vat_aed');
 

@@ -138,9 +138,15 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+const SAFE_INLINE_DATA_URL_RE = /^data:(image\/(jpeg|jpg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/=\s]+$/i;
+
 export function normalizeAttachmentUrl(att: AttachmentItem): string {
-  if (att.dataUrl) return att.dataUrl;
-  if (att.downloadUrl) return att.downloadUrl;
+  if (att.dataUrl && SAFE_INLINE_DATA_URL_RE.test(att.dataUrl)) {
+    return att.dataUrl;
+  }
+  if (att.downloadUrl && att.downloadUrl.startsWith('/api/v1/attachments?')) {
+    return att.downloadUrl;
+  }
   return `/api/v1/attachments?scope=${encodeURIComponent(att.scope)}&entityId=${encodeURIComponent(att.entityId)}&id=${encodeURIComponent(att.id)}&download=1`;
 }
 
@@ -183,18 +189,22 @@ export async function filesToLocalAttachments(
   uploadedByName?: string,
 ): Promise<AttachmentItem[]> {
   const results: AttachmentItem[] = [];
+  const safeLocalMimes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
   for (const f of files) {
     let dataUrl: string | null = null;
-    if (f.size <= 2 * 1024 * 1024 && typeof FileReader !== 'undefined') {
+    if (f.size <= 2 * 1024 * 1024 && safeLocalMimes.has((f.type || '').toLowerCase()) && typeof FileReader !== 'undefined') {
       dataUrl = await new Promise<string | null>((resolve) => {
         const reader = new FileReader();
-        reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+        reader.onload = () => resolve(typeof reader.result === 'string' && SAFE_INLINE_DATA_URL_RE.test(reader.result) ? reader.result : null);
         reader.onerror = () => resolve(null);
         reader.readAsDataURL(f);
       });
     }
+    const uid = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 12)
+      : `${Date.now()}`;
     results.push({
-      id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: `att-${uid}`,
       name: f.name,
       mimeType: f.type || 'application/octet-stream',
       sizeBytes: f.size,

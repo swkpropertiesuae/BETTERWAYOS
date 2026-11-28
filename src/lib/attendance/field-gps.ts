@@ -1,6 +1,13 @@
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { notifyOwners } from '@/lib/auth/approvals';
+import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+
+function assertValidCoords(lat: number, lng: number) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    throw new Error('Valid GPS latitude (-90..90) and longitude (-180..180) are required.');
+  }
+}
 
 export async function startFieldVisit(
   input: {
@@ -13,21 +20,22 @@ export async function startFieldVisit(
   },
   actor: SessionUser,
 ) {
+  assertValidCoords(input.lat, input.lng);
   const db = await getSupabaseAdmin();
   const { data, error } = await db
     .from('field_visits')
     .insert({
       user_id: actor.id,
       user_name: actor.name,
-      purpose: input.purpose,
-      destination_label: input.destinationLabel,
+      purpose: clampString(input.purpose, 140) || 'Bank / Valuation Field Visit',
+      destination_label: clampString(input.destinationLabel, 200) || 'Dubai Field Destination',
       case_id: input.caseId || null,
       status: 'ACTIVE',
       start_lat: input.lat,
       start_lng: input.lng,
       last_lat: input.lat,
       last_lng: input.lng,
-      accuracy_m: input.accuracyM ?? 15,
+      accuracy_m: parseFiniteNumber(input.accuracyM, { fallback: 15, min: 0, max: 50_000 }),
       waypoints: [{ lat: input.lat, lng: input.lng, at: new Date().toISOString(), label: 'Check-In' }],
     })
     .select('*')
@@ -37,15 +45,20 @@ export async function startFieldVisit(
 }
 
 export async function pingFieldWaypoint(visitId: string, lat: number, lng: number, note = 'GPS Ping') {
+  assertValidCoords(lat, lng);
   const db = await getSupabaseAdmin();
-  const { data: existing } = await db.from('field_visits').select('waypoints').eq('id', visitId).single();
-  const prev = Array.isArray(existing?.waypoints) ? existing.waypoints : [];
+  const { data: existing } = await db.from('field_visits').select('waypoints,status').eq('id', visitId).maybeSingle();
+  if (!existing) throw new Error('Field visit not found.');
+  if (existing.status !== 'ACTIVE' && existing.status !== 'SOS') {
+    throw new Error('Cannot log waypoint on a completed field visit.');
+  }
+  const prev = Array.isArray(existing.waypoints) ? existing.waypoints.slice(-199) : [];
   const { data, error } = await db
     .from('field_visits')
     .update({
       last_lat: lat,
       last_lng: lng,
-      waypoints: [...prev, { lat, lng, at: new Date().toISOString(), label: note }],
+      waypoints: [...prev, { lat, lng, at: new Date().toISOString(), label: clampString(note || 'GPS Ping', 120) }],
     })
     .eq('id', visitId)
     .select('*')
@@ -60,33 +73,36 @@ export async function endFieldVisit(visitId: string, outcomeNotes: string) {
     .from('field_visits')
     .update({
       status: 'COMPLETED',
-      outcome_notes: outcomeNotes,
+      outcome_notes: clampString(outcomeNotes, 1000),
       ended_at: new Date().toISOString(),
     })
     .eq('id', visitId)
+    .in('status', ['ACTIVE', 'SOS'])
     .select('*')
     .single();
-  if (error) throw new Error(error.message);
+  if (error || !data) throw new Error(error?.message || 'Active field visit not found.');
   return data;
 }
 
 export async function triggerFieldSos(visitId: string, reason: string, actor: SessionUser) {
   const db = await getSupabaseAdmin();
+  const safeReason = clampString(reason || 'Field Emergency SOS', 500);
   const { data, error } = await db
     .from('field_visits')
     .update({
       status: 'SOS',
-      outcome_notes: `SOS: ${reason}`,
+      outcome_notes: `SOS: ${safeReason}`,
     })
     .eq('id', visitId)
+    .in('status', ['ACTIVE', 'SOS'])
     .select('*')
     .single();
-  if (error || !data) throw new Error(`SOS failed: ${error?.message}`);
+  if (error || !data) throw new Error(`SOS failed: ${error?.message || 'Active visit not found'}`);
 
-  const mapsLink = `https://maps.google.com/?q=${data.last_lat},${data.last_lng}`;
+  const mapsLink = `https://maps.google.com/?q=${encodeURIComponent(`${data.last_lat},${data.last_lng}`)}`;
   await notifyOwners(
-    `🚨 FIELD SOS ALERT — ${actor.name}`,
-    `${actor.name} triggered SOS at ${data.destination_label} (${data.purpose}): ${reason}. GPS: ${mapsLink}`,
+    `FIELD SOS ALERT — ${actor.name}`,
+    `${actor.name} triggered SOS at ${data.destination_label} (${data.purpose}): ${safeReason}. GPS: ${mapsLink}`,
     '/os/field-gps',
     'critical',
   );
@@ -98,7 +114,7 @@ export async function triggerFieldSos(visitId: string, reason: string, actor: Se
     sender_role: actor.role,
     sender_avatar: actor.avatarUrl || '',
     message_kind: 'SOS',
-    body: `🚨 SOS ALERT from ${actor.name} at ${data.destination_label}: ${reason} · GPS (${Number(data.last_lat).toFixed(4)}, ${Number(data.last_lng).toFixed(4)})`,
+    body: `SOS ALERT from ${actor.name} at ${data.destination_label}: ${safeReason} · GPS (${Number(data.last_lat).toFixed(4)}, ${Number(data.last_lng).toFixed(4)})`,
     metadata: { visitId, lat: data.last_lat, lng: data.last_lng, mapsLink },
   });
 

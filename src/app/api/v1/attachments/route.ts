@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireSession } from '@/lib/auth/session';
+import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
+import type { SessionUser } from '@/lib/domain/types';
 import type { AttachmentItem } from '@/lib/workspace/attachments-types';
 import {
   deleteScopeAttachment,
@@ -10,8 +13,15 @@ import {
   listScopeAttachments,
   saveScopeAttachments,
 } from '@/lib/workspace/task-followups-server';
+import {
+  ALLOWED_UPLOAD_MIMES,
+  isAllowedUploadFileName,
+  SAFE_INLINE_MIMES,
+  sanitizeHeaderFileName,
+} from '@/lib/security/guards';
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15 MB per file
+const MAX_FILES_PER_REQUEST = 10;
 const INLINE_FALLBACK_MAX = 512 * 1024; // 512 KB inline fallback if storage bucket rejects mime
 
 const CLIENT_VAULT_MIMES = new Set([
@@ -32,24 +42,26 @@ const FAST_TRACK_MIMES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
-function inferMimeType(fileName: string, provided?: string): string {
-  const clean = (provided || '').trim().toLowerCase();
-  if (clean && clean !== 'application/octet-stream') return clean;
+const EXT_TO_MIME: Record<string, string> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+  csv: 'text/csv',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  txt: 'text/plain',
+};
+
+function resolveSafeMimeType(fileName: string): string | null {
+  if (!isAllowedUploadFileName(fileName)) return null;
   const ext = fileName.toLowerCase().split('.').pop() || '';
-  const map: Record<string, string> = {
-    pdf: 'application/pdf',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    xls: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    csv: 'text/csv',
-    doc: 'application/msword',
-    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    txt: 'text/plain',
-  };
-  return map[ext] || 'application/octet-stream';
+  const mapped = EXT_TO_MIME[ext];
+  if (!mapped || !ALLOWED_UPLOAD_MIMES.has(mapped)) return null;
+  return mapped;
 }
 
 function pickBucket(mime: string): { bucket: 'client-vault' | 'privacy-fast-track'; uploadMime: string } {
@@ -61,10 +73,118 @@ function pickBucket(mime: string): { bucket: 'client-vault' | 'privacy-fast-trac
 function sanitizeSegment(raw: string, fallback: string): string {
   const clean = raw
     .trim()
+    .replace(/\.\./g, '_')
     .replace(/[^a-zA-Z0-9._-]/g, '_')
     .replace(/_{2,}/g, '_')
     .slice(0, 96);
-  return clean || fallback;
+  return clean && clean !== '.' && clean !== '..' ? clean : fallback;
+}
+
+/**
+ * Enforces strict RBAC & entity-level ownership checks on attachment scopes
+ * to prevent cross-user IDOR and unauthorized access to Owner/Finance/HR/Pipeline files.
+ */
+async function assertScopeAccess(
+  db: SupabaseClient,
+  user: SessionUser,
+  scope: string,
+  entityId: string,
+): Promise<{ ok: true } | { error: NextResponse }> {
+  if (user.role === 'OWNER') return { ok: true };
+  const s = scope.toLowerCase();
+  const caps = getCapabilitiesForRole(user.role);
+
+  // Strictly OWNER-only scopes
+  if (
+    s.startsWith('fast-track') ||
+    s.startsWith('executive') ||
+    s.startsWith('owner') ||
+    s.startsWith('closing') ||
+    s.startsWith('commission') ||
+    s.startsWith('catalog')
+  ) {
+    return { error: NextResponse.json({ error: 'OWNER_ONLY: Restricted attachment scope.' }, { status: 403 }) };
+  }
+
+  // Accounts / Finance / Compliance scopes
+  if (s.startsWith('account') || s.startsWith('invoice') || s.startsWith('payout') || s.startsWith('expense') || s.startsWith('compliance')) {
+    if (!caps.canViewStandardAccounts && user.role !== 'OFFICE_ADMIN') {
+      return { error: NextResponse.json({ error: 'FORBIDDEN: Financial/compliance attachments restricted.' }, { status: 403 }) };
+    }
+    return { ok: true };
+  }
+
+  // HR / Leave scopes
+  if (s.startsWith('hr') || s.startsWith('leave')) {
+    if (caps.canManageHr || entityId.startsWith(user.id)) return { ok: true };
+    return { error: NextResponse.json({ error: 'FORBIDDEN: HR attachments restricted.' }, { status: 403 }) };
+  }
+
+  // Website studio scopes
+  if (s.startsWith('website') || s.startsWith('campaign')) {
+    if (!caps.canManageWebsiteStudio) {
+      return { error: NextResponse.json({ error: 'FORBIDDEN: Website attachments restricted.' }, { status: 403 }) };
+    }
+    return { ok: true };
+  }
+
+  // Pipeline / Lead / CRM / Coordinator / Valuation scopes
+  if (
+    s.startsWith('lead') ||
+    s.startsWith('pipeline') ||
+    s.startsWith('crm') ||
+    s.startsWith('coordinator') ||
+    s.startsWith('sales') ||
+    s.startsWith('mortgage') ||
+    s.startsWith('valuation')
+  ) {
+    if (caps.pipelineScope === 'NONE') {
+      return { error: NextResponse.json({ error: 'FORBIDDEN: Pipeline attachments restricted from your role.' }, { status: 403 }) };
+    }
+    if (caps.pipelineScope === 'OWN' && s === 'lead') {
+      const { data: lead } = await db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle();
+      if (lead && lead.assigned_to !== user.id) {
+        return { error: NextResponse.json({ error: 'FORBIDDEN: Lead belongs to another advisor.' }, { status: 403 }) };
+      }
+    }
+    return { ok: true };
+  }
+
+  // Task scope — verify task membership
+  if (s === 'task') {
+    const isSupervisor = user.role === 'OFFICE_ADMIN' || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER';
+    if (!isSupervisor) {
+      const { data: task } = await db.from('tasks').select('assigned_to,created_by').eq('id', entityId).maybeSingle();
+      if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
+        return { error: NextResponse.json({ error: 'FORBIDDEN: You do not have access to this task attachment.' }, { status: 403 }) };
+      }
+    }
+    return { ok: true };
+  }
+
+  // Chat scope — enforce owners-private and DM participation
+  if (s === 'chat' || s.startsWith('chat')) {
+    if (entityId === 'owners-private') {
+      return { error: NextResponse.json({ error: 'OWNER_ONLY: Private owners chat attachment.' }, { status: 403 }) };
+    }
+    if (entityId.startsWith('dm:')) {
+      const parts = entityId.slice(3).split(':');
+      if (parts.length !== 2 || !parts.includes(user.id)) {
+        return { error: NextResponse.json({ error: 'FORBIDDEN: DM thread restricted to participants.' }, { status: 403 }) };
+      }
+    }
+    return { ok: true };
+  }
+
+  return { ok: true };
+}
+
+function isSafeStoragePathForScope(storagePath: string, scope: string, entityId: string): boolean {
+  if (!storagePath || storagePath.includes('..') || storagePath.includes('\\')) return false;
+  const [, ...rest] = storagePath.includes(':') ? storagePath.split(':') : ['client-vault', storagePath];
+  const pathInBucket = rest.join(':');
+  const expectedPrefix = `attachments/${scope}/${entityId}/`;
+  return pathInBucket.startsWith(expectedPrefix);
 }
 
 export async function GET(req: Request) {
@@ -72,13 +192,16 @@ export async function GET(req: Request) {
   if ('error' in auth) return auth.error;
 
   const url = new URL(req.url);
-  const scope = url.searchParams.get('scope')?.trim() || 'general';
-  const entityId = url.searchParams.get('entityId')?.trim() || 'default';
+  const scope = sanitizeSegment(url.searchParams.get('scope') || 'general', 'general');
+  const entityId = sanitizeSegment(url.searchParams.get('entityId') || 'default', 'default');
   const id = url.searchParams.get('id')?.trim();
   const download = url.searchParams.get('download') === '1';
 
   const db = await getSupabaseAdmin();
-  let items = await listScopeAttachments(db, scope, entityId);
+  const access = await assertScopeAccess(db, auth.user, scope, entityId);
+  if ('error' in access) return access.error;
+
+  const items = await listScopeAttachments(db, scope, entityId);
 
   if (id) {
     let target = items.find((a) => a.id === id);
@@ -96,10 +219,23 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Attachment not found' }, { status: 404 });
     }
 
-    const safeName = target.name.replace(/["\r\n]/g, '_');
-    const disposition = download ? 'attachment' : 'inline';
+    const safeName = sanitizeHeaderFileName(target.name, 'attachment');
+    const resolvedMime = resolveSafeMimeType(target.name) || 'application/octet-stream';
+    const allowInline = !download && SAFE_INLINE_MIMES.has(resolvedMime);
+    const disposition = allowInline ? 'inline' : 'attachment';
+    const responseMime = allowInline ? resolvedMime : 'application/octet-stream';
+    const securityHeaders = {
+      'Content-Type': responseMime,
+      'Content-Disposition': `${disposition}; filename="${safeName}"`,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'private, no-store',
+    };
 
     if (target.storagePath) {
+      if (!isSafeStoragePathForScope(target.storagePath, scope, entityId)) {
+        return NextResponse.json({ error: 'FORBIDDEN: Invalid attachment storage reference.' }, { status: 403 });
+      }
       const [bucketPart, ...rest] = target.storagePath.includes(':')
         ? target.storagePath.split(':')
         : ['client-vault', target.storagePath];
@@ -108,36 +244,24 @@ export async function GET(req: Request) {
       const { data: blob, error: dlErr } = await db.storage.from(bucketName).download(pathInBucket);
       if (!dlErr && blob) {
         const buf = await blob.arrayBuffer();
-        return new NextResponse(buf, {
-          status: 200,
-          headers: {
-            'Content-Type': target.mimeType || 'application/octet-stream',
-            'Content-Disposition': `${disposition}; filename="${safeName}"`,
-            'Cache-Control': 'private, max-age=60',
-          },
-        });
+        return new NextResponse(buf, { status: 200, headers: securityHeaders });
       }
     }
 
     if (target.dataUrl) {
-      const match = /^data:([^;]+);base64,(.+)$/.exec(target.dataUrl);
-      if (match) {
+      const match = /^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(target.dataUrl);
+      if (match && ALLOWED_UPLOAD_MIMES.has(match[1].toLowerCase())) {
         const buf = Buffer.from(match[2], 'base64');
-        return new NextResponse(buf, {
-          status: 200,
-          headers: {
-            'Content-Type': match[1] || target.mimeType || 'application/octet-stream',
-            'Content-Disposition': `${disposition}; filename="${safeName}"`,
-            'Cache-Control': 'private, max-age=60',
-          },
-        });
+        return new NextResponse(buf, { status: 200, headers: securityHeaders });
       }
     }
 
     return NextResponse.json({ error: 'Attachment payload unavailable' }, { status: 404 });
   }
 
-  return NextResponse.json({ attachments: items });
+  // Strip internal storage paths from listing responses
+  const safeList = items.map(({ storagePath: _sp, ...rest }) => rest);
+  return NextResponse.json({ attachments: safeList });
 }
 
 export async function POST(req: Request) {
@@ -149,25 +273,38 @@ export async function POST(req: Request) {
     const scope = sanitizeSegment(String(formData.get('scope') || 'general'), 'general');
     const entityId = sanitizeSegment(String(formData.get('entityId') || 'default'), 'default');
 
+    const db = await getSupabaseAdmin();
+    const access = await assertScopeAccess(db, auth.user, scope, entityId);
+    if ('error' in access) return access.error;
+
     const rawEntries = [...formData.getAll('files'), ...formData.getAll('file')];
     const files = rawEntries.filter((f): f is File => f instanceof File && f.size > 0);
     if (files.length === 0) {
       return NextResponse.json({ error: 'Please select at least one file to attach.' }, { status: 400 });
     }
+    if (files.length > MAX_FILES_PER_REQUEST) {
+      return NextResponse.json({ error: `Maximum ${MAX_FILES_PER_REQUEST} files per upload.` }, { status: 400 });
+    }
 
-    const db = await getSupabaseAdmin();
     const nowIso = new Date().toISOString();
     const uploaded: AttachmentItem[] = [];
 
     for (const file of files) {
       if (file.size > MAX_BYTES) {
-        return NextResponse.json({ error: `${file.name} exceeds the 15 MB limit.` }, { status: 400 });
+        return NextResponse.json({ error: `${sanitizeHeaderFileName(file.name)} exceeds the 15 MB limit.` }, { status: 400 });
       }
-      const id = `att-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-      const mimeType = inferMimeType(file.name, file.type);
+      const mimeType = resolveSafeMimeType(file.name);
+      if (!mimeType) {
+        return NextResponse.json(
+          { error: `Unsupported or unsafe file type (${sanitizeHeaderFileName(file.name)}). Allowed: PDF, JPG, PNG, WEBP, XLSX, CSV, DOC, DOCX, TXT.` },
+          { status: 400 },
+        );
+      }
+
+      const id = `att-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
       const safeName = sanitizeSegment(file.name, 'attachment');
       const { bucket, uploadMime } = pickBucket(mimeType);
-      const storageKey = `attachments/${scope}/${entityId}/${Date.now()}-${safeName}`;
+      const storageKey = `attachments/${scope}/${entityId}/${Date.now()}-${crypto.randomBytes(3).toString('hex')}-${safeName}`;
       const buffer = Buffer.from(await file.arrayBuffer());
 
       let storagePath: string | null = null;
@@ -180,15 +317,15 @@ export async function POST(req: Request) {
 
       if (!upErr) {
         storagePath = `${bucket}:${storageKey}`;
-      } else if (file.size <= INLINE_FALLBACK_MAX) {
+      } else if (file.size <= INLINE_FALLBACK_MAX && SAFE_INLINE_MIMES.has(mimeType)) {
         dataUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
       } else {
-        throw new Error(`Upload failed for ${file.name}: ${upErr.message}`);
+        throw new Error(`Upload failed for ${safeName}`);
       }
 
       uploaded.push({
         id,
-        name: file.name,
+        name: sanitizeHeaderFileName(file.name, 'attachment'),
         mimeType,
         sizeBytes: file.size,
         scope,
@@ -210,7 +347,8 @@ export async function POST(req: Request) {
       names: uploaded.map((u) => u.name),
     });
 
-    return NextResponse.json({ ok: true, attachments: uploaded }, { status: 201 });
+    const clientSafe = uploaded.map(({ storagePath: _sp, ...rest }) => rest);
+    return NextResponse.json({ ok: true, attachments: clientSafe }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Attachment upload failed' },
@@ -224,16 +362,25 @@ export async function DELETE(req: Request) {
   if ('error' in auth) return auth.error;
 
   const url = new URL(req.url);
-  const scope = url.searchParams.get('scope')?.trim() || 'general';
-  const entityId = url.searchParams.get('entityId')?.trim() || 'default';
+  const scope = sanitizeSegment(url.searchParams.get('scope') || 'general', 'general');
+  const entityId = sanitizeSegment(url.searchParams.get('entityId') || 'default', 'default');
   const id = url.searchParams.get('id')?.trim();
   if (!id) return NextResponse.json({ error: 'Attachment id is required' }, { status: 400 });
 
   const db = await getSupabaseAdmin();
+  const access = await assertScopeAccess(db, auth.user, scope, entityId);
+  if ('error' in access) return access.error;
+
   const existing = await listScopeAttachments(db, scope, entityId);
   const target = existing.find((a) => a.id === id);
+  if (!target) {
+    return NextResponse.json({ error: 'Attachment not found' }, { status: 404 });
+  }
+  if (auth.user.role !== 'OWNER' && target.uploadedBy && target.uploadedBy !== auth.user.id) {
+    return NextResponse.json({ error: 'FORBIDDEN: Only the uploader or an Owner can delete this attachment.' }, { status: 403 });
+  }
 
-  if (target?.storagePath) {
+  if (target.storagePath && isSafeStoragePathForScope(target.storagePath, scope, entityId)) {
     const [bucketPart, ...rest] = target.storagePath.includes(':')
       ? target.storagePath.split(':')
       : ['client-vault', target.storagePath];
@@ -246,8 +393,9 @@ export async function DELETE(req: Request) {
     scope,
     entityId,
     id,
-    name: target?.name,
+    name: target.name,
   });
 
-  return NextResponse.json({ ok: true, attachments: next });
+  const safeNext = next.map(({ storagePath: _sp, ...rest }) => rest);
+  return NextResponse.json({ ok: true, attachments: safeNext });
 }

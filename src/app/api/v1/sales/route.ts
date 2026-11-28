@@ -3,6 +3,8 @@ import { requireSession } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { ingestDailyEnquiry } from '@/lib/pipeline/service';
+import { maskPhoneForRole } from '@/lib/auth/masking';
+import { clampString, parseFiniteNumber } from '@/lib/security/guards';
 
 export async function GET() {
   const auth = await requireSession();
@@ -19,14 +21,20 @@ export async function GET() {
   let refQ = db
     .from('leads')
     .select('id,reference_code,contact_name,partner_agency,partner_brn,property_price_aed,status,created_at')
+    .eq('deleted_soft', false)
     .neq('partner_agency', '')
     .order('created_at', { ascending: false });
   if (caps.pipelineScope === 'OWN') {
     casesQ = casesQ.eq('advisor_id', auth.user.id);
     refQ = refQ.eq('assigned_to', auth.user.id);
   }
+  const isOwnerOrAdmin = auth.user.role === 'OWNER' || auth.user.role === 'OFFICE_ADMIN';
+  const brokerCols = isOwnerOrAdmin
+    ? 'id,agency_name,orn_number,broker_name,commission_split_pct,corporate_bank_verified'
+    : 'id,agency_name,orn_number,corporate_bank_verified';
+
   const [{ data: brokers }, { data: cases }, { data: referrals }] = await Promise.all([
-    db.from('rera_brokers').select('id,agency_name,orn_number,contact_name,commission_share_pct,corporate_bank_verified').order('agency_name', { ascending: true }),
+    db.from('rera_brokers').select(brokerCols).order('agency_name', { ascending: true }),
     casesQ.limit(100),
     refQ.limit(50),
   ]);
@@ -36,24 +44,30 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+  const caps = getCapabilitiesForRole(auth.user.role);
+  if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Sales referrals are restricted from your role.' }, { status: 403 });
   }
   try {
     const body = await req.json();
     const lead = await ingestDailyEnquiry({
-      contactName: body.contactName,
-      contactPhone: body.contactPhone,
-      contactEmail: body.contactEmail,
-      propertyPriceAed: Number(body.propertyPriceAed || 2_500_000),
-      community: body.community || 'Dubai',
+      contactName: clampString(body.contactName, 160),
+      contactPhone: clampString(body.contactPhone, 40),
+      contactEmail: clampString(body.contactEmail, 160),
+      propertyPriceAed: parseFiniteNumber(body.propertyPriceAed, { fallback: 2_500_000, min: 100_000, max: 500_000_000 }),
+      community: clampString(body.community || 'Dubai', 120),
       sourceChannel: 'Referral',
-      partnerAgency: body.partnerAgency || 'SWK Properties LLC',
-      partnerBrn: body.partnerBrn || '',
-      referrerName: body.referrerName || auth.user.name,
-      notes: body.notes || 'Partner Hub Referral Attribution Lock',
+      partnerAgency: clampString(body.partnerAgency || 'RERA Partner Referral', 120),
+      partnerBrn: clampString(body.partnerBrn, 60),
+      referrerName: clampString(body.referrerName || auth.user.name, 120),
+      assignedTo: caps.pipelineScope === 'OWN' ? auth.user.id : undefined,
+      notes: clampString(body.notes || 'Partner Hub Referral Attribution Lock', 2000),
     });
-    return NextResponse.json({ ok: true, lead }, { status: 201 });
+    const safeLead = {
+      ...lead,
+      contact_phone: auth.user.isOwner ? lead.contact_phone : maskPhoneForRole(lead.contact_phone, auth.user, false),
+    };
+    return NextResponse.json({ ok: true, lead: safeLead }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Referral create failed' }, { status: 400 });
   }

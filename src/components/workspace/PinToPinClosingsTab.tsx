@@ -72,9 +72,9 @@ export function PinToPinClosingsTab() {
     if (r.ok) {
       const d = await r.json();
       setData(d);
-      if (!selectedId && d.dossiers?.[0]?.id) setSelectedId(d.dossiers[0].id);
+      setSelectedId((prev) => prev || d.dossiers?.[0]?.id || '');
     }
-  }, [trackFilter, selectedId]);
+  }, [trackFilter]);
 
   useEffect(() => {
     void load();

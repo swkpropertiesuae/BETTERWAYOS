@@ -9,6 +9,9 @@ import {
   summarizeChequeLedger,
   type ClosingTrack,
 } from '@/lib/workspace/domain';
+import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+
+const VALID_CHEQUE_STATUSES = new Set(['Pending', 'Received', 'Deposited', 'Cleared', 'Paid', 'Bounced']);
 
 export async function GET(req: Request) {
   const auth = await requireOwner();
@@ -21,9 +24,8 @@ export async function GET(req: Request) {
   let dq = db.from('closing_forensic_dossiers').select('*').order('updated_at', { ascending: false }).limit(120);
   if (track && track !== 'ALL') dq = dq.eq('track', track);
 
-  const [{ data: dossiers, error }, { data: cheques }, { data: activeCases }, { data: staff }] = await Promise.all([
+  const [{ data: dossiers, error }, { data: activeCases }, { data: staff }] = await Promise.all([
     dq,
-    db.from('closing_cheque_ledger').select('*').order('cheque_date', { ascending: true }).limit(500),
     db
       .from('mortgage_cases')
       .select('id,case_code,borrower_name,borrower_phone,borrower_email,community,project_name,unit_door,property_price_aed,requested_loan_aed,stage_code')
@@ -34,6 +36,17 @@ export async function GET(req: Request) {
   ]);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  const dossierIds = (dossiers ?? []).map((d) => d.id);
+  const { data: cheques } =
+    dossierIds.length > 0
+      ? await db
+          .from('closing_cheque_ledger')
+          .select('*')
+          .in('dossier_id', dossierIds)
+          .order('cheque_date', { ascending: true })
+          .limit(1000)
+      : { data: [] };
 
   const chequesByDossier = new Map<string, Array<Record<string, unknown>>>();
   for (const c of cheques ?? []) {
@@ -65,23 +78,25 @@ export async function POST(req: Request) {
 
     // 1. Add Cheque / Payment Row to a Closing Dossier
     if (body.action === 'add_cheque') {
-      const dossierId = String(body.dossierId || '');
+      const dossierId = clampString(body.dossierId, 80);
       if (!dossierId) return NextResponse.json({ error: 'dossierId is required' }, { status: 400 });
+      const chequeStatus = VALID_CHEQUE_STATUSES.has(String(body.status)) ? String(body.status) : 'Pending';
+      const amountAed = parseFiniteNumber(body.amountAed, { fallback: 0, min: 0, max: 500_000_000 });
       const { data, error } = await db
         .from('closing_cheque_ledger')
         .insert({
           dossier_id: dossierId,
-          cheque_no: String(body.chequeNo || '').trim(),
-          bank_name: String(body.bankName || '').trim(),
-          payee_name: String(body.payeeName || '').trim(),
-          payer_name: String(body.payerName || '').trim(),
-          purpose: String(body.purpose || 'Down Payment Manager Cheque').trim(),
-          payment_method: body.paymentMethod || 'Manager Cheque',
-          amount_aed: Number(body.amountAed || 0),
+          cheque_no: clampString(body.chequeNo, 80),
+          bank_name: clampString(body.bankName, 120),
+          payee_name: clampString(body.payeeName, 160),
+          payer_name: clampString(body.payerName, 160),
+          purpose: clampString(body.purpose || 'Down Payment Manager Cheque', 160),
+          payment_method: clampString(body.paymentMethod || 'Manager Cheque', 60),
+          amount_aed: amountAed,
           cheque_date: body.chequeDate || null,
-          status: body.status || 'Pending',
+          status: chequeStatus,
           cleared_date: body.clearedDate || null,
-          notes: String(body.notes || '').trim(),
+          notes: clampString(body.notes, 1000),
         })
         .select('*')
         .single();
@@ -92,26 +107,32 @@ export async function POST(req: Request) {
 
     // 2. Update Cheque Status (Pending / Received / Deposited / Cleared / Paid / Bounced)
     if (body.action === 'update_cheque') {
-      const chequeId = String(body.chequeId || '');
-      const status = String(body.status || 'Cleared');
+      const chequeId = clampString(body.chequeId, 80);
+      const status = String(body.status || '');
+      if (!chequeId || !VALID_CHEQUE_STATUSES.has(status)) {
+        return NextResponse.json({ error: 'Valid chequeId and cheque status are required.' }, { status: 400 });
+      }
       const { data, error } = await db
         .from('closing_cheque_ledger')
         .update({
           status,
           cleared_date: status === 'Cleared' || status === 'Paid' ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()) : null,
-          notes: body.notes !== undefined ? String(body.notes) : undefined,
+          notes: body.notes !== undefined ? clampString(body.notes, 1000) : undefined,
         })
         .eq('id', chequeId)
         .select('*')
         .single();
       if (error) throw new Error(error.message);
+      await logAudit(auth.user, 'closing_cheque_ledger', chequeId, 'CLOSING_CHEQUE_UPDATED', { status });
       return NextResponse.json({ ok: true, cheque: data });
     }
 
     if (body.action === 'delete_cheque') {
-      const chequeId = String(body.chequeId || '');
+      const chequeId = clampString(body.chequeId, 80);
+      if (!chequeId) return NextResponse.json({ error: 'chequeId is required.' }, { status: 400 });
       const { error } = await db.from('closing_cheque_ledger').delete().eq('id', chequeId);
       if (error) throw new Error(error.message);
+      await logAudit(auth.user, 'closing_cheque_ledger', chequeId, 'CLOSING_CHEQUE_DELETED', {});
       return NextResponse.json({ ok: true });
     }
 
@@ -144,40 +165,46 @@ export async function POST(req: Request) {
     const dossierNo = `MCF-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const defaultStages = buildDefaultStagesForTrack(track);
 
+    const agencyComm = parseFiniteNumber(body.agencyCommissionAed, { fallback: 0, min: 0, max: 50_000_000 });
+    const hasExplicitVat = body.vatAed !== undefined && body.vatAed !== null && body.vatAed !== '';
+    const vatAed = hasExplicitVat
+      ? parseFiniteNumber(body.vatAed, { fallback: 0, min: 0, max: 10_000_000 })
+      : Number((agencyComm * 0.05).toFixed(2));
+
     const { data, error } = await db
       .from('closing_forensic_dossiers')
       .insert({
         dossier_no: dossierNo,
         track,
-        title: String(body.title || `${track} · ${clientName}`).trim(),
-        status: body.status || 'In Progress',
+        title: clampString(body.title || `${track} · ${clientName}`, 200),
+        status: clampString(body.status || 'In Progress', 40),
         case_id: body.caseId || null,
         agent_user_id: body.agentUserId || auth.user.id,
-        agent_name: String(body.agentName || auth.user.name),
-        community: String(body.community || '').trim(),
-        project_name: String(body.projectName || '').trim(),
-        unit_no: String(body.unitNo || '').trim(),
+        agent_name: clampString(body.agentName || auth.user.name, 120),
+        community: clampString(body.community, 120),
+        project_name: clampString(body.projectName, 140),
+        unit_no: clampString(body.unitNo, 60),
         client_name: clientName,
-        client_phone: String(body.clientPhone || '').trim(),
-        client_email: String(body.clientEmail || '').trim(),
-        client_passport_eid: String(body.clientPassportEid || '').trim(),
-        counterparty_name: String(body.counterpartyName || '').trim(),
-        counterparty_phone: String(body.counterpartyPhone || '').trim(),
-        counterparty_email: String(body.counterpartyEmail || '').trim(),
+        client_phone: clampString(body.clientPhone, 40),
+        client_email: clampString(body.clientEmail, 160),
+        client_passport_eid: clampString(body.clientPassportEid, 80),
+        counterparty_name: clampString(body.counterpartyName, 160),
+        counterparty_phone: clampString(body.counterpartyPhone, 40),
+        counterparty_email: clampString(body.counterpartyEmail, 160),
         is_third_party: Boolean(body.isThirdParty),
-        third_party_agency: String(body.thirdPartyAgency || '').trim(),
-        third_party_agent: String(body.thirdPartyAgent || '').trim(),
-        third_party_brn: String(body.thirdPartyBrn || '').trim(),
-        third_party_phone: String(body.thirdPartyPhone || '').trim(),
-        third_party_email: String(body.thirdPartyEmail || '').trim(),
-        asking_price_aed: Number(body.askingPriceAed || 0),
-        agreed_price_aed: Number(body.agreedPriceAed || 0),
-        yearly_rent_aed: Number(body.yearlyRentAed || 0),
-        deposit_aed: Number(body.depositAed || 0),
-        dld_or_adm_fee_aed: Number(body.dldOrAdmFeeAed || 0),
-        agency_commission_aed: Number(body.agencyCommissionAed || 0),
-        vat_aed: Number(body.vatAed || Number(body.agencyCommissionAed || 0) * 0.05),
-        total_cheques_count: Number(body.totalChequesCount || 0),
+        third_party_agency: clampString(body.thirdPartyAgency, 140),
+        third_party_agent: clampString(body.thirdPartyAgent, 120),
+        third_party_brn: clampString(body.thirdPartyBrn, 60),
+        third_party_phone: clampString(body.thirdPartyPhone, 40),
+        third_party_email: clampString(body.thirdPartyEmail, 160),
+        asking_price_aed: parseFiniteNumber(body.askingPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+        agreed_price_aed: parseFiniteNumber(body.agreedPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
+        yearly_rent_aed: parseFiniteNumber(body.yearlyRentAed, { fallback: 0, min: 0, max: 100_000_000 }),
+        deposit_aed: parseFiniteNumber(body.depositAed, { fallback: 0, min: 0, max: 200_000_000 }),
+        dld_or_adm_fee_aed: parseFiniteNumber(body.dldOrAdmFeeAed, { fallback: 0, min: 0, max: 50_000_000 }),
+        agency_commission_aed: agencyComm,
+        vat_aed: vatAed,
+        total_cheques_count: Math.round(parseFiniteNumber(body.totalChequesCount, { fallback: 0, min: 0, max: 100 })),
         payment_mode: String(body.paymentMode || 'Manager Cheque'),
         escrow_or_bank_ref: String(body.escrowOrBankRef || '').trim(),
         ejari_or_oqood_or_deed_ref: String(body.deedOrOqoodOrFolRef || body.ejariOrOqoodOrDeedRef || '').trim(),

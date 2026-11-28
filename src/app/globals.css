@@ -36,19 +36,19 @@
   --font-sans: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif;
 
-  /* Sovereign Private-Banking Palette: Platinum Alabaster Canvas + Architectural White Cards + Oxford Midnight Navy */
+  /* Sovereign Private-Banking & Institutional ERP Palette (Odoo / Zoho Discipline) */
   --bw-bg: #f3f5f8;
   --bw-canvas-tint: #eaeff5;
   --bw-card: #ffffff;
-  --bw-soft: #eef2f7;
-  --bw-hover: #e2e8f0;
+  --bw-soft: #f1f4f8;
+  --bw-hover: #e6ecf3;
   --bw-ink: #0b192c;
   --bw-body: #2a3b52;
   --bw-muted: #5a6b82;
   --bw-line: #d6dee8;
   --bw-line-strong: #bac6d6;
 
-  /* Institutional British Pine-Emerald & Sovereign Midnight Navy Accents */
+  /* Institutional British Pine & Sovereign Oxford Midnight Navy */
   --bw-emerald: #0e5a49;
   --bw-emerald-luminous: #47a88d;
   --bw-emerald-bright: #64c4a8;
@@ -60,13 +60,13 @@
   --bw-graphite: #10233e;
   --bw-navy: #071221;
 
-  /* Burnished Sovereign Champagne-Bronze Gold */
+  /* Burnished Sovereign Brass */
   --bw-gold: #c49a45;
   --bw-gold-deep: #7d5b1c;
   --bw-gold-soft: #dfc285;
   --bw-gold-bright: #ebd5a6;
 
-  /* Refined Architectural Washes for White Surfaces */
+  /* Clean Surface Washes */
   --bw-mint: #eaf4f1;
   --bw-mint-soft: #f3f8f6;
   --bw-sand: #faf6ed;
@@ -76,14 +76,15 @@
   --bw-gold-tint: #faf6ed;
   --bw-reverse-muted: #cbd5e1;
 
-  /* Precision Institutional Elevation (Zero Neon Glow) */
-  --bw-shadow-raised: 0 8px 24px -14px rgba(11, 25, 44, 0.12), 0 1px 3px rgba(11, 25, 44, 0.05);
-  --bw-shadow-floating: 0 22px 46px -18px rgba(11, 25, 44, 0.2), 0 4px 12px rgba(11, 25, 44, 0.06);
-  --bw-shadow-obsidian: 0 24px 52px -20px rgba(7, 17, 32, 0.65), 0 6px 20px -10px rgba(11, 25, 44, 0.25);
-  --bw-shadow-cash: 0 24px 52px -20px rgba(7, 17, 32, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.09) inset;
-  --bw-focus-ring: 0 0 0 3px rgba(14, 90, 73, 0.22);
-  --bw-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --bw-motion-fast: 160ms;
+  /* Crisp Architectural Hairline Elevation (Zero Ambient Blobs or Neon Glow) */
+  --bw-card-radius: 10px;
+  --bw-shadow-raised: 0 1px 2px rgba(11, 25, 44, 0.05), 0 1px 3px rgba(11, 25, 44, 0.04);
+  --bw-shadow-floating: 0 8px 24px -8px rgba(11, 25, 44, 0.14), 0 2px 6px rgba(11, 25, 44, 0.05);
+  --bw-shadow-obsidian: 0 4px 14px -4px rgba(7, 17, 32, 0.32), 0 1px 2px rgba(7, 17, 32, 0.18);
+  --bw-shadow-cash: 0 4px 16px -4px rgba(7, 17, 32, 0.34);
+  --bw-focus-ring: 0 0 0 2px rgba(14, 90, 73, 0.22);
+  --bw-ease: cubic-bezier(0.2, 0, 0, 1);
+  --bw-motion-fast: 140ms;
 }
 
 .dark {
@@ -104,18 +105,13 @@
   --bw-sky: #11243d;
   --bw-blush: #2c141c;
   --bw-gold-tint: #262014;
-  --bw-shadow-raised: 0 14px 34px -16px rgba(2, 6, 14, 0.72);
-  --bw-shadow-floating: 0 26px 56px -18px rgba(2, 6, 14, 0.85), 0 0 22px -10px rgba(196, 154, 69, 0.22);
+  --bw-shadow-raised: 0 1px 3px rgba(2, 6, 14, 0.45);
+  --bw-shadow-floating: 0 10px 26px -10px rgba(2, 6, 14, 0.72);
 }
 
 html,
 body {
   background-color: var(--bw-bg);
-  background-image:
-    radial-gradient(1120px 480px at 12% -6%, rgba(214, 226, 240, 0.55), transparent 62%),
-    radial-gradient(880px 420px at 90% 8%, rgba(223, 194, 133, 0.14), transparent 62%),
-    linear-gradient(180deg, #f7f9fb 0%, #f3f5f8 52%, #edf1f6 100%);
-  background-attachment: fixed;
   color: var(--bw-ink);
   font-family: var(--font-sans);
   caret-color: var(--bw-emerald);
@@ -126,9 +122,6 @@ body {
 .dark body,
 html.dark {
   background-color: #070e1a;
-  background-image:
-    radial-gradient(960px 420px at 14% -8%, rgba(71, 168, 141, 0.08), transparent 60%),
-    radial-gradient(820px 380px at 88% -6%, rgba(196, 154, 69, 0.09), transparent 60%);
 }
 
 h1,
@@ -137,7 +130,7 @@ h3,
 h4,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.028em;
+  letter-spacing: -0.02em;
 }
 
 html[dir='rtl'] body,
@@ -161,12 +154,12 @@ html[dir='rtl'] .font-display {
 }
 
 ::selection {
-  background: rgba(14, 90, 73, 0.18);
+  background: rgba(14, 90, 73, 0.16);
   color: #0b192c;
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--bw-emerald);
+  outline: 2px solid var(--bw-emerald);
   outline-offset: 2px;
 }
 
@@ -174,13 +167,13 @@ html[dir='rtl'] .font-display {
   font-variant-numeric: tabular-nums;
 }
 
-/* ------- Premium Pure White Gallery Card ------- */
+/* ------- Architectural Enterprise Surface Card (Odoo / Zoho) ------- */
 .bw-card {
   background-color: var(--bw-card);
   border: 1px solid var(--bw-line);
-  border-radius: 20px;
+  border-radius: var(--bw-card-radius, 10px);
   box-shadow: var(--bw-shadow-raised);
-  transition: box-shadow var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-card:hover {
   border-color: var(--bw-line-strong);
@@ -188,195 +181,113 @@ html[dir='rtl'] .font-display {
 
 .bw-surface-soft {
   background-color: var(--bw-soft);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 
-/* ------- 21st.dev Glossy Floating Shining Black Card (Obsidian Mirror + Betterway Emerald/Gold Highlight) ------- */
-@keyframes bwGlossSheen {
-  0% {
-    transform: translateX(-140%) skewX(-22deg);
-  }
-  100% {
-    transform: translateX(260%) skewX(-22deg);
-  }
-}
-
+/* ------- Flat Sovereign Oxford Midnight Navy Executive Panel (Zero Glare / Zero Mouse Glow) ------- */
 .bw-glossy-black {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  background: linear-gradient(152deg, #162b47 0%, #0d1c31 46%, #071120 100%);
+  border-radius: var(--bw-card-radius, 10px);
+  background-color: var(--bw-obsidian-custom, #0b192c);
   color: #ffffff;
-  border: 1px solid rgba(223, 194, 133, 0.22);
-  box-shadow:
-    0 22px 48px -20px rgba(7, 17, 32, 0.68),
-    0 4px 16px -6px rgba(11, 25, 44, 0.24),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 0 rgba(196, 154, 69, 0.18);
-  transition: transform 240ms var(--bw-ease), box-shadow 240ms var(--bw-ease), border-color 240ms var(--bw-ease);
-}
-
-.bw-glossy-black::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(125deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 28%, transparent 52%),
-    radial-gradient(520px circle at var(--mx, 20%) var(--my, 15%), rgba(71, 168, 141, 0.12), transparent 48%),
-    radial-gradient(420px circle at 92% 94%, rgba(196, 154, 69, 0.16), transparent 54%);
-  z-index: 0;
-}
-
-.bw-glossy-black::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 42%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
-  transform: translateX(-160%) skewX(-22deg);
-  transition: opacity 250ms ease;
-  z-index: 1;
+  border: 1px solid #1e3350;
+  border-top: 2px solid #c49a45;
+  box-shadow: var(--bw-shadow-obsidian);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
 
 .bw-glossy-black:hover {
-  transform: translateY(-3px);
-  border-color: rgba(223, 194, 133, 0.45);
-  box-shadow:
-    0 28px 58px -18px rgba(7, 17, 32, 0.78),
-    0 0 0 1px rgba(196, 154, 69, 0.24),
-    0 12px 28px -12px rgba(14, 90, 73, 0.22),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
-}
-
-.bw-glossy-black:hover::after {
-  animation: bwGlossSheen 950ms var(--bw-ease) forwards;
+  border-color: #2d4a70;
+  border-top-color: #dfc285;
 }
 
 .bw-glossy-black > * {
   position: relative;
-  z-index: 2;
+  z-index: 1;
 }
 
-/* Signature 3D-Tilt Sovereign Navy Account / Loan-Book Wallet Card */
+/* Flat Institutional Ledger Summary Card (Zero 3D Tilt) */
 .bw-cash-card {
   position: relative;
   overflow: hidden;
-  padding: 24px;
-  border-radius: 22px;
-  background: linear-gradient(138deg, #18304f 0%, #0d1d33 48%, #071120 100%);
+  padding: 20px 22px;
+  border-radius: var(--bw-card-radius, 10px);
+  background-color: #0b192c;
   color: #ffffff;
-  border: 1px solid rgba(223, 194, 133, 0.28);
-  box-shadow:
-    0 26px 52px -20px rgba(7, 17, 32, 0.76),
-    0 10px 24px -12px rgba(196, 154, 69, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 220ms var(--bw-ease), box-shadow 220ms var(--bw-ease), border-color 220ms var(--bw-ease);
-}
-.bw-cash-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(118deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.02) 32%, transparent 54%),
-    radial-gradient(360px circle at 10% 10%, rgba(71, 168, 141, 0.15), transparent 58%),
-    radial-gradient(340px circle at 92% 90%, rgba(196, 154, 69, 0.2), transparent 58%);
+  border: 1px solid #1e3350;
+  border-top: 2px solid #c49a45;
+  box-shadow: var(--bw-shadow-cash);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-cash-card:hover {
-  border-color: rgba(223, 194, 133, 0.55);
+  border-color: #2d4a70;
 }
 
-/* ------- 21st.dev Shine & Spotlight Hover Buttons ------- */
+/* ------- Crisp Enterprise Action Buttons (Zero Glare Sweep / Zero Vertical Bounce) ------- */
 .bw-btn {
   position: relative;
-  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 9px 18px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: transform 180ms var(--bw-ease), box-shadow 200ms var(--bw-ease), background 200ms var(--bw-ease), border-color 200ms var(--bw-ease), color 200ms var(--bw-ease);
-}
-.bw-btn::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  transform: translateX(-160%) skewX(-24deg);
-  pointer-events: none;
-}
-.bw-btn:hover:not(:disabled) {
-  transform: translateY(-1.5px);
-}
-.bw-btn:hover:not(:disabled)::after {
-  animation: bwGlossSheen 750ms var(--bw-ease) forwards;
+  transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-btn:active:not(:disabled) {
-  transform: translateY(0px) scale(0.985);
+  opacity: 0.92;
 }
 
-/* Sovereign Navy Primary CTA with Brushed Gold Edge */
+/* Sovereign Oxford Navy Primary Action */
 .bw-btn-obsidian,
 .bw-btn-dark {
-  background: linear-gradient(180deg, #172d4a 0%, #0b192c 100%);
+  background-color: #0b192c;
   color: #ffffff;
-  border-color: rgba(223, 194, 133, 0.28);
-  box-shadow: 0 10px 24px -12px rgba(7, 17, 32, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border-color: #1e3350;
 }
 .bw-btn-obsidian:hover:not(:disabled),
 .bw-btn-dark:hover:not(:disabled) {
-  background: linear-gradient(180deg, #1d385c 0%, #091526 100%);
-  border-color: rgba(223, 194, 133, 0.62);
-  box-shadow: 0 14px 28px -12px rgba(7, 17, 32, 0.8), 0 0 14px -6px rgba(196, 154, 69, 0.35);
+  background-color: #132844;
+  border-color: #c49a45;
 }
 
-/* Institutional Deep British Pine-Emerald Button */
+/* Institutional British Pine Primary Action */
 .bw-btn-primary {
-  background: linear-gradient(135deg, #093d32 0%, #0e5a49 62%, #136e5a 100%);
+  background-color: #0e5a49;
   color: #ffffff;
-  border-color: rgba(100, 196, 168, 0.28);
-  box-shadow: 0 10px 22px -12px rgba(14, 90, 73, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  border-color: #0b4a3c;
 }
 .bw-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.07);
-  box-shadow: 0 14px 26px -10px rgba(14, 90, 73, 0.72);
+  background-color: #0a4638;
+  border-color: #093b2f;
 }
 
-/* Burnished Sovereign Champagne-Bronze Gold Button */
+/* Burnished Sovereign Brass Accent Action */
 .bw-btn-gold {
-  background: linear-gradient(135deg, #a97e2c 0%, #d4b062 55%, #b98e3a 100%);
+  background-color: #c49a45;
   color: #0b192c;
-  border-color: rgba(235, 213, 166, 0.65);
-  box-shadow: 0 10px 22px -12px rgba(125, 91, 28, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.52);
+  border-color: #b18836;
+  font-weight: 700;
 }
 .bw-btn-gold:hover:not(:disabled) {
-  filter: brightness(1.04);
-  box-shadow: 0 14px 26px -10px rgba(196, 154, 69, 0.58);
+  background-color: #d0a955;
+  border-color: #9e782e;
 }
 
 .bw-btn-outline {
-  background: var(--bw-card);
+  background-color: var(--bw-card);
   color: var(--bw-ink);
   border-color: var(--bw-line-strong);
-  box-shadow: 0 4px 12px -8px rgba(11, 25, 44, 0.12);
 }
 .bw-btn-outline:hover:not(:disabled) {
-  background: var(--bw-soft);
+  background-color: var(--bw-soft);
   border-color: var(--bw-emerald);
   color: #0a3f34;
 }
@@ -385,231 +296,200 @@ html[dir='rtl'] .font-display {
 }
 
 .bw-btn-back {
-  background: #0b192c;
+  background-color: #0b192c;
   color: #ffffff;
-  border-color: rgba(223, 194, 133, 0.35);
-  min-height: 36px;
-  padding: 6px 15px;
-  font-size: 12.5px;
-  box-shadow: 0 10px 20px -12px rgba(7, 17, 32, 0.52);
+  border-color: #1e3350;
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 12px;
 }
 .bw-btn-back:hover:not(:disabled) {
   border-color: #c49a45;
   color: #dfc285;
 }
 
-/* ------- Primary Topbar Capsule Pills & Rail Shortcuts ------- */
+/* ------- Enterprise Navigation Controls ------- */
 .bw-primary-pill {
   position: relative;
-  overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 9px 16px;
-  border-radius: 999px;
-  background: var(--bw-card);
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  background-color: var(--bw-card);
   color: var(--bw-body);
   border: 1px solid var(--bw-line);
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 4px 12px -8px rgba(11, 25, 44, 0.1);
-  transition: all 180ms var(--bw-ease);
+  transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-primary-pill:hover {
-  background: var(--bw-soft);
+  background-color: var(--bw-soft);
   color: var(--bw-ink);
-  border-color: rgba(14, 90, 73, 0.42);
-  transform: translateY(-1px);
+  border-color: var(--bw-line-strong);
 }
 .bw-primary-pill.active {
-  background: linear-gradient(145deg, #162b47 0%, #0b192c 100%);
+  background-color: #0b192c;
   color: #ffffff;
-  border-color: rgba(196, 154, 69, 0.48);
-  box-shadow: 0 10px 20px -10px rgba(7, 17, 32, 0.65);
+  border-color: #0b192c;
 }
 
 .bw-tb-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--bw-card);
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 7px;
+  background-color: var(--bw-card);
   color: var(--bw-ink);
-  font-size: 12.5px;
-  font-weight: 650;
+  font-size: 12px;
+  font-weight: 600;
   border: 1px solid var(--bw-line);
-  box-shadow: 0 4px 12px -8px rgba(11, 25, 44, 0.1);
   cursor: pointer;
-  transition: all 180ms var(--bw-ease);
+  transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-tb-btn:hover {
-  background: #0b192c;
+  background-color: #0b192c;
   color: #ffffff;
-  border-color: rgba(196, 154, 69, 0.45);
-  transform: translateY(-1px);
-}
-.bw-tb-btn:active {
-  transform: translateY(0px);
+  border-color: #0b192c;
 }
 
 .bw-workspace-rail {
-  width: 96px;
+  width: 92px;
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 14px 8px 24px;
-  background: rgba(248, 250, 252, 0.96);
+  gap: 6px;
+  padding: 12px 8px 20px;
+  background-color: var(--bw-card);
   border-inline-end: 1px solid var(--bw-line);
   overflow-y: auto;
 }
 .dark .bw-workspace-rail {
-  background: #0b1626;
+  background-color: #0b1626;
 }
 
-/* Dynamic Sub-Page Tab in Top Header (appears when an App is opened from Sidebar) */
+/* Sub-Page Tab */
 .bw-subpage-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
-  border-radius: 999px;
+  padding: 6px 12px;
+  border-radius: 6px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   color: var(--bw-body);
-  background: #ffffff;
+  background-color: var(--bw-card);
   border: 1px solid var(--bw-line);
-  transition: all 170ms var(--bw-ease);
+  transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .dark .bw-subpage-tab {
-  background: #0e1a2b;
+  background-color: #0e1a2b;
   color: #cbd5e1;
   border-color: #1f3149;
 }
 .bw-subpage-tab:hover {
-  color: #0b192c;
-  border-color: #0e5a49;
-  background: #f3f7fa;
-  transform: translateY(-1px);
-}
-.dark .bw-subpage-tab:hover {
-  color: #ffffff;
-  background: #15253b;
+  color: var(--bw-ink);
+  border-color: var(--bw-emerald);
+  background-color: var(--bw-soft);
 }
 .bw-subpage-tab.active {
-  background: linear-gradient(145deg, #162b47 0%, #0b192c 100%);
+  background-color: #0b192c;
   color: #dfc285;
-  border-color: rgba(196, 154, 69, 0.55);
-  box-shadow: 0 10px 20px -10px rgba(7, 17, 32, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  border-color: #c49a45;
 }
 .bw-subpage-tab.active-gold {
-  background: linear-gradient(145deg, #1c2839 0%, #0b1624 100%);
+  background-color: #0b192c;
   color: #ebd5a6;
-  border-color: rgba(196, 154, 69, 0.65);
-  box-shadow: 0 10px 20px -10px rgba(7, 17, 32, 0.68), inset 0 1px 0 rgba(235, 213, 166, 0.2);
+  border-color: #c49a45;
 }
 
 .bw-rail-shortcut {
   width: 100%;
-  min-height: 58px;
-  padding: 8px 4px;
+  min-height: 54px;
+  padding: 7px 4px;
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   border: 1px solid var(--bw-line);
-  border-radius: 14px;
-  background: var(--bw-card);
+  border-radius: 8px;
+  background-color: var(--bw-card);
   color: var(--bw-body);
   cursor: pointer;
   font-size: 10.5px;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
-  transition: all 180ms var(--bw-ease);
+  transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-rail-shortcut:hover {
   color: #ffffff;
-  background: linear-gradient(150deg, #162b47 0%, #0b192c 100%);
-  border-color: rgba(196, 154, 69, 0.45);
-  transform: translateY(-1.5px);
-  box-shadow: 0 10px 20px -12px rgba(7, 17, 32, 0.65);
+  background-color: #0b192c;
+  border-color: #1e3350;
 }
 .bw-rail-shortcut.active {
   color: #dfc285;
-  background: linear-gradient(150deg, #162b47 0%, #081322 100%);
-  border-color: rgba(196, 154, 69, 0.55);
-  box-shadow: 0 12px 24px -10px rgba(7, 17, 32, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background-color: #0b192c;
+  border-color: #c49a45;
 }
 
-/* ------- Sovereign Navy + Crisp Architectural Workspace Cards ------- */
+/* ------- Workspace & Module Tiles ------- */
 .bw-workspace-card {
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 236px;
-  padding: 24px;
-  border-radius: 22px;
+  min-height: 210px;
+  padding: 20px;
+  border-radius: var(--bw-card-radius, 10px);
   text-decoration: none;
-  transition: transform 240ms var(--bw-ease), box-shadow 240ms var(--bw-ease), border-color 240ms var(--bw-ease);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
-
 .bw-workspace-card.tone-fold {
-  background: linear-gradient(152deg, #162b47 0%, #0d1c31 48%, #071120 100%);
+  background-color: #0b192c;
   color: #ffffff;
-  border: 1px solid rgba(223, 194, 133, 0.3);
-  box-shadow:
-    0 22px 48px -20px rgba(7, 17, 32, 0.72),
-    0 8px 22px -10px rgba(14, 90, 73, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-.bw-workspace-card.tone-fold::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(125deg, rgba(255, 255, 255, 0.11) 0%, transparent 40%),
-    radial-gradient(320px circle at 88% 12%, rgba(71, 168, 141, 0.16), transparent 60%),
-    radial-gradient(280px circle at 12% 92%, rgba(196, 154, 69, 0.18), transparent 60%);
+  border: 1px solid #1e3350;
+  border-top: 2px solid #c49a45;
+  box-shadow: var(--bw-shadow-obsidian);
 }
 .bw-workspace-card.tone-mint {
-  background: #ffffff;
+  background-color: var(--bw-card);
   color: var(--bw-ink);
   border: 1px solid #cce0da;
+  border-top: 2px solid #0e5a49;
   box-shadow: var(--bw-shadow-raised);
 }
 .bw-workspace-card.tone-sand {
-  background: #ffffff;
+  background-color: var(--bw-card);
   color: var(--bw-ink);
   border: 1px solid #e4d4b0;
+  border-top: 2px solid #c49a45;
   box-shadow: var(--bw-shadow-raised);
 }
 .bw-workspace-card.tone-sky {
-  background: #ffffff;
+  background-color: var(--bw-card);
   color: var(--bw-ink);
   border: 1px solid #d1dce9;
+  border-top: 2px solid #1d3d63;
   box-shadow: var(--bw-shadow-raised);
 }
 .dark .bw-workspace-card.tone-mint,
 .dark .bw-workspace-card.tone-sand,
 .dark .bw-workspace-card.tone-sky {
-  background: linear-gradient(155deg, #122238 0%, #0c1726 100%);
-  color: #f8fafc;
-  border-color: rgba(255, 255, 255, 0.1);
+  background-color: #0e1a2b;
+  color: #f4f7fb;
+  border-color: #1f3149;
 }
 .bw-workspace-card:hover {
-  transform: translateY(-4px);
   border-color: #0e5a49;
   box-shadow: var(--bw-shadow-floating);
 }
@@ -622,22 +502,21 @@ html[dir='rtl'] .font-display {
   flex-direction: column;
   background-color: var(--bw-card);
   border: 1px solid var(--bw-line);
-  border-radius: 20px;
+  border-radius: var(--bw-card-radius, 10px);
   box-shadow: var(--bw-shadow-raised);
-  transition: transform 200ms var(--bw-ease), border-color 200ms var(--bw-ease), box-shadow 200ms var(--bw-ease), background 200ms var(--bw-ease);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-feature-card:hover,
 .bw-app-tile:hover {
-  transform: translateY(-3px);
-  border-color: rgba(14, 90, 73, 0.5);
-  box-shadow: 0 20px 40px -20px rgba(11, 25, 44, 0.22), 0 0 0 1px rgba(14, 90, 73, 0.14);
+  border-color: #0e5a49;
+  box-shadow: var(--bw-shadow-floating);
 }
 
-/* ------- Calm Disclosure Accordions ------- */
+/* ------- Disclosure Accordions ------- */
 .bw-disclosure {
-  background: var(--bw-card);
+  background-color: var(--bw-card);
   border: 1px solid var(--bw-line);
-  border-radius: 20px;
+  border-radius: var(--bw-card-radius, 10px);
   box-shadow: var(--bw-shadow-raised);
   overflow: hidden;
 }
@@ -645,18 +524,18 @@ html[dir='rtl'] .font-display {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 15px 20px;
+  padding: 13px 18px;
   font-family: var(--font-display);
-  font-size: 14.5px;
-  font-weight: 800;
+  font-size: 13.5px;
+  font-weight: 700;
   color: var(--bw-ink);
   cursor: pointer;
   list-style: none;
 }
 .bw-disclosure > summary::before {
   content: '';
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-right: 2px solid var(--bw-emerald);
   border-bottom: 2px solid var(--bw-emerald);
   transform: rotate(-45deg);
@@ -670,19 +549,19 @@ html[dir='rtl'] .font-display {
 /* ------- Workspace Popup Modal Entrance ------- */
 @keyframes bwWorkspaceOpen {
   from {
-    opacity: 0.25;
-    transform: translateY(8px) scale(0.985);
+    opacity: 0.4;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 .bw-workspace-popup {
-  animation: bwWorkspaceOpen 220ms var(--bw-ease) both;
+  animation: bwWorkspaceOpen 160ms var(--bw-ease) both;
 }
 
-/* ------- Dynamic Customise UI Overrides (Background, Card Radius, Font Styles, Density & Highlight Mode) ------- */
+/* ------- Dynamic Customise UI Overrides ------- */
 html[data-bw-custom-bg='solid'],
 html[data-bw-custom-bg='solid'] body {
   background-image: none !important;
@@ -690,11 +569,11 @@ html[data-bw-custom-bg='solid'] body {
 }
 
 .bw-card {
-  border-radius: var(--bw-card-radius, 20px);
+  border-radius: var(--bw-card-radius, 10px);
 }
 .bw-glossy-black {
-  border-radius: calc(var(--bw-card-radius, 20px) + 2px);
-  background: linear-gradient(152deg, color-mix(in srgb, var(--bw-obsidian-custom, #0b192c) 84%, #ffffff 16%) 0%, var(--bw-obsidian-custom, #0b192c) 50%, #071120 100%);
+  border-radius: var(--bw-card-radius, 10px);
+  background-color: var(--bw-obsidian-custom, #0b192c);
 }
 
 html[data-bw-font-style='bold-clarity'] body {
@@ -711,24 +590,25 @@ body {
 }
 
 html[data-bw-density='compact'] main {
-  padding-top: 14px;
+  padding-top: 12px;
 }
 html[data-bw-density='spacious'] main {
-  padding-top: 32px;
+  padding-top: 28px;
 }
 
-/* Highlight Feature Modes */
+/* Highlight Feature Modes (Restrained Structural Borders — Zero Neon Halos) */
 html[data-bw-highlight='emerald-glow'] .bw-card,
 html[data-bw-highlight='emerald-glow'] .bw-app-card {
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--bw-emerald) 55%, transparent), 0 14px 32px -14px color-mix(in srgb, var(--bw-emerald) 35%, transparent) !important;
+  border-color: var(--bw-emerald) !important;
 }
 html[data-bw-highlight='gold-ring'] .bw-card,
 html[data-bw-highlight='gold-ring'] .bw-app-card {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bw-gold) 72%, transparent), 0 14px 30px -14px color-mix(in srgb, var(--bw-gold) 36%, transparent) !important;
+  border-color: var(--bw-gold) !important;
 }
 html[data-bw-highlight='spotlight'] .bw-app-card[data-pinned='true'],
 html[data-bw-highlight='spotlight'] .bw-glossy-black {
-  box-shadow: 0 0 0 2px #c49a45, 0 0 24px -6px rgba(196, 154, 69, 0.4) !important;
+  border-color: #c49a45 !important;
+  box-shadow: 0 0 0 1px #c49a45 !important;
 }
 html[data-bw-highlight='high-contrast'] .bw-card,
 html[data-bw-highlight='high-contrast'] .bw-app-card {
@@ -736,23 +616,13 @@ html[data-bw-highlight='high-contrast'] .bw-app-card {
   border-color: var(--bw-ink) !important;
 }
 
-/* ------- Lively Dubai Mortgage Login Ticker & Ambient Float Animations ------- */
+/* ------- Calm Institutional Market Rate Ticker ------- */
 @keyframes bwTickerScroll {
   0% {
     transform: translateX(0);
   }
   100% {
     transform: translateX(-50%);
-  }
-}
-
-@keyframes bwFloatSlow {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
   }
 }
 
@@ -764,59 +634,6 @@ html[data-bw-highlight='high-contrast'] .bw-app-card {
 .bw-ticker-track:hover {
   animation-play-state: paused;
 }
-
-.bw-float-slow {
-  animation: bwFloatSlow 6s ease-in-out infinite;
-}
-
-/* ------- 21st.dev Micro-Animated Bespoke Icon Keyframes ------- */
-@keyframes bwRadarSpin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-@keyframes bwWaveRing {
-  0% { opacity: 0.9; transform: scale(0.82); }
-  70% { opacity: 0.25; transform: scale(1.12); }
-  100% { opacity: 0; transform: scale(1.22); }
-}
-@keyframes bwBarBounce {
-  0%, 100% { transform: scaleY(0.65); }
-  50% { transform: scaleY(1); }
-}
-@keyframes bwQrScan {
-  0%, 100% { transform: translateY(-5px); opacity: 0.55; }
-  50% { transform: translateY(5px); opacity: 1; }
-}
-@keyframes bwChatDot {
-  0%, 80%, 100% { transform: translateY(0px); opacity: 0.45; }
-  40% { transform: translateY(-2.2px); opacity: 1; }
-}
-@keyframes bwPinPulse {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-2px); }
-}
-@keyframes bwSoftGleam {
-  0%, 100% { opacity: 0.72; }
-  50% { opacity: 1; }
-}
-
-.bw-ico-radar { transform-origin: 12px 12px; animation: bwRadarSpin 5.5s linear infinite; }
-.bw-ico-wave { transform-origin: 12px 12px; animation: bwWaveRing 2.6s ease-out infinite; }
-.bw-ico-bar-1 { transform-origin: 6px 19px; animation: bwBarBounce 2.2s ease-in-out infinite; }
-.bw-ico-bar-2 { transform-origin: 12px 19px; animation: bwBarBounce 2.2s ease-in-out 0.35s infinite; }
-.bw-ico-bar-3 { transform-origin: 18px 19px; animation: bwBarBounce 2.2s ease-in-out 0.7s infinite; }
-.bw-ico-scan { animation: bwQrScan 2.4s ease-in-out infinite; }
-.bw-ico-dot-1 { animation: bwChatDot 1.6s ease-in-out infinite; }
-.bw-ico-dot-2 { animation: bwChatDot 1.6s ease-in-out 0.25s infinite; }
-.bw-ico-dot-3 { animation: bwChatDot 1.6s ease-in-out 0.5s infinite; }
-.bw-ico-pin { animation: bwPinPulse 2.4s ease-in-out infinite; }
-.bw-ico-gleam { animation: bwSoftGleam 2.8s ease-in-out infinite; }
-.bw-ico-spin-hover { transform-origin: 12px 12px; transition: transform 450ms var(--bw-ease); }
-.group:hover .bw-ico-spin-hover { transform: rotate(90deg); }
-.bw-ico-lift-hover { transition: transform 280ms var(--bw-ease); }
-.group:hover .bw-ico-lift-hover { transform: translateY(-2px); }
-.bw-ico-tilt-hover { transform-origin: 12px 12px; transition: transform 280ms var(--bw-ease); }
-.group:hover .bw-ico-tilt-hover { transform: rotate(-10deg) scale(1.06); }
 
 /* Mobile App Native Dock & Safe Area Insets (Android & iOS) */
 .bw-mobile-dock {
@@ -838,10 +655,6 @@ html[data-bw-highlight='high-contrast'] .bw-app-card {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
-  }
-  .bw-cash-card,
-  .bw-glossy-black {
-    transform: none !important;
   }
 }
 

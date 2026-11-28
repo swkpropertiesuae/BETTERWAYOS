@@ -1,6 +1,6 @@
 'use client';
 
-import { DEFAULT_BROCHURE_THEME, type BrochureThemeConfig } from './domain';
+import { DEFAULT_BROCHURE_THEME, normalizeBrochureTheme, type BrochureThemeConfig } from './domain';
 
 export interface ExportDocumentPayload {
   filename: string;
@@ -14,12 +14,20 @@ export interface ExportDocumentPayload {
   theme?: BrochureThemeConfig;
 }
 
+const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+function safeHex(val: unknown, fallback: string): string {
+  const s = String(val ?? '').trim();
+  return SAFE_HEX_RE.test(s) ? s : fallback;
+}
+
 function escHtml(v: string): string {
   return String(v ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function triggerDownload(blob: Blob, filename: string) {
@@ -32,12 +40,19 @@ function triggerDownload(blob: Blob, filename: string) {
   setTimeout(() => {
     URL.revokeObjectURL(url);
     a.remove();
-  }, 500);
+  }, 10_000);
 }
 
 /** Builds clean MS-Word / Print-PDF branded HTML using Betterway Mortgages LLC official identity. */
 export function buildBrandedDocumentHtml(payload: ExportDocumentPayload): string {
-  const theme = payload.theme ?? DEFAULT_BROCHURE_THEME;
+  const norm = normalizeBrochureTheme(payload.theme);
+  const theme: BrochureThemeConfig = {
+    ...norm,
+    primaryHex: safeHex(norm.primaryHex, DEFAULT_BROCHURE_THEME.primaryHex),
+    accentHex: safeHex(norm.accentHex, DEFAULT_BROCHURE_THEME.accentHex),
+    surfaceHex: safeHex(norm.surfaceHex, DEFAULT_BROCHURE_THEME.surfaceHex),
+    inkHex: safeHex(norm.inkHex, DEFAULT_BROCHURE_THEME.inkHex),
+  };
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const logoSrc = `${origin}/brand/logo-horizontal-dark.png`;
 
@@ -126,18 +141,27 @@ export function downloadWordDocument(payload: ExportDocumentPayload) {
   triggerDownload(blob, `${cleanName}.doc`);
 }
 
-/** Opens a crisp printable view for Save-as-PDF / Print. */
+/** Opens a crisp printable view for Save-as-PDF / Print via isolated hidden iframe (no window.opener / document.write). */
 export function printBrandedDocument(payload: ExportDocumentPayload) {
   const html = buildBrandedDocumentHtml(payload);
-  const w = window.open('', '_blank', 'width=920,height=1050');
-  if (!w) return;
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
-  setTimeout(() => {
-    w.focus();
-    w.print();
-  }, 350);
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.srcdoc = html;
+  iframe.onload = () => {
+    try {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+    } finally {
+      setTimeout(() => iframe.remove(), 2000);
+    }
+  };
+  document.body.appendChild(iframe);
 }
 
 function wrapCanvasLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -176,7 +200,7 @@ async function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
 
 /** Renders a crisp high-resolution A4-proportioned JPEG (.jpg) directly in browser using official Betterway brand assets. */
 export async function downloadJpegDocument(payload: ExportDocumentPayload) {
-  const theme = payload.theme ?? DEFAULT_BROCHURE_THEME;
+  const theme = normalizeBrochureTheme(payload.theme);
   const width = 1240;
   const padX = 72;
   const contentW = width - padX * 2;
@@ -233,7 +257,7 @@ export async function downloadJpegDocument(payload: ExportDocumentPayload) {
     else bodyH += op.h;
   }
 
-  const height = Math.max(1754, headerH + bodyH + footerH);
+  const height = Math.min(12_000, Math.max(1754, headerH + bodyH + footerH));
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -353,9 +377,13 @@ export async function downloadJpegDocument(payload: ExportDocumentPayload) {
   );
 }
 
-/** Downloads clean UTF-8 CSV for Excel/Accounting export. */
+/** Downloads clean UTF-8 CSV for Excel/Accounting export with DDE/formula neutralization. */
 export function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const esc = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v: string | number) => {
+    const raw = String(v ?? '');
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');
   const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
   const cleanName = filename.replace(/\.csv$/i, '');

@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
+import { useOs } from '@/components/os/OsProvider';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
@@ -37,6 +38,8 @@ interface CompliancePayload {
 }
 
 export default function CompliancePage() {
+  const { user } = useOs();
+  const isOwnerOrAdmin = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
   const [data, setData] = useState<CompliancePayload | null>(null);
   const [tab, setTab] = useState<ComplianceSubTab>('kyc');
   const [subjectName, setSubjectName] = useState('');
@@ -53,9 +56,10 @@ export default function CompliancePage() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    if (!isOwnerOrAdmin) return;
     const r = await fetch('/api/v1/compliance', { cache: 'no-store' });
     if (r.ok) setData(await r.json());
-  }, []);
+  }, [isOwnerOrAdmin]);
 
   useEffect(() => {
     void load();
@@ -241,7 +245,7 @@ export default function CompliancePage() {
                     <td className="py-2.5 pr-3 font-mono text-[11px]">{String(c.check_type)}</td>
                     <td className="py-2.5 pr-3"><StatusPill label={String(c.status)} tone={String(c.status) === 'Flagged' ? 'red' : 'emerald'} /></td>
                     <td className="py-2.5">
-                      <a href={`/api/v1/compliance?goamlId=${String(c.id)}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0e5a49] hover:underline">
+                      <a href={`/api/v1/compliance?goamlId=${encodeURIComponent(String(c.id))}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0e5a49] hover:underline">
                         <Download size={12} /> Download XML
                       </a>
                     </td>
@@ -317,28 +321,63 @@ export default function CompliancePage() {
               <button className="w-full rounded-full bg-red-700 text-white py-2.5 text-xs font-bold cursor-pointer">Submit to 2-of-2 Owner Delete Bin</button>
             </form>
 
-            <div className="lg:col-span-2 bw-card p-5 overflow-x-auto">
-              <h3 className="text-sm font-extrabold mb-3">Delete Bin Queue ({data?.deleteBin.length ?? 0}) &amp; Immutable PDPL Audit ({data?.audits.length ?? 0})</h3>
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
-                    <th className="py-2 pr-3">Timestamp</th>
-                    <th className="py-2 pr-3">Actor</th>
-                    <th className="py-2 pr-3">Action</th>
-                    <th className="py-2">Entity</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(data?.audits ?? []).slice(0, 15).map((a) => (
-                    <tr key={String(a.id)} className="border-b border-[var(--bw-line)]/60">
-                      <td className="py-2 pr-3 font-mono text-[11px]">{String(a.created_at).slice(0, 19).replace('T', ' ')}</td>
-                      <td className="py-2 pr-3 font-semibold">{String(a.actor_role || a.actor_id || 'SYSTEM')}</td>
-                      <td className="py-2 pr-3 font-mono text-[#0e5a49]">{String(a.action)}</td>
-                      <td className="py-2 font-mono">{String(a.entity_table)}</td>
+            <div className="lg:col-span-2 bw-card p-5 overflow-x-auto space-y-5">
+              <div>
+                <h3 className="text-sm font-extrabold mb-3">Pending 2-of-2 Delete Bin Queue ({data?.deleteBin.length ?? 0})</h3>
+                {(data?.deleteBin ?? []).length === 0 ? (
+                  <div className="text-xs text-[var(--bw-muted)] py-3">No records queued for dual-owner deletion.</div>
+                ) : (
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
+                        <th className="py-2 pr-3">Table</th>
+                        <th className="py-2 pr-3">Record Label</th>
+                        <th className="py-2 pr-3">Reason</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data?.deleteBin ?? []).slice(0, 10).map((d) => (
+                        <tr key={String(d.id)} className="border-b border-[var(--bw-line)]/60">
+                          <td className="py-2 pr-3 font-mono text-[11px]">{String(d.entity_table)}</td>
+                          <td className="py-2 pr-3 font-semibold">{String(d.record_label)}</td>
+                          <td className="py-2 pr-3 text-[var(--bw-muted)]">{String(d.reason)}</td>
+                          <td className="py-2">
+                            <StatusPill
+                              label={String(d.status)}
+                              tone={String(d.status) === 'PURGED' ? 'red' : String(d.status) === 'RESTORED' ? 'emerald' : 'gold'}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              <div>
+                <h3 className="text-sm font-extrabold mb-3">Immutable PDPL Audit Log ({data?.audits.length ?? 0})</h3>
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
+                      <th className="py-2 pr-3">Timestamp</th>
+                      <th className="py-2 pr-3">Actor</th>
+                      <th className="py-2 pr-3">Action</th>
+                      <th className="py-2">Entity</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(data?.audits ?? []).slice(0, 15).map((a) => (
+                      <tr key={String(a.id)} className="border-b border-[var(--bw-line)]/60">
+                        <td className="py-2 pr-3 font-mono text-[11px]">{String(a.created_at).slice(0, 19).replace('T', ' ')}</td>
+                        <td className="py-2 pr-3 font-semibold">{String(a.actor_role || a.actor_id || 'SYSTEM')}</td>
+                        <td className="py-2 pr-3 font-mono text-[#0e5a49]">{String(a.action)}</td>
+                        <td className="py-2 font-mono">{String(a.entity_table)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>

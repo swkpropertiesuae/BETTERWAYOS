@@ -160,7 +160,7 @@ export const DEFAULT_SIP_CONFIG: SipTrunkConfig = {
   turnServer: 'turn:turn.betterwaymortgages.com:3478',
   codec: 'Opus 48kHz / G.711 PCMU',
   autoRecord: true,
-  pdplMaskDefault: false,
+  pdplMaskDefault: true,
   registered: true,
 };
 
@@ -334,7 +334,9 @@ function hydrateFromStorage() {
     if (rawCfg) {
       state = { ...state, config: { ...DEFAULT_SIP_CONFIG, ...JSON.parse(rawCfg) } };
     }
-    const rawCdr = window.localStorage.getItem(CDR_KEY);
+    const rawCdr = window.sessionStorage.getItem(CDR_KEY);
+    // Purge any legacy localStorage CDR copy for PDPL hygiene on shared workstations
+    window.localStorage.removeItem(CDR_KEY);
     if (rawCdr) {
       const parsed = JSON.parse(rawCdr);
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -358,10 +360,23 @@ function persistConfig(cfg: SipTrunkConfig) {
 function persistHistory(list: SipCallRecord[]) {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(CDR_KEY, JSON.stringify(list.slice(0, 120)));
+    window.sessionStorage.setItem(CDR_KEY, JSON.stringify(list.slice(0, 120)));
   } catch {
     /* ignore */
   }
+}
+
+export function clearSipSessionData(): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.removeItem(CDR_KEY);
+      window.localStorage.removeItem(CDR_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+  state = { ...state, activeCall: null, history: SEEDED_CDR };
+  emit();
 }
 
 export function getExtensionForEmail(email?: string | null): BetterwayExtension {

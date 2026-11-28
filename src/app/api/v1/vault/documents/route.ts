@@ -3,6 +3,8 @@ import { requireSession } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { assertCaseAccess, createCaseVaultUploadUrl } from '@/lib/pipeline/service';
+import { logAudit } from '@/lib/auth/approvals';
+import { clampString } from '@/lib/security/guards';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -74,20 +76,25 @@ export async function POST(req: Request) {
       if (!docRow.storage_path) return NextResponse.json({ error: 'No file uploaded yet' }, { status: 404 });
       const { data: signed, error } = await db.storage.from('client-vault').createSignedUrl(docRow.storage_path, 300);
       if (error || !signed) throw new Error(error?.message || 'Unable to sign download');
+      await logAudit(auth.user, 'case_documents', docRow.id, 'VAULT_DOWNLOAD_URL_SIGNED', { caseId: docRow.case_id });
       return NextResponse.json({ ok: true, signedUrl: signed.signedUrl });
     }
+    const nextStatus = body.status === 'Rejected' ? 'Rejected' : 'Verified';
     const { data: updated, error } = await db
       .from('case_documents')
       .update({
-        status: body.status || 'Verified',
+        status: nextStatus,
         verified_by: auth.user.id,
         verified_at: new Date().toISOString(),
-        notes: body.notes || '',
+        notes: clampString(body.notes, 1000),
       })
       .eq('id', body.docId)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
+    await logAudit(auth.user, 'case_documents', docRow.id, `VAULT_DOC_${nextStatus.toUpperCase()}`, {
+      caseId: docRow.case_id,
+    });
     return NextResponse.json({ ok: true, document: updated });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Vault action failed';

@@ -28,6 +28,7 @@ export async function GET() {
   const safeCases = (cases ?? []).map((c) => ({
     ...c,
     borrower_phone: maskPhoneForRole(c.borrower_phone, auth.user, false),
+    portal_token: auth.user.isOwner ? c.portal_token : undefined,
   }));
 
   return NextResponse.json({
@@ -45,9 +46,14 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const res = await createMortgageCaseWithVault(body, auth.user);
-    return NextResponse.json({ ok: true, ...res }, { status: 201 });
+    const safeCase = {
+      ...res.mortgageCase,
+      borrower_phone: maskPhoneForRole(res.mortgageCase.borrower_phone, auth.user, false),
+      portal_token: auth.user.isOwner ? res.mortgageCase.portal_token : undefined,
+    };
+    return NextResponse.json({ ok: true, mortgageCase: safeCase, documents: res.documents }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Case creation failed';
-    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });
+    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : 400 });
   }
 }

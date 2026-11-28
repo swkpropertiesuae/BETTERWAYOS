@@ -9,12 +9,14 @@ on:
       - '.github/workflows/mobile-android-ios.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-android:
     name: Build Android APK & Play Store AAB
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -33,28 +35,39 @@ jobs:
       - name: Install Mobile Dependencies & Sync Android
         working-directory: mobile
         run: |
-          npm install
+          npm ci || npm install
           npx cap sync android
 
       - name: Prepare Release Keystore & Build Android APK + AAB
         working-directory: mobile/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
           KEYSTORE_FILE="$RUNNER_TEMP/betterway-release.jks"
-          keytool -genkeypair -v \
-            -keystore "$KEYSTORE_FILE" \
-            -alias betterway \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass betterway2026 \
-            -keypass betterway2026 \
-            -dname "CN=Betterway Mortgages LLC, OU=Engineering, O=Betterway Mortgages LLC, L=Dubai, ST=Dubai, C=AE"
-
-          export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
-          export ANDROID_KEYSTORE_PASSWORD="betterway2026"
-          export ANDROID_KEY_ALIAS="betterway"
-          export ANDROID_KEY_PASSWORD="betterway2026"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not configured; generating ephemeral CI signing key for unsigned preview artifact only."
+            EPHEMERAL_PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -alias betterway \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 365 \
+              -storepass "$EPHEMERAL_PASS" \
+              -keypass "$EPHEMERAL_PASS" \
+              -dname "CN=Betterway Mortgages LLC, OU=Engineering, O=Betterway Mortgages LLC, L=Dubai, ST=Dubai, C=AE"
+            export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
+            export ANDROID_KEYSTORE_PASSWORD="$EPHEMERAL_PASS"
+            export ANDROID_KEY_ALIAS="betterway"
+            export ANDROID_KEY_PASSWORD="$EPHEMERAL_PASS"
+          fi
 
           chmod +x gradlew
           ./gradlew assembleRelease bundleRelease --no-daemon --stacktrace
@@ -73,11 +86,13 @@ jobs:
           path: |
             release-artifacts/Betterway-Mortgages-OS-Android-v3.2.0.apk
             release-artifacts/Betterway-Mortgages-OS-Android-v3.2.0.aab
-          retention-days: 90
+          retention-days: 30
 
   build-ios:
     name: Build iOS Device IPA & Simulator App
     runs-on: macos-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -90,7 +105,7 @@ jobs:
       - name: Install Mobile Dependencies & Sync iOS (CocoaPods)
         working-directory: mobile
         run: |
-          npm install
+          npm ci || npm install
           npx cap sync ios
 
       - name: Build iOS Device App & Package IPA
@@ -122,12 +137,14 @@ jobs:
           path: |
             release-artifacts/Betterway-Mortgages-OS-iOS-v3.2.0.ipa
             release-artifacts/Betterway-Mortgages-OS-iOS-Simulator-v3.2.0.app.zip
-          retention-days: 90
+          retention-days: 30
 
   publish-mobile-release:
     name: Publish Android & iOS Packages to GitHub Releases
     needs: [build-android, build-ios]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download Android & iOS Artifacts
         uses: actions/download-artifact@v4

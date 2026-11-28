@@ -11,7 +11,8 @@ import {
   type TaskFollowUpOutcome,
   type TaskFollowUpStage,
 } from '@/lib/workspace/attachments-types';
-import { appendTaskFollowUp, getTaskMeta } from '@/lib/workspace/task-followups-server';
+import { appendTaskFollowUp, getTaskMeta, listScopeAttachments } from '@/lib/workspace/task-followups-server';
+import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
 
 function canManageTask(user: { id: string; role: string }, task: { assigned_to: string; created_by: string }): boolean {
   const isSupervisor =
@@ -34,7 +35,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     return NextResponse.json({ error: 'FORBIDDEN: You do not have access to this task.' }, { status: 403 });
   }
 
-  const meta = await getTaskMeta(db, id, task.status);
+  const meta = await getTaskMeta(db, id, task.status, auth.user);
   return NextResponse.json({ task, meta });
 }
 
@@ -58,14 +59,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       nextFollowUpDate?: string | null;
       nextFollowUpTime?: string | null;
       nextStage?: TaskFollowUpStage;
-      attachments?: AttachmentItem[];
+      attachments?: Array<{ id?: string }>;
       contactName?: string;
       contactPhone?: string;
       bankName?: string;
       syncDueDate?: boolean;
     };
 
-    const note = String(body.note || '').trim();
+    const note = clampString(body.note, 2000);
     if (!note) {
       return NextResponse.json({ error: 'Please write a short follow-up note first.' }, { status: 400 });
     }
@@ -79,17 +80,36 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const nextStage: TaskFollowUpStage =
       body.nextStage && TASK_FOLLOWUP_STAGES.includes(body.nextStage) ? body.nextStage : 'In Progress';
 
+    // CRITICAL SECURITY FIX: Never trust client-supplied storagePath/dataUrl/downloadUrl.
+    // Only link attachments that already exist server-side for this exact task scope & id.
+    let verifiedAttachments: AttachmentItem[] = [];
+    if (Array.isArray(body.attachments) && body.attachments.length > 0) {
+      const requestedIds = new Set(
+        body.attachments
+          .slice(0, 10)
+          .map((a) => (a && typeof a.id === 'string' ? a.id.trim() : ''))
+          .filter(Boolean),
+      );
+      if (requestedIds.size > 0) {
+        const storedTaskAttachments = await listScopeAttachments(db, 'task', id);
+        verifiedAttachments = storedTaskAttachments.filter((a) => requestedIds.has(a.id));
+      }
+    }
+
+    const safeNextDate = body.nextFollowUpDate && ISO_DATE_RE.test(body.nextFollowUpDate) ? body.nextFollowUpDate : null;
+    const safeNextTime = body.nextFollowUpTime && /^\d{2}:\d{2}$/.test(body.nextFollowUpTime) ? body.nextFollowUpTime : null;
+
     const { meta, entry } = await appendTaskFollowUp(db, id, auth.user, {
       channel,
       outcome,
       note,
-      nextFollowUpDate: body.nextFollowUpDate || null,
-      nextFollowUpTime: body.nextFollowUpTime || null,
+      nextFollowUpDate: safeNextDate,
+      nextFollowUpTime: safeNextTime,
       nextStage,
-      attachments: Array.isArray(body.attachments) ? body.attachments : [],
-      contactName: body.contactName,
-      contactPhone: body.contactPhone,
-      bankName: body.bankName,
+      attachments: verifiedAttachments,
+      contactName: body.contactName !== undefined ? clampString(body.contactName, 120) : undefined,
+      contactPhone: body.contactPhone !== undefined ? clampString(body.contactPhone, 40) : undefined,
+      bankName: body.bankName !== undefined ? clampString(body.bankName, 120) : undefined,
     });
 
     const nextStatus = nextStage === 'Done' ? 'Done' : nextStage === 'New' ? 'Todo' : 'In Progress';
@@ -97,8 +117,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       status: nextStatus,
       completed_at: nextStatus === 'Done' ? new Date().toISOString() : null,
     };
-    if (body.syncDueDate && body.nextFollowUpDate && /^\d{4}-\d{2}-\d{2}$/.test(body.nextFollowUpDate)) {
-      taskPatch.due_date = body.nextFollowUpDate;
+    if (body.syncDueDate && safeNextDate) {
+      taskPatch.due_date = safeNextDate;
     }
 
     const { data: updatedTask } = await db
