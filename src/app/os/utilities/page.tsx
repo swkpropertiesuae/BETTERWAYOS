@@ -20,7 +20,7 @@ import {
   Search,
   Smartphone,
   Wrench,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { EXCEL_SPECS } from '@/lib/domain/excel-specs';
 import { useOs } from '@/components/os/OsProvider';
 import { GlossyBlackCard, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
@@ -182,8 +182,8 @@ export default function UtilitiesPage() {
           <GlossyBlackCard className="p-6 sm:p-7 space-y-5" accent="dual">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
-                <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#64c4a8]">
-                  <DatabaseBackup size={14} className="text-[#dfc285]" /> Complete Master Excel + Automated 00:00 GST Daily Backup
+                <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">
+                  <DatabaseBackup size={14} className="text-[var(--bw-gold-soft)]" /> Complete Master Excel + Automated 00:00 GST Daily Backup
                 </div>
                 <h2 className="font-display text-2xl font-extrabold text-white">100% of Betterway OS Data in One Excel Workbook</h2>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
@@ -194,8 +194,8 @@ export default function UtilitiesPage() {
                 <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-primary text-xs">
                   <Download size={14} /> Download 17-Sheet Master Excel (.xlsx)
                 </a>
-                <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-obsidian text-xs border-[#47a88d]/45">
-                  <FileSpreadsheet size={14} className="text-[#64c4a8]" /> Recreated 2026 Bank Matrix (.xlsx)
+                <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-obsidian text-xs border-[var(--bw-primary-mid)]/45">
+                  <FileSpreadsheet size={14} className="text-[var(--bw-primary-bright)]" /> Recreated 2026 Bank Matrix (.xlsx)
                 </a>
                 <button type="button" disabled={runningBackup} onClick={() => void triggerBackupNow()} className="bw-btn bw-btn-gold text-xs">
                   <RefreshCw size={14} className={runningBackup ? 'animate-spin' : ''} /> {runningBackup ? 'Saving Backup…' : 'Run Daily Backup Now'}
@@ -207,16 +207,16 @@ export default function UtilitiesPage() {
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Workbook Coverage</div>
                 <div className="font-display text-2xl font-extrabold text-white mt-0.5">17 Sheets</div>
-                <div className="text-[11px] text-[#64c4a8]">All Supabase tables + 159 RMs</div>
+                <div className="text-[11px] text-[var(--bw-primary-bright)]">All Supabase tables + 159 RMs</div>
               </div>
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Automatic Schedule</div>
-                <div className="font-display text-2xl font-extrabold text-[#dfc285] mt-0.5">00:00 GST</div>
+                <div className="font-display text-2xl font-extrabold text-[var(--bw-gold-soft)] mt-0.5">00:00 GST</div>
                 <div className="text-[11px] text-slate-300">Vercel Cron + GitHub Actions 90d</div>
               </div>
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Saved Snapshots</div>
-                <div className="font-display text-2xl font-extrabold text-[#64c4a8] mt-0.5">
+                <div className="font-display text-2xl font-extrabold text-[var(--bw-primary-bright)] mt-0.5">
                   {(backupInfo?.localFiles?.length ?? 0) + (backupInfo?.history?.length ?? 0)}
                 </div>
                 <div className="text-[11px] text-slate-300">Local + Supabase Storage</div>
@@ -224,19 +224,19 @@ export default function UtilitiesPage() {
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Mobile App Sync</div>
                 <div className="font-display text-2xl font-extrabold text-white mt-0.5 flex items-center gap-1.5">
-                  <Smartphone size={18} className="text-[#64c4a8]" /> iOS &amp; Android
+                  <Smartphone size={18} className="text-[var(--bw-primary-bright)]" /> iOS &amp; Android
                 </div>
                 <div className="text-[11px] text-slate-300">Capacitor 7 + PWA Ready</div>
               </div>
             </div>
 
             {lastRun && (
-              <div className="p-4 rounded-2xl bg-[#47a88d]/12 border border-[#47a88d]/40 text-xs flex flex-wrap items-center justify-between gap-2 text-[#e6fff7]">
+              <div className="p-4 rounded-2xl bg-[var(--bw-primary-mid)]/12 border border-[var(--bw-primary-mid)]/40 text-xs flex flex-wrap items-center justify-between gap-2 text-[var(--bw-primary-ink)]">
                 <span className="inline-flex items-center gap-2 font-bold">
-                  <CheckCircle2 size={15} className="text-[#64c4a8]" />
+                  <CheckCircle2 size={15} className="text-[var(--bw-primary-bright)]" />
                   Saved {lastRun.filename} · {lastRun.totalRows} rows · SHA-256 {String(lastRun.sha256).slice(0, 14)}…
                 </span>
-                {lastRun.localSavedPath && <span className="font-mono-num text-[#dfc285]">{lastRun.localSavedPath}</span>}
+                {lastRun.localSavedPath && <span className="font-mono-num text-[var(--bw-gold-soft)]">{lastRun.localSavedPath}</span>}
               </div>
             )}
           </GlossyBlackCard>
@@ -267,7 +267,7 @@ export default function UtilitiesPage() {
             <div className="bw-card p-5 space-y-3 text-xs">
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-sm font-extrabold flex items-center gap-1.5">
-                  <Clock size={14} className="text-[#0e5a49]" /> Automated Daily Backup Audit History
+                  <Clock size={14} className="text-[var(--bw-primary)]" /> Automated Daily Backup Audit History
                 </h3>
                 <StatusPill label="00:00 Dubai GST" tone="gold" />
               </div>
@@ -312,11 +312,11 @@ export default function UtilitiesPage() {
                 onClick={() => setSelectedLetter(ltr)}
                 className={`w-full p-3 rounded-xl text-start cursor-pointer transition ${
                   selectedLetter.code === ltr.code
-                    ? 'bg-[#0b192c] text-white border border-[#c49a45]/50'
+                    ? 'bg-[var(--bw-panel)] text-white border border-[var(--bw-gold)]/50'
                     : 'bg-[var(--bw-soft)]/50 hover:bg-[var(--bw-soft)] border border-[var(--bw-line)]'
                 }`}
               >
-                <div className="font-mono text-[10px] text-[#64c4a8] font-bold">{ltr.code}</div>
+                <div className="font-mono-num text-[10px] text-[var(--bw-primary-bright)] font-bold">{ltr.code}</div>
                 <div className="font-extrabold mt-0.5">{ltr.title}</div>
               </button>
             ))}
@@ -332,7 +332,7 @@ export default function UtilitiesPage() {
                 }}
                 className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]"
               >
-                <Copy size={12} className="text-[#64c4a8]" /> Copy Official Letter
+                <Copy size={12} className="text-[var(--bw-primary-bright)]" /> Copy Official Letter
               </button>
             </div>
             <textarea
@@ -354,12 +354,12 @@ export default function UtilitiesPage() {
               <p className="text-xs text-[var(--bw-muted)]">
                 Extracts Emirates ID presence, salary figures, and expiry dates while masking sensitive personal fields for UAE PDPL compliance.
               </p>
-              <textarea rows={5} value={rawOcr} onChange={(e) => setRawOcr(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] p-3 text-xs font-mono" />
+              <textarea rows={5} value={rawOcr} onChange={(e) => setRawOcr(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] p-3 text-xs font-mono-num" />
               <button type="button" onClick={runOcr} className="bw-btn bw-btn-obsidian text-xs">Run PII-Safe OCR Parse</button>
             </div>
             <div className="bw-card p-5 space-y-2">
               <h3 className="text-sm font-extrabold">Extracted Structured JSON</h3>
-              <pre className="whitespace-pre-wrap text-xs font-mono bg-[var(--bw-soft)] rounded-xl p-4 min-h-40">
+              <pre className="whitespace-pre-wrap text-xs font-mono-num bg-[var(--bw-soft)] rounded-xl p-4 min-h-40">
                 {ocrResult ? JSON.stringify(ocrResult, null, 2) : 'Run OCR to inspect extracted fields.'}
               </pre>
             </div>
@@ -375,13 +375,13 @@ export default function UtilitiesPage() {
                 <div key={sp.num} className="rounded-2xl border border-[var(--bw-line)] p-4 flex flex-col justify-between gap-2.5">
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-mono text-[11px] font-extrabold text-[#0e5a49]">#{sp.num}</span>
+                      <span className="font-mono-num text-[11px] font-extrabold text-[var(--bw-primary)]">#{sp.num}</span>
                       <StatusPill label={sp.owner} tone="slate" />
                     </div>
                     <div className="text-xs font-bold break-all">{sp.filename}</div>
                   </div>
                   <a href={`/api/v1/utilities/excel-export?num=${sp.num}`} className="bw-btn bw-btn-obsidian w-full text-[11px] py-1.5 min-h-[34px]">
-                    <Download size={12} className="text-[#64c4a8]" /> Download .xlsx
+                    <Download size={12} className="text-[var(--bw-primary-bright)]" /> Download .xlsx
                   </a>
                 </div>
               ))}
@@ -421,7 +421,7 @@ export default function UtilitiesPage() {
       {tab === 'calc_qr' && (
         <div className="grid lg:grid-cols-2 gap-5 text-xs">
           <GlossyBlackCard className="p-6 space-y-4" accent="emerald">
-            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#64c4a8]">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">
               <Calculator size={13} /> 12 Institutional UAE Calculators
             </div>
             <h3 className="font-display text-xl font-extrabold text-white">Complete CBUAE 2026 Calculation Suite</h3>
@@ -431,7 +431,7 @@ export default function UtilitiesPage() {
             <Link href="/os/calculators" className="bw-btn bw-btn-primary text-xs">Open All 12 UAE Calculators →</Link>
           </GlossyBlackCard>
           <div className="bw-card p-6 space-y-4">
-            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
               <QrCode size={13} /> Betterway Office &amp; Borrower QR Terminals
             </div>
             <h3 className="font-display text-lg font-extrabold">Oud Metha 20s Rotating Reception QR</h3>
@@ -468,18 +468,18 @@ export default function UtilitiesPage() {
       {tab === 'mobile' && (
         <div className="grid md:grid-cols-2 gap-5 text-xs">
           <GlossyBlackCard className="p-6 space-y-4" accent="dual">
-            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#64c4a8]">Betterway Mortgages OS v3.2 · Android &amp; iOS</div>
+            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">Betterway Mortgages OS v3.2 · Android &amp; iOS</div>
             <h3 className="font-display text-xl font-extrabold text-white">Native Capacitor 7 Mobile Apps</h3>
             <ul className="space-y-2 text-slate-300 leading-relaxed">
-              <li>• <strong className="text-white">Android (APK + AAB):</strong> Direct-install APK &amp; Google Play AAB built automatically via GitHub Actions (<code className="text-[#dfc285]">mobile-android-ios.yml</code>) with shining-black house icon, WebRTC SIP audio &amp; file attachments.</li>
-              <li>• <strong className="text-white">iOS (IPA + Xcode):</strong> Native Xcode project (<code className="text-[#dfc285]">mobile/ios/App</code>) with iOS IPA build, AppIcon, microphone/file-sharing permissions &amp; live sync to <code className="text-[#64c4a8]">betterwayos.vercel.app</code>.</li>
+              <li>• <strong className="text-white">Android (APK + AAB):</strong> Direct-install APK &amp; Google Play AAB built automatically via GitHub Actions (<code className="text-[var(--bw-gold-soft)]">mobile-android-ios.yml</code>) with shining-black house icon, WebRTC SIP audio &amp; file attachments.</li>
+              <li>• <strong className="text-white">iOS (IPA + Xcode):</strong> Native Xcode project (<code className="text-[var(--bw-gold-soft)]">mobile/ios/App</code>) with iOS IPA build, AppIcon, microphone/file-sharing permissions &amp; live sync to <code className="text-[var(--bw-primary-bright)]">betterwayos.vercel.app</code>.</li>
               <li>• <strong className="text-white">Instant PWA Install:</strong> Open on iPhone Safari (Share → <em>Add to Home Screen</em>) or Android Chrome (<em>Install App</em>) for immediate full-screen access.</li>
             </ul>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="px-3.5 py-2 rounded-lg bg-[#0e5a49] text-white text-xs font-bold inline-flex items-center gap-1.5">
+              <span className="px-3.5 py-2 rounded-lg bg-[var(--bw-primary)] text-white text-xs font-bold inline-flex items-center gap-1.5">
                 <Download size={13} /> Android APK &amp; Play AAB (v3.2.0)
               </span>
-              <span className="px-3.5 py-2 rounded-lg bg-[#c49a45] text-[#0b192c] text-xs font-bold inline-flex items-center gap-1.5">
+              <span className="px-3.5 py-2 rounded-lg bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5">
                 <Smartphone size={13} /> iOS TestFlight / Enterprise IPA (v3.2.0)
               </span>
             </div>
@@ -501,7 +501,7 @@ export default function UtilitiesPage() {
                 'Android APK + iOS IPA',
               ].map((f) => (
                 <div key={f} className="p-3 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] font-bold flex items-center gap-2">
-                  <CheckCircle2 size={13} className="text-[#0e5a49] shrink-0" /> {f}
+                  <CheckCircle2 size={13} className="text-[var(--bw-primary)] shrink-0" /> {f}
                 </div>
               ))}
             </div>
@@ -518,7 +518,7 @@ export default function UtilitiesPage() {
               <p className="text-[11px] text-[var(--bw-muted)]">Switch instant presets below or open the full side studio to adjust every hex color, font family, scale, highlight glow, and pinned bar.</p>
             </div>
             <button type="button" onClick={() => setCustomizerOpen(true)} className="bw-btn bw-btn-obsidian text-xs">
-              <Palette size={14} className="text-[#64c4a8]" /> Open Full Customise UI Drawer
+              <Palette size={14} className="text-[var(--bw-primary-bright)]" /> Open Full Customise UI Drawer
             </button>
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
@@ -531,7 +531,7 @@ export default function UtilitiesPage() {
                   toast(`Applied "${p.name}" theme!`);
                 }}
                 className={`p-4 rounded-2xl border text-start cursor-pointer transition ${
-                  uiConfig.presetId === p.id ? 'border-[#0e5a49] bg-[#eaf4f1]/50 ring-1 ring-[#47a88d]' : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/50 hover:border-[#0e5a49]'
+                  uiConfig.presetId === p.id ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/50 ring-1 ring-[var(--bw-primary-mid)]' : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/50 hover:border-[var(--bw-primary)]'
                 }`}
               >
                 <div className="flex items-center gap-1.5 mb-2">

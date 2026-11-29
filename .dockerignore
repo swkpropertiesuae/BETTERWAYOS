@@ -1,0 +1,12 @@
+.git
+node_modules
+.next
+.env
+.env.*
+!.env.example
+backups
+mobile
+docs
+tests
+*.log
+.vercel

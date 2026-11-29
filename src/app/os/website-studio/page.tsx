@@ -11,7 +11,7 @@ import {
   Share2,
   ShieldCheck,
   Users,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { fmtAed, PageHeader, StatusPill } from '@/components/os/UiKit';
 import { useOs } from '@/components/os/OsProvider';
 
@@ -133,7 +133,7 @@ export default function WebsiteStudioPage() {
               href="/api/v1/public/cms"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3.5 py-2 text-xs font-bold hover:border-[#0e5243]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3.5 py-2 text-xs font-bold hover:border-[var(--bw-primary-hover)]"
             >
               <Globe size={13} /> Inspect Live CMS JSON
             </a>
@@ -141,7 +141,7 @@ export default function WebsiteStudioPage() {
               type="button"
               disabled={busy}
               onClick={() => void publish({ kind: 'revalidate' }, 'Website cache-bust ping dispatched.')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e5243] text-white px-3.5 py-2 text-xs font-bold hover:brightness-110"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bw-primary-hover)] text-white px-3.5 py-2 text-xs font-bold hover:brightness-110"
             >
               <RefreshCw size={13} /> Push Instant Sync
             </button>
@@ -149,19 +149,19 @@ export default function WebsiteStudioPage() {
         }
       />
 
-      <div className="rounded-2xl bg-[#0e5243] text-white border border-[#c49a45]/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="rounded-2xl bg-[var(--bw-primary-hover)] text-white border border-[var(--bw-gold)]/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
-          <ShieldCheck size={16} className="text-[#64c4a8] shrink-0" />
+          <ShieldCheck size={16} className="text-[var(--bw-primary-bright)] shrink-0" />
           <span>
-            <strong className="text-[#ebd5a6]">Zero-SWK Public Guard Active:</strong> Every public CMS payload served to <code>betterwaymortgages.com</code> is strictly sanitized so internal brokerage partner records never leak to the public website.
+            <strong className="text-[var(--bw-gold-bright)]">Zero-SWK Public Guard Active:</strong> Every public CMS payload served to <code>betterwaymortgages.com</code> is strictly sanitized so internal brokerage partner records never leak to the public website.
           </span>
         </div>
         <StatusPill label={`${data?.offers.length ?? 0} Offers · ${data?.rates.length ?? 0} Rates · ${data?.team.length ?? 8} Team`} tone="emerald" />
       </div>
 
-      {error && <div className="rounded-xl border border-red-400/40 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</div>}
+      {error && <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">{error}</div>}
       {notice && (
-        <div className="rounded-xl border border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)]/30 p-3 text-xs font-semibold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] flex items-center gap-2">
           <CheckCircle2 size={14} /> {notice}
         </div>
       )}
@@ -181,7 +181,7 @@ export default function WebsiteStudioPage() {
             type="button"
             onClick={() => setTab(k)}
             className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border transition ${
-              tab === k ? 'bg-[#0e5243] text-white border-[#0e5243]' : 'bg-[var(--bw-card)] border-[var(--bw-line)]'
+              tab === k ? 'bg-[var(--bw-primary-hover)] text-white border-[var(--bw-primary-hover)]' : 'bg-[var(--bw-card)] border-[var(--bw-line)]'
             }`}
           >
             <Icon size={14} /> {label}
@@ -222,15 +222,15 @@ export default function WebsiteStudioPage() {
               <input value={offTab} onChange={(e) => setOffTab(e.target.value)} placeholder="Tab Label" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
               <input value={offBadge} onChange={(e) => setOffBadge(e.target.value)} placeholder="Badge / Rate" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
             </div>
-            <input value={offSlug} onChange={(e) => setOffSlug(e.target.value)} placeholder="URL Slug" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono" required />
+            <input value={offSlug} onChange={(e) => setOffSlug(e.target.value)} placeholder="URL Slug" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" required />
             <input value={offHeadline} onChange={(e) => setOffHeadline(e.target.value)} placeholder="Headline" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-semibold" required />
             <textarea rows={2} value={offSummary} onChange={(e) => setOffSummary(e.target.value)} placeholder="Summary" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent p-2.5 text-xs" required />
             <textarea rows={3} value={offHighlights} onChange={(e) => setOffHighlights(e.target.value)} placeholder="Bullet highlights (one per line)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent p-2.5 text-xs" />
             <div className="grid grid-cols-2 gap-2">
               <input value={offCtaLabel} onChange={(e) => setOffCtaLabel(e.target.value)} placeholder="CTA Label" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" />
-              <input value={offCtaHref} onChange={(e) => setOffCtaHref(e.target.value)} placeholder="/get-started" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono" />
+              <input value={offCtaHref} onChange={(e) => setOffCtaHref(e.target.value)} placeholder="/get-started" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" />
             </div>
-            <button disabled={busy} className="w-full rounded-xl bg-[#0e5243] text-white py-2.5 text-xs font-bold">
+            <button disabled={busy} className="w-full rounded-xl bg-[var(--bw-primary-hover)] text-white py-2.5 text-xs font-bold">
               {offId ? `Update Offer ${offId} Live` : 'Publish New Offer Live'}
             </button>
           </form>
@@ -260,7 +260,7 @@ export default function WebsiteStudioPage() {
                 </div>
                 <div className="font-extrabold text-sm">{String(o.headline)}</div>
                 <p className="text-[var(--bw-muted)]">{String(o.summary)}</p>
-                <div className="font-mono text-[10.5px] text-[var(--bw-muted)] pt-1 border-t border-[var(--bw-line)]">
+                <div className="font-mono-num text-[10.5px] text-[var(--bw-muted)] pt-1 border-t border-[var(--bw-line)]">
                   {String(o.id)} · {String(o.cta_href)}
                 </div>
               </div>
@@ -292,20 +292,20 @@ export default function WebsiteStudioPage() {
           className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-4 max-w-2xl"
         >
           <h2 className="text-sm font-extrabold">Live Website Announcement Banner</h2>
-          <div className="rounded-xl bg-[#0e5243] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full bg-[#c49a45] text-[#0e5243] font-extrabold text-[10px]">{bnrBadge}</span>
+              <span className="px-2 py-0.5 rounded-full bg-[var(--bw-gold)] text-[var(--bw-primary-hover)] font-extrabold text-[10px]">{bnrBadge}</span>
               <span>{bnrMessage}</span>
             </div>
-            <span className="text-[#dfc285] font-bold">{bnrCtaLabel} →</span>
+            <span className="text-[var(--bw-gold-soft)] font-bold">{bnrCtaLabel} →</span>
           </div>
           <div className="grid sm:grid-cols-2 gap-3 text-xs">
             <input value={bnrBadge} onChange={(e) => setBnrBadge(e.target.value)} placeholder="Badge" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2" required />
             <input value={bnrCtaLabel} onChange={(e) => setBnrCtaLabel(e.target.value)} placeholder="CTA Label" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2" required />
           </div>
           <input value={bnrMessage} onChange={(e) => setBnrMessage(e.target.value)} placeholder="Live announcement message..." className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
-          <input value={bnrCtaHref} onChange={(e) => setBnrCtaHref(e.target.value)} placeholder="Target path (/hot-offers)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono" required />
-          <button disabled={busy} className="rounded-xl bg-[#0e5243] text-white px-5 py-2.5 text-xs font-bold">
+          <input value={bnrCtaHref} onChange={(e) => setBnrCtaHref(e.target.value)} placeholder="Target path (/hot-offers)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" required />
+          <button disabled={busy} className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-5 py-2.5 text-xs font-bold">
             Publish Live Banner to betterwaymortgages.com
           </button>
         </form>
@@ -337,19 +337,19 @@ export default function WebsiteStudioPage() {
             className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-3"
           >
             <h2 className="text-sm font-extrabold">Update Live UAE Bank Rate</h2>
-            <input value={rateBankKey} onChange={(e) => setRateBankKey(e.target.value)} placeholder="Bank Slug (e.g. emirates-nbd)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono" required />
+            <input value={rateBankKey} onChange={(e) => setRateBankKey(e.target.value)} placeholder="Bank Slug (e.g. emirates-nbd)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" required />
             <input value={rateBankName} onChange={(e) => setRateBankName(e.target.value)} placeholder="Bank Name" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
             <input value={rateProduct} onChange={(e) => setRateProduct(e.target.value)} placeholder="Product Name" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
             <div className="grid grid-cols-3 gap-2">
-              <input type="number" step="0.01" value={ratePct} onChange={(e) => setRatePct(e.target.value)} placeholder="Rate %" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono" required />
-              <input type="number" step="0.01" value={rateRevert} onChange={(e) => setRateRevert(e.target.value)} placeholder="Revert +" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono" />
-              <input type="number" value={rateLtv} onChange={(e) => setRateLtv(e.target.value)} placeholder="Max LTV" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono" />
+              <input type="number" step="0.01" value={ratePct} onChange={(e) => setRatePct(e.target.value)} placeholder="Rate %" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono-num" required />
+              <input type="number" step="0.01" value={rateRevert} onChange={(e) => setRateRevert(e.target.value)} placeholder="Revert +" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono-num" />
+              <input type="number" value={rateLtv} onChange={(e) => setRateLtv(e.target.value)} placeholder="Max LTV" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono-num" />
             </div>
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={rateIslamic} onChange={(e) => setRateIslamic(e.target.checked)} />
               Islamic Sharia-Compliant Product (Ijara / Murabaha)
             </label>
-            <button disabled={busy} className="w-full rounded-xl bg-[#0e5243] text-white py-2.5 text-xs font-bold">
+            <button disabled={busy} className="w-full rounded-xl bg-[var(--bw-primary-hover)] text-white py-2.5 text-xs font-bold">
               Push Live Rate Update
             </button>
           </form>
@@ -371,9 +371,9 @@ export default function WebsiteStudioPage() {
                   <tr key={String(r.id)} className="border-b border-[var(--bw-line)]/60">
                     <td className="py-2 pr-3 font-bold">{String(r.bank_name)}</td>
                     <td className="py-2 pr-3">{String(r.product_name)}</td>
-                    <td className="py-2 pr-3 font-mono font-extrabold text-[var(--bw-emerald)]">{Number(r.rate_pct).toFixed(2)}%</td>
-                    <td className="py-2 pr-3 font-mono">+{Number(r.revert_margin_pct).toFixed(2)}%</td>
-                    <td className="py-2 font-mono">{Number(r.max_ltv_pct)}%</td>
+                    <td className="py-2 pr-3 font-mono-num font-extrabold text-[var(--bw-emerald)]">{Number(r.rate_pct).toFixed(2)}%</td>
+                    <td className="py-2 pr-3 font-mono-num">+{Number(r.revert_margin_pct).toFixed(2)}%</td>
+                    <td className="py-2 font-mono-num">{Number(r.max_ltv_pct)}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -418,9 +418,9 @@ export default function WebsiteStudioPage() {
               </select>
               <input type="number" value={socBudget} onChange={(e) => setSocBudget(e.target.value)} placeholder="Budget AED" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" />
             </div>
-            <input value={socUtm} onChange={(e) => setSocUtm(e.target.value)} placeholder="UTM Campaign Tag" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono" required />
+            <input value={socUtm} onChange={(e) => setSocUtm(e.target.value)} placeholder="UTM Campaign Tag" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" required />
             <textarea rows={3} value={socCaption} onChange={(e) => setSocCaption(e.target.value)} placeholder="Post caption / ad copy..." className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent p-2.5 text-xs" />
-            <button disabled={busy} className="w-full rounded-xl bg-[#0e5243] text-[#ebd5a6] py-2.5 text-xs font-bold">
+            <button disabled={busy} className="w-full rounded-xl bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] py-2.5 text-xs font-bold">
               Launch Tracked Social Campaign
             </button>
           </form>
@@ -438,7 +438,7 @@ export default function WebsiteStudioPage() {
                     </div>
                   </div>
                   <div className="text-[11px] text-[var(--bw-muted)]">{String(c.caption)}</div>
-                  <div className="font-mono text-[10.5px] text-[var(--bw-emerald)] break-all">{String(c.target_url)}</div>
+                  <div className="font-mono-num text-[10.5px] text-[var(--bw-emerald)] break-all">{String(c.target_url)}</div>
                 </div>
               ))}
             </div>

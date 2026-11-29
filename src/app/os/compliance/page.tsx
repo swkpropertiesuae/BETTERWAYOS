@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 import { useOs } from '@/components/os/OsProvider';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
@@ -144,9 +144,9 @@ export default function CompliancePage() {
 
       <SubFeatureTabs sectionTitle="Compliance" items={COMPLIANCE_SUB_TABS} activeId={tab} onSelect={setTab} />
 
-      {error && <div className="rounded-xl border border-red-400/40 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</div>}
+      {error && <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">{error}</div>}
       {notice && (
-        <div className="rounded-xl border border-emerald-500/35 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] p-3 text-xs font-semibold text-[var(--bw-primary-ink)] flex items-center gap-2">
           <CheckCircle2 size={14} /> {notice}
         </div>
       )}
@@ -182,7 +182,7 @@ export default function CompliancePage() {
                 {(data?.checks ?? []).map((c) => (
                   <tr key={String(c.id)} className="border-b border-[var(--bw-line)]/60">
                     <td className="py-2.5 pr-3 font-semibold">{String(c.subject_name)}</td>
-                    <td className="py-2.5 pr-3 font-mono text-[11px]">{String(c.check_type)}</td>
+                    <td className="py-2.5 pr-3 font-mono-num text-[11px]">{String(c.check_type)}</td>
                     <td className="py-2.5 pr-3"><StatusPill label={String(c.status)} tone={String(c.status) === 'Flagged' ? 'red' : 'emerald'} /></td>
                     <td className="py-2.5 text-[var(--bw-muted)]">{String(c.evidence_note)}</td>
                   </tr>
@@ -220,7 +220,7 @@ export default function CompliancePage() {
         <div className="grid lg:grid-cols-3 gap-5">
           <form onSubmit={importWatchlist} className="bw-card p-5 space-y-3">
             <h2 className="text-sm font-extrabold flex items-center gap-1.5">
-              <Upload size={14} className="text-[#0e5a49]" /> Import UAE EOCN / UN Watchlist
+              <Upload size={14} className="text-[var(--bw-primary)]" /> Import UAE EOCN / UN Watchlist
             </h2>
             <textarea rows={5} value={rawWatchlist} onChange={(e) => setRawWatchlist(e.target.value)} placeholder="Paste one full name or entity per line..." className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] p-3 text-xs" required />
             <AttachmentPicker files={amlFiles} onChange={setAmlFiles} label="Attach EOCN / UN Watchlist File" compact />
@@ -242,10 +242,10 @@ export default function CompliancePage() {
                 {(data?.checks ?? []).map((c) => (
                   <tr key={String(c.id)} className="border-b border-[var(--bw-line)]/60">
                     <td className="py-2.5 pr-3 font-semibold">{String(c.subject_name)}</td>
-                    <td className="py-2.5 pr-3 font-mono text-[11px]">{String(c.check_type)}</td>
+                    <td className="py-2.5 pr-3 font-mono-num text-[11px]">{String(c.check_type)}</td>
                     <td className="py-2.5 pr-3"><StatusPill label={String(c.status)} tone={String(c.status) === 'Flagged' ? 'red' : 'emerald'} /></td>
                     <td className="py-2.5">
-                      <a href={`/api/v1/compliance?goamlId=${encodeURIComponent(String(c.id))}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0e5a49] hover:underline">
+                      <a href={`/api/v1/compliance?goamlId=${encodeURIComponent(String(c.id))}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--bw-primary)] hover:underline">
                         <Download size={12} /> Download XML
                       </a>
                     </td>
@@ -286,7 +286,7 @@ export default function CompliancePage() {
             {OFFICIAL_ROSTER.filter((m) => m.id !== 'USR-00').map((m) => (
               <div key={m.id} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-[#0e5a49]">{m.empCode}</span>
+                  <span className="font-mono-num font-bold text-[var(--bw-primary)]">{m.empCode}</span>
                   <StatusPill label="Verified" tone="emerald" />
                 </div>
                 <div className="font-extrabold text-sm">{m.name}</div>
@@ -314,11 +314,11 @@ export default function CompliancePage() {
                 <option value="case_documents">case_documents</option>
                 <option value="contacts">contacts</option>
               </select>
-              <input value={delId} onChange={(e) => setDelId(e.target.value)} placeholder="Record ID / UUID" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono" required />
+              <input value={delId} onChange={(e) => setDelId(e.target.value)} placeholder="Record ID / UUID" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
               <input value={delLabel} onChange={(e) => setDelLabel(e.target.value)} placeholder="Record Label" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
               <textarea rows={2} value={delReason} onChange={(e) => setDelReason(e.target.value)} placeholder="Compliance justification..." className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] p-2.5 text-xs" required />
               <AttachmentPicker files={delFiles} onChange={setDelFiles} label="Attach Approval / PDPL Proof" compact />
-              <button className="w-full rounded-full bg-red-700 text-white py-2.5 text-xs font-bold cursor-pointer">Submit to 2-of-2 Owner Delete Bin</button>
+              <button className="w-full rounded-full bg-[var(--bw-danger)] text-white py-2.5 text-xs font-bold cursor-pointer">Submit to 2-of-2 Owner Delete Bin</button>
             </form>
 
             <div className="lg:col-span-2 bw-card p-5 overflow-x-auto space-y-5">
@@ -339,7 +339,7 @@ export default function CompliancePage() {
                     <tbody>
                       {(data?.deleteBin ?? []).slice(0, 10).map((d) => (
                         <tr key={String(d.id)} className="border-b border-[var(--bw-line)]/60">
-                          <td className="py-2 pr-3 font-mono text-[11px]">{String(d.entity_table)}</td>
+                          <td className="py-2 pr-3 font-mono-num text-[11px]">{String(d.entity_table)}</td>
                           <td className="py-2 pr-3 font-semibold">{String(d.record_label)}</td>
                           <td className="py-2 pr-3 text-[var(--bw-muted)]">{String(d.reason)}</td>
                           <td className="py-2">
@@ -369,10 +369,10 @@ export default function CompliancePage() {
                   <tbody>
                     {(data?.audits ?? []).slice(0, 15).map((a) => (
                       <tr key={String(a.id)} className="border-b border-[var(--bw-line)]/60">
-                        <td className="py-2 pr-3 font-mono text-[11px]">{String(a.created_at).slice(0, 19).replace('T', ' ')}</td>
+                        <td className="py-2 pr-3 font-mono-num text-[11px]">{String(a.created_at).slice(0, 19).replace('T', ' ')}</td>
                         <td className="py-2 pr-3 font-semibold">{String(a.actor_role || a.actor_id || 'SYSTEM')}</td>
-                        <td className="py-2 pr-3 font-mono text-[#0e5a49]">{String(a.action)}</td>
-                        <td className="py-2 font-mono">{String(a.entity_table)}</td>
+                        <td className="py-2 pr-3 font-mono-num text-[var(--bw-primary)]">{String(a.action)}</td>
+                        <td className="py-2 font-mono-num">{String(a.entity_table)}</td>
                       </tr>
                     ))}
                   </tbody>

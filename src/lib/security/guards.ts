@@ -194,20 +194,30 @@ export function isValidUaeIban(iban: string): boolean {
 }
 
 /**
- * Extracts client IP preferring Vercel/Cloudflare trusted proxy headers over spoofable leftmost XFF.
+ * Extracts the client IP from headers that a trusted edge actually controls.
+ * - On Vercel (`VERCEL` env set) the platform overwrites `x-vercel-forwarded-for` / `x-real-ip`.
+ * - `cf-connecting-ip` is honoured only when `BW_TRUST_CLOUDFLARE=true` (otherwise any client could forge it).
+ * - Self-hosted (Docker behind one reverse proxy): the right-most `x-forwarded-for` hop is the one the proxy appended.
+ * This value feeds rate limits and the office Wi-Fi IP lock, so it must never come from a client-forgeable header.
  */
 export function extractTrustedClientIp(req: Request): string {
-  const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-  if (vercelIp) return vercelIp;
-  const cfIp = req.headers.get('cf-connecting-ip')?.trim();
-  if (cfIp) return cfIp;
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
+  if (process.env.VERCEL) {
+    const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
+    if (vercelIp) return vercelIp;
+    const realIp = req.headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp;
+  }
+  if (process.env.BW_TRUST_CLOUDFLARE === 'true') {
+    const cfIp = req.headers.get('cf-connecting-ip')?.trim();
+    if (cfIp) return cfIp;
+  }
   const xff = req.headers.get('x-forwarded-for');
   if (xff) {
     const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
     if (parts.length > 0) return parts[parts.length - 1];
   }
+  const realIp = req.headers.get('x-real-ip')?.trim();
+  if (realIp) return realIp;
   return '127.0.0.1';
 }
 

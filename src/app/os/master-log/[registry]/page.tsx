@@ -1,7 +1,7 @@
 'use client';
 
 import React, { use, useCallback, useEffect, useState } from 'react';
-import { Lock, Plus, RefreshCw, Save, X } from 'lucide-react';
+import { Lock, Plus, RefreshCw, Save, X } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 import type { MasterRegistryDef } from '@/lib/domain/masters';
@@ -111,7 +111,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
               <button
                 type="button"
                 onClick={openCreate}
-                className="h-9 px-4 rounded-full bg-[#0e5243] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus size={14} /> {user?.isOwner ? 'Add Master Record' : 'Propose Addition (Owner Approval)'}
               </button>
@@ -128,7 +128,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={`Search ${def?.label || 'records'}...`}
-            className="w-full sm:w-80 h-9 px-3.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)] text-xs outline-none focus:border-[#0e5243]"
+            className="w-full sm:w-80 h-9 px-3.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)] text-xs outline-none focus:border-[var(--bw-primary-hover)]"
           />
           {def && (
             <StatusPill
@@ -182,7 +182,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
                         <button
                           type="button"
                           onClick={() => openEdit(row)}
-                          className="px-3 py-1 rounded-full border border-[var(--bw-line)] hover:border-[#0e5243] font-bold text-[11px] cursor-pointer"
+                          className="px-3 py-1 rounded-full border border-[var(--bw-line)] hover:border-[var(--bw-primary-hover)] font-bold text-[11px] cursor-pointer"
                         >
                           {user?.isOwner ? 'Edit' : 'Propose Edit'}
                         </button>
@@ -223,7 +223,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
                   <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2 space-y-1' : 'space-y-1'}>
                     <label className="text-[11px] font-bold text-[var(--bw-body)] flex items-center gap-1">
                       {f.label}
-                      {blockedField && <Lock size={10} className="text-amber-600" />}
+                      {blockedField && <Lock size={10} className="text-[var(--bw-warning)]" />}
                     </label>
                     {f.type === 'select' ? (
                       <select
@@ -269,13 +269,13 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
 
             {!user?.isOwner && (
               <div className="space-y-1">
-                <label className="text-[11px] font-bold text-amber-700">Reason for Company / Owner Approval (Required)</label>
+                <label className="text-[11px] font-bold text-[var(--bw-warning)]">Reason for Company / Owner Approval (Required)</label>
                 <input
                   required
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Explain why this Master Log entry should be added or updated..."
-                  className="w-full h-9 px-3 rounded-xl border border-amber-400/60 bg-amber-50/40 text-xs"
+                  className="w-full h-9 px-3 rounded-xl border border-[var(--bw-warning-line)]/60 bg-[var(--bw-warning-tint)]/40 text-xs"
                 />
               </div>
             )}
@@ -291,7 +291,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 rounded-full bg-[#0e5243] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save size={13} /> {saving ? 'Saving...' : user?.isOwner ? 'Save to Master Log' : 'Submit for Owner Approval'}
               </button>

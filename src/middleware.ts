@@ -1,18 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const PUBLIC_PATHS = [
+// Exact public routes (no prefix matching, so `/loginx` or `/api/healthz` are never accidentally public).
+const PUBLIC_EXACT = new Set([
   '/login',
   '/api/health',
   '/api/v1/auth/login',
   '/api/v1/auth/me',
   '/api/v1/auth/demo-switch',
-  '/api/v1/intake/',
-  '/api/v1/public/',
   '/api/v1/attendance/hikvision',
   '/api/v1/utilities/daily-backup',
   '/manifest.webmanifest',
-  '/favicon',
+  '/favicon.ico',
+  '/favicon.svg',
   '/apple-touch-icon.png',
+]);
+
+// Public directory prefixes (static assets + signed webhooks). Each ends with '/'.
+const PUBLIC_PREFIXES = [
+  '/api/v1/intake/',
+  '/api/v1/public/',
   '/brand/',
   '/banks/',
   '/fonts/',
@@ -21,6 +27,10 @@ const PUBLIC_PATHS = [
   '/projects/',
   '/_next/',
 ];
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_EXACT.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+}
 
 const OWNER_ONLY_PREFIXES = [
   '/os/executive',
@@ -112,12 +122,14 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL(valid ? '/os' : '/login', req.url));
   }
 
-  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p))) {
-    return NextResponse.next();
-  }
-
+  // CSRF origin check runs for every API mutation, including public ones (login CSRF, backup trigger).
+  // Server-to-server webhooks send no Origin header and remain unaffected.
   if (pathname.startsWith('/api/') && !isAllowedCsrfOrigin(req)) {
     return NextResponse.json({ error: 'CSRF_BLOCKED: Untrusted request origin' }, { status: 403 });
+  }
+
+  if (isPublicPath(pathname)) {
+    return NextResponse.next();
   }
 
   const raw = req.cookies.get('bw_os_session')?.value;

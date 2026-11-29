@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowLeft, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, type LucideIcon } from '@/components/ui/icons';
 
 export interface SubFeatureItem<T extends string = string> {
   id: T;
@@ -34,7 +34,7 @@ export function SubFeatureTabs<T extends string>({
         <div className="flex items-center gap-2.5">
           <Link
             href="/os"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] hover:bg-[#0b192c] hover:text-white text-[10.5px] font-bold uppercase tracking-[0.08em] transition"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-white text-[10.5px] font-bold uppercase tracking-[0.08em] transition"
           >
             <ArrowLeft size={12} /> All Apps
           </Link>
@@ -43,7 +43,7 @@ export function SubFeatureTabs<T extends string>({
           </span>
         </div>
         {activeItem && (
-          <span className="text-[11px] font-mono-num font-semibold text-[#0e5a49] dark:text-[#64c4a8]">
+          <span className="text-[11px] font-mono-num font-semibold text-[var(--bw-primary)] dark:text-[var(--bw-primary-bright)]">
             {activeItem.num} · {activeItem.label}
           </span>
         )}
@@ -60,19 +60,19 @@ export function SubFeatureTabs<T extends string>({
               onClick={() => onSelect(item.id)}
               className={`group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer border transition ${
                 active
-                  ? 'bg-[#0b192c] text-white border-[#c49a45]'
-                  : 'bg-[var(--bw-soft)]/70 hover:bg-white dark:bg-[#122642] border-[var(--bw-line)] hover:border-[#0e5a49] text-[var(--bw-ink)]'
+                  ? 'bg-[var(--bw-panel)] text-white border-[var(--bw-gold)]'
+                  : 'bg-[var(--bw-soft)]/70 hover:bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)] hover:border-[var(--bw-primary)] text-[var(--bw-ink)]'
               }`}
             >
               <Icon
                 size={13}
-                className={active ? 'text-[#dfc285]' : 'text-[var(--bw-muted)] group-hover:text-[#0e5a49]'}
+                className={active ? 'text-[var(--bw-gold-soft)]' : 'text-[var(--bw-muted)] group-hover:text-[var(--bw-primary)]'}
               />
               <span className="whitespace-nowrap">{item.label}</span>
               {item.badge !== undefined && item.badge !== '' && (
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9.5px] font-mono-num font-bold ${
-                    active ? 'bg-[#64c4a8]/20 text-[#64c4a8]' : 'bg-[#0e5a49]/12 text-[#0a3f34] dark:text-[#64c4a8]'
+                    active ? 'bg-[var(--bw-primary-bright)]/20 text-[var(--bw-primary-bright)]' : 'bg-[var(--bw-primary)]/12 text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)]'
                   }`}
                 >
                   {item.badge}
@@ -81,7 +81,7 @@ export function SubFeatureTabs<T extends string>({
               <span
                 className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold ${
                   active
-                    ? 'bg-[#c49a45]/25 text-[#dfc285]'
+                    ? 'bg-[var(--bw-gold)]/25 text-[var(--bw-gold-soft)]'
                     : 'bg-black/[0.06] dark:bg-white/10 text-[var(--bw-muted)]'
                 }`}
               >

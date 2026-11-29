@@ -55,7 +55,8 @@ npm start
 # Mobile App: http://127.0.0.1:8088/mobile/
 ```
 
-### Default Local Demo Accounts (Password: `Betterway@2026` or 1-Tap Sign-In)
+### Staff Accounts
+The seed script never uses a shared default password. Set `BW_DEFAULT_STAFF_PASSWORD` (12+ chars) before `npm run seed`, or leave it unset and the script prints a unique one-time password per new account. Local 1-tap sign-in is available only when `NEXT_PUBLIC_DEMO_MODE=true` outside production.
 | Role | Name | Email |
 |---|---|---|
 | Owner | Shabib Siraj | `shabib@betterwaymortgages.com` |

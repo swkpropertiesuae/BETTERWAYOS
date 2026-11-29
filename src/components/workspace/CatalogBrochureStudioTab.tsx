@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, FileText, Image as ImageIcon, Palette, Plus, Printer, Save } from 'lucide-react';
+import { Building2, FileText, Image as ImageIcon, Palette, Plus, Printer, Save } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, StatusPill } from '@/components/os/UiKit';
 import {
@@ -169,7 +169,7 @@ export function CatalogBrochureStudioTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-extrabold flex items-center gap-2">
-            <Building2 size={16} className="text-[#0e5243]" /> Bank-APL Catalog (Community · Developer · Project · Unit) &amp; Mortgage Proposal Brochure Studio
+            <Building2 size={16} className="text-[var(--bw-primary-hover)]" /> Bank-APL Catalog (Community · Developer · Project · Unit) &amp; Mortgage Proposal Brochure Studio
           </h2>
           <p className="text-xs text-[var(--bw-muted)]">
             Add any Bank-Approved Community, Master Developer, Project, or Financed Unit with LTV/APL specs, handover financing terms, and custom Betterway brochure colors/templates — exportable immediately to JPEG, Word &amp; PDF.
@@ -182,7 +182,7 @@ export function CatalogBrochureStudioTab() {
               type="button"
               onClick={() => setEntity(k)}
               className={`px-3.5 py-2 rounded-full font-bold capitalize cursor-pointer ${
-                entity === k ? 'bg-[#0e5243] text-[#ebd5a6]' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
+                entity === k ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
               }`}
             >
               + {k === 'property' ? 'Project / Building' : k}
@@ -195,7 +195,7 @@ export function CatalogBrochureStudioTab() {
         {/* Left: Complete Details & Materials Creator */}
         <form onSubmit={createEntity} className="lg:col-span-6 bw-card p-5 space-y-3 text-xs">
           <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-            <Plus size={15} className="text-[#0e5243]" /> Add New {entity === 'property' ? 'Project / Building' : entity.toUpperCase()} &amp; Material Specs
+            <Plus size={15} className="text-[var(--bw-primary-hover)]" /> Add New {entity === 'property' ? 'Project / Building' : entity.toUpperCase()} &amp; Material Specs
           </h3>
 
           <div className="grid sm:grid-cols-2 gap-2.5">
@@ -292,7 +292,7 @@ export function CatalogBrochureStudioTab() {
           </div>
 
           <div className="pt-2 border-t border-[var(--bw-line)] space-y-2">
-            <div className="font-extrabold text-[#0e5243]">Bank APL Coverage, LTV Limits &amp; Financing Plan</div>
+            <div className="font-extrabold text-[var(--bw-primary-hover)]">Bank APL Coverage, LTV Limits &amp; Financing Plan</div>
             <div className="grid sm:grid-cols-2 gap-2">
               <input value={form.flooring} onChange={(e) => setForm({ ...form, flooring: e.target.value })} placeholder="Max Expat / National / Non-Resident LTV %" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
               <input value={form.kitchen} onChange={(e) => setForm({ ...form, kitchen: e.target.value })} placeholder="Eligible APL Banks (Conventional & Islamic)" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
@@ -304,7 +304,7 @@ export function CatalogBrochureStudioTab() {
 
           <AttachmentPicker files={catalogFiles} onChange={setCatalogFiles} label="Attach Floor Plan / Developer Fact Sheet / APL PDF" compact />
 
-          <button type="submit" className="w-full h-10 rounded-full bg-[#0e5243] hover:bg-[#0e5243] text-white font-extrabold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] hover:bg-[var(--bw-primary-hover)] text-white font-extrabold cursor-pointer">
             Save {entity === 'property' ? 'Project' : entity.toUpperCase()} &amp; Brochure Theme to Master Catalog
           </button>
         </form>
@@ -313,9 +313,9 @@ export function CatalogBrochureStudioTab() {
         <div className="lg:col-span-6 bw-card p-5 space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-              <Palette size={15} className="text-[#c49a45]" /> Custom Brochure Colors &amp; Template Designer
+              <Palette size={15} className="text-[var(--bw-gold)]" /> Custom Brochure Colors &amp; Template Designer
             </h3>
-            <button type="button" onClick={() => void saveCompanyDefaultTheme()} className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[#0e5243]">
+            <button type="button" onClick={() => void saveCompanyDefaultTheme()} className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary-hover)]">
               <Save size={12} /> Set Company Default
             </button>
           </div>
@@ -330,7 +330,7 @@ export function CatalogBrochureStudioTab() {
                   type="button"
                   onClick={() => applyPreset(key)}
                   className={`px-3 py-1.5 rounded-full font-bold inline-flex items-center gap-1.5 border cursor-pointer ${
-                    theme.preset === key ? 'border-[#0e5243] ring-1 ring-[#0e5243]' : 'border-[var(--bw-line)]'
+                    theme.preset === key ? 'border-[var(--bw-primary-hover)] ring-1 ring-[var(--bw-primary-hover)]' : 'border-[var(--bw-line)]'
                   }`}
                 >
                   <span className="size-3 rounded-full" style={{ backgroundColor: p.primaryHex }} />
@@ -400,14 +400,14 @@ export function CatalogBrochureStudioTab() {
             <button
               type="button"
               onClick={() => void downloadJpegDocument(buildBrochurePayload(currentTitle, `${form.emirate} · ${form.completionStatus}`, previewMeta, form.description))}
-              className="px-4 py-2 rounded-full bg-[#0e5243] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ImageIcon size={13} /> Export Brochure (.JPEG)
             </button>
             <button
               type="button"
               onClick={() => downloadWordDocument(buildBrochurePayload(currentTitle, `${form.emirate} · ${form.completionStatus}`, previewMeta, form.description))}
-              className="px-4 py-2 rounded-full bg-[#0e5243] text-[#ebd5a6] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <FileText size={13} /> Export Word (.DOC)
             </button>
@@ -446,10 +446,10 @@ export function CatalogBrochureStudioTab() {
                 if (item.brochure_theme_json?.primaryHex) setTheme({ ...DEFAULT_BROCHURE_THEME, ...item.brochure_theme_json });
                 toast(`Loaded "${item.name || item.unit_number}" into Brochure Designer`);
               }}
-              className="p-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]/60 hover:border-[#0e5243] text-start space-y-1 cursor-pointer"
+              className="p-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]/60 hover:border-[var(--bw-primary-hover)] text-start space-y-1 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="font-mono-num text-[10px] font-bold text-[#0e5243]">{item.code}</span>
+                <span className="font-mono-num text-[10px] font-bold text-[var(--bw-primary-hover)]">{item.code}</span>
                 <StatusPill label={item.emirate || item.bedrooms || 'Active'} tone="slate" />
               </div>
               <div className="font-bold truncate">{item.name || item.unit_number}</div>

@@ -16,7 +16,7 @@ import {
   Sun,
   Type,
   X,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import {
   ALL_QUICK_SHORTCUTS,
   DEFAULT_APP_ORDER,
@@ -124,17 +124,17 @@ export function CustomiseUiDrawer({
   return (
     <div className="fixed inset-0 z-[80] flex justify-end no-print">
       {/* Subtle click-away scrim (keeps live UI visible behind!) */}
-      <div className="flex-1 bg-[#071120]/40" onClick={onClose} />
+      <div className="flex-1 bg-[var(--bw-panel-deep)]/40" onClick={onClose} />
 
       {/* Slide-Over Customise UI Studio */}
       <aside
-        className="w-full max-w-[420px] h-full bg-white dark:bg-[#0e1a2b] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
+        className="w-full max-w-[420px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
         aria-label="Customise UI Studio"
       >
         {/* Enterprise Drawer Header */}
-        <div className="px-5 py-3.5 bg-[#0b192c] text-white border-b border-[#1e3350] flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 bg-[var(--bw-panel)] text-white border-b border-[var(--bw-panel-line)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="size-8.5 rounded-md bg-white/10 border border-[#c49a45]/40 text-[#dfc285] flex items-center justify-center">
+            <span className="size-8.5 rounded-md bg-white/10 border border-[var(--bw-gold)]/40 text-[var(--bw-gold-soft)] flex items-center justify-center">
               <Palette size={16} />
             </span>
             <div>
@@ -146,7 +146,7 @@ export function CustomiseUiDrawer({
             <button
               type="button"
               onClick={onReset}
-              className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[#dfc285] inline-flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[var(--bw-gold-soft)] inline-flex items-center gap-1 cursor-pointer"
               title="Reset to default Betterway theme"
             >
               <RotateCcw size={12} /> Reset
@@ -163,7 +163,7 @@ export function CustomiseUiDrawer({
         </div>
 
         {/* 4 Studio Tabs */}
-        <div className="grid grid-cols-4 gap-1 p-2 bg-[#eef2f7] dark:bg-[#102138] border-b border-[var(--bw-line)] text-[11px] font-extrabold">
+        <div className="grid grid-cols-4 gap-1 p-2 bg-[var(--bw-soft)] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[11px] font-extrabold">
           {[
             { id: 'colors', label: 'Colors', icon: Palette },
             { id: 'fonts', label: 'Fonts', icon: Type },
@@ -178,7 +178,7 @@ export function CustomiseUiDrawer({
                 type="button"
                 onClick={() => setTab(t.id as any)}
                 className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition ${
-                  active ? 'bg-[#0b192c] text-[#64c4a8] shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-white/70'
+                  active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-white/70'
                 }`}
               >
                 <Icon size={13} /> {t.label}
@@ -192,7 +192,7 @@ export function CustomiseUiDrawer({
           {tab === 'colors' && (
             <>
               <div className="space-y-2.5">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   1-Click Theme Presets
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -205,8 +205,8 @@ export function CustomiseUiDrawer({
                         onClick={() => update({ presetId: p.id, ...p.patch })}
                         className={`p-2.5 rounded-xl border text-start cursor-pointer transition ${
                           active
-                            ? 'border-[#0e5a49] bg-[#eaf4f1]/60 dark:bg-[#0e2d29] ring-1 ring-[#47a88d]'
-                            : 'border-[var(--bw-line)] bg-white dark:bg-[#122642] hover:border-[#0e5a49]'
+                            ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/60 dark:bg-[var(--bw-primary-tint)] ring-1 ring-[var(--bw-primary-mid)]'
+                            : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 mb-1.5">
@@ -219,7 +219,7 @@ export function CustomiseUiDrawer({
                               />
                             ))}
                           </div>
-                          {active && <Check size={13} className="text-[#0e5a49]" />}
+                          {active && <Check size={13} className="text-[var(--bw-primary)]" />}
                         </div>
                         <div className="font-bold text-[11px] leading-tight text-slate-900 dark:text-white">{p.name}</div>
                       </button>
@@ -229,7 +229,7 @@ export function CustomiseUiDrawer({
               </div>
 
               <div className="space-y-3 pt-2 border-t border-[var(--bw-line)]">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Fine-Tune Every Surface Color
                 </div>
                 {(
@@ -273,7 +273,7 @@ export function CustomiseUiDrawer({
                             ...(isBg ? { useCustomBgSolid: true } : {}),
                           } as Partial<UiCustomConfig>)
                         }
-                        className="w-20 h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[#0e1d33] font-mono text-[11px] text-slate-900 dark:text-white"
+                        className="w-20 h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)] font-mono-num text-[11px] text-slate-900 dark:text-white"
                       />
                     </div>
                   </div>
@@ -285,18 +285,18 @@ export function CustomiseUiDrawer({
           {tab === 'fonts' && (
             <div className="space-y-5">
               <div className="space-y-2">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Font Type / Family
                 </div>
                 <div className="grid grid-cols-1 gap-2">
                   {(
                     [
-                      ['jakarta', 'Betterway Luxury Sans (Plus Jakarta + Instrument)'],
-                      ['system', 'Clean Executive System Sans (Segoe / SF Pro)'],
-                      ['serif', 'Editorial Private-Banking Serif (Georgia / Cambria)'],
-                      ['geometric', 'Modern Geometric Display'],
-                      ['mono', 'Precision Quant / Financial Monospace'],
-                      ['arabic', 'Bilingual Arabic + English (Noto Sans Arabic)'],
+                      ['jakarta', 'IBM Plex Sans (default)'],
+                      ['system', 'Operating-system font'],
+                      ['serif', 'Serif headings (Georgia)'],
+                      ['geometric', 'Segoe / Helvetica'],
+                      ['mono', 'IBM Plex Mono'],
+                      ['arabic', 'IBM Plex Sans Arabic (bilingual)'],
                     ] as Array<[FontFamilyChoice, string]>
                   ).map(([id, label]) => (
                     <button
@@ -305,8 +305,8 @@ export function CustomiseUiDrawer({
                       onClick={() => update({ fontFamily: id })}
                       className={`px-3.5 py-2.5 rounded-xl border text-start font-bold cursor-pointer flex items-center justify-between ${
                         config.fontFamily === id
-                          ? 'bg-[#0b192c] text-[#64c4a8] border-[#47a88d]'
-                          : 'bg-white dark:bg-[#122642] border-[var(--bw-line)] text-slate-800 dark:text-slate-100 hover:border-[#0e5a49]'
+                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
+                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-slate-800 dark:text-slate-100 hover:border-[var(--bw-primary)]'
                       }`}
                     >
                       <span>{label}</span>
@@ -318,10 +318,10 @@ export function CustomiseUiDrawer({
 
               <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                     Font Size Scale
                   </span>
-                  <span className="font-mono font-extrabold text-slate-900 dark:text-white">{config.fontSizePct}%</span>
+                  <span className="font-mono-num font-extrabold text-slate-900 dark:text-white">{config.fontSizePct}%</span>
                 </div>
                 <input
                   type="range"
@@ -330,7 +330,7 @@ export function CustomiseUiDrawer({
                   step={2}
                   value={config.fontSizePct}
                   onChange={(e) => update({ fontSizePct: Number(e.target.value) })}
-                  className="w-full accent-[#0e5a49] cursor-pointer"
+                  className="w-full accent-[var(--bw-primary)] cursor-pointer"
                 />
                 <div className="flex justify-between gap-1.5">
                   {[
@@ -345,8 +345,8 @@ export function CustomiseUiDrawer({
                       onClick={() => update({ fontSizePct: Number(pct) })}
                       className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
                         config.fontSizePct === pct
-                          ? 'bg-[#0b192c] text-[#64c4a8] border-[#47a88d]'
-                          : 'bg-white dark:bg-[#122642] border-[var(--bw-line)]'
+                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
+                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {lbl}
@@ -356,7 +356,7 @@ export function CustomiseUiDrawer({
               </div>
 
               <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Font Style &amp; Weight
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -373,8 +373,8 @@ export function CustomiseUiDrawer({
                       onClick={() => update({ fontStyle: st })}
                       className={`py-2 px-2 rounded-xl border font-bold text-[11px] cursor-pointer ${
                         config.fontStyle === st
-                          ? 'bg-[#0b192c] text-[#dfc285] border-[#c49a45]'
-                          : 'bg-white dark:bg-[#122642] border-[var(--bw-line)]'
+                          ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-gold)]'
+                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {lbl}
@@ -384,7 +384,7 @@ export function CustomiseUiDrawer({
               </div>
 
               <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Letter Spacing
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -395,8 +395,8 @@ export function CustomiseUiDrawer({
                       onClick={() => update({ letterSpacing: ls })}
                       className={`py-2 rounded-xl border font-bold capitalize cursor-pointer ${
                         config.letterSpacing === ls
-                          ? 'bg-[#0b192c] text-[#64c4a8] border-[#47a88d]'
-                          : 'bg-white dark:bg-[#122642] border-[var(--bw-line)]'
+                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
+                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {ls}
@@ -410,11 +410,11 @@ export function CustomiseUiDrawer({
           {tab === 'highlight' && (
             <div className="space-y-5">
               {/* Highlight Feature Toggle */}
-              <div className="p-4 rounded-2xl bg-[#0b192c] text-white border border-[#47a88d]/40 space-y-3">
+              <div className="p-4 rounded-2xl bg-[var(--bw-panel)] text-white border border-[var(--bw-primary-mid)]/40 space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <div className="font-display font-extrabold text-sm flex items-center gap-1.5 text-[#64c4a8]">
-                      <Sun size={15} className="text-[#dfc285]" /> Highlight Feature Mode
+                    <div className="font-display font-extrabold text-sm flex items-center gap-1.5 text-[var(--bw-primary-bright)]">
+                      <Sun size={15} className="text-[var(--bw-gold-soft)]" /> Highlight Feature Mode
                     </div>
                     <p className="text-[11px] text-slate-300 mt-0.5">
                       Luminous border &amp; spotlight emphasis on pinned apps, live numbers, and key actions across the entire OS.
@@ -424,7 +424,7 @@ export function CustomiseUiDrawer({
                     type="button"
                     onClick={() => update({ highlightEnabled: !config.highlightEnabled })}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition shrink-0 ${
-                      config.highlightEnabled ? 'bg-[#47a88d] text-[#0b192c]' : 'bg-white/15 text-slate-200'
+                      config.highlightEnabled ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]' : 'bg-white/15 text-slate-200'
                     }`}
                   >
                     {config.highlightEnabled ? 'ON' : 'OFF'}
@@ -446,7 +446,7 @@ export function CustomiseUiDrawer({
                       onClick={() => update({ highlightEnabled: true, highlightStyle: st })}
                       className={`py-2 px-3 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
                         config.highlightEnabled && config.highlightStyle === st
-                          ? 'bg-[#dfc285] text-[#0b192c] border-[#dfc285]'
+                          ? 'bg-[var(--bw-gold-soft)] text-[var(--bw-panel)] border-[var(--bw-gold-soft)]'
                           : 'bg-white/8 text-slate-200 border-white/15 hover:bg-white/16'
                       }`}
                     >
@@ -459,10 +459,10 @@ export function CustomiseUiDrawer({
               {/* Card Roundness Slider */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49] flex items-center gap-1.5">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)] flex items-center gap-1.5">
                     <Sliders size={13} /> Card Corner Radius
                   </span>
-                  <span className="font-mono font-extrabold">{config.cardRadiusPx}px</span>
+                  <span className="font-mono-num font-extrabold">{config.cardRadiusPx}px</span>
                 </div>
                 <input
                   type="range"
@@ -471,13 +471,13 @@ export function CustomiseUiDrawer({
                   step={2}
                   value={config.cardRadiusPx}
                   onChange={(e) => update({ cardRadiusPx: Number(e.target.value) })}
-                  className="w-full accent-[#0e5a49] cursor-pointer"
+                  className="w-full accent-[var(--bw-primary)] cursor-pointer"
                 />
               </div>
 
               {/* Card Density */}
               <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Card Spacing &amp; Size Density
                 </div>
                 <div className="grid grid-cols-3 gap-2">
@@ -488,8 +488,8 @@ export function CustomiseUiDrawer({
                       onClick={() => update({ density: d })}
                       className={`py-2 rounded-xl border font-bold capitalize cursor-pointer ${
                         config.density === d
-                          ? 'bg-[#0b192c] text-[#64c4a8] border-[#47a88d]'
-                          : 'bg-white dark:bg-[#122642] border-[var(--bw-line)]'
+                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
+                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {d}
@@ -503,10 +503,10 @@ export function CustomiseUiDrawer({
           {tab === 'pins' && (
             <div className="space-y-5">
               {/* Floating Draggable Pinned Options Widget Control */}
-              <div className="p-4 rounded-2xl bg-[#0b192c] text-white border border-[#c49a45]/40 space-y-3">
+              <div className="p-4 rounded-2xl bg-[var(--bw-panel)] text-white border border-[var(--bw-gold)]/40 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="font-display font-extrabold text-sm text-[#dfc285] flex items-center gap-1.5">
+                    <div className="font-display font-extrabold text-sm text-[var(--bw-gold-soft)] flex items-center gap-1.5">
                       <Pin size={14} /> Floating Draggable Quick Bar
                     </div>
                     <p className="text-[11px] text-slate-300 mt-0.5">
@@ -517,7 +517,7 @@ export function CustomiseUiDrawer({
                     type="button"
                     onClick={() => update({ dockMode: config.dockMode === 'floating' ? 'hidden' : 'floating' })}
                     className={`px-3 py-1.5 rounded-full text-xs font-extrabold cursor-pointer shrink-0 ${
-                      config.dockMode === 'floating' ? 'bg-[#47a88d] text-[#0b192c]' : 'bg-white/15 text-slate-200'
+                      config.dockMode === 'floating' ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]' : 'bg-white/15 text-slate-200'
                     }`}
                   >
                     {config.dockMode === 'floating' ? 'VISIBLE' : 'SHOW'}
@@ -534,7 +534,7 @@ export function CustomiseUiDrawer({
                         onClick={() => toggleShortcut(sc.id)}
                         className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
                           active
-                            ? 'bg-[#47a88d] text-[#0b192c]'
+                            ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]'
                             : 'bg-white/10 text-slate-200 hover:bg-white/20 border border-white/10'
                         }`}
                       >
@@ -547,7 +547,7 @@ export function CustomiseUiDrawer({
 
               {/* Drag & Pin Order for Applications Grid */}
               <div className="space-y-2">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#0e5a49]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Pin &amp; Drag Apps Order (Also Draggable Directly on Home!)
                 </div>
                 <p className="text-[11px] text-[var(--bw-muted)]">
@@ -565,8 +565,8 @@ export function CustomiseUiDrawer({
                         onDrop={() => dropAppOn(key)}
                         className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
                           pinned
-                            ? 'bg-[#faf6ed]/70 dark:bg-[#221b0d] border-[#c49a45]'
-                            : 'bg-white dark:bg-[#122642] border-[var(--bw-line)]'
+                            ? 'bg-[var(--bw-gold-tint)]/70 dark:bg-[var(--bw-gold-tint)] border-[var(--bw-gold)]'
+                            : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -596,7 +596,7 @@ export function CustomiseUiDrawer({
                             type="button"
                             onClick={() => togglePinApp(key)}
                             className={`size-7 rounded-lg flex items-center justify-center cursor-pointer ${
-                              pinned ? 'bg-[#0b192c] text-[#dfc285]' : 'hover:bg-black/10 text-slate-500'
+                              pinned ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'hover:bg-black/10 text-slate-500'
                             }`}
                             title={pinned ? 'Unpin app' : 'Pin app'}
                           >
@@ -613,7 +613,7 @@ export function CustomiseUiDrawer({
         </div>
 
         {/* Footer Confirm */}
-        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[#fffcf4] dark:bg-[#0a1627] flex items-center justify-between text-[11px]">
+        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
           <span className="text-[var(--bw-muted)] font-semibold">Saved automatically for this browser</span>
           <button type="button" onClick={onClose} className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px] px-4">
             Done
@@ -664,7 +664,7 @@ export function FloatingPinnedDock({
     <div
       ref={dockRef}
       style={{ left: `${config.dockPos.x}%`, top: `${config.dockPos.y}%` }}
-      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#0b192c]/95 backdrop-blur-xl text-white border border-[#47a88d]/45 shadow-2xl max-w-[92vw] overflow-x-auto"
+      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[var(--bw-panel)]/95 backdrop-blur-xl text-white border border-[var(--bw-primary-mid)]/45 shadow-2xl max-w-[92vw] overflow-x-auto"
       aria-label="Pinned Quick Options Dock"
     >
       <button
@@ -676,7 +676,7 @@ export function FloatingPinnedDock({
           }
           setDragging(true);
         }}
-        className="size-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 text-[#dfc285]"
+        className="size-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 text-[var(--bw-gold-soft)]"
         title="Drag pinned bar anywhere on screen"
         aria-label="Drag pinned bar"
       >
@@ -686,7 +686,7 @@ export function FloatingPinnedDock({
       {config.pinnedShortcuts.map((sc) => {
         const isApi = sc.href.startsWith('/api/');
         const cls =
-          'px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-white/10 hover:bg-[#47a88d] hover:text-[#0b192c] transition shrink-0';
+          'px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-white/10 hover:bg-[var(--bw-primary-mid)] hover:text-[var(--bw-panel)] transition shrink-0';
         return isApi ? (
           <a key={sc.id} href={sc.href} className={cls}>
             {sc.label}
@@ -701,7 +701,7 @@ export function FloatingPinnedDock({
       <button
         type="button"
         onClick={onOpenCustomizer}
-        className="size-7 rounded-full bg-white/10 hover:bg-white/20 text-[#64c4a8] flex items-center justify-center cursor-pointer shrink-0"
+        className="size-7 rounded-full bg-white/10 hover:bg-white/20 text-[var(--bw-primary-bright)] flex items-center justify-center cursor-pointer shrink-0"
         title="Customise pinned bar"
       >
         <Palette size={13} />

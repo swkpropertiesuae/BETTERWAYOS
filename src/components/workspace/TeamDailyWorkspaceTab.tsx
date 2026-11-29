@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, Circle, MessageSquarePlus, Paperclip, Plus, ShieldCheck, Users } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Circle, MessageSquarePlus, Paperclip, Plus, ShieldCheck, Users } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { MetricTile, StaffAvatar, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
@@ -124,7 +124,7 @@ export function TeamDailyWorkspaceTab() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-extrabold flex items-center gap-2">
-            <Users size={16} className="text-[#0e5243]" /> Mortgage Team Directory, Job Roles, Daily To-Do &amp; Field Verification Authority
+            <Users size={16} className="text-[var(--bw-primary-hover)]" /> Mortgage Team Directory, Job Roles, Daily To-Do &amp; Field Verification Authority
           </h2>
           <p className="text-xs text-[var(--bw-muted)]">
             Review every mortgage advisor &amp; operations role, daily tasks to do vs. completed today, assign individual/team directives, and delegate GPS Field Meeting Verification Authority.
@@ -172,7 +172,7 @@ export function TeamDailyWorkspaceTab() {
                 key={s.id}
                 onClick={() => setSelectedStaffId(selectedStaffId === s.id ? 'ALL' : s.id)}
                 className={`cursor-pointer transition ${
-                  selectedStaffId === s.id ? 'bg-[#0e5243]/10' : 'hover:bg-[var(--bw-bg)]/70'
+                  selectedStaffId === s.id ? 'bg-[var(--bw-primary-hover)]/10' : 'hover:bg-[var(--bw-bg)]/70'
                 }`}
               >
                 <td className="py-3 pe-3">
@@ -182,7 +182,7 @@ export function TeamDailyWorkspaceTab() {
                       <div className="font-bold flex items-center gap-1.5">
                         {s.name} <span className="font-mono-num text-[10px] text-[var(--bw-muted)]">{s.emp_code}</span>
                       </div>
-                      <div className="text-[11px] text-[#0e5243] font-semibold">{s.designation}</div>
+                      <div className="text-[11px] text-[var(--bw-primary-hover)] font-semibold">{s.designation}</div>
                     </div>
                   </div>
                 </td>
@@ -194,8 +194,8 @@ export function TeamDailyWorkspaceTab() {
                     <StatusPill label="Not Checked In" tone="slate" />
                   )}
                 </td>
-                <td className="py-3 text-center font-mono-num font-bold text-amber-600">{s.tasksToDoCount}</td>
-                <td className="py-3 text-center font-mono-num font-bold text-[#0e5243]">{s.tasksDoneTodayCount}</td>
+                <td className="py-3 text-center font-mono-num font-bold text-[var(--bw-warning)]">{s.tasksToDoCount}</td>
+                <td className="py-3 text-center font-mono-num font-bold text-[var(--bw-primary-hover)]">{s.tasksDoneTodayCount}</td>
                 <td className="py-3 text-end" onClick={(e) => e.stopPropagation()}>
                   {s.role === 'OWNER' ? (
                     <StatusPill label="Owner Authority (Permanent)" tone="gold" />
@@ -205,8 +205,8 @@ export function TeamDailyWorkspaceTab() {
                       onClick={() => void toggleVerifier(s.id, Boolean(s.isAssignedVerifier))}
                       className={`px-3 py-1.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
                         s.isAssignedVerifier
-                          ? 'bg-[#0e5243] text-white'
-                          : 'border border-[var(--bw-line)] bg-[var(--bw-bg)] hover:border-[#0e5243]'
+                          ? 'bg-[var(--bw-primary-hover)] text-white'
+                          : 'border border-[var(--bw-line)] bg-[var(--bw-bg)] hover:border-[var(--bw-primary-hover)]'
                       }`}
                     >
                       <ShieldCheck size={12} />
@@ -224,14 +224,14 @@ export function TeamDailyWorkspaceTab() {
       <div className="grid lg:grid-cols-12 gap-5">
         <form onSubmit={assignTask} className="lg:col-span-4 bw-card p-5 space-y-3 text-xs">
           <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-            <Plus size={15} className="text-[#0e5243]" /> Assign Daily Task (Individual or Team)
+            <Plus size={15} className="text-[var(--bw-primary-hover)]" /> Assign Daily Task (Individual or Team)
           </h3>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setTaskScope('individual')}
               className={`py-2 rounded-xl font-bold border cursor-pointer ${
-                taskScope === 'individual' ? 'bg-[#0e5243] text-[#ebd5a6] border-[#0e5243]' : 'border-[var(--bw-line)]'
+                taskScope === 'individual' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] border-[var(--bw-primary-hover)]' : 'border-[var(--bw-line)]'
               }`}
             >
               Individual Staff
@@ -240,7 +240,7 @@ export function TeamDailyWorkspaceTab() {
               type="button"
               onClick={() => setTaskScope('team')}
               className={`py-2 rounded-xl font-bold border cursor-pointer ${
-                taskScope === 'team' ? 'bg-[#0e5243] text-[#ebd5a6] border-[#0e5243]' : 'border-[var(--bw-line)]'
+                taskScope === 'team' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] border-[var(--bw-primary-hover)]' : 'border-[var(--bw-line)]'
               }`}
             >
               Entire Team
@@ -313,7 +313,7 @@ export function TeamDailyWorkspaceTab() {
             onChange={setTaskFiles}
             label="Task Attachments (PDF, Image, Excel, Word)"
           />
-          <button type="submit" className="w-full h-10 rounded-full bg-[#0e5243] hover:bg-[#0e5243] text-white font-extrabold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] hover:bg-[var(--bw-primary-hover)] text-white font-extrabold cursor-pointer">
             {taskScope === 'team' ? 'Assign To All Active Staff' : 'Add to Individual To-Do List'}
           </button>
         </form>
@@ -331,7 +331,7 @@ export function TeamDailyWorkspaceTab() {
                 type="button"
                 onClick={() => setSelectedStaffId('ALL')}
                 className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                  selectedStaffId === 'ALL' ? 'bg-[#0e5243] text-[#ebd5a6]' : 'border border-[var(--bw-line)]'
+                  selectedStaffId === 'ALL' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : 'border border-[var(--bw-line)]'
                 }`}
               >
                 All Team
@@ -342,7 +342,7 @@ export function TeamDailyWorkspaceTab() {
                   type="button"
                   onClick={() => setSelectedStaffId(s.id)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    selectedStaffId === s.id ? 'bg-[#0e5243] text-white' : 'border border-[var(--bw-line)]'
+                    selectedStaffId === s.id ? 'bg-[var(--bw-primary-hover)] text-white' : 'border border-[var(--bw-line)]'
                   }`}
                 >
                   {s.name.split(' ')[0]} ({s.tasksToDoCount})
@@ -365,7 +365,7 @@ export function TeamDailyWorkspaceTab() {
                   <div
                     key={t.id}
                     className={`p-3.5 rounded-2xl border space-y-2 text-xs ${
-                      isDone ? 'bg-emerald-50/40 dark:bg-emerald-950/15 border-emerald-400/35 opacity-85' : 'bg-[var(--bw-bg)]/60 border-[var(--bw-line)]'
+                      isDone ? 'bg-[var(--bw-primary-tint)]/40 dark:bg-[var(--bw-primary-tint)]/15 border-[var(--bw-primary-line)]/35 opacity-85' : 'bg-[var(--bw-bg)]/60 border-[var(--bw-line)]'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -373,7 +373,7 @@ export function TeamDailyWorkspaceTab() {
                         <button
                           type="button"
                           onClick={() => void toggleTask(t.id, t.status)}
-                          className="mt-0.5 text-[#0e5243] cursor-pointer shrink-0"
+                          className="mt-0.5 text-[var(--bw-primary-hover)] cursor-pointer shrink-0"
                           title="Toggle Done"
                         >
                           {isDone ? <CheckCircle2 size={18} /> : <Circle size={18} />}
@@ -393,7 +393,7 @@ export function TeamDailyWorkspaceTab() {
                               />
                             )}
                             {t.nextFollowUpDate && !isDone && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#eaf4f1] text-[#0a3f34] font-bold font-mono-num">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] font-bold font-mono-num">
                                 <CalendarClock size={10} /> Next: {t.nextFollowUpDate}{t.nextFollowUpTime ? ` ${t.nextFollowUpTime}` : ''}
                               </span>
                             )}
@@ -408,12 +408,12 @@ export function TeamDailyWorkspaceTab() {
                         <button
                           type="button"
                           onClick={() => setActiveFollowUpTask(t)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0b192c] hover:bg-[#10233e] text-[#dfc285] text-[11px] font-bold cursor-pointer transition"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bw-panel)] hover:bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] text-[11px] font-bold cursor-pointer transition"
                         >
                           <MessageSquarePlus size={12} />
                           Follow Up{t.followUpCount > 0 ? ` (${t.followUpCount})` : ''}
                           {t.attachmentCount > 0 && (
-                            <span className="inline-flex items-center gap-0.5 ms-0.5 text-[#64c4a8]">
+                            <span className="inline-flex items-center gap-0.5 ms-0.5 text-[var(--bw-primary-bright)]">
                               <Paperclip size={10} />{t.attachmentCount}
                             </span>
                           )}

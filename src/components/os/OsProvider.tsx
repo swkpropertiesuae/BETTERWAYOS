@@ -218,10 +218,10 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             className={`px-3.5 py-2.5 rounded-lg text-xs font-semibold shadow-lg border ${
               t.tone === 'err'
-                ? 'bg-[#2a0c14] text-[#ffd4dc] border-[#9f243b]/60'
+                ? 'bg-[var(--bw-danger)] text-white border-[var(--bw-danger)]'
                 : t.tone === 'info'
-                  ? 'bg-[#0b192c] text-[#dfc285] border-[#c49a45]/60'
-                  : 'bg-[#0b192c] text-[#d5f2e8] border-[#0e5a49]'
+                  ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-gold)]/60'
+                  : 'bg-[var(--bw-panel)] text-white border-[var(--bw-primary)]'
             }`}
           >
             {t.text}

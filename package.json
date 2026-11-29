@@ -18,9 +18,9 @@
     "seed": "tsx scripts/seed-supabase.ts"
   },
   "dependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.99.0",
     "exceljs": "^4.4.0",
-    "lucide-react": "^0.552.0",
     "next": "^15.5.29",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
@@ -40,5 +40,13 @@
     "tsx": "^4.20.6",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.34"
+    },
+    "exceljs": {
+      "uuid": "^11.1.1"
+    }
   }
 }

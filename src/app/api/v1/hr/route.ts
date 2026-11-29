@@ -107,6 +107,11 @@ export async function POST(req: Request) {
       }
       const leaveId = clampString(body.leaveId, 80);
       if (!leaveId) return NextResponse.json({ error: 'leaveId is required.' }, { status: 400 });
+      const { data: leaveRow } = await db.from('hr_leave_requests').select('id,user_id').eq('id', leaveId).maybeSingle();
+      if (!leaveRow) return NextResponse.json({ error: 'Leave request not found.' }, { status: 404 });
+      if (leaveRow.user_id === auth.user.id && auth.user.role !== 'OWNER') {
+        return NextResponse.json({ error: 'FORBIDDEN: You cannot decide your own leave request.' }, { status: 403 });
+      }
 
       const { data, error } = await db
         .from('hr_leave_requests')

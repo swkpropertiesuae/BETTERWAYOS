@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BookOpen, CheckCircle2, Landmark, Plus, Search, ShieldCheck } from 'lucide-react';
+import { BookOpen, CheckCircle2, Landmark, Plus, Search, ShieldCheck } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { GlossyBlackCard, PageHeader, StatusPill } from '@/components/os/UiKit';
 
@@ -140,12 +140,12 @@ export default function UnderwritingCasePlaybookPage() {
       />
 
       {error && (
-        <div className="rounded-xl border border-red-400/40 bg-red-50 p-3 text-xs font-semibold text-red-700">
+        <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-xl border border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)]/30 p-3 text-xs font-semibold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] flex items-center gap-2">
           <CheckCircle2 size={14} /> {notice}
         </div>
       )}
@@ -156,10 +156,10 @@ export default function UnderwritingCasePlaybookPage() {
           <GlossyBlackCard className="p-5 sm:p-6 space-y-3.5" accent="dual">
             <form onSubmit={lookupStructuringBrief} className="space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-sm font-extrabold flex items-center gap-2 text-[#dfc285]">
-                  <Landmark size={16} className="text-[#64c4a8]" /> Search Betterway Structuring Precedents
+                <h2 className="font-display text-sm font-extrabold flex items-center gap-2 text-[var(--bw-gold-soft)]">
+                  <Landmark size={16} className="text-[var(--bw-primary-bright)]" /> Search Betterway Structuring Precedents
                 </h2>
-                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-[#64c4a8] border border-emerald-400/30">
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--bw-primary)]/20 text-[var(--bw-primary-bright)] border border-[var(--bw-primary-line)]/30">
                   <ShieldCheck size={12} /> PDPL PII Redaction On
                 </span>
               </div>
@@ -187,7 +187,7 @@ export default function UnderwritingCasePlaybookPage() {
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="Describe borrower profile, salary/CTO, DBR liabilities, community, LTV goal... (Any EID/phone/IBAN pasted is automatically masked)"
-                className="w-full rounded-xl bg-white/10 border border-white/15 p-3 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[#47a88d]"
+                className="w-full rounded-xl bg-white/10 border border-white/15 p-3 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[var(--bw-primary-mid)]"
                 required
               />
               <button
@@ -324,12 +324,12 @@ export default function UnderwritingCasePlaybookPage() {
           {scenarios.map((sc) => (
             <div key={sc.id} className="rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/40 p-4 space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold text-[var(--bw-emerald)]">{sc.scenario_code}</span>
+                <span className="font-mono-num font-bold text-[var(--bw-emerald)]">{sc.scenario_code}</span>
                 <StatusPill label={sc.winning_bank || sc.category} tone="navy" />
               </div>
               <div className="font-extrabold text-[13px] leading-snug">{sc.title}</div>
               {sc.income_summary && (
-                <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{sc.income_summary}</div>
+                <div className="text-[11px] font-semibold text-[var(--bw-warning)] dark:text-[var(--bw-warning-soft)]">{sc.income_summary}</div>
               )}
               <p className="text-[11px] text-[var(--bw-muted)]">
                 <strong>Challenge:</strong> {sc.challenge}
@@ -337,7 +337,7 @@ export default function UnderwritingCasePlaybookPage() {
               <p className="text-[11px]">
                 <strong>Solution:</strong> {sc.structuring_solution}
               </p>
-              <div className="text-[10.5px] text-emerald-700 dark:text-emerald-300 border-t border-[var(--bw-line)] pt-2">
+              <div className="text-[10.5px] text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] border-t border-[var(--bw-line)] pt-2">
                 <strong>Desk Takeaway:</strong> {sc.outcome_lessons}
               </div>
             </div>

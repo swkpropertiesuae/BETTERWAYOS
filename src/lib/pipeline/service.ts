@@ -57,13 +57,23 @@ export async function ingestDailyEnquiry(input: {
   assignedTo?: string;
   notes?: string;
 }) {
+  // Central trust-boundary validation: every caller (public intake, CRM, sales, WhatsApp) passes through here.
+  const contactName = clampString(input.contactName, 160);
+  const contactPhone = clampString(input.contactPhone, 40);
+  if (!contactName || !contactPhone) throw new Error('Contact name and phone are required.');
+  const VALID_PROFILES: readonly BorrowerProfileType[] = ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'];
+  const borrowerProfile = VALID_PROFILES.includes(input.borrowerProfile as BorrowerProfileType)
+    ? (input.borrowerProfile as BorrowerProfileType)
+    : 'salaried';
   const db = await getSupabaseAdmin();
-  const referenceCode = `BW-ENQ-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-  const price = Number(input.propertyPriceAed || 2_500_000);
-  const loanEst = Math.round(price * (1 - Number(input.downPaymentPct ?? 20) / 100));
+  const referenceCode = `BW-ENQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const price = parseFiniteNumber(input.propertyPriceAed, { fallback: 2_500_000, min: 0, max: 500_000_000 }) || 2_500_000;
+  const downPaymentPct = parseFiniteNumber(input.downPaymentPct, { fallback: 20, min: 0, max: 100 });
+  const monthlyIncome = parseFiniteNumber(input.monthlyIncomeAed, { fallback: 45_000, min: 0, max: 50_000_000 }) || 45_000;
+  const loanEst = Math.round(price * (1 - downPaymentPct / 100));
 
   // Auto-route advisor using Master Log lead_routing_rules if not explicitly assigned
-  let assignedTo = input.assignedTo;
+  let assignedTo = input.assignedTo ? clampString(input.assignedTo, 40) : undefined;
   if (!assignedTo) {
     const { data: rules } = await db
       .from('lead_routing_rules')
@@ -84,25 +94,25 @@ export async function ingestDailyEnquiry(input: {
     .insert({
       reference_code: referenceCode,
       received_date_dubai: todayDubaiIso(),
-      contact_name: input.contactName.trim(),
-      contact_phone: input.contactPhone.trim(),
-      contact_email: (input.contactEmail || '').trim(),
-      residency: input.residency || 'Expat resident',
-      borrower_profile: input.borrowerProfile || 'salaried',
-      goal: input.goal || 'Resale Purchase (Secondary)',
+      contact_name: contactName,
+      contact_phone: contactPhone,
+      contact_email: clampString(input.contactEmail, 160),
+      residency: clampString(input.residency, 60) || 'Expat resident',
+      borrower_profile: borrowerProfile,
+      goal: clampString(input.goal, 120) || 'Resale Purchase (Secondary)',
       property_price_aed: price,
-      down_payment_pct: Number(input.downPaymentPct ?? 20),
-      monthly_income_aed: Number(input.monthlyIncomeAed || 45_000),
-      community: input.community || '',
-      source_channel: input.sourceChannel || 'Website',
-      source_page: input.sourcePage || '/contact',
-      campaign_utm: input.campaignUtm || '',
-      referrer_name: input.referrerName || '',
-      partner_agency: input.partnerAgency || '',
-      partner_brn: input.partnerBrn || '',
+      down_payment_pct: downPaymentPct,
+      monthly_income_aed: monthlyIncome,
+      community: clampString(input.community, 120),
+      source_channel: clampString(input.sourceChannel, 60) || 'Website',
+      source_page: clampString(input.sourcePage, 160) || '/contact',
+      campaign_utm: clampString(input.campaignUtm, 120),
+      referrer_name: clampString(input.referrerName, 120),
+      partner_agency: clampString(input.partnerAgency, 120),
+      partner_brn: clampString(input.partnerBrn, 60),
       is_swk_relay: isSwk,
       assigned_to: assignedTo,
-      notes: input.notes || '',
+      notes: clampString(input.notes, 2000),
     })
     .select('*')
     .single();
@@ -114,7 +124,7 @@ export async function ingestDailyEnquiry(input: {
     recipient_user_id: assignedTo!,
     severity: 'warning',
     title: `New Enquiry ${referenceCode} (5m SLA)`,
-    body: `${input.contactName} via ${input.sourceChannel || 'Website'} · AED ${price.toLocaleString()}`,
+    body: `${contactName} via ${clampString(input.sourceChannel, 60) || 'Website'} · AED ${price.toLocaleString()}`,
     href: '/os/crm',
   });
 
@@ -379,37 +389,44 @@ export async function bookPropertyValuation(
   actor: SessionUser,
 ) {
   await assertCaseAccess(input.caseId, actor);
+  const valuationCompany = clampString(input.valuationCompany, 120);
+  const accessContact = clampString(input.accessContact, 200);
+  const bookedDate = clampString(input.bookedDate, 40);
+  const notes = clampString(input.notes, 2000);
+  if (!valuationCompany || !bookedDate || Number.isNaN(Date.parse(bookedDate))) {
+    throw new Error('Valuation company and a valid booked date are required.');
+  }
   const db = await getSupabaseAdmin();
   const { data: val, error } = await db
     .from('case_valuations')
     .insert({
       case_id: input.caseId,
-      bank_key: input.bankKey,
-      valuation_company: input.valuationCompany,
-      access_contact: input.accessContact,
-      booked_date: input.bookedDate,
-      fee_aed: input.feeAed ?? 3150,
+      bank_key: clampString(input.bankKey, 40),
+      valuation_company: valuationCompany,
+      access_contact: accessContact,
+      booked_date: bookedDate,
+      fee_aed: parseFiniteNumber(input.feeAed, { fallback: 3150, min: 0, max: 100_000 }),
       status: 'Booked',
-      notes: input.notes || '',
+      notes,
     })
     .select('*')
     .single();
   if (error || !val) throw new Error(`Valuation booking failed: ${error?.message}`);
 
   await db.from('calendar_events').insert({
-    title: `Valuation: ${input.valuationCompany}`,
+    title: `Valuation: ${valuationCompany}`,
     event_type: 'Valuation',
-    starts_at: input.bookedDate,
-    location: input.accessContact,
+    starts_at: bookedDate,
+    location: accessContact,
     assigned_to: actor.id,
     case_id: input.caseId,
     status: 'Scheduled',
-    notes: input.notes || '',
+    notes,
   });
 
   await logAudit(actor, 'case_valuations', val.id, 'VALUATION_BOOKED', {
     caseId: input.caseId,
-    company: input.valuationCompany,
+    company: valuationCompany,
   });
 
   return val;

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertOctagon, CheckCircle2, ClipboardCheck, ExternalLink, MapPin, Navigation } from 'lucide-react';
+import { AlertOctagon, CheckCircle2, ClipboardCheck, ExternalLink, MapPin, Navigation } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 import { ForensicVisitsTab } from '@/components/workspace/ForensicVisitsTab';
@@ -127,7 +127,7 @@ export default function FieldGpsPage() {
           type="button"
           onClick={() => setSection('forensic')}
           className={`px-4 py-2 rounded-full font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
-            section === 'forensic' ? 'bg-[#0e5243] text-[#ebd5a6]' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
+            section === 'forensic' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
           }`}
         >
           <ClipboardCheck size={14} /> Forensic Mortgage Field Meeting Report &amp; Authority Queue
@@ -136,7 +136,7 @@ export default function FieldGpsPage() {
           type="button"
           onClick={() => setSection('gps')}
           className={`px-4 py-2 rounded-full font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
-            section === 'gps' ? 'bg-[#0e5243] text-white' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
+            section === 'gps' ? 'bg-[var(--bw-primary-hover)] text-white' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
           }`}
         >
           <Navigation size={14} /> Live Field GPS Check-In &amp; 1-Tap SOS ({visits.length})
@@ -149,7 +149,7 @@ export default function FieldGpsPage() {
       <div className="grid lg:grid-cols-12 gap-6">
         <form onSubmit={startVisit} className="lg:col-span-4 bw-card p-5 space-y-3 text-xs">
           <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-            <Navigation size={15} className="text-[#0e5243]" /> Start Field Visit (GPS Check-In)
+            <Navigation size={15} className="text-[var(--bw-primary-hover)]" /> Start Field Visit (GPS Check-In)
           </h3>
           <div>
             <label className="font-bold block mb-1">Visit Purpose</label>
@@ -169,14 +169,14 @@ export default function FieldGpsPage() {
             Current GPS Anchor: {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)} (±{coords.accuracyM}m)
           </div>
           <AttachmentPicker files={visitFiles} onChange={setVisitFiles} label="Attach Visit Photo / Trustee Receipt / NOC" compact />
-          <button type="submit" className="w-full h-10 rounded-full bg-[#0e5243] text-white font-bold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] text-white font-bold cursor-pointer">
             Check-In &amp; Share Live GPS
           </button>
         </form>
 
         <div className="lg:col-span-8 bw-card p-5 space-y-3">
           <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-            <MapPin size={15} className="text-[#0e5243]" /> Field Staff Live Visit Log ({visits.length})
+            <MapPin size={15} className="text-[var(--bw-primary-hover)]" /> Field Staff Live Visit Log ({visits.length})
           </h3>
           {visits.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--bw-muted)]">No field visits logged yet.</div>
@@ -186,15 +186,15 @@ export default function FieldGpsPage() {
                 key={v.id}
                 className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
                   v.status === 'SOS'
-                    ? 'bg-red-50 dark:bg-red-950/35 border-red-500'
+                    ? 'bg-[var(--bw-danger-tint)] dark:bg-[var(--bw-danger-tint)]/35 border-[var(--bw-danger-line)]'
                     : v.status === 'ACTIVE'
-                      ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-400/50'
+                      ? 'bg-[var(--bw-primary-tint)]/50 dark:bg-[var(--bw-primary-tint)]/20 border-[var(--bw-primary-line)]/50'
                       : 'bg-[var(--bw-bg)]/60 border-[var(--bw-line)]'
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="font-extrabold text-sm">{v.user_name}</span> · <span className="font-bold text-[#0e5243]">{v.purpose}</span>
+                    <span className="font-extrabold text-sm">{v.user_name}</span> · <span className="font-bold text-[var(--bw-primary-hover)]">{v.purpose}</span>
                     <div className="text-[var(--bw-muted)]">{v.destination_label}</div>
                   </div>
                   <StatusPill label={v.status} tone={v.status === 'SOS' ? 'red' : v.status === 'ACTIVE' ? 'emerald' : 'slate'} />
@@ -204,7 +204,7 @@ export default function FieldGpsPage() {
                     href={`https://maps.google.com/?q=${v.last_lat},${v.last_lng}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-mono-num text-[#0e5243] font-bold inline-flex items-center gap-1 hover:underline"
+                    className="font-mono-num text-[var(--bw-primary-hover)] font-bold inline-flex items-center gap-1 hover:underline"
                   >
                     GPS {Number(v.last_lat).toFixed(4)}, {Number(v.last_lng).toFixed(4)} ({(v.waypoints ?? []).length} pins) <ExternalLink size={11} />
                   </a>
@@ -213,10 +213,10 @@ export default function FieldGpsPage() {
                       <button type="button" onClick={() => void pingWaypoint(v.id)} className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold cursor-pointer">
                         Ping GPS
                       </button>
-                      <button type="button" onClick={() => void endVisit(v.id)} className="px-3 py-1.5 rounded-full bg-[#0e5243] text-[#ebd5a6] font-bold inline-flex items-center gap-1 cursor-pointer">
+                      <button type="button" onClick={() => void endVisit(v.id)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                         <CheckCircle2 size={12} /> End Visit
                       </button>
-                      <button type="button" onClick={() => void sendSos(v.id)} className="px-3 py-1.5 rounded-full bg-red-600 text-white font-extrabold inline-flex items-center gap-1 cursor-pointer">
+                      <button type="button" onClick={() => void sendSos(v.id)} className="px-3 py-1.5 rounded-full bg-[var(--bw-danger)] text-white font-extrabold inline-flex items-center gap-1 cursor-pointer">
                         <AlertOctagon size={12} /> 1-Tap SOS
                       </button>
                     </div>

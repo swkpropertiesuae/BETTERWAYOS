@@ -3,7 +3,7 @@ import { OsShell } from '@/components/os/OsShell';
 
 export default function OsLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#f3f5f8] dark:bg-[#070e1a]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--bw-bg)] dark:bg-[var(--bw-card)]" />}>
       <OsShell>{children}</OsShell>
     </Suspense>
   );

@@ -14,6 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # Job-level env so the step `if:` below can read it (step-level env is invisible to `if:`).
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      BW_BACKEND_AUTH_EMAIL: ${{ secrets.BW_BACKEND_AUTH_EMAIL }}
+      BW_BACKEND_AUTH_PASSWORD: ${{ secrets.BW_BACKEND_AUTH_PASSWORD }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,12 +36,6 @@ jobs:
 
       - name: Generate 17-Sheet Master Excel & JSON Daily Backup
         if: env.NEXT_PUBLIC_SUPABASE_URL != ''
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          BW_BACKEND_AUTH_EMAIL: ${{ secrets.BW_BACKEND_AUTH_EMAIL }}
-          BW_BACKEND_AUTH_PASSWORD: ${{ secrets.BW_BACKEND_AUTH_PASSWORD }}
         run: npx tsx scripts/daily-backup.ts
 
       - name: Archive Daily Excel Backup (14-Day Retention — Minimized PII Window)
