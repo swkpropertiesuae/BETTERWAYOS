@@ -96,6 +96,7 @@ async function assertScopeAccess(
 
   // Strictly OWNER-only scopes
   if (
+    s.startsWith('bulk') ||
     s.startsWith('fast-track') ||
     s.startsWith('executive') ||
     s.startsWith('owner') ||
@@ -114,10 +115,19 @@ async function assertScopeAccess(
     return { ok: true };
   }
 
-  // HR / Leave scopes
+  // HR / Leave scopes — HR managers, or the employee who owns the leave request
   if (s.startsWith('hr') || s.startsWith('leave')) {
-    if (caps.canManageHr || entityId.startsWith(user.id)) return { ok: true };
+    if (caps.canManageHr || entityId === user.id || entityId.startsWith(`${user.id}-`)) return { ok: true };
+    const { data: leave } = await db.from('hr_leave_requests').select('user_id').eq('id', entityId).maybeSingle();
+    if (leave && leave.user_id === user.id) return { ok: true };
     return { error: NextResponse.json({ error: 'FORBIDDEN: HR attachments restricted.' }, { status: 403 }) };
+  }
+
+  // Daily close evidence — entityId is `${userId}-${timestamp}`; owner of the report or supervisors only
+  if (s === 'daily-close') {
+    const isSupervisor = caps.canManageHr || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER';
+    if (isSupervisor || entityId.startsWith(`${user.id}-`)) return { ok: true };
+    return { error: NextResponse.json({ error: 'FORBIDDEN: Daily close evidence restricted.' }, { status: 403 }) };
   }
 
   // Website studio scopes
@@ -141,10 +151,19 @@ async function assertScopeAccess(
     if (caps.pipelineScope === 'NONE') {
       return { error: NextResponse.json({ error: 'FORBIDDEN: Pipeline attachments restricted from your role.' }, { status: 403 }) };
     }
-    if (caps.pipelineScope === 'OWN' && s === 'lead') {
-      const { data: lead } = await db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle();
-      if (lead && lead.assigned_to !== user.id) {
-        return { error: NextResponse.json({ error: 'FORBIDDEN: Lead belongs to another advisor.' }, { status: 403 }) };
+    if (caps.pipelineScope === 'OWN') {
+      if (s === 'lead') {
+        const { data: lead } = await db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle();
+        if (!lead || lead.assigned_to !== user.id) {
+          return { error: NextResponse.json({ error: 'FORBIDDEN: Lead belongs to another advisor.' }, { status: 403 }) };
+        }
+      } else if (s === 'pipeline' || s === 'pipeline-stage' || s === 'valuation') {
+        // entityId is the case id, or `${caseId}-${stageCode}` for stage evidence
+        const { data: owned } = await db.from('mortgage_cases').select('id,advisor_id').eq('advisor_id', user.id).limit(500);
+        const mine = (owned ?? []).some((c) => entityId === String(c.id) || entityId.startsWith(`${c.id}-`));
+        if (!mine) {
+          return { error: NextResponse.json({ error: 'FORBIDDEN: Case belongs to another advisor.' }, { status: 403 }) };
+        }
       }
     }
     return { ok: true };
@@ -157,6 +176,25 @@ async function assertScopeAccess(
       const { data: task } = await db.from('tasks').select('assigned_to,created_by').eq('id', entityId).maybeSingle();
       if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
         return { error: NextResponse.json({ error: 'FORBIDDEN: You do not have access to this task attachment.' }, { status: 403 }) };
+      }
+    }
+    return { ok: true };
+  }
+
+  // Betterway Inside chat uploads — entityId is `${thread}-${timestamp}` after segment sanitising
+  // (':' becomes '_', so DM threads arrive as `dm_USR-03_USR-07-1700000000000`).
+  if (s === 'inside-chat') {
+    const lower = entityId.toLowerCase();
+    if (lower.startsWith('owners-private')) {
+      return { error: NextResponse.json({ error: 'OWNER_ONLY: Private owners chat attachment.' }, { status: 403 }) };
+    }
+    if (lower.startsWith('dm_')) {
+      const [, a = '', b = ''] = entityId.split('_');
+      const uid = user.id.toLowerCase();
+      const aOk = a.toLowerCase() === uid;
+      const bOk = b.toLowerCase() === uid || b.toLowerCase().startsWith(`${uid}-`);
+      if (!aOk && !bOk) {
+        return { error: NextResponse.json({ error: 'FORBIDDEN: DM thread restricted to participants.' }, { status: 403 }) };
       }
     }
     return { ok: true };

@@ -87,7 +87,7 @@ function sanitizeChatMetadata(raw: unknown): Record<string, unknown> {
         sizeBytes,
         uploadedAt,
         downloadUrl: typeof a.downloadUrl === 'string' ? a.downloadUrl : null,
-        dataUrl: typeof a.dataUrl === 'string' ? a.dataUrl : null,
+        dataUrl: typeof a.dataUrl === 'string' && a.dataUrl.length <= 700_000 ? a.dataUrl : null,
       });
       return {
         id,

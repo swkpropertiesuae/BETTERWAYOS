@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { getFieldVerifiers, isFieldVerificationAuthority } from '@/lib/workspace/verifiers';
 import { MORTGAGE_DEAL_CATEGORIES, MORTGAGE_FIELD_MEETING_TYPES, MORTGAGE_MET_ROLES } from '@/lib/workspace/domain';
-import { clampString, parseFiniteNumber, sanitizeSafeImageDataUrl } from '@/lib/security/guards';
+import { clampString, ISO_DATE_RE, parseFiniteNumber, sanitizeSafeImageDataUrl } from '@/lib/security/guards';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -65,7 +65,12 @@ export async function POST(req: Request) {
       const status = ['Verified', 'Flagged', 'Rejected'].includes(body.verificationStatus)
         ? body.verificationStatus
         : 'Verified';
-      const notes = String(body.verificationNotes || '');
+      const notes = clampString(body.verificationNotes, 1000);
+      const { data: target } = await db.from('forensic_field_reports').select('id,submitted_by_user_id').eq('id', reportId).maybeSingle();
+      if (!target) return NextResponse.json({ error: 'Report not found' }, { status: 404 });
+      if (target.submitted_by_user_id === auth.user.id && !auth.user.isOwner) {
+        return NextResponse.json({ error: 'FORBIDDEN: You cannot verify a report you submitted.' }, { status: 403 });
+      }
 
       const { data: updated, error } = await db
         .from('forensic_field_reports')
@@ -141,9 +146,20 @@ export async function POST(req: Request) {
       });
     }
 
-    const paymentStages = Array.isArray(body.paymentStages) ? body.paymentStages : [];
-    const stageLog = Array.isArray(body.stageLog) && body.stageLog.length
-      ? body.stageLog
+    const safeJsonItems = (raw: unknown, max: number) =>
+      (Array.isArray(raw) ? raw.slice(0, max) : [])
+        .filter((it) => it && typeof it === 'object' && !Array.isArray(it))
+        .map((it) =>
+          Object.fromEntries(
+            Object.entries(it as Record<string, unknown>)
+              .slice(0, 12)
+              .map(([k, v]) => [clampString(k, 40), typeof v === 'number' && Number.isFinite(v) ? v : clampString(v, 300)]),
+          ),
+        );
+    const paymentStages = safeJsonItems(body.paymentStages, 20);
+    const clientStageLog = safeJsonItems(body.stageLog, 30);
+    const stageLog = clientStageLog.length
+      ? clientStageLog
       : [
           {
             stage: `${reportType} GPS Pinned & Logged`,
@@ -162,43 +178,43 @@ export async function POST(req: Request) {
         report_type: reportType,
         submitted_by_user_id: auth.user.id,
         submitted_by_name: auth.user.name,
-        visit_date: body.visitDate || dubaiDate,
-        community: String(body.community || '').trim(),
-        building_or_project: String(body.buildingOrProject || '').trim(),
-        unit_no: String(body.unitNo || '').trim(),
+        visit_date: typeof body.visitDate === 'string' && ISO_DATE_RE.test(body.visitDate) ? body.visitDate : dubaiDate,
+        community: clampString(body.community, 300),
+        building_or_project: clampString(body.buildingOrProject, 300),
+        unit_no: clampString(body.unitNo, 300),
         gps_lat: body.gpsLat !== undefined && Number.isFinite(Number(body.gpsLat)) ? parseFiniteNumber(body.gpsLat, { min: -90, max: 90 }) : null,
         gps_lng: body.gpsLng !== undefined && Number.isFinite(Number(body.gpsLng)) ? parseFiniteNumber(body.gpsLng, { min: -180, max: 180 }) : null,
         gps_accuracy_m: parseFiniteNumber(body.gpsAccuracyM, { fallback: 15, min: 0, max: 50_000 }),
-        gps_address_label: String(body.gpsAddressLabel || '').trim(),
+        gps_address_label: clampString(body.gpsAddressLabel, 300),
         verification_status: isAutoOwnerVerified ? 'Verified' : 'Pending Verification',
         verified_by_user_id: isAutoOwnerVerified ? auth.user.id : null,
         verified_by_name: isAutoOwnerVerified ? auth.user.name : '',
         verified_at: isAutoOwnerVerified ? new Date().toISOString() : null,
-        met_person_name: String(body.metPersonName || '').trim(),
+        met_person_name: clampString(body.metPersonName, 300),
         met_person_role: metPersonRole,
-        met_person_phone: String(body.metPersonPhone || '').trim(),
-        met_person_email: String(body.metPersonEmail || '').trim(),
-        owner_or_agent_name: String(body.ownerOrAgentName || '').trim(),
-        owner_or_agent_phone: String(body.ownerOrAgentPhone || '').trim(),
-        owner_or_agent_email: String(body.ownerOrAgentEmail || '').trim(),
+        met_person_phone: clampString(body.metPersonPhone, 300),
+        met_person_email: clampString(body.metPersonEmail, 300),
+        owner_or_agent_name: clampString(body.ownerOrAgentName, 300),
+        owner_or_agent_phone: clampString(body.ownerOrAgentPhone, 300),
+        owner_or_agent_email: clampString(body.ownerOrAgentEmail, 300),
         is_third_party: Boolean(body.isThirdParty),
-        third_party_agency: String(body.thirdPartyAgency || '').trim(),
-        third_party_agent_name: String(body.thirdPartyAgentName || '').trim(),
-        third_party_brn: String(body.thirdPartyBrn || '').trim(),
-        third_party_phone: String(body.thirdPartyPhone || '').trim(),
-        third_party_email: String(body.thirdPartyEmail || '').trim(),
+        third_party_agency: clampString(body.thirdPartyAgency, 300),
+        third_party_agent_name: clampString(body.thirdPartyAgentName, 300),
+        third_party_brn: clampString(body.thirdPartyBrn, 300),
+        third_party_phone: clampString(body.thirdPartyPhone, 300),
+        third_party_email: clampString(body.thirdPartyEmail, 300),
         deal_category: dealCategory,
         asking_price_aed: parseFiniteNumber(body.askingPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
         final_price_aed: parseFiniteNumber(body.finalPriceAed, { fallback: 0, min: 0, max: 500_000_000 }),
         yearly_rent_aed: parseFiniteNumber(body.yearlyRentAed, { fallback: 0, min: 0, max: 100_000_000 }),
         cheques_count: Math.round(parseFiniteNumber(body.chequesCount, { fallback: 0, min: 0, max: 24 })),
-        outcome: body.outcome || 'Follow-Up Pending',
-        not_closed_reason: String(body.notClosedReason || '').trim(),
-        next_action_date: body.nextActionDate || null,
+        outcome: clampString(body.outcome || 'Follow-Up Pending', 60),
+        not_closed_reason: clampString(body.notClosedReason, 300),
+        next_action_date: typeof body.nextActionDate === 'string' && ISO_DATE_RE.test(body.nextActionDate) ? body.nextActionDate : null,
         payment_summary_json: paymentStages,
         stage_log_json: stageLog,
         photos_json: safePhotos,
-        forensic_notes: String(body.forensicNotes || '').trim(),
+        forensic_notes: clampString(body.forensicNotes, 4000),
       })
       .select('*')
       .single();

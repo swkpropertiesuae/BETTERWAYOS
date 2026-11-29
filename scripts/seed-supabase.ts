@@ -234,7 +234,13 @@ async function main() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db: any = pgAdapter ?? (await getSupabaseAdmin());
   if (usePgDirect) console.log('Seeding directly over Postgres DATABASE_URL...');
-  const defaultPass = process.env.BW_DEFAULT_STAFF_PASSWORD || 'Betterway@2026';
+  // Never fall back to a shared, publicly known password. If BW_DEFAULT_STAFF_PASSWORD is not set,
+  // each new account gets its own random password, printed once to the operator's terminal.
+  const configuredPass = process.env.BW_DEFAULT_STAFF_PASSWORD?.trim() || '';
+  if (configuredPass && configuredPass.length < 12) {
+    throw new Error('BW_DEFAULT_STAFF_PASSWORD must be at least 12 characters.');
+  }
+  const issuedPasswords: Array<{ email: string; password: string }> = [];
 
   console.log('1. Seeding 9 official staff accounts (Warda & Shabib equal OWNER)...');
   for (const s of OFFICIAL_ROSTER) {
@@ -247,7 +253,13 @@ async function main() {
       name_ar: s.nameAr,
       email: s.email,
       phone: s.phone,
-      ...(existing ? {} : { password_hash: hashPassword(defaultPass) }),
+      ...(existing
+        ? {}
+        : (() => {
+            const pass = configuredPass || crypto.randomBytes(12).toString('base64url');
+            if (!configuredPass) issuedPasswords.push({ email: s.email, password: pass });
+            return { password_hash: hashPassword(pass) };
+          })()),
       role: s.role,
       tier: s.tier,
       designation: s.designation,
@@ -263,6 +275,11 @@ async function main() {
     };
     const { error } = await db.from('users').upsert(row, { onConflict: 'id' });
     if (error) throw new Error(`users ${s.id}: ${error.message}`);
+  }
+
+  if (issuedPasswords.length > 0) {
+    console.log('   One-time initial passwords (share privately, rotate on first sign-in):');
+    for (const ip of issuedPasswords) console.log(`   ${ip.email}  ${ip.password}`);
   }
 
   console.log('2. Seeding Al Nasr Plaza Oud Metha Office Branch, Departments, Roles...');
