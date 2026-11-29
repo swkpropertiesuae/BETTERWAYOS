@@ -15,7 +15,7 @@ import {
   Scale,
   ShieldAlert,
   Wallet,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
@@ -231,15 +231,15 @@ export default function AccountsPage() {
         actions={
           user?.isOwner ? (
             <Link href="/os/corner?tab=vat" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px]">
-              <Lock size={13} className="text-[#dfc285]" /> Owner Consolidated VAT 201
+              <Lock size={13} className="text-[var(--bw-gold-soft)]" /> Owner Consolidated VAT 201
             </Link>
           ) : null
         }
       />
 
       {!canAccess ? (
-        <div className="rounded-2xl border border-amber-400/40 bg-amber-50 dark:bg-amber-950/20 p-6 flex items-center gap-3 text-sm">
-          <ShieldAlert className="text-amber-600 shrink-0" />
+        <div className="rounded-2xl border border-[var(--bw-warning-line)]/40 bg-[var(--bw-warning-tint)] dark:bg-[var(--bw-warning-tint)]/20 p-6 flex items-center gap-3 text-sm">
+          <ShieldAlert className="text-[var(--bw-warning)] shrink-0" />
           <div>
             <strong>Restricted Financial Module:</strong> Standard Company Accounts &amp; UAE VAT are restricted to Owners (Warda Kapadia &amp; Shabib Siraj) and Office Admin.
           </div>
@@ -248,9 +248,9 @@ export default function AccountsPage() {
         <>
           <SubFeatureTabs sectionTitle="Accounts" items={ACCOUNTS_SUB_TABS} activeId={tab} onSelect={setTab} />
 
-          {error && <div className="rounded-xl border border-red-400/40 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</div>}
+          {error && <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">{error}</div>}
           {notice && (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+            <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] p-3 text-xs font-semibold text-[var(--bw-primary-ink)] flex items-center gap-2">
               <CheckCircle2 size={14} /> {notice}
             </div>
           )}
@@ -269,13 +269,13 @@ export default function AccountsPage() {
             <div className="grid lg:grid-cols-3 gap-5">
               <form onSubmit={submitInvoice} className="bw-card p-5 space-y-3">
                 <h2 className="text-sm font-extrabold flex items-center gap-1.5">
-                  <Plus size={15} className="text-[#0e5a49]" /> Issue Bank DSA Tax Invoice
+                  <Plus size={15} className="text-[var(--bw-primary)]" /> Issue Bank DSA Tax Invoice
                 </h2>
                 <p className="text-[11px] text-[var(--bw-muted)]">Auto-applies 5% UAE FTA VAT, posts double-entry GL (`1100` Dr / `4000` Cr), and locks to Betterway Corporate IBAN.</p>
                 <input value={invCounterparty} onChange={(e) => setInvCounterparty(e.target.value)} placeholder="Bank / Counterparty Legal Name" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                 <input value={invTrn} onChange={(e) => setInvTrn(e.target.value)} placeholder="Counterparty UAE TRN (15 digits)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />
                 <input type="number" value={invSubtotal} onChange={(e) => setInvSubtotal(e.target.value)} placeholder="Subtotal AED (excl. VAT)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
-                <input value={invIban} onChange={(e) => setInvIban(e.target.value)} placeholder="Betterway Corporate Receiving IBAN (AE...)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono" required />
+                <input value={invIban} onChange={(e) => setInvIban(e.target.value)} placeholder="Betterway Corporate Receiving IBAN (AE...)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
                 <AttachmentPicker files={invFiles} onChange={setInvFiles} label="Attach Bank Disbursal Advice / DSA Confirmation" compact />
                 <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">
                   {busy ? 'Issuing…' : 'Issue UAE Tax Invoice (5% VAT)'}
@@ -298,13 +298,13 @@ export default function AccountsPage() {
                   <tbody>
                     {(data?.invoices ?? []).map((inv) => (
                       <tr key={String(inv.id)} className="border-b border-[var(--bw-line)]/60">
-                        <td className="py-2.5 pr-3 font-mono font-bold">{String(inv.invoice_no)}</td>
+                        <td className="py-2.5 pr-3 font-mono-num font-bold">{String(inv.invoice_no)}</td>
                         <td className="py-2.5 pr-3">{String(inv.counterparty_name)}</td>
                         <td className="py-2.5 pr-3 font-mono-num">{fmtAed(Number(inv.subtotal_aed))}</td>
                         <td className="py-2.5 pr-3 font-mono-num">{fmtAed(Number(inv.vat_amount_aed))}</td>
                         <td className="py-2.5 pr-3 font-mono-num font-bold">{fmtAed(Number(inv.total_aed))}</td>
                         <td className="py-2.5">
-                          <a href={`/api/v1/accounts?pintInvoiceId=${String(inv.id)}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0e5a49] hover:underline">
+                          <a href={`/api/v1/accounts?pintInvoiceId=${String(inv.id)}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--bw-primary)] hover:underline">
                             <Download size={12} /> XML
                           </a>
                         </td>
@@ -334,7 +334,7 @@ export default function AccountsPage() {
                       <div className="text-[11px] text-[var(--bw-muted)]">IBAN: {String(inv.receiving_corporate_iban || invIban)}</div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-num font-extrabold text-[#0e5a49]">{fmtAed(Number(inv.total_aed))}</span>
+                      <span className="font-mono-num font-extrabold text-[var(--bw-primary)]">{fmtAed(Number(inv.total_aed))}</span>
                       <StatusPill label={String(inv.status || 'ISSUED')} tone="emerald" />
                     </div>
                   </div>
@@ -372,7 +372,7 @@ export default function AccountsPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="font-display text-sm font-extrabold">Advisor DSA &amp; RERA Referral Payout Ledger</h3>
                   {user?.isOwner && (
-                    <Link href="/os/place?tab=commissions" className="text-xs font-extrabold text-[#0e5a49] hover:underline">
+                    <Link href="/os/place?tab=commissions" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">
                       Open Full Cash / BT / Botim Settlement →
                     </Link>
                   )}
@@ -383,7 +383,7 @@ export default function AccountsPage() {
                     <div key={String(p.id)} className="p-3 rounded-xl border border-[var(--bw-line)] flex items-center justify-between">
                       <div>
                         <div className="font-bold">{String(p.payout_code)} · {String(p.payee_name)}</div>
-                        <div className="text-[11px] text-[var(--bw-muted)] font-mono">{String(p.destination_iban)}</div>
+                        <div className="text-[11px] text-[var(--bw-muted)] font-mono-num">{String(p.destination_iban)}</div>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="font-mono-num font-bold">{fmtAed(Number(p.amount_aed))}</span>
@@ -405,7 +405,7 @@ export default function AccountsPage() {
                 <input value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="Description" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                 <div className="grid grid-cols-2 gap-2">
                   <input type="number" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Amount AED" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
-                  <input value={expAccount} onChange={(e) => setExpAccount(e.target.value)} placeholder="COA Code (e.g. 5200)" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono" required />
+                  <input value={expAccount} onChange={(e) => setExpAccount(e.target.value)} placeholder="COA Code (e.g. 5200)" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
                 </div>
                 <AttachmentPicker files={expFiles} onChange={setExpFiles} label="Attach Supplier Tax Invoice / Receipt" compact />
                 <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">Post Supplier Bill</button>
@@ -426,7 +426,7 @@ export default function AccountsPage() {
                     {(data?.expenses ?? []).map((ex) => (
                       <tr key={String(ex.id)} className="border-b border-[var(--bw-line)]/60">
                         <td className="py-2 pr-3 font-semibold">{String(ex.vendor_name)}</td>
-                        <td className="py-2 pr-3 font-mono">{String(ex.account_code)}</td>
+                        <td className="py-2 pr-3 font-mono-num">{String(ex.account_code)}</td>
                         <td className="py-2 pr-3 text-[var(--bw-muted)]">{String(ex.description)}</td>
                         <td className="py-2 pr-3 font-mono-num">{fmtAed(Number(ex.amount_aed))}</td>
                         <td className="py-2 font-mono-num">{fmtAed(Number(ex.vat_aed))}</td>
@@ -474,7 +474,7 @@ export default function AccountsPage() {
                   <option value="PERSONAL">PERSONAL — (Blocked by Corporate Guard)</option>
                   <option value="CASH">CASH — (Blocked by Corporate Guard)</option>
                 </select>
-                <input value={payIban} onChange={(e) => setPayIban(e.target.value)} placeholder="UAE Corporate IBAN" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono" required />
+                <input value={payIban} onChange={(e) => setPayIban(e.target.value)} placeholder="UAE Corporate IBAN" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
                 <div className="grid grid-cols-2 gap-2">
                   <input value={payBank} onChange={(e) => setPayBank(e.target.value)} placeholder="Bank Name" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />
                   <input type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="Amount AED" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
@@ -504,9 +504,9 @@ export default function AccountsPage() {
                   <tbody>
                     {(data?.payouts ?? []).map((p) => (
                       <tr key={String(p.id)} className="border-b border-[var(--bw-line)]/60">
-                        <td className="py-2 pr-3 font-mono font-bold">{String(p.payout_code)}</td>
+                        <td className="py-2 pr-3 font-mono-num font-bold">{String(p.payout_code)}</td>
                         <td className="py-2 pr-3">{String(p.payee_name)}</td>
-                        <td className="py-2 pr-3 font-mono text-[11px]">{String(p.destination_iban)}</td>
+                        <td className="py-2 pr-3 font-mono-num text-[11px]">{String(p.destination_iban)}</td>
                         <td className="py-2 pr-3 font-mono-num font-bold">{fmtAed(Number(p.amount_aed))}</td>
                         <td className="py-2">
                           <StatusPill label={String(p.status)} tone={String(p.status) === 'PAID' ? 'emerald' : 'gold'} />
@@ -545,7 +545,7 @@ export default function AccountsPage() {
                           setMatchedIds((p) => ({ ...p, [id]: !p[id] }));
                           toast(ok ? 'Unmatched bank entry' : `Matched ${String(inv.invoice_no)} to bank feed!`);
                         }}
-                        className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${ok ? 'bg-[#0e5a49] text-white' : 'bg-[#0b192c] text-[#64c4a8]'}`}
+                        className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${ok ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]'}`}
                       >
                         {ok ? '✓ Matched to Bank' : 'Match Bank Credit'}
                       </button>
@@ -561,26 +561,26 @@ export default function AccountsPage() {
             <div className="space-y-5">
               <div className="grid md:grid-cols-3 gap-4 text-xs">
                 <div className="bw-card p-5 space-y-2">
-                  <div className="font-extrabold text-[#0e5a49] uppercase text-[10.5px]">Statement of Profit &amp; Loss</div>
+                  <div className="font-extrabold text-[var(--bw-primary)] uppercase text-[10.5px]">Statement of Profit &amp; Loss</div>
                   <div className="flex justify-between"><span>Bank DSA Revenue</span><strong className="font-mono-num">{fmtAed(data?.summary.revenueAed)}</strong></div>
                   <div className="flex justify-between"><span>Operating Expenses</span><strong className="font-mono-num">{fmtAed(data?.summary.expensesAed)}</strong></div>
                   <div className="flex justify-between pt-2 border-t border-[var(--bw-line)] text-sm font-extrabold">
-                    <span>Net Profit (Standard)</span><span className="font-mono-num text-[#0e5a49]">{fmtAed(data?.summary.netProfitAed)}</span>
+                    <span>Net Profit (Standard)</span><span className="font-mono-num text-[var(--bw-primary)]">{fmtAed(data?.summary.netProfitAed)}</span>
                   </div>
                 </div>
                 <div className="bw-card p-5 space-y-2">
-                  <div className="font-extrabold text-[#967028] uppercase text-[10.5px]">UAE FTA VAT 201 Summary (5%)</div>
+                  <div className="font-extrabold text-[var(--bw-gold-deep)] uppercase text-[10.5px]">UAE FTA VAT 201 Summary (5%)</div>
                   <div className="flex justify-between"><span>Box 1 Output VAT</span><strong className="font-mono-num">{fmtAed(data?.summary.outputVatAed)}</strong></div>
                   <div className="flex justify-between"><span>Box 9 Recoverable Input VAT</span><strong className="font-mono-num">{fmtAed(data?.summary.inputVatAed)}</strong></div>
                   <div className="flex justify-between pt-2 border-t border-[var(--bw-line)] text-sm font-extrabold">
-                    <span>Net FTA VAT Payable</span><span className="font-mono-num text-[#967028]">{fmtAed(data?.summary.netVatPayableAed)}</span>
+                    <span>Net FTA VAT Payable</span><span className="font-mono-num text-[var(--bw-gold-deep)]">{fmtAed(data?.summary.netVatPayableAed)}</span>
                   </div>
                 </div>
                 <div className="bw-card p-5 space-y-2">
                   <div className="font-extrabold text-[var(--bw-ink)] uppercase text-[10.5px]">IFRS Balance &amp; Exports</div>
                   <p className="text-[11px] text-[var(--bw-muted)]">Export complete Trial Balance, GL &amp; VAT 201 inside the 17-sheet Master Excel workbook.</p>
                   <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-obsidian w-full text-xs py-2 min-h-[36px] mt-1">
-                    <Download size={13} className="text-[#64c4a8]" /> Export GL &amp; VAT (.xlsx)
+                    <Download size={13} className="text-[var(--bw-primary-bright)]" /> Export GL &amp; VAT (.xlsx)
                   </a>
                 </div>
               </div>
@@ -591,7 +591,7 @@ export default function AccountsPage() {
                   {(data?.coa ?? []).map((a) => (
                     <div key={a.code} className="flex items-center justify-between rounded-xl border border-[var(--bw-line)] px-3 py-2 text-xs">
                       <div>
-                        <span className="font-mono font-bold text-[#0e5a49] mr-2">{a.code}</span>
+                        <span className="font-mono-num font-bold text-[var(--bw-primary)] mr-2">{a.code}</span>
                         <span className="font-medium">{a.name}</span>
                       </div>
                       <StatusPill label={a.account_type} tone="slate" />

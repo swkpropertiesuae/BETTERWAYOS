@@ -33,10 +33,10 @@ import {
   Wrench,
   X,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useOs } from './OsProvider';
 import { StaffAvatar } from './UiKit';
-import { AnimatedAppIcon } from './AnimatedIcons';
+import { AppIcon } from './AppIcon';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { prefetchApi } from '@/lib/client-cache';
 
@@ -200,7 +200,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="h-[100dvh] flex flex-col overflow-hidden bg-[var(--bw-bg)] text-[var(--bw-ink)]">
       {/* Crisp Enterprise Odoo / Zoho Topbar */}
-      <header className="flex-none h-[60px] px-4 lg:px-6 bg-white dark:bg-[#0a1627] border-b border-[var(--bw-line)] flex items-center justify-between gap-3 no-print z-40">
+      <header className="flex-none h-[60px] px-4 lg:px-6 bg-white dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] flex items-center justify-between gap-3 no-print z-40">
         {/* Left Brand Mark & Live Dubai Telemetry */}
         <div className="flex items-center gap-3 min-w-0">
           <Link href="/os" className="flex items-center shrink-0 py-1" aria-label="Betterway Mortgages OS Home">
@@ -212,39 +212,39 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </Link>
           <span className="hidden xl:inline-block h-5 w-px bg-[var(--bw-line)]" aria-hidden />
           <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-mono-num font-semibold text-[var(--bw-ink)] shrink-0">
-            <span className="size-1.5 rounded-full bg-[#0e5a49]" />
+            <span className="size-1.5 rounded-full bg-[var(--bw-primary)]" />
             <DubaiClock compact />
           </span>
-          <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-md bg-[#eaf4f1] dark:bg-[#0e2d29] border border-[#bddcd3] dark:border-[#1c4b43] text-[11px] font-mono-num font-bold text-[#0a3f34] dark:text-[#64c4a8] shrink-0">
+          <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-md bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] dark:border-[var(--bw-primary-line)] text-[11px] font-mono-num font-bold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] shrink-0">
             3M EIBOR {EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%
           </span>
         </div>
 
         {/* Right Comms Switcher, Customise, Search, Alerts & User Profile */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <div className="hidden lg:inline-flex items-center p-0.5 rounded-lg bg-[#0b192c] border border-[#1e3350] gap-0.5">
+          <div className="hidden lg:inline-flex items-center p-0.5 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] gap-0.5">
             <Link
               href="/os/inside"
               className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-bold transition ${
                 pathname.startsWith('/os/inside')
-                  ? 'bg-[#0e5a49] text-white'
-                  : 'text-slate-200 hover:bg-white/10'
+                  ? 'bg-[var(--bw-card)] text-[var(--bw-primary-ink)] shadow-[var(--bw-shadow-raised)]'
+                  : 'text-[var(--bw-body)] hover:text-[var(--bw-ink)]'
               }`}
               title="Betterway Inside — Team Channels & Direct Messages"
             >
-              <AnimatedAppIcon name="inside" size={14} />
+              <AppIcon name="inside" size={14} />
               <span>Inside</span>
             </Link>
             <Link
               href="/os/sip-calls"
               className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-bold transition ${
                 pathname.startsWith('/os/sip-calls')
-                  ? 'bg-[#c49a45] text-[#0b192c]'
-                  : 'text-[#dfc285] hover:bg-white/10'
+                  ? 'bg-[var(--bw-card)] text-[var(--bw-primary-ink)] shadow-[var(--bw-shadow-raised)]'
+                  : 'text-[var(--bw-body)] hover:text-[var(--bw-ink)]'
               }`}
               title="Betterway SIP Calls — Cloud PBX & 159 Direct Bank RMs"
             >
-              <AnimatedAppIcon name="sip-calls" size={14} />
+              <AppIcon name="sip-calls" size={14} />
               <span>SIP</span>
             </Link>
           </div>
@@ -252,10 +252,10 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setCustomizerOpen(true)}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-[var(--bw-soft)] hover:bg-[#0b192c] hover:text-[#dfc285] text-[var(--bw-ink)] border border-[var(--bw-line)] text-[11px] font-semibold cursor-pointer transition"
+            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-[var(--bw-soft)] hover:bg-[var(--bw-hover)] text-[var(--bw-ink)] border border-[var(--bw-line)] text-[11px] font-semibold cursor-pointer transition"
             title="Customise UI colors, fonts, density & pinned layout"
           >
-            <Palette size={13} className="text-[#0e5a49]" />
+            <Palette size={13} className="text-[var(--bw-primary)]" />
             <span className="hidden sm:inline">Customise</span>
           </button>
 
@@ -281,20 +281,20 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             >
               <Bell size={15} />
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -end-0.5 min-w-[15px] h-[15px] px-1 rounded bg-[#9f243b] text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -end-0.5 min-w-[15px] h-[15px] px-1 rounded bg-[var(--bw-danger)] text-white text-[9px] font-bold flex items-center justify-center">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </button>
             {notifOpen && (
               <div className="absolute end-0 mt-2 w-[340px] max-w-[90vw] bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden z-50">
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10 bg-[#0b192c] text-white">
+                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)]">
                   <span className="font-display font-bold text-xs">Alerts ({unreadCount} unread)</span>
                   {unreadCount > 0 && (
                     <button
                       type="button"
                       onClick={() => void markAllRead()}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64c4a8] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--bw-primary)] hover:underline cursor-pointer"
                     >
                       <Check size={12} /> Mark all read
                     </button>
@@ -317,7 +317,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                         }`}
                       >
                         <div className="flex items-start gap-2">
-                          {!n.is_read && <span className="size-1.5 rounded-full bg-[#0e5a49] mt-1.5 shrink-0" />}
+                          {!n.is_read && <span className="size-1.5 rounded-full bg-[var(--bw-primary)] mt-1.5 shrink-0" />}
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-[var(--bw-ink)]">{n.title}</div>
                             {n.body && <div className="text-[11px] text-[var(--bw-muted)] mt-0.5 line-clamp-2">{n.body}</div>}
@@ -357,14 +357,14 @@ export function OsShell({ children }: { children: React.ReactNode }) {
               <div className="hidden md:block leading-tight">
                 <div className="text-[11.5px] font-bold text-[var(--bw-ink)] flex items-center gap-1">
                   {user.name}
-                  {isOwner && <Crown size={11} className="text-[#c49a45]" />}
+                  {isOwner && <Crown size={11} className="text-[var(--bw-gold)]" />}
                 </div>
                 <div className="text-[10px] text-[var(--bw-muted)] max-w-[140px] truncate">{user.designation}</div>
               </div>
               <button
                 type="button"
                 onClick={() => void logout()}
-                className="size-7 rounded-md hover:bg-[#fdf2f4] hover:text-[#9f243b] text-[var(--bw-muted)] flex items-center justify-center cursor-pointer transition"
+                className="size-7 rounded-md hover:bg-[var(--bw-danger-tint)] hover:text-[var(--bw-danger)] text-[var(--bw-muted)] flex items-center justify-center cursor-pointer transition"
                 title="Sign Out"
                 aria-label="Sign Out"
               >
@@ -378,7 +378,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
       {/* Enterprise Odoo / Zoho Horizontal Module Bar (Visible Inside Any App, Hidden on /os Home) */}
       {pathname !== '/os' && (
         <nav
-          className="flex-none bg-white dark:bg-[#0b1626] border-b border-[var(--bw-line)] px-4 lg:px-6 flex items-center gap-0.5 overflow-x-auto no-print [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
+          className="flex-none bg-white dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] px-4 lg:px-6 flex items-center gap-0.5 overflow-x-auto no-print [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
           aria-label="Betterway OS Applications"
         >
           {navApps.map((app) => {
@@ -391,16 +391,16 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   router.prefetch(app.href);
                   if (app.prefetchUrl) prefetchApi(app.prefetchUrl);
                 }}
-                className={`group inline-flex items-center gap-1.5 px-3 py-2.5 text-[11.5px] font-semibold whitespace-nowrap border-b-2 transition shrink-0 ${
+                className={`group inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap border-b-2 transition shrink-0 ${
                   active
-                    ? 'border-[#0e5a49] dark:border-[#c49a45] text-[#0b192c] dark:text-[#dfc285] bg-[var(--bw-soft)]/70'
+                    ? 'border-[var(--bw-primary)] text-[var(--bw-ink)]'
                     : 'border-transparent text-[var(--bw-body)] hover:text-[var(--bw-ink)] hover:bg-[var(--bw-soft)]/45'
                 }`}
               >
-                <AnimatedAppIcon
+                <AppIcon
                   name={app.key}
                   size={14}
-                  className={active ? 'text-[#0e5a49] dark:text-[#dfc285]' : 'text-[var(--bw-muted)] group-hover:text-[#0e5a49]'}
+                  className={active ? 'text-[var(--bw-primary)]' : 'text-[var(--bw-muted)] group-hover:text-[var(--bw-body)]'}
                 />
                 <span>{app.label}</span>
               </Link>
@@ -416,7 +416,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
       {/* Native Android & iOS Mobile Bottom Dock */}
       <nav
-        className="bw-mobile-dock fixed bottom-0 inset-x-0 z-40 bg-[#0b192c] border-t border-[#1e3350] px-2 pt-2 items-center justify-around text-[10px] font-semibold text-slate-300 no-print"
+        className="bw-mobile-dock fixed bottom-0 inset-x-0 z-40 bg-[var(--bw-card)] border-t border-[var(--bw-line)] px-2 pt-2 items-center justify-around text-[10px] font-semibold text-[var(--bw-muted)] no-print"
         aria-label="Mobile quick navigation"
       >
         {[
@@ -433,7 +433,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
               key={m.href}
               href={m.href}
               className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-md transition ${
-                active ? 'text-[#dfc285] bg-white/10' : 'text-slate-400 hover:text-white'
+                active ? 'text-[var(--bw-primary)] bg-[var(--bw-primary-tint)]' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
               }`}
             >
               <Icon size={17} />
@@ -446,12 +446,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
       {/* Command Palette Search (Ctrl+K / Cmd+K) */}
       {searchOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#071120]/55 flex items-start justify-center pt-20 px-4 no-print"
+          className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-20 px-4 no-print"
           onClick={() => setSearchOpen(false)}
         >
           <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-line)]">
-              <Search size={16} className="text-[#0e5a49]" />
+              <Search size={16} className="text-[var(--bw-primary)]" />
               <input
                 autoFocus
                 value={searchQ}
@@ -480,7 +480,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                       <div className="font-semibold text-[var(--bw-ink)]">{r.title}</div>
                       <div className="text-[var(--bw-muted)]">{r.subtitle}</div>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-[#0b192c] text-[#dfc285] text-[10px] font-bold uppercase">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-muted)] text-[10px] font-semibold uppercase tracking-wide">
                       {r.type}
                     </span>
                   </Link>

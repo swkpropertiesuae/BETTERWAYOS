@@ -12,7 +12,7 @@ import {
   Plus,
   Printer,
   ShieldCheck,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, MetricTile, StatusPill } from '@/components/os/UiKit';
 import {
@@ -240,7 +240,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-extrabold flex items-center gap-2">
-            <MapPin size={16} className="text-[#0e5243]" /> Forensic Mortgage Field Meetings &amp; Inspections (GPS + Authority Verified)
+            <MapPin size={16} className="text-[var(--bw-primary-hover)]" /> Forensic Mortgage Field Meetings &amp; Inspections (GPS + Authority Verified)
           </h2>
           <p className="text-xs text-[var(--bw-muted)]">
             Every Borrower Consultation, Bank RM / FOL Signing, Valuation Inspection, Developer SOA/NOC, and DLD Trustee Transfer includes GPS pin, evidence photos, Bank RM &amp; RERA referrer details, valuation vs. loan LTV, outcome reason &amp; full payment stage breakdown.
@@ -249,7 +249,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="px-4 py-2 rounded-full bg-[#0e5243] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus size={14} /> {showForm ? 'Hide Report Form' : 'Log Mortgage Field Meeting'}
         </button>
@@ -266,13 +266,13 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
 
       {/* Submission Form */}
       {showForm && (
-        <form onSubmit={submitReport} className="bw-card p-5 space-y-4 text-xs border-[#0e5243]/40">
+        <form onSubmit={submitReport} className="bw-card p-5 space-y-4 text-xs border-[var(--bw-primary-hover)]/40">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
             <h3 className="text-sm font-extrabold">New Forensic UAE Mortgage Field Meeting Dossier</h3>
             <button
               type="button"
               onClick={pinGps}
-              className="px-3.5 py-1.5 rounded-full bg-[#0e5243] text-[#ebd5a6] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <MapPin size={13} /> Pin Live GPS ({form.gpsLat.toFixed(4)}, {form.gpsLng.toFixed(4)})
             </button>
@@ -311,7 +311,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
           {/* Whom Met & Bank RM / Institutional Contact */}
           <div className="grid md:grid-cols-2 gap-4 pt-2 border-t border-[var(--bw-line)]">
             <div className="space-y-2">
-              <div className="font-extrabold text-[#0e5243]">1. Whom You Met (Borrower / Bank RM / Valuer / Trustee)</div>
+              <div className="font-extrabold text-[var(--bw-primary-hover)]">1. Whom You Met (Borrower / Bank RM / Valuer / Trustee)</div>
               <div className="grid grid-cols-2 gap-2">
                 <input required value={form.metPersonName} onChange={(e) => setForm({ ...form, metPersonName: e.target.value })} placeholder="Full Name *" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
                 <select value={form.metPersonRole} onChange={(e) => setForm({ ...form, metPersonRole: e.target.value })} className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]">
@@ -324,7 +324,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
               </div>
             </div>
             <div className="space-y-2">
-              <div className="font-extrabold text-[#0e5243]">2. Lending Bank RM / Valuation Desk Contact</div>
+              <div className="font-extrabold text-[var(--bw-primary-hover)]">2. Lending Bank RM / Valuation Desk Contact</div>
               <div className="grid grid-cols-3 gap-2">
                 <input value={form.ownerOrAgentName} onChange={(e) => setForm({ ...form, ownerOrAgentName: e.target.value })} placeholder="Bank & RM Name" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
                 <input value={form.ownerOrAgentPhone} onChange={(e) => setForm({ ...form, ownerOrAgentPhone: e.target.value })} placeholder="RM Phone" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
@@ -338,7 +338,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
           </div>
 
           {form.isThirdParty && (
-            <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-400/40 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <div className="p-3.5 rounded-2xl bg-[var(--bw-warning-tint)]/60 dark:bg-[var(--bw-warning-tint)]/20 border border-[var(--bw-warning-line)]/40 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
               <input value={form.thirdPartyAgency} onChange={(e) => setForm({ ...form, thirdPartyAgency: e.target.value })} placeholder="Partner Brokerage (ORN)" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)]" />
               <input value={form.thirdPartyAgentName} onChange={(e) => setForm({ ...form, thirdPartyAgentName: e.target.value })} placeholder="Referring Broker Name" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)]" />
               <input value={form.thirdPartyBrn} onChange={(e) => setForm({ ...form, thirdPartyBrn: e.target.value })} placeholder="RERA ORN / BRN #" className="h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)]" />
@@ -387,13 +387,13 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
               </div>
             </div>
           ) : (
-            <div className="p-3.5 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-400/40 space-y-2">
+            <div className="p-3.5 rounded-2xl bg-[var(--bw-primary-tint)]/50 dark:bg-[var(--bw-primary-tint)]/20 border border-[var(--bw-primary-line)]/40 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-extrabold text-[#0e5243]">Signed / Disbursed — Stage-Wise Mortgage Fee &amp; Manager Cheque Breakdown</span>
+                <span className="font-extrabold text-[var(--bw-primary-hover)]">Signed / Disbursed — Stage-Wise Mortgage Fee &amp; Manager Cheque Breakdown</span>
                 <button
                   type="button"
                   onClick={() => setPayments([...payments, { stage: 'DLD 0.25% Mortgage Reg / Disbursal Cheque', paymentMode: 'Manager Cheque', chequeNo: '', bankName: '', amountAed: 0, status: 'Pending' }])}
-                  className="px-2.5 py-1 rounded-full bg-[#0e5243] text-white text-[11px] font-bold cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-[var(--bw-primary-hover)] text-white text-[11px] font-bold cursor-pointer"
                 >
                   + Add Payment Stage
                 </button>
@@ -426,7 +426,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
           <div className="grid md:grid-cols-2 gap-3 pt-2 border-t border-[var(--bw-line)]">
             <div className="space-y-2">
               <label className="font-bold flex items-center gap-1.5">
-                <Camera size={13} className="text-[#0e5243]" /> Upload Valuation / FOL / Trustee Evidence Photos (Up to 6)
+                <Camera size={13} className="text-[var(--bw-primary-hover)]" /> Upload Valuation / FOL / Trustee Evidence Photos (Up to 6)
               </label>
               <input type="file" accept="image/*" multiple onChange={handlePhotoUpload} className="block w-full text-[11px]" />
               {photos.length > 0 && (
@@ -445,7 +445,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
 
           <AttachmentPicker files={docFiles} onChange={setDocFiles} label="Attach Meeting Documents (PDF, Signed FOL, SOA, Valuation Slip)" compact />
 
-          <button type="submit" className="px-6 py-2.5 rounded-full bg-[#0e5243] text-[#ebd5a6] font-extrabold cursor-pointer">
+          <button type="submit" className="px-6 py-2.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
             Submit GPS-Pinned Mortgage Field Report
           </button>
         </form>
@@ -459,7 +459,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
             type="button"
             onClick={() => setFilterType(t)}
             className={`px-3 py-1.5 rounded-full font-bold cursor-pointer ${
-              filterType === t ? 'bg-[#0e5243] text-[#ebd5a6]' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
+              filterType === t ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
             }`}
           >
             {t === 'ALL' ? 'All Mortgage Meetings' : t}
@@ -471,7 +471,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
             type="button"
             onClick={() => setFilterOutcome(o)}
             className={`px-3 py-1.5 rounded-full font-bold cursor-pointer ${
-              filterOutcome === o ? 'bg-[#0e5243] text-white' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
+              filterOutcome === o ? 'bg-[var(--bw-primary-hover)] text-white' : 'border border-[var(--bw-line)] bg-[var(--bw-card)]'
             }`}
           >
             {o === 'ALL' ? 'All Outcomes' : outcomeDisplay(o)}
@@ -493,12 +493,12 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
                 type="button"
                 onClick={() => setSelected(r)}
                 className={`w-full text-start bw-card p-4 space-y-2 text-xs transition cursor-pointer ${
-                  selected?.id === r.id ? 'border-[#0e5243] ring-1 ring-[#0e5243]' : ''
+                  selected?.id === r.id ? 'border-[var(--bw-primary-hover)] ring-1 ring-[var(--bw-primary-hover)]' : ''
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="font-mono-num font-bold text-[#0e5243]">{r.report_no}</span> ·{' '}
+                    <span className="font-mono-num font-bold text-[var(--bw-primary-hover)]">{r.report_no}</span> ·{' '}
                     <span className="font-extrabold">{r.building_or_project || r.community}</span>{' '}
                     {r.unit_no && <span className="text-[var(--bw-muted)]">({r.unit_no})</span>}
                   </div>
@@ -528,22 +528,22 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
             <>
               <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
                 <div>
-                  <div className="font-mono-num text-[11px] font-bold text-[#0e5243]">{selected.report_no} · {selected.report_type}</div>
+                  <div className="font-mono-num text-[11px] font-bold text-[var(--bw-primary-hover)]">{selected.report_no} · {selected.report_type}</div>
                   <h3 className="text-base font-extrabold">{selected.building_or_project || selected.community} {selected.unit_no ? `— ${selected.unit_no}` : ''}</h3>
                   <a
                     href={`https://maps.google.com/?q=${encodeURIComponent(`${selected.gps_lat},${selected.gps_lng}`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-mono-num font-bold text-[#0e5a49] hover:underline mt-0.5"
+                    className="inline-flex items-center gap-1 text-[11px] font-mono-num font-bold text-[var(--bw-primary)] hover:underline mt-0.5"
                   >
                     <MapPin size={12} /> GPS {selected.gps_lat}, {selected.gps_lng} (Open Map Pin) <ExternalLink size={10} />
                   </a>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => downloadWordDocument(buildExportPayload(selected))} className="px-2.5 py-1.5 rounded-lg bg-[#0e5243] text-[#ebd5a6] font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <button type="button" onClick={() => downloadWordDocument(buildExportPayload(selected))} className="px-2.5 py-1.5 rounded-lg bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                     <FileText size={12} /> .DOC
                   </button>
-                  <button type="button" onClick={() => void downloadJpegDocument(buildExportPayload(selected))} className="px-2.5 py-1.5 rounded-lg bg-[#0e5243] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <button type="button" onClick={() => void downloadJpegDocument(buildExportPayload(selected))} className="px-2.5 py-1.5 rounded-lg bg-[var(--bw-primary-hover)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                     <ImageIcon size={12} /> .JPEG
                   </button>
                   <button type="button" onClick={() => printBrandedDocument(buildExportPayload(selected))} className="px-2.5 py-1.5 rounded-lg border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer">
@@ -566,8 +566,8 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
               </div>
 
               {selected.is_third_party && (
-                <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-400/40">
-                  <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">Referring RERA Partner Brokerage</div>
+                <div className="p-3 rounded-xl bg-[var(--bw-warning-tint)]/70 dark:bg-[var(--bw-warning-tint)]/20 border border-[var(--bw-warning-line)]/40">
+                  <div className="text-[10px] font-bold uppercase text-[var(--bw-warning)] dark:text-[var(--bw-warning-soft)]">Referring RERA Partner Brokerage</div>
                   <div className="font-bold mt-0.5">{selected.third_party_agency} — {selected.third_party_agent_name} (ORN/BRN {selected.third_party_brn || 'N/A'})</div>
                   <div className="text-[11px]">{selected.third_party_phone} · {selected.third_party_email}</div>
                 </div>
@@ -580,7 +580,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
                 </div>
                 <div className="p-2.5 rounded-xl bg-[var(--bw-bg)] border border-[var(--bw-line)]">
                   <div className="text-[9.5px] uppercase text-[var(--bw-muted)]">Loan Amount</div>
-                  <div className="font-bold text-[#0e5243]">{fmtAed(selected.final_price_aed, true)}</div>
+                  <div className="font-bold text-[var(--bw-primary-hover)]">{fmtAed(selected.final_price_aed, true)}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[var(--bw-bg)] border border-[var(--bw-line)]">
                   <div className="text-[9.5px] uppercase text-[var(--bw-muted)]">Monthly Income</div>
@@ -593,21 +593,21 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
               </div>
 
               {selected.not_closed_reason && (
-                <div className="p-3 rounded-xl bg-red-50/60 dark:bg-red-950/20 border border-red-400/40">
-                  <div className="font-bold text-red-700 dark:text-red-300">Decline / Hold Reason</div>
+                <div className="p-3 rounded-xl bg-[var(--bw-danger-tint)]/60 dark:bg-[var(--bw-danger-tint)]/20 border border-[var(--bw-danger-line)]/40">
+                  <div className="font-bold text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)]">Decline / Hold Reason</div>
                   <div className="mt-0.5">{selected.not_closed_reason}</div>
                 </div>
               )}
 
               {(selected.payment_summary_json ?? []).length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="font-extrabold text-[#0e5243]">Mortgage Fee &amp; Manager Cheque Breakdown</div>
+                  <div className="font-extrabold text-[var(--bw-primary-hover)]">Mortgage Fee &amp; Manager Cheque Breakdown</div>
                   {selected.payment_summary_json.map((p: any, idx: number) => (
                     <div key={idx} className="p-2.5 rounded-xl bg-[var(--bw-bg)] border border-[var(--bw-line)] flex items-center justify-between gap-2">
                       <div>
                         <span className="font-bold">{p.stage}</span> · {p.paymentMode} {p.chequeNo ? `(#${p.chequeNo})` : ''} · {p.bankName}
                       </div>
-                      <span className="font-mono-num font-bold text-[#0e5243]">{fmtAed(p.amountAed)} ({p.status})</span>
+                      <span className="font-mono-num font-bold text-[var(--bw-primary-hover)]">{fmtAed(p.amountAed)} ({p.status})</span>
                     </div>
                   ))}
                 </div>
@@ -630,9 +630,9 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
 
               {/* Authority Verification Box */}
               {isVerifier && (
-                <div className="p-4 rounded-xl bg-[#0b192c] text-white border border-[#c49a45]/40 space-y-2.5">
+                <div className="p-4 rounded-xl bg-[var(--bw-panel)] text-white border border-[var(--bw-gold)]/40 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-[#dfc285] inline-flex items-center gap-1.5">
+                    <span className="font-extrabold text-[var(--bw-gold-soft)] inline-flex items-center gap-1.5">
                       <ShieldCheck size={14} /> Authority Verification Decision
                     </span>
                     <StatusPill label={selected.verification_status} tone={selected.verification_status === 'Verified' ? 'emerald' : 'gold'} />
@@ -644,13 +644,13 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
                     className="w-full h-9 px-3 rounded-lg bg-white/10 border border-white/15 text-white placeholder:text-slate-400"
                   />
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => void verifyReport(selected.id, 'Verified')} className="px-4 py-1.5 rounded-lg bg-[#0e5a49] hover:bg-[#136e59] border border-[#64c4a8]/40 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void verifyReport(selected.id, 'Verified')} className="px-4 py-1.5 rounded-lg bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] border border-[var(--bw-primary-bright)]/40 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       <CheckCircle2 size={13} /> Verify &amp; Stamp
                     </button>
-                    <button type="button" onClick={() => void verifyReport(selected.id, 'Flagged')} className="px-4 py-1.5 rounded-lg bg-[#c49a45] text-[#0b192c] font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void verifyReport(selected.id, 'Flagged')} className="px-4 py-1.5 rounded-lg bg-[var(--bw-gold)] text-[var(--bw-panel)] font-bold inline-flex items-center gap-1 cursor-pointer">
                       <Flag size={13} /> Flag for Review
                     </button>
-                    <button type="button" onClick={() => void verifyReport(selected.id, 'Rejected')} className="px-4 py-1.5 rounded-lg bg-[#9f243b] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void verifyReport(selected.id, 'Rejected')} className="px-4 py-1.5 rounded-lg bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       Reject
                     </button>
                   </div>

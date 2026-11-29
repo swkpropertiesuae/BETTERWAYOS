@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Crown, Lock, Search, ShieldAlert } from 'lucide-react';
+import { ArrowRight, Crown, Lock, Search, ShieldAlert } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 import type { MasterRegistryDef } from '@/lib/domain/masters';
@@ -57,7 +57,7 @@ export default function MasterLogPage() {
             {user?.isOwner && pendingProposals > 0 && (
               <Link
                 href="/os/executive?tab=approvals"
-                className="px-4 py-2 rounded-full bg-amber-500 text-[#0e5243] text-xs font-extrabold inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-[var(--bw-warning)] text-[var(--bw-primary-hover)] text-xs font-extrabold inline-flex items-center gap-1.5"
               >
                 <Crown size={13} /> {pendingProposals} Admin Proposal{pendingProposals > 1 ? 's' : ''} Waiting
               </Link>
@@ -67,8 +67,8 @@ export default function MasterLogPage() {
       />
 
       {user?.role === 'OFFICE_ADMIN' && (
-        <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/30 border border-sky-300/60 text-xs flex items-center gap-3">
-          <ShieldAlert size={16} className="text-sky-700 shrink-0" />
+        <div className="p-4 rounded-2xl bg-[var(--bw-info-tint)] dark:bg-[var(--bw-info-tint)]/30 border border-[var(--bw-info-line)]/60 text-xs flex items-center gap-3">
+          <ShieldAlert size={16} className="text-[var(--bw-info)] shrink-0" />
           <span>
             <strong>Governance Rule:</strong> Any addition or edit you submit in Master Log is queued for <strong>Warda Kapadia</strong> or{' '}
             <strong>Shabib Siraj</strong> to approve before taking effect. Office Geofence/Wi-Fi, Roles, and Staff Salaries are strictly Owner-only.
@@ -96,8 +96,8 @@ export default function MasterLogPage() {
                 onClick={() => setActiveCat(cat)}
                 className={`px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer ${
                   activeCat === cat
-                    ? 'bg-[#0e5243] text-white border-[#0e5243]'
-                    : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line)] hover:border-[#0e5243]'
+                    ? 'bg-[var(--bw-primary-hover)] text-white border-[var(--bw-primary-hover)]'
+                    : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line)] hover:border-[var(--bw-primary-hover)]'
                 }`}
               >
                 {cat}
@@ -117,25 +117,25 @@ export default function MasterLogPage() {
                 <Link
                   key={reg.key}
                   href={`/os/master-log/${reg.key}`}
-                  className="group rounded-2xl border border-[var(--bw-line)] hover:border-[#0e5243] bg-[var(--bw-card)] p-4 flex flex-col justify-between gap-4 transition hover:shadow-md"
+                  className="group rounded-2xl border border-[var(--bw-line)] hover:border-[var(--bw-primary-hover)] bg-[var(--bw-card)] p-4 flex flex-col justify-between gap-4 transition hover:shadow-md"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)] flex items-center gap-1">
                         {reg.category}
-                        {isOwnerLocked && <Lock size={10} className="text-amber-600" />}
+                        {isOwnerLocked && <Lock size={10} className="text-[var(--bw-warning)]" />}
                       </span>
-                      <span className="min-w-7 h-6 px-2 rounded-full bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 text-[11px] font-mono-num font-extrabold flex items-center justify-center">
+                      <span className="min-w-7 h-6 px-2 rounded-full bg-[var(--bw-primary)]/12 text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] text-[11px] font-mono-num font-extrabold flex items-center justify-center">
                         {reg.count}
                       </span>
                     </div>
-                    <h3 className="text-sm font-extrabold tracking-tight group-hover:text-[#0e5243] transition">{reg.label}</h3>
+                    <h3 className="text-sm font-extrabold tracking-tight group-hover:text-[var(--bw-primary-hover)] transition">{reg.label}</h3>
                     <p className="text-xs text-[var(--bw-muted)] leading-relaxed">{reg.subtitle}</p>
                   </div>
 
                   <div className="pt-2.5 border-t border-[var(--bw-line)] flex items-center justify-between text-xs">
-                    <span className="font-mono text-[11px] text-[var(--bw-muted)]">{reg.key}</span>
-                    <span className="font-bold text-[#0e5243] inline-flex items-center gap-1">
+                    <span className="font-mono-num text-[11px] text-[var(--bw-muted)]">{reg.key}</span>
+                    <span className="font-bold text-[var(--bw-primary-hover)] inline-flex items-center gap-1">
                       Open Master <ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </div>

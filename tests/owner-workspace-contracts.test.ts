@@ -404,7 +404,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     }
 
     const { UI_PRESETS, DEFAULT_APP_ORDER, ALL_QUICK_SHORTCUTS } = await import('@/lib/ui-customizer');
-    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(6);
+    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(5);
     expect(DEFAULT_APP_ORDER.length).toBe(22);
     expect(DEFAULT_APP_ORDER).toContain('inside');
     expect(DEFAULT_APP_ORDER).toContain('sip-calls');
@@ -565,12 +565,13 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(lightLogoSvg).toContain('scale(1.44, 1.5)');
     expect(darkLogoSvg).toContain('bw-mortgages-dark');
 
-    expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/AnimatedIcons.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/AppIcon.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/AnimatedIcons.tsx'))).toBe(false);
     expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/SubFeatureTabs.tsx'))).toBe(true);
 
     const homeSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/os/page.tsx'), 'utf8');
     expect(homeSrc).toContain('Betterway Live Communications Suite');
-    expect(homeSrc).toContain('AnimatedAppIcon');
+    expect(homeSrc).toContain('AppIcon');
 
     const subFeatureFiles: Array<[string, number]> = [
       ['src/app/os/crm/page.tsx', 9],
@@ -599,11 +600,11 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     // Sovereign Private-Banking Corporate Palette guard — zero neon mint/cyan, loud yellow, or generic SaaS rainbow hexes
     const { DEFAULT_UI_CONFIG } = await import('@/lib/ui-customizer');
-    expect(DEFAULT_UI_CONFIG.presetId).toBe('sovereign-corporate');
-    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#f3f5f8');
-    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#0b192c');
-    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#0e5a49');
-    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#c49a45');
+    expect(DEFAULT_UI_CONFIG.presetId).toBe('betterway-standard');
+    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#f1f2f4');
+    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#0a3a2e');
+    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#0b6b53');
+    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#b0842c');
 
     const paletteGuardFiles = [
       'src/app/globals.css',
@@ -613,7 +614,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/os/OsShell.tsx',
       'src/components/os/LiveBankMarquee.tsx',
       'src/components/os/UiKit.tsx',
-      'src/components/os/AnimatedIcons.tsx',
+      'src/components/os/AppIcon.tsx',
       'src/app/os/vault/page.tsx',
       'src/app/os/website-studio/page.tsx',
       'src/components/os/AttachmentPicker.tsx',

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Activity, Calculator, ShieldCheck, TrendingDown } from 'lucide-react';
+import { Activity, Calculator, ShieldCheck, TrendingDown } from '@/components/ui/icons';
 import { EIBOR_SNAPSHOT, UAE_BANKS } from '@/lib/domain/banks';
 import { UAE_BANK_POLICIES } from '@/lib/domain/bank-intelligence';
 
@@ -73,13 +73,13 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
 
   return (
     <section
-      className="w-full rounded-[var(--bw-card-radius,10px)] overflow-hidden border border-[#1e3350] bg-[#0b192c] text-white shadow-[var(--bw-shadow-raised)] no-print"
+      className="w-full rounded-[var(--bw-card-radius,10px)] overflow-hidden border border-[var(--bw-panel-line)] bg-[var(--bw-panel)] text-white shadow-[var(--bw-shadow-raised)] no-print"
       aria-label="Live UAE Banks & CBUAE Mortgage Marquee"
     >
       {/* Row 1: Institutional 18-Bank Rate Ribbon */}
       <div className="flex items-center border-b border-white/10">
-        <div className="shrink-0 px-3.5 py-2 bg-[#0a3f34] text-[10px] font-bold uppercase tracking-[0.12em] text-[#dfc285] flex items-center gap-1.5 border-e border-white/10 z-10">
-          <span className="size-1.5 rounded-full bg-[#64c4a8]" />
+        <div className="shrink-0 px-3.5 py-2 bg-[var(--bw-panel-deep)] text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--bw-gold-soft)] flex items-center gap-1.5 border-e border-white/10 z-10">
+          <span className="size-1.5 rounded-full bg-[var(--bw-primary-bright)]" />
           <span className="hidden sm:inline">UAE Bank Rates</span>
           <span className="sm:hidden">Banks</span>
         </div>
@@ -89,22 +89,22 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
               <Link
                 key={`${b.code}-${i}`}
                 href="/os/mortgage-desk?tab=matrix"
-                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 hover:border-[#c49a45]/60 transition shrink-0"
+                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 hover:border-[var(--bw-gold)]/60 transition shrink-0"
               >
                 {b.logo ? (
                   <span className="h-4.5 px-1.5 rounded-xs bg-white flex items-center justify-center shrink-0">
                     <img src={b.logo} alt={b.short} className="h-3 max-w-[50px] object-contain" />
                   </span>
                 ) : (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#0e5a49] text-white text-[10px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[var(--bw-primary)] text-white text-[10px] font-bold">
                     {b.short}
                   </span>
                 )}
                 <span className="text-[11px] font-bold text-white">{b.short}</span>
-                <span className="font-mono-num text-[11px] font-bold text-[#64c4a8]">{b.rate}</span>
+                <span className="font-mono-num text-[11px] font-bold text-[var(--bw-primary-bright)]">{b.rate}</span>
                 <span className="text-[9.5px] text-slate-300 font-medium">{b.loanType}</span>
                 {b.fastPass && (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-[#dfc285] text-[#0b192c] text-[9px] font-bold">
+                  <span className="px-1.5 py-0.5 rounded-xs bg-[var(--bw-gold-soft)] text-[var(--bw-panel)] text-[9px] font-bold">
                     {b.tat} FAST
                   </span>
                 )}
@@ -116,9 +116,9 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
 
       {/* Row 2: CBUAE Benchmarks & Statutory Thresholds */}
       {!compact && (
-        <div className="flex items-center bg-[#081322]">
-          <div className="shrink-0 px-3.5 py-1.5 bg-[#122642] text-[10px] font-bold uppercase tracking-[0.12em] text-[#64c4a8] flex items-center gap-1.5 border-e border-white/10 z-10">
-            <Activity size={11} className="text-[#dfc285]" />
+        <div className="flex items-center bg-[var(--bw-panel-deep)]">
+          <div className="shrink-0 px-3.5 py-1.5 bg-[var(--bw-panel-raised)] text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--bw-primary-bright)] flex items-center gap-1.5 border-e border-white/10 z-10">
+            <Activity size={11} className="text-[var(--bw-gold-soft)]" />
             <span className="hidden sm:inline">CBUAE Pulse</span>
           </div>
           <div className="flex-1 overflow-hidden py-1.5">
@@ -126,12 +126,12 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
               {[...MARKET_FACTS, ...MARKET_FACTS].map((m, i) => (
                 <div key={`${m.label}-${i}`} className="inline-flex items-center gap-1.5 text-[10.5px] whitespace-nowrap">
                   {m.tone === 'emerald' ? (
-                    <TrendingDown size={11} className="text-[#64c4a8]" />
+                    <TrendingDown size={11} className="text-[var(--bw-primary-bright)]" />
                   ) : (
-                    <ShieldCheck size={11} className="text-[#dfc285]" />
+                    <ShieldCheck size={11} className="text-[var(--bw-gold-soft)]" />
                   )}
                   <span className="text-slate-400 font-semibold">{m.label}:</span>
-                  <span className={`font-mono-num font-bold ${m.tone === 'emerald' ? 'text-[#64c4a8]' : 'text-[#dfc285]'}`}>
+                  <span className={`font-mono-num font-bold ${m.tone === 'emerald' ? 'text-[var(--bw-primary-bright)]' : 'text-[var(--bw-gold-soft)]'}`}>
                     {m.value}
                   </span>
                 </div>
@@ -140,7 +140,7 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
           </div>
           <Link
             href="/os/calculators"
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0a3f34] hover:bg-[#0e5a49] text-[#dfc285] hover:text-white text-[10px] font-bold whitespace-nowrap border-s border-white/10 transition shrink-0"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--bw-panel-deep)] hover:bg-[var(--bw-primary)] text-[var(--bw-gold-soft)] hover:text-white text-[10px] font-bold whitespace-nowrap border-s border-white/10 transition shrink-0"
           >
             <Calculator size={11} /> 12 Calculators →
           </Link>

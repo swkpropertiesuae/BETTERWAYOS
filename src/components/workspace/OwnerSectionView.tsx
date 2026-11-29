@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   Upload,
   XCircle,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, MetricTile, StaffAvatar, StatusPill } from '@/components/os/UiKit';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
@@ -112,7 +112,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
   if (!user?.isOwner) {
     return (
       <div className="bw-card p-10 text-center space-y-3 max-w-lg mx-auto mt-10">
-        <Lock size={28} className="mx-auto text-[#9f243b]" />
+        <Lock size={28} className="mx-auto text-[var(--bw-danger)]" />
         <h2 className="text-lg font-extrabold">Restricted Executive Workspace</h2>
         <p className="text-xs text-[var(--bw-muted)]">
           This workspace is strictly restricted to Warda Kapadia (Owner, Founder &amp; MD) and Shabib Siraj (Executive Director).
@@ -266,8 +266,8 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
           <div className="flex items-center gap-4 min-w-0">
             <StaffAvatar name={user.name} avatarUrl={user.avatarUrl} initials={user.initials} size="lg" />
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-[#c49a45]/35 text-[#dfc285] text-[10px] font-extrabold uppercase tracking-[0.14em]">
-                <Crown size={11} className="text-[#c49a45]" /> 100% EQUAL CO-OWNER AUTHORITY · STRICTLY PRIVATE TO WARDA &amp; SHABIB
+              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-[var(--bw-gold)]/35 text-[var(--bw-gold-soft)] text-[10px] font-extrabold uppercase tracking-[0.14em]">
+                <Crown size={11} className="text-[var(--bw-gold)]" /> 100% EQUAL CO-OWNER AUTHORITY · STRICTLY PRIVATE TO WARDA &amp; SHABIB
               </div>
               <h1 className="font-display text-2xl sm:text-[30px] font-extrabold mt-1 tracking-[-0.03em] text-white leading-tight">
                 {sectionName}{' '}
@@ -282,7 +282,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={mode === 'place' ? '/os/corner' : '/os/place'}
-              className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 border border-[#c49a45]/45 text-[#dfc285] text-xs font-extrabold inline-flex items-center gap-1.5 transition"
+              className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 border border-[var(--bw-gold)]/45 text-[var(--bw-gold-soft)] text-xs font-extrabold inline-flex items-center gap-1.5 transition"
             >
               {mode === 'place' ? (
                 <>
@@ -290,7 +290,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                 </>
               ) : (
                 <>
-                  <Briefcase size={13} className="text-[#64c4a8]" /> Open {isShabib ? "Shabib's Place" : "Warda's Place"}
+                  <Briefcase size={13} className="text-[var(--bw-primary-bright)]" /> Open {isShabib ? "Shabib's Place" : "Warda's Place"}
                 </>
               )}
             </Link>
@@ -317,7 +317,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                 href={targetHref}
                 className={`px-4 py-2 rounded-full text-xs font-extrabold transition ${
                   active
-                    ? 'bg-[#c49a45] text-[#0b192c] shadow-md'
+                    ? 'bg-[var(--bw-gold)] text-[var(--bw-panel)] shadow-md'
                     : 'bg-white/[0.08] text-slate-200 hover:bg-white/[0.16] border border-white/12'
                 }`}
               >
@@ -374,13 +374,13 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-extrabold flex items-center gap-2">
-                  <Flame size={16} className="text-amber-500" /> The Gold Rush — Exact 12-Stage Lead Counts &amp; Kanban
+                  <Flame size={16} className="text-[var(--bw-warning)]" /> The Gold Rush — Exact 12-Stage Lead Counts &amp; Kanban
                 </h2>
                 <p className="text-xs text-[var(--bw-muted)]">
                   Track every stage from 01 Enquiry to 12 Client Care alongside Privacy Fast Track cash deals.
                 </p>
               </div>
-              <Link href="/os/pipeline" className="text-xs font-bold text-[#0e5a49] hover:underline">
+              <Link href="/os/pipeline" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
                 Open Full Pipeline →
               </Link>
             </div>
@@ -390,16 +390,16 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                 <div key={st.code} className="rounded-xl border border-[var(--bw-line)] p-3 bg-[var(--bw-soft)]/70">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-extrabold uppercase text-[var(--bw-muted)]">Step {st.order}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#0b192c] text-[#64c4a8] text-[11px] font-mono-num font-extrabold">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] text-[11px] font-mono-num font-extrabold">
                       {st.totalCount}
                     </span>
                   </div>
                   <div className="text-xs font-bold mt-1 truncate">{st.label}</div>
-                  <div className="text-[10.5px] font-mono-num text-[#0a3f34] font-semibold mt-0.5">
+                  <div className="text-[10.5px] font-mono-num text-[var(--bw-primary-ink)] font-semibold mt-0.5">
                     {fmtAed(st.totalLoanAed, true)}
                   </div>
                   {st.fastTrackCount > 0 && (
-                    <div className="text-[10px] font-bold text-amber-600 mt-0.5">★ {st.fastTrackCount} Fast-Track</div>
+                    <div className="text-[10px] font-bold text-[var(--bw-warning)] mt-0.5">★ {st.fastTrackCount} Fast-Track</div>
                   )}
                 </div>
               ))}
@@ -414,7 +414,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-extrabold flex items-center gap-1.5">
-                  <Lock size={15} className="text-[#c49a45]" /> New {privacyTitle}
+                  <Lock size={15} className="text-[var(--bw-gold)]" /> New {privacyTitle}
                 </h2>
                 <p className="text-[11px] text-[var(--bw-muted)]">
                   Bypasses Master Log completely. Zero visibility for Admin, Managers, or Staff.
@@ -545,12 +545,12 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                 </div>
               ) : (
                 data.fastTrackJobs.map((j: any) => (
-                  <div key={j.id} className="p-4 rounded-2xl border border-[#c49a45]/40 bg-[var(--bw-soft)]/70 space-y-2 text-xs">
+                  <div key={j.id} className="p-4 rounded-2xl border border-[var(--bw-gold)]/40 bg-[var(--bw-soft)]/70 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <span className="font-mono-num font-bold text-[#0a3f34]">{j.job_code}</span> ·{' '}
+                        <span className="font-mono-num font-bold text-[var(--bw-primary-ink)]">{j.job_code}</span> ·{' '}
                         <span className="font-extrabold text-sm">{j.client_name}</span>
-                        {j.private_to_owner_id && <span className="ms-2 text-[10px] font-bold text-amber-700">🔒 Single-Owner Lock</span>}
+                        {j.private_to_owner_id && <span className="ms-2 text-[10px] font-bold text-[var(--bw-warning)]">🔒 Single-Owner Lock</span>}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <StatusPill label={j.urgency} tone="gold" />
@@ -560,7 +560,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                     <div className="text-[var(--bw-muted)]">
                       {j.community_freeform || 'Confidential Asset'} · Loan:{' '}
                       <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(j.loan_amount_aed)}</strong> · Expected Cash:{' '}
-                      <strong className="font-mono-num text-[#0a3f34]">{fmtAed(j.expected_fee_aed)}</strong>
+                      <strong className="font-mono-num text-[var(--bw-primary-ink)]">{fmtAed(j.expected_fee_aed)}</strong>
                     </div>
                     <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--bw-line)]">
                       <button
@@ -589,7 +589,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                       <div className="text-[var(--bw-muted)]">{inv.description}</div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-num font-extrabold text-[#0a3f34]">{fmtAed(inv.total_aed)}</span>
+                      <span className="font-mono-num font-extrabold text-[var(--bw-primary-ink)]">{fmtAed(inv.total_aed)}</span>
                       <button
                         type="button"
                         onClick={() => setPrintInvoice(inv)}
@@ -611,7 +611,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
           <form onSubmit={runBulkUpload} className="lg:col-span-7 bw-card p-5 space-y-4">
             <div>
               <h2 className="text-base font-extrabold flex items-center gap-2">
-                <Upload size={16} className="text-[#0e5a49]" /> Batch Client &amp; Lead Sheet Importer
+                <Upload size={16} className="text-[var(--bw-primary)]" /> Batch Client &amp; Lead Sheet Importer
               </h2>
               <p className="text-xs text-[var(--bw-muted)]">
                 Paste messy WhatsApp lists, CSV exports, or buyer sheets to extract names, UAE phones, emails, communities, AED prices &amp; skip duplicates.
@@ -628,7 +628,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                   type="button"
                   onClick={() => setBulkTarget(t.id as any)}
                   className={`px-3.5 py-2 rounded-full font-bold border cursor-pointer ${
-                    bulkTarget === t.id ? 'bg-[#0b192c] text-[#64c4a8] border-[#47a88d]' : 'border-[var(--bw-line)] bg-[var(--bw-soft)]'
+                    bulkTarget === t.id ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]' : 'border-[var(--bw-line)] bg-[var(--bw-soft)]'
                   }`}
                 >
                   {t.label}
@@ -640,7 +640,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               required
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
-              className="w-full p-3.5 rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono text-xs"
+              className="w-full p-3.5 rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num text-xs"
             />
             <AttachmentPicker
               files={bulkFiles}
@@ -700,7 +700,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               data.pendingMasterRequests.map((req: any) => (
                 <div key={req.id} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/70 space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold uppercase text-[#0a3f34]">
+                    <span className="font-extrabold uppercase text-[var(--bw-primary-ink)]">
                       {req.action} · {req.registry_key}
                     </span>
                     <StatusPill label="1-of-2 Sign-Off" tone="blue" />
@@ -710,7 +710,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                     <button type="button" onClick={() => void decideMasterReq(req.id, 'APPROVED')} className="bw-btn bw-btn-primary text-xs py-1.5 min-h-[34px]">
                       <CheckCircle2 size={12} /> Approve
                     </button>
-                    <button type="button" onClick={() => void decideMasterReq(req.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-full bg-red-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void decideMasterReq(req.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-full bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       <XCircle size={12} /> Reject
                     </button>
                   </div>
@@ -738,7 +738,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                     <button type="button" onClick={() => void decideApproval(ap.id, 'APPROVED')} className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">
                       <ShieldCheck size={12} /> Sign &amp; Approve
                     </button>
-                    <button type="button" onClick={() => void decideApproval(ap.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-full bg-red-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void decideApproval(ap.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-full bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       <XCircle size={12} /> Reject
                     </button>
                   </div>
@@ -790,7 +790,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       {/* Printable Private Tax Invoice Modal */}
       {printInvoice && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white text-[#161d1a] rounded-3xl p-8 space-y-5 shadow-2xl">
+          <div className="w-full max-w-2xl bg-white text-[var(--bw-ink)] rounded-3xl p-8 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div>
                 <img src="/brand/betterway-logo-horizontal-light-transparent.svg" alt="Betterway Mortgages" className="h-9 mb-2" />
@@ -798,7 +798,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               </div>
               <div className="text-end">
                 <div className="text-lg font-extrabold">TAX INVOICE</div>
-                <div className="text-xs font-mono-num font-bold text-[#0e5a49]">{printInvoice.invoice_no}</div>
+                <div className="text-xs font-mono-num font-bold text-[var(--bw-primary)]">{printInvoice.invoice_no}</div>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4 text-xs">
@@ -822,7 +822,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               </div>
               <div className="flex justify-between text-base font-extrabold pt-2 border-t border-slate-200">
                 <span>Total Due (AED)</span>
-                <span className="font-mono-num text-[#0e5a49]">{fmtAed(printInvoice.total_aed)}</span>
+                <span className="font-mono-num text-[var(--bw-primary)]">{fmtAed(printInvoice.total_aed)}</span>
               </div>
             </div>
             <div className="flex justify-end gap-2 no-print">

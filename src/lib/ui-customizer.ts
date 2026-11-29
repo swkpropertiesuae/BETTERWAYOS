@@ -90,21 +90,21 @@ export const DEFAULT_APP_ORDER: string[] = [
 ];
 
 export const DEFAULT_UI_CONFIG: UiCustomConfig = {
-  presetId: 'sovereign-corporate',
-  bgColor: '#f3f5f8',
+  presetId: 'betterway-standard',
+  bgColor: '#f1f2f4',
   useCustomBgSolid: false,
   cardBgColor: '#ffffff',
-  heroBgColor: '#0b192c',
-  textColor: '#0b192c',
-  mutedColor: '#5a6b82',
-  highlightColor: '#0e5a49',
-  goldColor: '#c49a45',
-  borderColor: '#d6dee8',
+  heroBgColor: '#0a3a2e',
+  textColor: '#1a1e23',
+  mutedColor: '#68717b',
+  highlightColor: '#0b6b53',
+  goldColor: '#b0842c',
+  borderColor: '#dfe2e6',
   fontFamily: 'jakarta',
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 10,
+  cardRadiusPx: 8,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',
@@ -129,105 +129,55 @@ export interface UiPreset {
 
 export const UI_PRESETS: UiPreset[] = [
   {
-    id: 'sovereign-corporate',
-    name: 'Sovereign Navy & Platinum',
-    swatch: ['#f3f5f8', '#0b192c', '#0e5a49'],
+    id: 'betterway-standard',
+    name: 'Betterway Standard',
+    swatch: ['#f1f2f4', '#0a3a2e', '#0b6b53'],
     patch: {
-      bgColor: '#f3f5f8',
-      useCustomBgSolid: false,
-      cardBgColor: '#ffffff',
-      heroBgColor: '#0b192c',
-      textColor: '#0b192c',
-      mutedColor: '#5a6b82',
-      highlightColor: '#0e5a49',
-      goldColor: '#c49a45',
-      borderColor: '#d6dee8',
+      bgColor: '#f1f2f4', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#0a3a2e',
+      textColor: '#1a1e23', mutedColor: '#68717b', highlightColor: '#0b6b53', goldColor: '#b0842c', borderColor: '#dfe2e6',
     },
   },
   {
-    id: 'swiss-gallery',
-    name: 'Swiss White & Oxford Navy',
-    swatch: ['#ffffff', '#0c1c33', '#1d3d63'],
+    id: 'paper-white',
+    name: 'Paper White',
+    swatch: ['#ffffff', '#1f2a2c', '#0b6b53'],
     patch: {
-      bgColor: '#ffffff',
-      useCustomBgSolid: true,
-      cardBgColor: '#ffffff',
-      heroBgColor: '#0c1c33',
-      textColor: '#0b192c',
-      mutedColor: '#55657a',
-      highlightColor: '#1d3d63',
-      goldColor: '#b88e3a',
-      borderColor: '#dde4ee',
+      bgColor: '#ffffff', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#1f2a2c',
+      textColor: '#16191c', mutedColor: '#646c75', highlightColor: '#0b6b53', goldColor: '#a87d29', borderColor: '#e3e6ea',
     },
   },
   {
     id: 'mayfair-limestone',
-    name: 'Mayfair Limestone & Pine',
-    swatch: ['#f5f3ee', '#0d3b31', '#967028'],
+    name: 'Limestone & Pine',
+    swatch: ['#f4f2ed', '#0d3b31', '#8a6a2a'],
     patch: {
-      bgColor: '#f5f3ee',
-      useCustomBgSolid: true,
-      cardBgColor: '#ffffff',
-      heroBgColor: '#0d3b31',
-      textColor: '#161f1d',
-      mutedColor: '#5c6662',
-      highlightColor: '#0e5243',
-      goldColor: '#967028',
-      borderColor: '#dfd9cc',
+      bgColor: '#f4f2ed', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#0d3b31',
+      textColor: '#1b201e', mutedColor: '#5f6763', highlightColor: '#0e5243', goldColor: '#8a6a2a', borderColor: '#e0dbd0',
     },
   },
   {
-    id: 'geneva-bronze',
-    name: 'Geneva Slate & Bronze',
-    swatch: ['#eef2f6', '#132236', '#a67c2e'],
+    id: 'graphite-slate',
+    name: 'Graphite Slate',
+    swatch: ['#eef0f2', '#22282d', '#2f6f8f'],
     patch: {
-      bgColor: '#eef2f6',
-      useCustomBgSolid: true,
-      cardBgColor: '#ffffff',
-      heroBgColor: '#132236',
-      textColor: '#0f1c2e',
-      mutedColor: '#56677d',
-      highlightColor: '#8f6922',
-      goldColor: '#c49a45',
-      borderColor: '#d4dce6',
+      bgColor: '#eef0f2', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#22282d',
+      textColor: '#171b1f', mutedColor: '#5f6870', highlightColor: '#2f6f8f', goldColor: '#a07a30', borderColor: '#d9dde2',
     },
   },
   {
-    id: 'difc-midnight',
-    name: 'DIFC Midnight Sovereign',
-    swatch: ['#070e1a', '#0e1a2b', '#64c4a8'],
+    id: 'night-desk',
+    name: 'Night Desk',
+    swatch: ['#0f1213', '#171b1d', '#3aab88'],
     patch: {
-      bgColor: '#070e1a',
-      useCustomBgSolid: true,
-      cardBgColor: '#0e1a2b',
-      heroBgColor: '#081221',
-      textColor: '#f4f7fb',
-      mutedColor: '#8fa1b8',
-      highlightColor: '#64c4a8',
-      goldColor: '#dfc285',
-      borderColor: '#1f3149',
-    },
-  },
-  {
-    id: 'private-reserve',
-    name: 'Private Reserve Burgundy',
-    swatch: ['#f4f5f7', '#0c1a2e', '#8b1e36'],
-    patch: {
-      bgColor: '#f4f5f7',
-      useCustomBgSolid: true,
-      cardBgColor: '#ffffff',
-      heroBgColor: '#0c1a2e',
-      textColor: '#0e1a2b',
-      mutedColor: '#5b687a',
-      highlightColor: '#8b1e36',
-      goldColor: '#b88e3a',
-      borderColor: '#d8dfe8',
+      bgColor: '#0f1213', useCustomBgSolid: true, cardBgColor: '#171b1d', heroBgColor: '#0d2b23',
+      textColor: '#eceff0', mutedColor: '#8a9399', highlightColor: '#3aab88', goldColor: '#d4ae52', borderColor: '#2a3033',
     },
   },
 ];
 
-const STORAGE_KEY = 'bw_customise_ui_v4';
-const LEGACY_STORAGE_KEY = 'bw_customise_ui_v3';
+// v5: palette redesign — colours reset, pinned layout migrates from v4.
+const STORAGE_KEY = 'bw_customise_ui_v5';
+const LEGACY_STORAGE_KEY = 'bw_customise_ui_v4';
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -319,30 +269,28 @@ export function saveUiCustomConfig(cfg: UiCustomConfig): void {
   }
 }
 
+const PLEX = "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_STACKS: Record<FontFamilyChoice, { sans: string; display: string }> = {
-  jakarta: {
-    sans: "'Instrument Sans', system-ui, -apple-system, sans-serif",
-    display: "'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif",
-  },
+  jakarta: { sans: PLEX, display: PLEX }, // id kept for saved configs; now IBM Plex
   system: {
     sans: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
     display: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
   },
   serif: {
-    sans: "Georgia, 'Cambria', 'Times New Roman', serif",
+    sans: PLEX,
     display: "Georgia, 'Cambria', 'Times New Roman', serif",
   },
   geometric: {
-    sans: "'Trebuchet MS', 'Plus Jakarta Sans', 'Segoe UI', sans-serif",
-    display: "'Trebuchet MS', 'Plus Jakarta Sans', sans-serif",
+    sans: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+    display: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
   },
   mono: {
-    sans: "ui-monospace, 'Cascadia Code', Consolas, monospace",
-    display: "ui-monospace, 'Cascadia Code', Consolas, monospace",
+    sans: "'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace",
+    display: "'IBM Plex Mono', ui-monospace, 'Cascadia Code', Consolas, monospace",
   },
   arabic: {
-    sans: "'Noto Sans Arabic', 'Instrument Sans', system-ui, sans-serif",
-    display: "'Noto Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif",
+    sans: "'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif",
+    display: "'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif",
   },
 };
 
@@ -352,15 +300,33 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
   const root = document.documentElement;
   const stack = FONT_STACKS[cfg.fontFamily] || FONT_STACKS.jakarta;
 
-  root.style.setProperty('--bw-bg', cfg.bgColor);
-  root.style.setProperty('--bw-card', cfg.cardBgColor);
-  root.style.setProperty('--bw-obsidian-custom', cfg.heroBgColor);
-  root.style.setProperty('--bw-ink', cfg.textColor);
-  root.style.setProperty('--bw-body', cfg.textColor);
-  root.style.setProperty('--bw-muted', cfg.mutedColor);
-  root.style.setProperty('--bw-emerald', cfg.highlightColor);
-  root.style.setProperty('--bw-gold', cfg.goldColor);
-  root.style.setProperty('--bw-line', cfg.borderColor);
+  // Colour overrides only when the user picked a non-default palette; otherwise the stylesheet tokens
+  // (including their dark-mode values) stay in charge instead of being pinned by inline light colours.
+  const colourVars: Array<[string, string]> = [
+    ['--bw-bg', cfg.bgColor],
+    ['--bw-card', cfg.cardBgColor],
+    ['--bw-panel', cfg.heroBgColor],
+    ['--bw-obsidian-custom', cfg.heroBgColor],
+    ['--bw-ink', cfg.textColor],
+    ['--bw-body', cfg.textColor],
+    ['--bw-muted', cfg.mutedColor],
+    ['--bw-primary', cfg.highlightColor],
+    ['--bw-gold', cfg.goldColor],
+    ['--bw-line', cfg.borderColor],
+  ];
+  const isDefaultPalette =
+    cfg.bgColor === DEFAULT_UI_CONFIG.bgColor &&
+    cfg.cardBgColor === DEFAULT_UI_CONFIG.cardBgColor &&
+    cfg.heroBgColor === DEFAULT_UI_CONFIG.heroBgColor &&
+    cfg.textColor === DEFAULT_UI_CONFIG.textColor &&
+    cfg.mutedColor === DEFAULT_UI_CONFIG.mutedColor &&
+    cfg.highlightColor === DEFAULT_UI_CONFIG.highlightColor &&
+    cfg.goldColor === DEFAULT_UI_CONFIG.goldColor &&
+    cfg.borderColor === DEFAULT_UI_CONFIG.borderColor;
+  for (const [name, value] of colourVars) {
+    if (isDefaultPalette) root.style.removeProperty(name);
+    else root.style.setProperty(name, value);
+  }
   root.style.setProperty('--font-sans', stack.sans);
   root.style.setProperty('--font-display', stack.display);
   root.style.setProperty('--bw-card-radius', `${cfg.cardRadiusPx}px`);

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Landmark, WalletCards } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Landmark, WalletCards } from '@/components/ui/icons';
 
 export function fmtAed(amount: number | string | null | undefined, compact = false): string {
   const n = Number(amount || 0);
@@ -22,12 +22,12 @@ export function StatusPill({
   tone?: 'emerald' | 'gold' | 'navy' | 'red' | 'blue' | 'slate';
 }) {
   const cls: Record<string, string> = {
-    emerald: 'bg-[#eaf4f1] text-[#0a3f34] border-[#bddcd3] dark:bg-[#0e2d29] dark:text-[#64c4a8] dark:border-[#1c4b43]',
-    gold: 'bg-[#faf6ed] text-[#7d5b1c] border-[#e0cca0] dark:bg-[#251f14] dark:text-[#dfc285] dark:border-[#5c4820]',
-    navy: 'bg-[#0b192c] text-[#dfc285] border-[#263f63]',
-    red: 'bg-[#fdf2f4] text-[#881b30] border-[#f2c6cf] dark:bg-[#2c141c] dark:text-[#f2a3b3] dark:border-[#632537]',
-    blue: 'bg-[#eef3f9] text-[#1b3a63] border-[#c7d6ea] dark:bg-[#11243d] dark:text-[#93b8e8] dark:border-[#244269]',
-    slate: 'bg-[#eef2f7] text-[#33465e] border-[#d3dce7] dark:bg-[#15243a] dark:text-[#cbd5e1] dark:border-[#273c59]',
+    emerald: 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] border-[var(--bw-primary-line)] dark:bg-[var(--bw-primary-tint)] dark:text-[var(--bw-primary-bright)] dark:border-[var(--bw-primary-line)]',
+    gold: 'bg-[var(--bw-gold-tint)] text-[var(--bw-gold-deep)] border-[var(--bw-gold-soft)] dark:bg-[var(--bw-gold-tint)] dark:text-[var(--bw-gold-soft)] dark:border-[var(--bw-gold-deep)]',
+    navy: 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-panel-line)]',
+    red: 'bg-[var(--bw-danger-tint)] text-[var(--bw-danger)] border-[var(--bw-danger-line)] dark:bg-[var(--bw-danger-tint)] dark:text-[var(--bw-danger-soft)] dark:border-[var(--bw-danger-line)]',
+    blue: 'bg-[var(--bw-soft)] text-[var(--bw-info)] border-[var(--bw-info-line)] dark:bg-[var(--bw-soft)] dark:text-[var(--bw-info-soft)] dark:border-[var(--bw-line)]',
+    slate: 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)] dark:bg-[var(--bw-soft)] dark:text-[var(--bw-reverse-muted)] dark:border-[var(--bw-line)]',
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[11px] font-semibold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
@@ -53,13 +53,13 @@ export function StaffAvatar({
       <img
         src={avatarUrl}
         alt={name}
-        className={`${dims} rounded-lg object-cover object-top border border-[#c49a45]/60 shrink-0`}
+        className={`${dims} rounded-lg object-cover object-top border border-[var(--bw-gold)]/60 shrink-0`}
       />
     );
   }
   return (
     <div
-      className={`${dims} rounded-lg bg-[#0b192c] text-[#dfc285] border border-[#c49a45]/45 font-bold flex items-center justify-center shrink-0`}
+      className={`${dims} rounded-lg bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border border-[var(--bw-gold)]/45 font-bold flex items-center justify-center shrink-0`}
     >
       {initials}
     </div>
@@ -78,10 +78,10 @@ export function GlossyBlackCard({
 }) {
   const topBorder =
     accent === 'gold'
-      ? 'border-t-[#c49a45]'
+      ? 'border-t-[var(--bw-gold)]'
       : accent === 'emerald'
-        ? 'border-t-[#47a88d]'
-        : 'border-t-[#c49a45]';
+        ? 'border-t-[var(--bw-primary-mid)]'
+        : 'border-t-[var(--bw-gold)]';
 
   return (
     <div className={`bw-glossy-black ${topBorder} ${className}`}>
@@ -135,13 +135,13 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[var(--bw-line)]">
       <div className="space-y-1 max-w-3xl">
-        <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[#0e5a49] dark:text-[#dfc285]">
-          <span className="w-2 h-0.5 bg-[#c49a45]" />
+        <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">
+          <span className="w-2 h-0.5 bg-[var(--bw-gold)]" />
           {eyebrow}
         </div>
         <h1 className="font-display text-xl sm:text-[26px] font-extrabold tracking-[-0.025em] leading-[1.16] text-[var(--bw-ink)]">
           {title}{' '}
-          {accent && <span className="text-[#0e5a49] dark:text-[#dfc285]">{accent}</span>}
+          {accent && <span className="text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">{accent}</span>}
         </h1>
         <p className="text-xs sm:text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
       </div>
@@ -165,27 +165,27 @@ export function MetricTile({
   const styles: Record<string, { wrap: string; bar: string; val: string }> = {
     navy: {
       wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
-      bar: 'bg-[#0b192c] dark:bg-[#dfc285]',
+      bar: 'bg-[var(--bw-panel)] dark:bg-[var(--bw-gold-soft)]',
       val: 'text-[var(--bw-ink)]',
     },
     emerald: {
       wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
-      bar: 'bg-[#0e5a49] dark:bg-[#64c4a8]',
-      val: 'text-[#0a3f34] dark:text-[#64c4a8]',
+      bar: 'bg-[var(--bw-primary)] dark:bg-[var(--bw-primary-bright)]',
+      val: 'text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)]',
     },
     gold: {
       wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
-      bar: 'bg-[#c49a45]',
-      val: 'text-[#7d5b1c] dark:text-[#dfc285]',
+      bar: 'bg-[var(--bw-gold)]',
+      val: 'text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)]',
     },
     red: {
-      wrap: 'bg-[#fdf2f4] dark:bg-[#2c141c] border-[#f2c6cf] dark:border-[#632537]',
-      bar: 'bg-[#9f243b]',
-      val: 'text-[#881b30] dark:text-[#f2a3b3]',
+      wrap: 'bg-[var(--bw-danger-tint)] dark:bg-[var(--bw-danger-tint)] border-[var(--bw-danger-line)] dark:border-[var(--bw-danger-line)]',
+      bar: 'bg-[var(--bw-danger)]',
+      val: 'text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)]',
     },
     default: {
       wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
-      bar: 'bg-[#5a6b82]',
+      bar: 'bg-[var(--bw-muted)]',
       val: 'text-[var(--bw-ink)]',
     },
   };
@@ -224,25 +224,25 @@ export function WalletLoanCard({
   return (
     <section className="bw-cash-card">
       <div className="flex items-center justify-between text-xs">
-        <span className="inline-flex items-center gap-2 font-bold text-[#dfc285]">
-          <Landmark size={15} className="text-[#64c4a8]" /> {label}
+        <span className="inline-flex items-center gap-2 font-bold text-[var(--bw-gold-soft)]">
+          <Landmark size={15} className="text-[var(--bw-primary-bright)]" /> {label}
         </span>
         <div className="flex items-center gap-2">
           <img src="/brand/betterway-icon.svg" alt="" aria-hidden className="size-5" />
-          <WalletCards size={16} strokeWidth={1.6} className="text-[#c49a45]" />
+          <WalletCards size={16} strokeWidth={1.6} className="text-[var(--bw-gold)]" />
         </div>
       </div>
       <div className="my-4">
         <div className="font-display text-2xl sm:text-[32px] font-extrabold tracking-[-0.03em] font-mono-num leading-none text-white">
           {amount}
         </div>
-        {subLabel && <div className="text-xs text-[#cbd5e1] mt-1.5 font-medium">{subLabel}</div>}
+        {subLabel && <div className="text-xs text-[var(--bw-reverse-muted)] mt-1.5 font-medium">{subLabel}</div>}
       </div>
-      <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 text-[11px] text-[#cbd5e1]">
+      <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/12 text-[11px] text-[var(--bw-reverse-muted)]">
         <span className="font-semibold">{footerLeft}</span>
         <Link
           href={footerHref}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#c49a45] text-[#dfc285] hover:text-[#0b192c] font-bold transition"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 hover:bg-[var(--bw-gold)] text-[var(--bw-gold-soft)] hover:text-[var(--bw-panel)] font-bold transition"
         >
           {footerLinkLabel} <ArrowUpRight size={13} />
         </Link>

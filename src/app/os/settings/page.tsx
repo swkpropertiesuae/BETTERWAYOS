@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Globe, Lock, MapPin, Shield, Wifi } from 'lucide-react';
+import { CheckCircle2, Globe, Lock, MapPin, Shield, Wifi } from '@/components/ui/icons';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 
 interface SettingsPayload {
@@ -96,9 +96,9 @@ export default function SettingsPage() {
         subtitle="Configure Oud Metha office Wi-Fi CIDR, GPS geofence lock, 20-second Reception QR shift rules, and live BetterwayMortgages.com two-way webhook connectivity."
       />
 
-      {error && <div className="rounded-xl border border-red-400/40 bg-red-50 p-3 text-xs font-semibold text-red-700">{error}</div>}
+      {error && <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">{error}</div>}
       {notice && (
-        <div className="rounded-xl border border-emerald-500/35 bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)]/30 p-3 text-xs font-semibold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] flex items-center gap-2">
           <CheckCircle2 size={14} /> {notice}
         </div>
       )}
@@ -132,7 +132,7 @@ export default function SettingsPage() {
                 disabled={!data?.canEditSecurity}
                 value={ipCidr}
                 onChange={(e) => setIpCidr(e.target.value)}
-                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono"
+                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
               />
             </div>
             <div>
@@ -144,7 +144,7 @@ export default function SettingsPage() {
                 type="number"
                 value={geoRadius}
                 onChange={(e) => setGeoRadius(e.target.value)}
-                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono"
+                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -154,7 +154,7 @@ export default function SettingsPage() {
                   disabled={!data?.canEditSecurity}
                   value={shiftStart}
                   onChange={(e) => setShiftStart(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono"
+                  className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
                 />
               </div>
               <div>
@@ -164,7 +164,7 @@ export default function SettingsPage() {
                   type="number"
                   value={graceMin}
                   onChange={(e) => setGraceMin(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono"
+                  className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
                 />
               </div>
             </div>
@@ -182,19 +182,19 @@ export default function SettingsPage() {
           </div>
 
           {data?.canEditSecurity ? (
-            <button disabled={busy} className="rounded-xl bg-[#0e5243] text-white px-5 py-2.5 text-xs font-bold">
+            <button disabled={busy} className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-5 py-2.5 text-xs font-bold">
               {busy ? 'Saving…' : 'Save Owner Security Configuration'}
             </button>
           ) : (
-            <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 text-xs flex items-center gap-2">
-              <Lock size={14} className="text-amber-600" /> Only Owners (Warda Kapadia or Shabib Siraj) can modify geofence or Wi-Fi security settings.
+            <div className="rounded-xl bg-[var(--bw-warning)]/10 border border-[var(--bw-warning-line)]/30 p-3 text-xs flex items-center gap-2">
+              <Lock size={14} className="text-[var(--bw-warning)]" /> Only Owners (Warda Kapadia or Shabib Siraj) can modify geofence or Wi-Fi security settings.
             </div>
           )}
         </form>
 
         <div className="space-y-4">
-          <div className="rounded-2xl bg-[#0e5243] text-white border border-[#c49a45]/35 p-5 space-y-2.5">
-            <h3 className="text-sm font-extrabold flex items-center gap-1.5 text-[#ebd5a6]">
+          <div className="rounded-2xl bg-[var(--bw-primary-hover)] text-white border border-[var(--bw-gold)]/35 p-5 space-y-2.5">
+            <h3 className="text-sm font-extrabold flex items-center gap-1.5 text-[var(--bw-gold-bright)]">
               <Shield size={15} /> Reception QR Attendance Active
             </h3>
             <p className="text-[11px] text-slate-300 leading-relaxed">
@@ -208,7 +208,7 @@ export default function SettingsPage() {
             </h3>
             <div>
               <span className="text-[var(--bw-muted)]">Connected Public Website:</span>{' '}
-              <strong className="font-mono">{data?.websiteUrl}</strong>
+              <strong className="font-mono-num">{data?.websiteUrl}</strong>
             </div>
             <div>
               <span className="text-[var(--bw-muted)]">Live CMS Feed:</span>{' '}
@@ -218,7 +218,7 @@ export default function SettingsPage() {
               <span className="text-[var(--bw-muted)]">Website Lead Intake Webhook:</span>{' '}
               <code className="text-[11px] text-[var(--bw-emerald)]">/api/v1/intake/leads</code>
             </div>
-            <div className="pt-2 border-t border-[var(--bw-line)] flex items-center gap-1.5 text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
+            <div className="pt-2 border-t border-[var(--bw-line)] flex items-center gap-1.5 text-[11px] text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] font-semibold">
               <Shield size={13} /> Zero SWK Public Branding Guard Enforced
             </div>
           </div>

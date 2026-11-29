@@ -18,7 +18,7 @@ import {
   UserCheck,
   Users,
   X,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useOs } from './OsProvider';
 import { StatusPill } from './UiKit';
 import { AttachmentChips, AttachmentPicker } from './AttachmentPicker';
@@ -260,19 +260,19 @@ export function TaskFollowUpDrawer({
 
   return (
     <div className="fixed inset-0 z-[92] flex justify-end no-print" role="dialog" aria-modal="true" aria-label="Task Follow-Up">
-      <div className="flex-1 bg-[#071120]/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="flex-1 bg-[var(--bw-panel-deep)]/50 backdrop-blur-[2px]" onClick={onClose} />
 
-      <aside className="w-full max-w-[560px] h-full bg-white dark:bg-[#0e1a2b] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 bg-[#0b192c] text-white border-b border-[#c49a45]/30 flex items-start justify-between gap-3">
+      <aside className="w-full max-w-[560px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden">
+        <div className="px-5 py-4 bg-[var(--bw-panel)] text-white border-b border-[var(--bw-gold)]/30 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#dfc285]">
+            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
               <CalendarClock size={12} /> Task Follow-Up &amp; Attachments
             </div>
             <h2 className="font-display text-base font-extrabold text-white leading-snug">{task.title}</h2>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
               {assigneeName && (
                 <span className="inline-flex items-center gap-1">
-                  <UserCheck size={11} className="text-[#64c4a8]" /> {assigneeName}
+                  <UserCheck size={11} className="text-[var(--bw-primary-bright)]" /> {assigneeName}
                 </span>
               )}
               {task.due_date && (
@@ -299,7 +299,7 @@ export function TaskFollowUpDrawer({
             type="button"
             onClick={() => setTab('followup')}
             className={`py-2 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === 'followup' ? 'bg-[#0b192c] text-[#dfc285]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
+              tab === 'followup' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
             }`}
           >
             <History size={13} /> Follow-Up &amp; Timeline ({followUps.length})
@@ -308,7 +308,7 @@ export function TaskFollowUpDrawer({
             type="button"
             onClick={() => setTab('files')}
             className={`py-2 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === 'files' ? 'bg-[#0b192c] text-[#dfc285]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
+              tab === 'files' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
             }`}
           >
             <Paperclip size={13} /> Attachments ({taskAttachments.length})
@@ -352,9 +352,9 @@ export function TaskFollowUpDrawer({
               )}
 
               {meta?.nextFollowUpDate && meta.followUpStage !== 'Done' && (
-                <div className="p-3 rounded-xl bg-[#faf6ed] dark:bg-[#251f14] border border-[#e0cca0] dark:border-[#5c4820] flex items-center gap-2">
-                  <Clock size={14} className="text-[#7d5b1c] dark:text-[#dfc285] shrink-0" />
-                  <div className="font-extrabold text-[#7d5b1c] dark:text-[#dfc285]">
+                <div className="p-3 rounded-xl bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-gold-tint)] border border-[var(--bw-gold-soft)] dark:border-[var(--bw-gold-deep)] flex items-center gap-2">
+                  <Clock size={14} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)] shrink-0" />
+                  <div className="font-extrabold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)]">
                     Next Follow-Up Scheduled:{' '}
                     <span className="font-mono-num">
                       {meta.nextFollowUpDate}
@@ -367,7 +367,7 @@ export function TaskFollowUpDrawer({
               <form onSubmit={submitFollowUp} className="p-4 rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] space-y-3.5 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
-                    <ListChecks size={13} className="text-[#0e5a49]" /> Quick Follow-Up Templates
+                    <ListChecks size={13} className="text-[var(--bw-primary)]" /> Quick Follow-Up Templates
                   </div>
                   {loading && <Loader2 size={13} className="animate-spin text-[var(--bw-muted)]" />}
                 </div>
@@ -377,7 +377,7 @@ export function TaskFollowUpDrawer({
                       key={tpl.label}
                       type="button"
                       onClick={() => applyTemplate(tpl)}
-                      className="px-2.5 py-1 rounded-full bg-[var(--bw-soft)] hover:bg-[#0b192c] hover:text-[#dfc285] border border-[var(--bw-line)] text-[10.5px] font-bold cursor-pointer transition"
+                      className="px-2.5 py-1 rounded-full bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-[var(--bw-gold-soft)] border border-[var(--bw-line)] text-[10.5px] font-bold cursor-pointer transition"
                     >
                       {tpl.label}
                     </button>
@@ -397,8 +397,8 @@ export function TaskFollowUpDrawer({
                           onClick={() => setChannel(ch)}
                           className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 border cursor-pointer transition ${
                             active
-                              ? 'bg-[#0b192c] text-[#dfc285] border-[#c49a45]/60'
-                              : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)] hover:border-[#0e5a49]'
+                              ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-gold)]/60'
+                              : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
                           }`}
                         >
                           <Icon size={12} /> {ch}
@@ -445,7 +445,7 @@ export function TaskFollowUpDrawer({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Write what happened, what was promised, and any pending blockers..."
-                  className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 outline-none focus:border-[#0e5a49]"
+                  className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 outline-none focus:border-[var(--bw-primary)]"
                 />
 
                 {nextStage !== 'Done' && (
@@ -485,7 +485,7 @@ export function TaskFollowUpDrawer({
                             setNextFollowUpDate(d);
                             setNextFollowUpTime(t);
                           }}
-                          className="px-2 py-0.5 rounded-full bg-[var(--bw-soft)] hover:bg-[#0b192c] hover:text-[#dfc285] border border-[var(--bw-line)] font-bold cursor-pointer"
+                          className="px-2 py-0.5 rounded-full bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-[var(--bw-gold-soft)] border border-[var(--bw-line)] font-bold cursor-pointer"
                         >
                           {lbl}
                         </button>
@@ -533,11 +533,11 @@ export function TaskFollowUpDrawer({
                     </>
                   ) : nextStage === 'Done' ? (
                     <>
-                      <CheckCircle2 size={14} className="text-[#64c4a8]" /> Save &amp; Mark Task Done
+                      <CheckCircle2 size={14} className="text-[var(--bw-primary-bright)]" /> Save &amp; Mark Task Done
                     </>
                   ) : (
                     <>
-                      <Send size={13} className="text-[#dfc285]" /> Save Follow-Up &amp; Schedule Next
+                      <Send size={13} className="text-[var(--bw-gold-soft)]" /> Save Follow-Up &amp; Schedule Next
                     </>
                   )}
                 </button>
@@ -558,7 +558,7 @@ export function TaskFollowUpDrawer({
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-extrabold text-[var(--bw-ink)]">{f.authorName}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#10233e] border border-[var(--bw-line)] text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[var(--bw-card)] border border-[var(--bw-line)] text-[10px] font-bold">
                               {f.channel}
                             </span>
                             <StatusPill label={f.nextStage} tone={stageTone(f.nextStage)} />
@@ -567,10 +567,10 @@ export function TaskFollowUpDrawer({
                             {new Date(f.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
-                        <div className="text-[11px] font-bold text-[#0e5a49] dark:text-[#64c4a8]">{f.outcome}</div>
+                        <div className="text-[11px] font-bold text-[var(--bw-primary)] dark:text-[var(--bw-primary-bright)]">{f.outcome}</div>
                         <p className="text-xs text-[var(--bw-body)] leading-relaxed">{f.note}</p>
                         {f.nextFollowUpDate && (
-                          <div className="text-[10.5px] font-mono-num text-[#7d5b1c] dark:text-[#dfc285]">
+                          <div className="text-[10.5px] font-mono-num text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)]">
                             Next scheduled: {f.nextFollowUpDate}
                             {f.nextFollowUpTime ? ` ${f.nextFollowUpTime}` : ''}
                           </div>

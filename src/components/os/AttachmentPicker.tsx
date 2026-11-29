@@ -9,7 +9,7 @@ import {
   ExternalLink,
   Upload,
   X,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import {
   formatFileSize,
   normalizeAttachmentUrl,
@@ -19,12 +19,12 @@ import {
 function FileKindIcon({ name, mimeType }: { name: string; mimeType?: string }) {
   const lower = `${name} ${mimeType || ''}`.toLowerCase();
   if (lower.includes('image') || /\.(png|jpe?g|webp|gif)$/.test(lower)) {
-    return <ImageIcon size={13} className="text-[#0e5a49] shrink-0" />;
+    return <ImageIcon size={13} className="text-[var(--bw-primary)] shrink-0" />;
   }
   if (lower.includes('sheet') || lower.includes('excel') || /\.(xlsx?|csv)$/.test(lower)) {
-    return <FileSpreadsheet size={13} className="text-[#0e5a49] shrink-0" />;
+    return <FileSpreadsheet size={13} className="text-[var(--bw-primary)] shrink-0" />;
   }
-  return <FileText size={13} className="text-[#7d5b1c] shrink-0" />;
+  return <FileText size={13} className="text-[var(--bw-gold-deep)] shrink-0" />;
 }
 
 export function AttachmentChips({
@@ -45,7 +45,7 @@ export function AttachmentChips({
         return (
           <span
             key={att.id}
-            className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full border border-[var(--bw-line-strong)] bg-white dark:bg-[#0f2036] text-[11px] font-semibold text-[var(--bw-ink)] shadow-2xs"
+            className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full border border-[var(--bw-line-strong)] bg-white dark:bg-[var(--bw-card)] text-[11px] font-semibold text-[var(--bw-ink)] shadow-2xs"
           >
             <FileKindIcon name={att.name} mimeType={att.mimeType} />
             <a
@@ -53,7 +53,7 @@ export function AttachmentChips({
               target="_blank"
               rel="noreferrer"
               download={att.dataUrl ? att.name : undefined}
-              className="truncate max-w-[170px] hover:text-[#0e5a49] hover:underline inline-flex items-center gap-1"
+              className="truncate max-w-[170px] hover:text-[var(--bw-primary)] hover:underline inline-flex items-center gap-1"
               title={`Open ${att.name} (${formatFileSize(att.sizeBytes)})`}
             >
               <span className="truncate">{att.name}</span>
@@ -66,7 +66,7 @@ export function AttachmentChips({
               <button
                 type="button"
                 onClick={() => onRemove(att.id)}
-                className="p-0.5 rounded-full hover:bg-red-50 text-[var(--bw-muted)] hover:text-[#9f243b] cursor-pointer"
+                className="p-0.5 rounded-full hover:bg-[var(--bw-danger-tint)] text-[var(--bw-muted)] hover:text-[var(--bw-danger)] cursor-pointer"
                 aria-label={`Remove ${att.name}`}
               >
                 <X size={11} />
@@ -140,12 +140,12 @@ export function AttachmentPicker({
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-[var(--bw-line-strong)] bg-white dark:bg-[#0f2036] hover:border-[#0e5a49] hover:text-[#0e5a49] text-[11px] font-bold text-[var(--bw-ink)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-[var(--bw-line-strong)] bg-white dark:bg-[var(--bw-card)] hover:border-[var(--bw-primary)] hover:text-[var(--bw-primary)] text-[11px] font-bold text-[var(--bw-ink)] transition cursor-pointer"
           >
-            <Paperclip size={12} className="text-[#0e5a49]" />
+            <Paperclip size={12} className="text-[var(--bw-primary)]" />
             <span>{label}</span>
             {files.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#0b192c] text-[#dfc285] font-mono-num text-[10px]">
+              <span className="px-1.5 py-0.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] font-mono-num text-[10px]">
                 {files.length}
               </span>
             )}
@@ -154,7 +154,7 @@ export function AttachmentPicker({
           {files.map((f, idx) => (
             <span
               key={`${f.name}-${f.size}-${idx}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#eef2f7] dark:bg-[#132642] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-ink)]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bw-soft)] dark:bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-ink)]"
             >
               <FileKindIcon name={f.name} mimeType={f.type} />
               <span className="max-w-[140px] truncate">{f.name}</span>
@@ -162,7 +162,7 @@ export function AttachmentPicker({
               <button
                 type="button"
                 onClick={() => removeAt(idx)}
-                className="text-[var(--bw-muted)] hover:text-[#9f243b] cursor-pointer"
+                className="text-[var(--bw-muted)] hover:text-[var(--bw-danger)] cursor-pointer"
                 aria-label={`Remove ${f.name}`}
               >
                 <X size={11} />
@@ -193,8 +193,8 @@ export function AttachmentPicker({
         onClick={() => inputRef.current?.click()}
         className={`rounded-xl border border-dashed px-3.5 py-2.5 transition cursor-pointer flex flex-wrap items-center justify-between gap-2 ${
           dragging
-            ? 'border-[#0e5a49] bg-[#eaf4f1] dark:bg-[#0f2924]'
-            : 'border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 hover:border-[#0e5a49]'
+            ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)]'
+            : 'border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 hover:border-[var(--bw-primary)]'
         }`}
       >
         <input
@@ -210,7 +210,7 @@ export function AttachmentPicker({
           className="hidden"
         />
         <div className="flex items-center gap-2 min-w-0">
-          <span className="size-7 rounded-lg bg-[#0b192c] text-[#dfc285] flex items-center justify-center shrink-0">
+          <span className="size-7 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] flex items-center justify-center shrink-0">
             <Paperclip size={13} />
           </span>
           <div className="min-w-0">
@@ -220,7 +220,7 @@ export function AttachmentPicker({
             </div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[#0f2036] border border-[var(--bw-line)] text-[10.5px] font-bold text-[#0e5a49] shrink-0">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[var(--bw-card)] border border-[var(--bw-line)] text-[10.5px] font-bold text-[var(--bw-primary)] shrink-0">
           <Upload size={11} /> Browse
         </span>
       </div>
@@ -230,7 +230,7 @@ export function AttachmentPicker({
           {files.map((f, idx) => (
             <span
               key={`${f.name}-${f.size}-${idx}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[#0f2036] border border-[#0e5a49]/30 text-[11px] font-semibold text-[var(--bw-ink)]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[var(--bw-card)] border border-[var(--bw-primary)]/30 text-[11px] font-semibold text-[var(--bw-ink)]"
             >
               <FileKindIcon name={f.name} mimeType={f.type} />
               <span className="max-w-[170px] truncate">{f.name}</span>
@@ -241,7 +241,7 @@ export function AttachmentPicker({
                   e.stopPropagation();
                   removeAt(idx);
                 }}
-                className="text-[var(--bw-muted)] hover:text-[#9f243b] cursor-pointer"
+                className="text-[var(--bw-muted)] hover:text-[var(--bw-danger)] cursor-pointer"
                 aria-label={`Remove ${f.name}`}
               >
                 <X size={11} />

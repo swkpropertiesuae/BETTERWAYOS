@@ -1,112 +1,145 @@
 @import "tailwindcss";
 
-/* Self-hosted Typography (Plus Jakarta Sans + Instrument Sans + Noto Sans Arabic) */
-@font-face {
-  font-family: 'Instrument Sans';
-  src: url('/fonts/instrument-sans.woff2') format('woff2');
-  font-weight: 400 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Plus Jakarta Sans';
-  src: url('/fonts/plus-jakarta-sans.woff2') format('woff2');
-  font-weight: 400 800;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Noto Sans Arabic';
-  src: url('/fonts/noto-sans-arabic-arabic-400-normal.woff2') format('woff2');
-  font-weight: 400 600;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
-}
-@font-face {
-  font-family: 'Noto Sans Arabic';
-  src: url('/fonts/noto-sans-arabic-arabic-700-normal.woff2') format('woff2');
-  font-weight: 700 900;
-  font-style: normal;
-  font-display: swap;
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
-}
+/*
+ * Betterway OS design system
+ * - Type: IBM Plex Sans / Plex Sans Arabic / Plex Mono (self-hosted, enterprise grade, CSP-safe).
+ * - Colour: neutral "sheet" canvas (Odoo / Zoho discipline) around the real Betterway logo greens
+ *   (#053B2E / #119C78); logo gold (#D4AE52) is a sparing accent, never a surface.
+ * - Every component colour resolves to a token below; dark mode only redefines tokens.
+ */
+@font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-700.woff2') format('woff2'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IBM Plex Sans Arabic'; src: url('/fonts/plex-sans-arabic-400.woff2') format('woff2'); font-weight: 400 500; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'IBM Plex Sans Arabic'; src: url('/fonts/plex-sans-arabic-600.woff2') format('woff2'); font-weight: 600; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'IBM Plex Sans Arabic'; src: url('/fonts/plex-sans-arabic-700.woff2') format('woff2'); font-weight: 700 900; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/plex-mono-500.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
 
 :root {
-  --font-sans: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: 'Plus Jakarta Sans', 'Instrument Sans', system-ui, sans-serif;
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  /* Sovereign Private-Banking & Institutional ERP Palette (Odoo / Zoho Discipline) */
-  --bw-bg: #f3f5f8;
-  --bw-canvas-tint: #eaeff5;
+  /* Neutral sheets */
+  --bw-bg: #f1f2f4;
+  --bw-canvas-tint: #e8eaed;
   --bw-card: #ffffff;
-  --bw-soft: #f1f4f8;
-  --bw-hover: #e6ecf3;
-  --bw-ink: #0b192c;
-  --bw-body: #2a3b52;
-  --bw-muted: #5a6b82;
-  --bw-line: #d6dee8;
-  --bw-line-strong: #bac6d6;
+  --bw-soft: #f6f7f8;
+  --bw-hover: #eef0f2;
+  --bw-ink: #1a1e23;
+  --bw-body: #394049;
+  --bw-muted: #68717b;
+  --bw-line: #dfe2e6;
+  --bw-line-strong: #c6cbd2;
+  --bw-reverse-muted: #c8d2cd;
 
-  /* Institutional British Pine & Sovereign Oxford Midnight Navy */
-  --bw-emerald: #0e5a49;
-  --bw-emerald-luminous: #47a88d;
-  --bw-emerald-bright: #64c4a8;
-  --bw-fold: #0b192c;
-  --bw-obsidian: #0b192c;
-  --bw-obsidian-elevated: #122642;
-  --bw-focus: #0e5a49;
-  --bw-signal: #9f243b;
-  --bw-graphite: #10233e;
-  --bw-navy: #071221;
+  /* Brand green (logo #119C78 / #053B2E) */
+  --bw-primary: #0b6b53;
+  --bw-primary-hover: #085943;
+  --bw-primary-ink: #064232;
+  --bw-primary-mid: #2b8c71;
+  --bw-primary-bright: #74c9ac;
+  --bw-primary-tint: #e8f3ef;
+  --bw-primary-line: #bcdace;
 
-  /* Burnished Sovereign Brass */
-  --bw-gold: #c49a45;
-  --bw-gold-deep: #7d5b1c;
-  --bw-gold-soft: #dfc285;
-  --bw-gold-bright: #ebd5a6;
+  /* Executive ledger panels (deep logo green, replaces former navy) */
+  --bw-panel: #0a3a2e;
+  --bw-panel-raised: #104a3b;
+  --bw-panel-deep: #062a21;
+  --bw-panel-line: #1d5747;
 
-  /* Clean Surface Washes */
-  --bw-mint: #eaf4f1;
-  --bw-mint-soft: #f3f8f6;
-  --bw-sand: #faf6ed;
-  --bw-champagne-tint: #f8f4ea;
-  --bw-sky: #eef3f9;
-  --bw-blush: #fdf2f4;
-  --bw-gold-tint: #faf6ed;
-  --bw-reverse-muted: #cbd5e1;
+  /* Logo gold — accent only */
+  --bw-gold: #b0842c;
+  --bw-gold-soft: #e3c47c;
+  --bw-gold-bright: #efd9a6;
+  --bw-gold-deep: #7a5a1a;
+  --bw-gold-tint: #f8f2e3;
+  --bw-gold-line: #e6d4a8;
 
-  /* Crisp Architectural Hairline Elevation (Zero Ambient Blobs or Neon Glow) */
-  --bw-card-radius: 10px;
-  --bw-shadow-raised: 0 1px 2px rgba(11, 25, 44, 0.05), 0 1px 3px rgba(11, 25, 44, 0.04);
-  --bw-shadow-floating: 0 8px 24px -8px rgba(11, 25, 44, 0.14), 0 2px 6px rgba(11, 25, 44, 0.05);
-  --bw-shadow-obsidian: 0 4px 14px -4px rgba(7, 17, 32, 0.32), 0 1px 2px rgba(7, 17, 32, 0.18);
-  --bw-shadow-cash: 0 4px 16px -4px rgba(7, 17, 32, 0.34);
-  --bw-focus-ring: 0 0 0 2px rgba(14, 90, 73, 0.22);
+  /* Status */
+  --bw-danger: #b3261e;
+  --bw-danger-tint: #fcefee;
+  --bw-danger-line: #f1c4c0;
+  --bw-danger-soft: #f3a39b;
+  --bw-warning: #a65d00;
+  --bw-warning-tint: #fdf4e6;
+  --bw-warning-line: #f0d3a6;
+  --bw-warning-soft: #f2c27a;
+  --bw-info: #1f5fa8;
+  --bw-info-tint: #ebf2fb;
+  --bw-info-line: #c3d6ee;
+  --bw-info-soft: #93b8e8;
+
+  /* Legacy aliases kept for the Customise UI drawer and older call sites */
+  --bw-emerald: var(--bw-primary);
+  --bw-emerald-luminous: var(--bw-primary-mid);
+  --bw-emerald-bright: var(--bw-primary-bright);
+  --bw-obsidian: var(--bw-panel);
+  --bw-obsidian-elevated: var(--bw-panel-raised);
+  --bw-navy: var(--bw-panel-deep);
+  --bw-signal: var(--bw-danger);
+  --bw-focus: var(--bw-primary);
+  --bw-mint: var(--bw-primary-tint);
+  --bw-mint-soft: var(--bw-primary-tint);
+  --bw-sand: var(--bw-gold-tint);
+  --bw-sky: var(--bw-info-tint);
+  --bw-blush: var(--bw-danger-tint);
+
+  --bw-card-radius: 8px;
+  --bw-shadow-raised: 0 1px 2px rgba(16, 24, 32, 0.06);
+  --bw-shadow-floating: 0 12px 28px -12px rgba(16, 24, 32, 0.22), 0 2px 6px rgba(16, 24, 32, 0.06);
+  --bw-shadow-obsidian: 0 1px 2px rgba(6, 42, 33, 0.24);
+  --bw-shadow-cash: 0 1px 2px rgba(6, 42, 33, 0.24);
+  --bw-focus-ring: 0 0 0 3px rgba(11, 107, 83, 0.18);
   --bw-ease: cubic-bezier(0.2, 0, 0, 1);
-  --bw-motion-fast: 140ms;
+  --bw-motion-fast: 120ms;
 }
 
 .dark {
-  --bw-bg: #070e1a;
-  --bw-canvas-tint: #0b1626;
-  --bw-card: #0e1a2b;
-  --bw-soft: #15243a;
-  --bw-hover: #1b2d47;
-  --bw-ink: #f4f7fb;
-  --bw-body: #cfd9e6;
-  --bw-muted: #8fa1b8;
-  --bw-line: #1f3149;
-  --bw-line-strong: #2d4462;
-  --bw-mint: #0e2d29;
-  --bw-mint-soft: #0a2320;
-  --bw-sand: #251f14;
-  --bw-champagne-tint: #211c12;
-  --bw-sky: #11243d;
-  --bw-blush: #2c141c;
-  --bw-gold-tint: #262014;
-  --bw-shadow-raised: 0 1px 3px rgba(2, 6, 14, 0.45);
-  --bw-shadow-floating: 0 10px 26px -10px rgba(2, 6, 14, 0.72);
+  --bw-bg: #0f1213;
+  --bw-canvas-tint: #141819;
+  --bw-card: #171b1d;
+  --bw-soft: #1e2326;
+  --bw-hover: #252b2e;
+  --bw-ink: #eceff0;
+  --bw-body: #c6cdd1;
+  --bw-muted: #8a9399;
+  --bw-line: #2a3033;
+  --bw-line-strong: #394145;
+  --bw-reverse-muted: #9fb0a9;
+
+  --bw-primary: #2a9475;
+  --bw-primary-hover: #33a583;
+  --bw-primary-ink: #8fd8bd;
+  --bw-primary-mid: #3aab88;
+  --bw-primary-bright: #8fd8bd;
+  --bw-primary-tint: #122c25;
+  --bw-primary-line: #22493d;
+
+  --bw-panel: #0d2b23;
+  --bw-panel-raised: #12382d;
+  --bw-panel-deep: #08201a;
+  --bw-panel-line: #1f4a3d;
+
+  --bw-gold: #d4ae52;
+  --bw-gold-soft: #e3c47c;
+  --bw-gold-deep: #e3c47c;
+  --bw-gold-tint: #2a2416;
+  --bw-gold-line: #4a3e22;
+
+  --bw-danger: #f0877d;
+  --bw-danger-tint: #321a19;
+  --bw-danger-line: #5b2b28;
+  --bw-warning: #f2b45c;
+  --bw-warning-tint: #2e2414;
+  --bw-warning-line: #574322;
+  --bw-info: #8db6ea;
+  --bw-info-tint: #15233a;
+  --bw-info-line: #2a4266;
+
+  --bw-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --bw-shadow-floating: 0 14px 30px -14px rgba(0, 0, 0, 0.75);
 }
 
 html,
@@ -114,14 +147,12 @@ body {
   background-color: var(--bw-bg);
   color: var(--bw-ink);
   font-family: var(--font-sans);
-  caret-color: var(--bw-emerald);
+  font-size: 14px;
+  line-height: 1.5;
+  caret-color: var(--bw-primary);
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
-}
-
-.dark body,
-html.dark {
-  background-color: #070e1a;
+  font-feature-settings: 'tnum' 1, 'ss02' 1;
 }
 
 h1,
@@ -130,21 +161,13 @@ h3,
 h4,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
-html[dir='rtl'] body,
-html[dir='rtl'] input,
-html[dir='rtl'] select,
-html[dir='rtl'] textarea,
-html[dir='rtl'] button {
-  font-family: 'Noto Sans Arabic', var(--font-sans);
-}
 html[dir='rtl'] h1,
 html[dir='rtl'] h2,
 html[dir='rtl'] h3,
 html[dir='rtl'] .font-display {
-  font-family: 'Noto Sans Arabic', var(--font-display);
   letter-spacing: 0;
 }
 
@@ -154,17 +177,31 @@ html[dir='rtl'] .font-display {
 }
 
 ::selection {
-  background: rgba(14, 90, 73, 0.16);
-  color: #0b192c;
+  background: color-mix(in srgb, var(--bw-primary) 18%, transparent);
+  color: var(--bw-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--bw-emerald);
+  outline: 2px solid var(--bw-primary);
   outline-offset: 2px;
 }
 
 .font-mono-num {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+select,
+textarea {
+  accent-color: var(--bw-primary);
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--bw-primary) !important;
+  box-shadow: var(--bw-focus-ring);
 }
 
 /* ------- Architectural Enterprise Surface Card (Odoo / Zoho) ------- */
@@ -189,17 +226,17 @@ html[dir='rtl'] .font-display {
   position: relative;
   overflow: hidden;
   border-radius: var(--bw-card-radius, 10px);
-  background-color: var(--bw-obsidian-custom, #0b192c);
+  background-color: var(--bw-obsidian-custom, var(--bw-panel));
   color: #ffffff;
-  border: 1px solid #1e3350;
-  border-top: 2px solid #c49a45;
+  border: 1px solid var(--bw-panel-line);
+
   box-shadow: var(--bw-shadow-obsidian);
   transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
 
 .bw-glossy-black:hover {
-  border-color: #2d4a70;
-  border-top-color: #dfc285;
+  border-color: var(--bw-panel-line);
+
 }
 
 .bw-glossy-black > * {
@@ -213,15 +250,15 @@ html[dir='rtl'] .font-display {
   overflow: hidden;
   padding: 20px 22px;
   border-radius: var(--bw-card-radius, 10px);
-  background-color: #0b192c;
+  background-color: var(--bw-panel);
   color: #ffffff;
-  border: 1px solid #1e3350;
-  border-top: 2px solid #c49a45;
+  border: 1px solid var(--bw-panel-line);
+
   box-shadow: var(--bw-shadow-cash);
   transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-cash-card:hover {
-  border-color: #2d4a70;
+  border-color: var(--bw-panel-line);
 }
 
 /* ------- Crisp Enterprise Action Buttons (Zero Glare Sweep / Zero Vertical Bounce) ------- */
@@ -248,37 +285,36 @@ html[dir='rtl'] .font-display {
 /* Sovereign Oxford Navy Primary Action */
 .bw-btn-obsidian,
 .bw-btn-dark {
-  background-color: #0b192c;
+  background-color: var(--bw-panel);
   color: #ffffff;
-  border-color: #1e3350;
+  border-color: var(--bw-panel-line);
 }
 .bw-btn-obsidian:hover:not(:disabled),
 .bw-btn-dark:hover:not(:disabled) {
-  background-color: #132844;
-  border-color: #c49a45;
+  background-color: var(--bw-panel-raised);
+  border-color: var(--bw-panel-raised);
 }
 
 /* Institutional British Pine Primary Action */
 .bw-btn-primary {
-  background-color: #0e5a49;
+  background-color: var(--bw-primary);
   color: #ffffff;
-  border-color: #0b4a3c;
+  border-color: var(--bw-primary-ink);
 }
 .bw-btn-primary:hover:not(:disabled) {
-  background-color: #0a4638;
-  border-color: #093b2f;
+  background-color: var(--bw-primary-hover);
+  border-color: var(--bw-primary-ink);
 }
 
 /* Burnished Sovereign Brass Accent Action */
 .bw-btn-gold {
-  background-color: #c49a45;
-  color: #0b192c;
-  border-color: #b18836;
-  font-weight: 700;
+  background-color: var(--bw-gold-tint);
+  color: var(--bw-gold-deep);
+  border-color: var(--bw-gold-line);
 }
 .bw-btn-gold:hover:not(:disabled) {
-  background-color: #d0a955;
-  border-color: #9e782e;
+  background-color: var(--bw-card);
+  border-color: var(--bw-gold);
 }
 
 .bw-btn-outline {
@@ -289,23 +325,22 @@ html[dir='rtl'] .font-display {
 .bw-btn-outline:hover:not(:disabled) {
   background-color: var(--bw-soft);
   border-color: var(--bw-emerald);
-  color: #0a3f34;
+  color: var(--bw-primary-ink);
 }
 .dark .bw-btn-outline:hover:not(:disabled) {
-  color: #dfc285;
+  color: var(--bw-gold-soft);
 }
 
 .bw-btn-back {
-  background-color: #0b192c;
+  background-color: var(--bw-panel);
   color: #ffffff;
-  border-color: #1e3350;
+  border-color: var(--bw-panel-line);
   min-height: 34px;
   padding: 5px 12px;
   font-size: 12px;
 }
 .bw-btn-back:hover:not(:disabled) {
-  border-color: #c49a45;
-  color: #dfc285;
+  background-color: var(--bw-panel-raised);
 }
 
 /* ------- Enterprise Navigation Controls ------- */
@@ -330,9 +365,9 @@ html[dir='rtl'] .font-display {
   border-color: var(--bw-line-strong);
 }
 .bw-primary-pill.active {
-  background-color: #0b192c;
-  color: #ffffff;
-  border-color: #0b192c;
+  background-color: var(--bw-primary-tint);
+  color: var(--bw-primary-ink);
+  border-color: var(--bw-primary-line);
 }
 
 .bw-tb-btn {
@@ -352,9 +387,9 @@ html[dir='rtl'] .font-display {
   transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-tb-btn:hover {
-  background-color: #0b192c;
-  color: #ffffff;
-  border-color: #0b192c;
+  background-color: var(--bw-hover);
+  color: var(--bw-ink);
+  border-color: var(--bw-line-strong);
 }
 
 .bw-workspace-rail {
@@ -370,7 +405,7 @@ html[dir='rtl'] .font-display {
   overflow-y: auto;
 }
 .dark .bw-workspace-rail {
-  background-color: #0b1626;
+  background-color: var(--bw-card);
 }
 
 /* Sub-Page Tab */
@@ -390,24 +425,21 @@ html[dir='rtl'] .font-display {
   transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .dark .bw-subpage-tab {
-  background-color: #0e1a2b;
-  color: #cbd5e1;
-  border-color: #1f3149;
+  background-color: var(--bw-card);
+  color: var(--bw-body);
+  border-color: var(--bw-line);
 }
 .bw-subpage-tab:hover {
   color: var(--bw-ink);
   border-color: var(--bw-emerald);
   background-color: var(--bw-soft);
 }
-.bw-subpage-tab.active {
-  background-color: #0b192c;
-  color: #dfc285;
-  border-color: #c49a45;
-}
+.bw-subpage-tab.active,
 .bw-subpage-tab.active-gold {
-  background-color: #0b192c;
-  color: #ebd5a6;
-  border-color: #c49a45;
+  background-color: var(--bw-primary-tint);
+  color: var(--bw-primary-ink);
+  border-color: var(--bw-primary);
+  box-shadow: inset 0 -2px 0 var(--bw-primary);
 }
 
 .bw-rail-shortcut {
@@ -432,14 +464,14 @@ html[dir='rtl'] .font-display {
   transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-rail-shortcut:hover {
-  color: #ffffff;
-  background-color: #0b192c;
-  border-color: #1e3350;
+  color: var(--bw-ink);
+  background-color: var(--bw-hover);
+  border-color: var(--bw-line-strong);
 }
 .bw-rail-shortcut.active {
-  color: #dfc285;
-  background-color: #0b192c;
-  border-color: #c49a45;
+  color: var(--bw-primary-ink);
+  background-color: var(--bw-primary-tint);
+  border-color: var(--bw-primary);
 }
 
 /* ------- Workspace & Module Tiles ------- */
@@ -455,42 +487,42 @@ html[dir='rtl'] .font-display {
   transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-workspace-card.tone-fold {
-  background-color: #0b192c;
+  background-color: var(--bw-panel);
   color: #ffffff;
-  border: 1px solid #1e3350;
-  border-top: 2px solid #c49a45;
+  border: 1px solid var(--bw-panel-line);
+
   box-shadow: var(--bw-shadow-obsidian);
 }
 .bw-workspace-card.tone-mint {
   background-color: var(--bw-card);
   color: var(--bw-ink);
-  border: 1px solid #cce0da;
-  border-top: 2px solid #0e5a49;
+  border: 1px solid var(--bw-primary-line);
+  border-top: 3px solid var(--bw-primary);
   box-shadow: var(--bw-shadow-raised);
 }
 .bw-workspace-card.tone-sand {
   background-color: var(--bw-card);
   color: var(--bw-ink);
-  border: 1px solid #e4d4b0;
-  border-top: 2px solid #c49a45;
+  border: 1px solid var(--bw-gold-line);
+
   box-shadow: var(--bw-shadow-raised);
 }
 .bw-workspace-card.tone-sky {
   background-color: var(--bw-card);
   color: var(--bw-ink);
-  border: 1px solid #d1dce9;
-  border-top: 2px solid #1d3d63;
+  border: 1px solid var(--bw-line);
+
   box-shadow: var(--bw-shadow-raised);
 }
 .dark .bw-workspace-card.tone-mint,
 .dark .bw-workspace-card.tone-sand,
 .dark .bw-workspace-card.tone-sky {
-  background-color: #0e1a2b;
-  color: #f4f7fb;
-  border-color: #1f3149;
+  background-color: var(--bw-card);
+  color: var(--bw-ink);
+  border-color: var(--bw-line);
 }
 .bw-workspace-card:hover {
-  border-color: #0e5a49;
+  border-color: var(--bw-primary);
   box-shadow: var(--bw-shadow-floating);
 }
 
@@ -508,7 +540,7 @@ html[dir='rtl'] .font-display {
 }
 .bw-feature-card:hover,
 .bw-app-tile:hover {
-  border-color: #0e5a49;
+  border-color: var(--bw-primary);
   box-shadow: var(--bw-shadow-floating);
 }
 
@@ -573,7 +605,7 @@ html[data-bw-custom-bg='solid'] body {
 }
 .bw-glossy-black {
   border-radius: var(--bw-card-radius, 10px);
-  background-color: var(--bw-obsidian-custom, #0b192c);
+  background-color: var(--bw-obsidian-custom, var(--bw-panel));
 }
 
 html[data-bw-font-style='bold-clarity'] body {
@@ -607,8 +639,8 @@ html[data-bw-highlight='gold-ring'] .bw-app-card {
 }
 html[data-bw-highlight='spotlight'] .bw-app-card[data-pinned='true'],
 html[data-bw-highlight='spotlight'] .bw-glossy-black {
-  border-color: #c49a45 !important;
-  box-shadow: 0 0 0 1px #c49a45 !important;
+  border-color: var(--bw-gold) !important;
+  box-shadow: 0 0 0 1px var(--bw-gold) !important;
 }
 html[data-bw-highlight='high-contrast'] .bw-card,
 html[data-bw-highlight='high-contrast'] .bw-app-card {

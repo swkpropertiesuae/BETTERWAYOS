@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   TrendingDown,
   UserPlus,
-} from 'lucide-react';
+} from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, StaffAvatar } from '@/components/os/UiKit';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
@@ -151,14 +151,14 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-[var(--bw-bg)] flex flex-col">
       {/* Calm Institutional UAE Mortgage Rate Ribbon */}
-      <div className="w-full bg-[#0b192c] border-b border-[#1e3350] text-white overflow-hidden py-2">
+      <div className="w-full bg-[var(--bw-panel)] border-b border-[var(--bw-panel-line)] text-white overflow-hidden py-2">
         <div className="bw-ticker-track items-center gap-6 px-4" style={{ animationDuration: '76s' }}>
           {[...LIVE_DUBAI_TICKER, ...LIVE_DUBAI_TICKER].map((item, i) => (
             <div key={`${item.label}-${i}`} className="inline-flex items-center gap-2 text-[11px] whitespace-nowrap">
-              <span className="size-1.5 rounded-full bg-[#47a88d]" />
+              <span className="size-1.5 rounded-full bg-[var(--bw-primary-mid)]" />
               <span className="font-semibold text-slate-300">{item.label}</span>
-              <span className="font-mono-num font-bold text-[#64c4a8]">{item.value}</span>
-              <span className="px-1.5 py-0.5 rounded-xs bg-white/10 text-[9px] font-bold text-[#dfc285] tracking-wider">
+              <span className="font-mono-num font-bold text-[var(--bw-primary-bright)]">{item.value}</span>
+              <span className="px-1.5 py-0.5 rounded-xs bg-white/10 text-[9px] font-bold text-[var(--bw-gold-soft)] tracking-wider">
                 {item.tag}
               </span>
             </div>
@@ -176,19 +176,19 @@ export default function LoginPage() {
                 alt="Betterway Mortgages LLC"
                 className="h-11 w-auto object-contain"
               />
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/12 text-[11px] font-mono-num font-semibold text-[#64c4a8]">
-                <span className="size-1.5 rounded-full bg-[#64c4a8]" />
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/12 text-[11px] font-mono-num font-semibold text-[var(--bw-primary-bright)]">
+                <span className="size-1.5 rounded-full bg-[var(--bw-primary-bright)]" />
                 {dubaiClock}
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#dfc285]">
-                <Activity size={13} className="text-[#64c4a8]" /> Dubai Advisory Platform · 18 UAE Banks · 159 Direct RMs
+              <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
+                <Activity size={13} className="text-[var(--bw-primary-bright)]" /> Dubai Advisory Platform · 18 UAE Banks · 159 Direct RMs
               </div>
               <h1 className="font-display text-white text-3xl xl:text-[36px] font-extrabold leading-[1.12] tracking-[-0.03em]">
                 UAE mortgage operations,{' '}
-                <span className="text-[#dfc285]">structured for closing velocity.</span>
+                <span className="text-[var(--bw-gold-soft)]">structured for closing velocity.</span>
               </h1>
               <p className="text-xs text-slate-300 leading-relaxed max-w-xl">
                 Unified 12-step origination pipeline, CBUAE DBR/LTV underwriting desk, FTA VAT accounting, and PDPL-protected document vaults for Betterway Mortgages LLC.
@@ -196,10 +196,10 @@ export default function LoginPage() {
             </div>
 
             {/* Structured Interactive Dubai Mortgage EMI Desk */}
-            <div className="rounded-lg bg-[#081322] border border-[#1e3350] p-5 space-y-4">
+            <div className="rounded-lg bg-[var(--bw-panel-deep)] border border-[var(--bw-panel-line)] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2 text-xs font-bold text-white">
-                  <Calculator size={14} className="text-[#64c4a8]" /> 2026 UAE Mortgage Estimator
+                  <Calculator size={14} className="text-[var(--bw-primary-bright)]" /> 2026 UAE Mortgage Estimator
                 </div>
                 <div className="flex gap-1.5">
                   {DUBAI_PRESETS.map((p) => (
@@ -209,7 +209,7 @@ export default function LoginPage() {
                       onClick={() => setPropPrice(p.price)}
                       className={`px-2.5 py-1 rounded-md text-[10px] font-bold cursor-pointer transition ${
                         propPrice === p.price
-                          ? 'bg-[#0e5a49] text-white'
+                          ? 'bg-[var(--bw-primary)] text-white'
                           : 'bg-white/[0.07] text-slate-300 hover:bg-white/[0.14]'
                       }`}
                     >
@@ -222,9 +222,9 @@ export default function LoginPage() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-300 font-semibold flex items-center gap-1.5">
-                    <Building2 size={13} className="text-[#dfc285]" /> Property Value
+                    <Building2 size={13} className="text-[var(--bw-gold-soft)]" /> Property Value
                   </span>
-                  <span className="font-mono-num font-bold text-base text-[#dfc285]">{fmtAed(propPrice)}</span>
+                  <span className="font-mono-num font-bold text-base text-[var(--bw-gold-soft)]">{fmtAed(propPrice)}</span>
                 </div>
                 <input
                   type="range"
@@ -234,7 +234,7 @@ export default function LoginPage() {
                   value={propPrice}
                   onChange={(e) => setPropPrice(Number(e.target.value))}
                   aria-label="Dubai Property Value"
-                  className="w-full accent-[#47a88d] cursor-pointer"
+                  className="w-full accent-[var(--bw-primary-mid)] cursor-pointer"
                 />
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {(
@@ -250,7 +250,7 @@ export default function LoginPage() {
                       onClick={() => setResidency(r.id)}
                       className={`px-2.5 py-1 rounded-md text-[10.5px] font-semibold cursor-pointer border transition ${
                         residency === r.id
-                          ? 'bg-[#c49a45] text-[#0b192c] border-[#c49a45]'
+                          ? 'bg-[var(--bw-gold)] text-[var(--bw-panel)] border-[var(--bw-gold)]'
                           : 'bg-transparent text-slate-300 border-white/15 hover:bg-white/[0.08]'
                       }`}
                     >
@@ -261,25 +261,25 @@ export default function LoginPage() {
               </div>
 
               <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 pt-3 border-t border-white/10">
-                <div className="p-2.5 rounded-md bg-[#0e1f36] border border-[#1e3350]">
+                <div className="p-2.5 rounded-md bg-[var(--bw-panel)] border border-[var(--bw-panel-line)]">
                   <div className="text-[9.5px] uppercase font-bold text-slate-400">Est. Monthly EMI</div>
-                  <div className="font-mono-num text-base font-bold text-[#64c4a8] mt-0.5">{fmtAed(liveCalc.emi)}</div>
+                  <div className="font-mono-num text-base font-bold text-[var(--bw-primary-bright)] mt-0.5">{fmtAed(liveCalc.emi)}</div>
                   <div className="text-[9.5px] text-slate-400">@ {bestRate}% · 25 yrs</div>
                 </div>
-                <div className="p-2.5 rounded-md bg-[#0e1f36] border border-[#1e3350]">
+                <div className="p-2.5 rounded-md bg-[var(--bw-panel)] border border-[var(--bw-panel-line)]">
                   <div className="text-[9.5px] uppercase font-bold text-slate-400">Max Loan ({liveCalc.ltvPct}%)</div>
                   <div className="font-mono-num text-base font-bold text-white mt-0.5">{fmtAed(liveCalc.loan, true)}</div>
                   <div className="text-[9.5px] text-slate-400">CBUAE cap</div>
                 </div>
-                <div className="p-2.5 rounded-md bg-[#0e1f36] border border-[#1e3350]">
+                <div className="p-2.5 rounded-md bg-[var(--bw-panel)] border border-[var(--bw-panel-line)]">
                   <div className="text-[9.5px] uppercase font-bold text-slate-400">Down Payment</div>
-                  <div className="font-mono-num text-base font-bold text-[#dfc285] mt-0.5">{fmtAed(liveCalc.downPayment, true)}</div>
+                  <div className="font-mono-num text-base font-bold text-[var(--bw-gold-soft)] mt-0.5">{fmtAed(liveCalc.downPayment, true)}</div>
                   <div className="text-[9.5px] text-slate-400">{100 - liveCalc.ltvPct}% equity</div>
                 </div>
-                <div className="p-2.5 rounded-md bg-[#0e1f36] border border-[#1e3350]">
+                <div className="p-2.5 rounded-md bg-[var(--bw-panel)] border border-[var(--bw-panel-line)]">
                   <div className="text-[9.5px] uppercase font-bold text-slate-400">4% DLD + Trustee</div>
                   <div className="font-mono-num text-base font-bold text-white mt-0.5">{fmtAed(liveCalc.dldFee, true)}</div>
-                  <div className="text-[9.5px] text-[#64c4a8]">AED 0 Broker Fee</div>
+                  <div className="text-[9.5px] text-[var(--bw-primary-bright)]">AED 0 Broker Fee</div>
                 </div>
               </div>
             </div>
@@ -288,38 +288,38 @@ export default function LoginPage() {
           {/* Bottom Leadership & Statutory Footer */}
           <div className="space-y-3.5 pt-6">
             <div className="grid sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-lg bg-[#081322] border border-[#1e3350] flex items-center gap-3">
+              <div className="p-3 rounded-lg bg-[var(--bw-panel-deep)] border border-[var(--bw-panel-line)] flex items-center gap-3">
                 <img
                   src="/staff/warda-kapadia.jpg"
                   alt="Warda Kapadia"
-                  className="size-11 rounded-md object-cover object-top border border-[#c49a45]/60 shrink-0"
+                  className="size-11 rounded-md object-cover object-top border border-[var(--bw-gold)]/60 shrink-0"
                 />
                 <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-[#dfc285]">
+                  <div className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-[var(--bw-gold-soft)]">
                     <Crown size={10} /> Warda&apos;s Place &amp; Corner
                   </div>
                   <div className="font-display font-bold text-sm text-white truncate">Warda Kapadia</div>
-                  <div className="text-[11px] text-[#64c4a8] truncate">Owner, Founder &amp; MD</div>
+                  <div className="text-[11px] text-[var(--bw-primary-bright)] truncate">Owner, Founder &amp; MD</div>
                 </div>
               </div>
-              <div className="p-3 rounded-lg bg-[#081322] border border-[#1e3350] flex items-center gap-3">
+              <div className="p-3 rounded-lg bg-[var(--bw-panel-deep)] border border-[var(--bw-panel-line)] flex items-center gap-3">
                 <img
                   src="/staff/shabib-siraj.jpg"
                   alt="Shabib Siraj"
-                  className="size-11 rounded-md object-cover object-top border border-[#c49a45]/60 shrink-0"
+                  className="size-11 rounded-md object-cover object-top border border-[var(--bw-gold)]/60 shrink-0"
                 />
                 <div className="min-w-0">
-                  <div className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-[#dfc285]">
+                  <div className="inline-flex items-center gap-1 text-[9.5px] font-bold uppercase tracking-wider text-[var(--bw-gold-soft)]">
                     <Crown size={10} /> Shabib&apos;s Place &amp; Corner
                   </div>
                   <div className="font-display font-bold text-sm text-white truncate">Shabib Siraj</div>
-                  <div className="text-[11px] text-[#64c4a8] truncate">Executive Director</div>
+                  <div className="text-[11px] text-[var(--bw-primary-bright)] truncate">Executive Director</div>
                 </div>
               </div>
             </div>
             <div className="flex items-center justify-between text-[11px] text-slate-400">
               <span>© {new Date().getFullYear()} Betterway Mortgages LLC · Al Nasr Plaza, Oud Metha, Dubai</span>
-              <span className="inline-flex items-center gap-1 text-[#64c4a8] font-semibold">
+              <span className="inline-flex items-center gap-1 text-[var(--bw-primary-bright)] font-semibold">
                 <TrendingDown size={12} /> 3M EIBOR {EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%
               </span>
             </div>
@@ -328,7 +328,7 @@ export default function LoginPage() {
 
         {/* Right Crisp Enterprise Sign-In Card */}
         <section className="flex items-center justify-center">
-          <div className="w-full max-w-[460px] rounded-[12px] bg-white dark:bg-[#0e1a2b] p-6 sm:p-8 shadow-[var(--bw-shadow-floating)] border border-[var(--bw-line)] space-y-5">
+          <div className="w-full max-w-[460px] rounded-[12px] bg-white dark:bg-[var(--bw-card)] p-6 sm:p-8 shadow-[var(--bw-shadow-floating)] border border-[var(--bw-line)] space-y-5">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
                 <img
@@ -336,17 +336,17 @@ export default function LoginPage() {
                   alt="Betterway Mortgages"
                   className="h-10 w-auto object-contain"
                 />
-                <span className="px-2 py-1 rounded-md bg-[#0b192c] text-[#dfc285] text-[10px] font-bold uppercase tracking-[0.08em] inline-flex items-center gap-1">
-                  <Landmark size={11} className="text-[#64c4a8]" /> Dubai Advisory
+                <span className="px-2 py-1 rounded-md bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] text-[10px] font-bold uppercase tracking-[0.08em] inline-flex items-center gap-1">
+                  <Landmark size={11} className="text-[var(--bw-primary-bright)]" /> Dubai Advisory
                 </span>
               </div>
 
               {/* Mobile Compact Live Dubai Rate Strip */}
-              <div className="lg:hidden p-2.5 rounded-md bg-[#0b192c] text-white flex items-center justify-between text-[11px]">
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#64c4a8]">
+              <div className="lg:hidden p-2.5 rounded-md bg-[var(--bw-panel)] text-white flex items-center justify-between text-[11px]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--bw-primary-bright)]">
                   <Landmark size={13} /> Best 2026: 3.89%
                 </span>
-                <span className="font-mono-num text-[#dfc285]">3M EIBOR {EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%</span>
+                <span className="font-mono-num text-[var(--bw-gold-soft)]">3M EIBOR {EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%</span>
               </div>
 
               {/* Sign In / Access Request Switcher */}
@@ -358,7 +358,7 @@ export default function LoginPage() {
                     setReqPrepared(false);
                   }}
                   className={`py-1.5 rounded-md text-xs font-bold cursor-pointer transition ${
-                    authTab === 'signin' ? 'bg-[#0b192c] text-white' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
+                    authTab === 'signin' ? 'bg-[var(--bw-panel)] text-white' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
                   }`}
                 >
                   Staff Sign In
@@ -367,7 +367,7 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => setAuthTab('signup')}
                   className={`py-1.5 rounded-md text-xs font-bold cursor-pointer transition ${
-                    authTab === 'signup' ? 'bg-[#0b192c] text-[#dfc285]' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
+                    authTab === 'signup' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
                   }`}
                 >
                   Request Seat
@@ -387,7 +387,7 @@ export default function LoginPage() {
                 </div>
 
                 {error && (
-                  <div role="alert" className="px-3 py-2 rounded-md bg-[#fdf2f4] border border-[#f2c6cf] text-[#881b30] text-xs font-semibold">
+                  <div role="alert" className="px-3 py-2 rounded-md bg-[var(--bw-danger-tint)] border border-[var(--bw-danger-line)] text-[var(--bw-danger)] text-xs font-semibold">
                     {error}
                   </div>
                 )}
@@ -404,7 +404,7 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@betterwaymortgages.com"
-                    className="w-full h-10 px-3 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none focus:border-[#0e5a49] focus:shadow-[var(--bw-focus-ring)]"
+                    className="w-full h-10 px-3 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)] focus:shadow-[var(--bw-focus-ring)]"
                   />
                 </div>
 
@@ -421,7 +421,7 @@ export default function LoginPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full h-10 ps-3 pe-10 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none focus:border-[#0e5a49] focus:shadow-[var(--bw-focus-ring)]"
+                      className="w-full h-10 ps-3 pe-10 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)] focus:shadow-[var(--bw-focus-ring)]"
                     />
                     <button
                       type="button"
@@ -435,7 +435,7 @@ export default function LoginPage() {
                 </div>
 
                 <button type="submit" disabled={busy} className="bw-btn bw-btn-obsidian w-full min-h-[42px] text-[13px] font-bold">
-                  <LogIn size={15} className="text-[#64c4a8]" /> {busy ? 'Signing In…' : 'Open Betterway OS'}
+                  <LogIn size={15} className="text-[var(--bw-primary-bright)]" /> {busy ? 'Signing In…' : 'Open Betterway OS'}
                 </button>
               </form>
             ) : (
@@ -450,7 +450,7 @@ export default function LoginPage() {
                 </div>
 
                 {reqPrepared ? (
-                  <div className="p-3.5 rounded-lg bg-[#eaf4f1] border border-[#bddcd3] text-[#0a3f34] text-xs space-y-2.5">
+                  <div className="p-3.5 rounded-lg bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] text-[var(--bw-primary-ink)] text-xs space-y-2.5">
                     <div className="font-bold flex items-center gap-1.5">
                       <CheckCircle2 size={15} /> Access Request Draft Ready
                     </div>
@@ -509,7 +509,7 @@ export default function LoginPage() {
 
             {demoMode && demoAccounts.length > 0 && (
               <div className="pt-4 border-t border-[var(--bw-line)] space-y-2">
-                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#0e5a49] flex items-center justify-between">
+                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--bw-primary)] flex items-center justify-between">
                   <span>1-Click Staff Access (Local Mode)</span>
                   <ShieldCheck size={13} />
                 </div>
@@ -519,12 +519,12 @@ export default function LoginPage() {
                       key={acc.id}
                       type="button"
                       onClick={() => void switchDemoAccount(acc.email)}
-                      className="p-2 rounded-lg bg-[var(--bw-soft)] hover:bg-[#0b192c] hover:text-white border border-[var(--bw-line)] hover:border-[#c49a45] flex items-center gap-2 text-start transition cursor-pointer group"
+                      className="p-2 rounded-lg bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-white border border-[var(--bw-line)] hover:border-[var(--bw-gold)] flex items-center gap-2 text-start transition cursor-pointer group"
                     >
                       <StaffAvatar name={acc.name} avatarUrl={acc.avatarUrl} initials={acc.initials} size="sm" />
                       <div className="min-w-0">
                         <div className="text-[11.5px] font-bold truncate">{acc.name}</div>
-                        <div className="text-[9.5px] text-[var(--bw-muted)] group-hover:text-[#dfc285] truncate">{acc.designation}</div>
+                        <div className="text-[9.5px] text-[var(--bw-muted)] group-hover:text-[var(--bw-gold-soft)] truncate">{acc.designation}</div>
                       </div>
                     </button>
                   ))}
