@@ -359,9 +359,10 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'vercel.json',
       '.github/workflows/daily-backup.yml',
       '.github/workflows/mobile-android-ios.yml',
-      'mobile/capacitor.config.ts',
-      'mobile/android/app/src/main/AndroidManifest.xml',
-      'mobile/ios/App/App/Info.plist',
+      'mobile/app.json',
+      'mobile/src/app/_layout.tsx',
+      'mobile/src/app/(app)/(tabs)/_layout.tsx',
+      'mobile/plugins/with-release-signing.js',
     ];
     for (const rel of requiredFiles) {
       expect(fs.existsSync(path.join(process.cwd(), rel)), `Missing required deliverable ${rel}`).toBe(true);
@@ -689,21 +690,20 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       expect(src, `${formScreen} missing AttachmentPicker`).toContain('AttachmentPicker');
     }
 
-    // Native Android & iOS Capacitor 7 v3.2.0 contracts (Oxford Navy branding, SIP audio & file attachment permissions)
-    const capCfg = fs.readFileSync(path.join(process.cwd(), 'mobile/capacitor.config.ts'), 'utf8');
-    expect(capCfg).toContain('#0b192c');
-    expect(capCfg).toContain('betterwayos.vercel.app');
-    const androidManifest = fs.readFileSync(path.join(process.cwd(), 'mobile/android/app/src/main/AndroidManifest.xml'), 'utf8');
-    expect(androidManifest).toContain('RECORD_AUDIO');
-    expect(androidManifest).toContain('READ_MEDIA_IMAGES');
-    expect(androidManifest).toContain('ACCESS_FINE_LOCATION');
-    const androidGradle = fs.readFileSync(path.join(process.cwd(), 'mobile/android/app/build.gradle'), 'utf8');
-    expect(androidGradle).toContain('versionName "3.2.0"');
-    const iosPlist = fs.readFileSync(path.join(process.cwd(), 'mobile/ios/App/App/Info.plist'), 'utf8');
-    expect(iosPlist).toContain('NSMicrophoneUsageDescription');
-    expect(iosPlist).toContain('UIFileSharingEnabled');
+    // Native Android & iOS app (Expo / React Native, v4): brand, API target, permissions & CI artifacts
+    const appJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'mobile/app.json'), 'utf8')).expo;
+    expect(appJson.ios.bundleIdentifier).toBe('com.betterwaymortgages.os');
+    expect(appJson.android.package).toBe('com.betterwaymortgages.os');
+    expect(appJson.extra.apiBaseUrl).toBe('https://betterwayos.vercel.app');
+    expect(appJson.android.adaptiveIcon.backgroundColor).toBe('#070e1a');
+    expect(appJson.android.permissions).toEqual(expect.arrayContaining(['android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.USE_BIOMETRIC']));
+    expect(appJson.ios.infoPlist.NSFaceIDUsageDescription).toBeTruthy();
+    expect(appJson.ios.infoPlist.NSCameraUsageDescription).toBeTruthy();
     const mobWorkflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/mobile-android-ios.yml'), 'utf8');
-    expect(mobWorkflow).toContain('Betterway-Mortgages-OS-Android-v3.2.0.apk');
-    expect(mobWorkflow).toContain('Betterway-Mortgages-OS-iOS-v3.2.0.ipa');
+    expect(mobWorkflow).toContain('expo prebuild');
+    expect(mobWorkflow).toContain("APP_VERSION: '4.0.0'");
+    expect(mobWorkflow).toContain('Betterway-Mortgages-Android-v${APP_VERSION}.apk');
+    expect(mobWorkflow).toContain('Betterway-Mortgages-iOS-v${APP_VERSION}.ipa');
+    expect(appJson.version).toBe('4.0.0');
   });
 });

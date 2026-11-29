@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { toSessionUser } from '@/lib/domain/staff';
@@ -59,9 +59,15 @@ export function verifySessionToken(token: string | null | undefined): SessionTok
   }
 }
 
+export function readBearerToken(header: string | null | undefined): string | undefined {
+  const m = /^Bearer\s+(\S+)$/i.exec(header?.trim() || '');
+  return m?.[1];
+}
+
 export async function getCurrentSessionUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
-  const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  // Native mobile app sends the same signed token as a Bearer header (no cookie jar).
+  const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value || readBearerToken((await headers()).get('authorization'));
   const payload = verifySessionToken(raw);
   if (!payload) return null;
 

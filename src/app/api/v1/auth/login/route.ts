@@ -70,7 +70,9 @@ export async function POST(req: Request) {
     const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
     await logAudit(sessionUser, 'users', sessionUser.id, 'LOGIN_SUCCESS', { email, clientIp });
 
-    const res = NextResponse.json({ ok: true, user: sessionUser });
+    // Native app (no cookie jar) opts in to receive the signed token for its Authorization header.
+    const isNative = req.headers.get('x-bw-client') === 'native';
+    const res = NextResponse.json({ ok: true, user: sessionUser, ...(isNative ? { token } : {}) });
     return attachSessionCookie(res, token);
   } catch {
     return NextResponse.json({ error: 'Unable to sign in right now. Please retry.' }, { status: 500 });

@@ -1,34 +1,44 @@
-# Betterway Mortgages OS v3.2 — Native Android & iOS Mobile App
+# Betterway Mortgages — native mobile app (Android & iOS)
 
-Official Capacitor 7 native mobile wrapper for **Betterway Mortgages LLC** (`com.betterwaymortgages.os`).
+A true native app (React Native + Expo SDK 58, Expo Router, native tab bars, SF Symbols / Material Symbols, Face ID / fingerprint) for the Betterway team. It talks to the same Betterway OS API (`/api/v1`) as the web app, so owners and staff see one live system.
 
-## Native Capabilities Included (v3.2.0)
-- **Live Cloud OS Sync:** Connects directly to `https://betterwayos.vercel.app/os` with zero app-store delay on 18-bank rate, matrix, or workflow updates.
-- **Betterway SIP Cloud Calls (WebRTC Audio):** Native Android `RECORD_AUDIO` / `MODIFY_AUDIO_SETTINGS` + WebView origin permission grant in `MainActivity.java` and iOS `NSMicrophoneUsageDescription` + background audio mode.
-- **Universal Form & Task Attachments:** Native Android file/media permissions + iOS `UIFileSharingEnabled` & `LSSupportsOpeningDocumentsInPlace` for attaching PDFs, images, Excel, and Word documents to tasks, follow-ups, leads, cases, and forms.
-- **Native GPS & Oud Metha QR (`@capacitor/geolocation`, `@capacitor/camera`):** High-accuracy GPS pinning for Mortgage Field Meetings + 20-second Oud Metha reception QR check-in.
-- **Sovereign Private-Banking Corporate Branding:** Oxford Midnight Navy (`#0b192c`), British Pine-Emerald (`#0e5a49`), Champagne Brass (`#c49a45`), and shining-black house launcher icons across all Android mipmaps & iOS AppIcon sizes.
+App id on both stores: `com.betterwaymortgages.os` (same id as the old Capacitor wrapper, so installs upgrade in place).
 
-## Automated Cloud Builds & Direct Downloads (GitHub Actions + Releases)
-Every push to `mobile/**` automatically builds and publishes:
-- `Betterway-Mortgages-OS-Android-v3.2.0.apk` (Direct Android install)
-- `Betterway-Mortgages-OS-Android-v3.2.0.aab` (Google Play Store bundle)
-- `Betterway-Mortgages-OS-iOS-v3.2.0.ipa` (iOS device package for Xcode / TestFlight / AltStore)
-- `Betterway-Mortgages-OS-iOS-Simulator-v3.2.0.app.zip` (macOS iOS Simulator build)
+## What each role gets
 
-Download directly from: `https://github.com/swkpropertiesuae/BETTERWAYOS/releases/tag/mobile-latest`
+| | Owners (Shabib, Warda) | Supervisors | Advisors & staff |
+|---|---|---|---|
+| Home | **Command**: loan book, expected DSA, EIBOR, "Needs you now" (approvals, critical/overdue tasks, field visits), pipeline funnel, team pulse, deadlines, alerts | Command | **Today**: progress, check-in/close, quick actions, my tasks, my clients |
+| Tabs | Command · Approvals · Pipeline · Team · Inbox | Home · Tasks · Pipeline · Team · Inbox | Today · Tasks · Pipeline · Inbox · Me |
 
-## Build Locally
+How owners and staff stay connected:
+- Owner assigns a task from **Team → person → Assign task** (or any case) → it appears in that person's **Tasks** tab.
+- Staff tick tasks done → owner's Command and Team screens update.
+- Direct messages and desk channels (**Inbox**) are the same threads as Betterway Inside on the web.
+- Approvals (payouts, seals, leave, deletes) require the owner's Face ID / fingerprint; 2-of-2 items show which owner approved first.
+- Staff check in by scanning the reception QR (GPS + geofence), and submit the daily close before check-out; owners see attendance on Command/Team.
+
+## Run locally
+
 ```bash
-# Android APK & AAB
 cd mobile
 npm install
-npx cap sync android
-cd android && ./gradlew assembleRelease bundleRelease
-
-# iOS (macOS + Xcode)
-cd mobile
-npm install
-npx cap sync ios
-npx cap open ios
+npx expo run:android   # or: npx expo run:ios (macOS + Xcode)
 ```
+
+Point at another server with `EXPO_PUBLIC_API_URL=https://staging.example.com`. `npx expo start --web` renders a browser preview for UI work only (no keychain).
+
+Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo export --platform ios --platform android`.
+
+## Builds
+
+`.github/workflows/mobile-android-ios.yml` runs on pushes touching `mobile/**`:
+- **Android**: `expo prebuild` → Gradle → `Betterway-Mortgages-Android-v4.0.0.apk` (sideload) and `.aab` (Play Store). Signed with the `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` secrets (`plugins/with-release-signing.js`); without them it falls back to the debug key.
+- **iOS**: unsigned `.ipa` and a Simulator `.app.zip`. App Store / TestFlight needs an Apple Developer account: sign in Xcode, or use `npx eas-cli build -p ios`.
+- On `main`, artifacts are published to the `mobile-latest` GitHub release.
+
+`android/` and `ios/` are generated (Continuous Native Generation) and not committed; change native config in `app.json` or `plugins/`.
+
+## Server contract
+
+The app signs in with `POST /api/v1/auth/login` and header `X-BW-Client: native`; the server then returns the signed session token, which the app keeps in the Keychain/Keystore and sends as `Authorization: Bearer`. Sessions last 24 h; with quick sign-in on, the app re-signs in with Face ID / fingerprint.
