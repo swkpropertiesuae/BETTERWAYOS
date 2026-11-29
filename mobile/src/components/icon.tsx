@@ -1,0 +1,52 @@
+import { SymbolView } from 'expo-symbols';
+import type { ColorValue } from 'react-native';
+import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
+
+// Semantic icon set: native SF Symbols on iOS, Material Symbols on Android.
+const ICONS = {
+  home: ['house.fill', 'home'],
+  approvals: ['checkmark.seal.fill', 'verified'],
+  pipeline: ['chart.bar.doc.horizontal.fill', 'route'],
+  tasks: ['checklist', 'task_alt'],
+  team: ['person.3.fill', 'groups'],
+  inbox: ['bubble.left.and.bubble.right.fill', 'forum'],
+  me: ['person.crop.circle.fill', 'person'],
+  bank: ['building.columns.fill', 'account_balance'],
+  bell: ['bell.fill', 'notifications'],
+  chevron: ['chevron.right', 'chevron_right'],
+  plus: ['plus', 'add'],
+  check: ['checkmark', 'check'],
+  checkCircle: ['checkmark.circle.fill', 'check_circle'],
+  circle: ['circle', 'radio_button_unchecked'],
+  close: ['xmark', 'close'],
+  bolt: ['bolt.fill', 'bolt'],
+  warning: ['exclamationmark.triangle.fill', 'warning'],
+  trend: ['chart.line.uptrend.xyaxis', 'trending_up'],
+  clock: ['clock.fill', 'schedule'],
+  call: ['phone.fill', 'call'],
+  chat: ['message.fill', 'chat'],
+  qr: ['qrcode.viewfinder', 'qr_code_scanner'],
+  pin: ['mappin.and.ellipse', 'location_on'],
+  logout: ['rectangle.portrait.and.arrow.right', 'logout'],
+  faceid: ['faceid', 'fingerprint'],
+  calculator: ['function', 'calculate'],
+  send: ['arrow.up.circle.fill', 'send'],
+  flag: ['flag.fill', 'flag'],
+  doc: ['doc.text.fill', 'assignment'],
+  personAdd: ['person.badge.plus', 'person_add'],
+  note: ['square.and.pencil', 'edit_note'],
+  money: ['banknote.fill', 'payments'],
+  arrow: ['arrow.right', 'arrow_forward'],
+  lock: ['lock.fill', 'lock'],
+  mail: ['envelope.fill', 'mail'],
+  globe: ['globe', 'public'],
+} satisfies Record<string, [SFSymbol, AndroidSymbol]>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color: ColorValue }) {
+  const [ios, android] = ICONS[name];
+  return <SymbolView name={{ ios, android, web: android }} size={size} tintColor={color} type="monochrome" />;
+}
+
+export const iconPair = (name: IconName) => ({ sf: ICONS[name][0], md: ICONS[name][1] });

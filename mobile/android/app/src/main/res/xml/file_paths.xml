@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-files-path name="betterway_docs" path="BetterwayDocs/" />
-    <cache-path name="betterway_cache" path="BetterwayCache/" />
-</paths>

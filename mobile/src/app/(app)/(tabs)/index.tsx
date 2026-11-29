@@ -1,0 +1,373 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+
+import { Icon, type IconName } from '@/components/icon';
+import { TaskRow } from '@/components/task-row';
+import {
+  Avatar,
+  Button,
+  Card,
+  Divider,
+  EmptyState,
+  ErrorBanner,
+  IconBubble,
+  KpiTile,
+  ListRow,
+  ProgressBar,
+  Row,
+  ScreenHeader,
+  SectionHeader,
+  Skeleton,
+  Txt,
+} from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+import { aed, eventTime, firstName, greeting, humanize, timeAgo } from '@/lib/format';
+import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { useApi } from '@/lib/use-api';
+import type { DashboardOverview, Task } from '@/lib/types';
+
+export default function Home() {
+  const t = useTheme();
+  const { user } = useAuth();
+  const { data, error, loading, refreshing, refresh, reload, mutate } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
+  const owner = !!user?.isOwner;
+
+  const updateTask = (next: Task) =>
+    mutate((prev) =>
+      prev && {
+        ...prev,
+        myTasks: prev.myTasks.map((x) => (x.id === next.id ? next : x)),
+        teamTasks: prev.teamTasks.map((x) => (x.id === next.id ? next : x)),
+      },
+    );
+
+  const unread = data?.criticalAlerts.filter((n) => !n.is_read).length ?? 0;
+
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentInsetAdjustmentBehavior="never"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.primary} />}>
+      <ScreenHeader
+        subtitle={`${greeting()} · ${new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short' })}`}
+        title={firstName(user?.name) || 'Betterway'}
+        right={
+          <Row style={{ gap: space.md }}>
+            <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel={`Notifications, ${unread} unread`}>
+              <Icon name="bell" size={22} color={t.text} />
+              {unread > 0 ? <View style={[styles.dot, { backgroundColor: t.danger, borderColor: t.bg }]} /> : null}
+            </Pressable>
+            <Pressable onPress={() => router.push('/profile')} accessibilityLabel="Profile">
+              <Avatar name={user?.name} initials={user?.initials} url={user?.avatarUrl} size={36} />
+            </Pressable>
+          </Row>
+        }
+      />
+      <View style={{ paddingHorizontal: space.xl, paddingBottom: 120 }}>
+        {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        {loading && !data ? (
+          <View style={{ gap: space.md }}>
+            <Skeleton height={170} />
+            <Skeleton height={110} />
+            <Skeleton height={220} />
+          </View>
+        ) : data ? (
+          owner ? <OwnerHome data={data} onTask={updateTask} /> : <StaffHome data={data} onTask={updateTask} />
+        ) : null}
+      </View>
+    </ScrollView>
+  );
+}
+
+function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: string; caption: string; chips: [string, string][] }) {
+  return (
+    <LinearGradient colors={[Brand.navy, '#0d2c33', Brand.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+      <Image source={require('@/../assets/brand/mark.png')} style={styles.heroMark} contentFit="contain" />
+      <Txt variant="label" style={{ color: Brand.gold }}>
+        {eyebrow}
+      </Txt>
+      <Txt style={styles.heroValue}>{value}</Txt>
+      <Txt variant="caption" tone="heroMuted">
+        {caption}
+      </Txt>
+      <Row style={{ marginTop: space.lg, gap: space.sm, flexWrap: 'wrap' }}>
+        {chips.map(([k, v]) => (
+          <View key={k} style={styles.heroChip}>
+            <Txt variant="caption" tone="heroMuted">
+              {k}
+            </Txt>
+            <Txt variant="bodyStrong" tone="heroText">
+              {v}
+            </Txt>
+          </View>
+        ))}
+      </Row>
+    </LinearGradient>
+  );
+}
+
+function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
+  const t = useTheme();
+  const k = data.kpis;
+  const critical = data.teamTasks.filter((x) => x.status !== 'Done' && (x.priority === 'Critical' || x.due_date < data.todayDubai));
+  const maxStage = Math.max(1, ...data.stageCounts.map((s) => s.count));
+  const nameOf = (id: string) => data.teamTaskSummary.find((m) => m.userId === id)?.name.split(' ')[0];
+
+  return (
+    <View>
+      <Hero
+        eyebrow="Live loan book"
+        value={aed(k.loanBookAed)}
+        caption={`${k.activeCasesCount} active cases · expected DSA ${aed(k.expectedDsaAed)}`}
+        chips={[
+          ['3M EIBOR', `${Number(k.eibor3m).toFixed(2)}%`],
+          ['Leads', String(k.totalLeadsCount)],
+          ['In office', `${k.checkedInCount}/${k.totalStaffCount}`],
+        ]}
+      />
+
+      {k.pendingApprovalsCount > 0 || critical.length > 0 || k.activeFieldVisitsCount > 0 ? (
+        <>
+          <SectionHeader title="Needs you now" />
+          <Card padded={false}>
+            {k.pendingApprovalsCount > 0 ? (
+              <ListRow
+                left={<IconBubble name="approvals" color={Brand.gold} />}
+                title={`${k.pendingApprovalsCount} approval${k.pendingApprovalsCount > 1 ? 's' : ''} waiting`}
+                subtitle={data.pendingApprovals.slice(0, 2).map((a) => a.title).join(' · ')}
+                onPress={() => router.navigate('/approvals')}
+              />
+            ) : null}
+            {critical.length > 0 ? (
+              <>
+                {k.pendingApprovalsCount > 0 ? <Divider inset={64} /> : null}
+                <ListRow
+                  left={<IconBubble name="warning" color={t.danger} />}
+                  title={`${critical.length} critical or overdue task${critical.length > 1 ? 's' : ''}`}
+                  subtitle={critical.slice(0, 2).map((x) => `${x.title}${nameOf(x.assigned_to) ? ` (${nameOf(x.assigned_to)})` : ''}`).join(' · ')}
+                  onPress={() => router.push('/all-tasks')}
+                />
+              </>
+            ) : null}
+            {k.activeFieldVisitsCount > 0 ? (
+              <>
+                <Divider inset={64} />
+                <ListRow
+                  left={<IconBubble name="pin" color={t.info} />}
+                  title={`${k.activeFieldVisitsCount} team member${k.activeFieldVisitsCount > 1 ? 's' : ''} in the field`}
+                  subtitle="Bank, valuation and trustee visits in progress"
+                  chevron={false}
+                />
+              </>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
+
+      <View style={styles.grid}>
+        <KpiTile icon="bolt" label="New enquiries today" value={String(k.todayEnquiriesCount)} onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })} />
+        <KpiTile icon="money" label="Expected DSA" value={aed(k.expectedDsaAed)} tone={t.accent} />
+        <KpiTile icon="pipeline" label="Active cases" value={String(k.activeCasesCount)} onPress={() => router.navigate('/pipeline')} />
+        <KpiTile icon="team" label="Team in office" value={`${k.checkedInCount}/${k.totalStaffCount}`} tone={t.info} onPress={() => router.navigate('/team')} />
+      </View>
+
+      <SectionHeader title="Pipeline" action="Open" onAction={() => router.navigate('/pipeline')} />
+      <Card>
+        {data.stageCounts.map((s) => (
+          <Pressable key={s.code} onPress={() => router.navigate({ pathname: '/pipeline', params: { stage: s.code } })} style={styles.funnelRow}>
+            <Txt variant="caption" tone="muted" style={{ width: 92 }} numberOfLines={1}>
+              {s.shortLabel.replace(/^\d+\s/, '')}
+            </Txt>
+            <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
+              <View style={{ width: `${(s.count / maxStage) * 100}%`, minWidth: s.count ? 6 : 0, height: 10, borderRadius: 5, backgroundColor: s.accentHex }} />
+            </View>
+            <Txt variant="bodyStrong" style={{ width: 28, textAlign: 'right' }}>
+              {s.count}
+            </Txt>
+            <Txt variant="caption" tone="faint" style={{ width: 64, textAlign: 'right' }}>
+              {s.loanVolumeAed ? aed(s.loanVolumeAed).replace('AED ', '') : '—'}
+            </Txt>
+          </Pressable>
+        ))}
+      </Card>
+
+      <SectionHeader title="Team pulse" action="All" onAction={() => router.navigate('/team')} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.md, paddingRight: space.xl }} style={{ marginHorizontal: -space.xl, paddingLeft: space.xl }}>
+        {data.teamTaskSummary.map((m) => (
+          <Card key={m.userId} style={{ width: 128, alignItems: 'center' }} onPress={() => router.push({ pathname: '/staff/[id]', params: { id: m.userId } })}>
+            <Avatar name={m.name} initials={m.initials} url={m.avatarUrl} size={52} online={m.checkedInToday} />
+            <Txt variant="bodyStrong" numberOfLines={1} style={{ marginTop: space.sm }}>
+              {m.name.split(' ')[0]}
+            </Txt>
+            <Txt variant="caption" tone="faint" numberOfLines={1}>
+              {m.designation}
+            </Txt>
+            <Row style={{ marginTop: space.sm, gap: 6 }}>
+              <Txt variant="caption" tone="muted">
+                {m.openCount} open
+              </Txt>
+              {m.criticalCount ? (
+                <Txt variant="caption" tone="danger">
+                  · {m.criticalCount}!
+                </Txt>
+              ) : null}
+            </Row>
+          </Card>
+        ))}
+      </ScrollView>
+
+      <Deadlines data={data} />
+      <Alerts data={data} />
+      <MyTasks data={data} onTask={onTask} />
+    </View>
+  );
+}
+
+function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
+  const t = useTheme();
+  const { user } = useAuth();
+  const me = data.teamTaskSummary.find((m) => m.userId === user?.id);
+  const todays = data.myTasks.filter((x) => x.due_date <= data.todayDubai);
+  const done = todays.filter((x) => x.status === 'Done').length;
+
+  return (
+    <View>
+      <Hero
+        eyebrow="Today"
+        value={`${done}/${todays.length || 0} done`}
+        caption={todays.length ? `${todays.length - done} task${todays.length - done === 1 ? '' : 's'} left for today` : 'No tasks due today'}
+        chips={[
+          ['My cases', String(data.kpis.activeCasesCount)],
+          ['My leads', String(data.kpis.totalLeadsCount)],
+          ['3M EIBOR', `${Number(data.kpis.eibor3m).toFixed(2)}%`],
+        ]}
+      />
+      {todays.length ? <ProgressBar value={done / todays.length} color={t.success} /> : null}
+
+      <Card style={{ marginTop: space.lg }}>
+        <Row>
+          <IconBubble name={me?.checkedInToday ? 'checkCircle' : 'qr'} color={me?.checkedInToday ? t.success : t.accent} />
+          <View style={{ flex: 1 }}>
+            <Txt variant="bodyStrong">{me?.checkedInToday ? 'Checked in at the office' : 'Not checked in yet'}</Txt>
+            <Txt variant="caption" tone="muted">
+              {me?.checkedInToday ? 'Submit your daily close before you leave.' : 'Scan the reception QR to start your day.'}
+            </Txt>
+          </View>
+          <Button small title={me?.checkedInToday ? 'Close day' : 'Check in'} kind={me?.checkedInToday ? 'secondary' : 'primary'} onPress={() => router.push(me?.checkedInToday ? '/day-close' : '/check-in')} />
+        </Row>
+      </Card>
+
+      <View style={[styles.grid, { marginTop: space.lg }]}>
+        <QuickAction icon="personAdd" label="New enquiry" onPress={() => router.push('/new-lead')} />
+        <QuickAction icon="plus" label="Add task" onPress={() => router.push('/new-task')} />
+        <QuickAction icon="calculator" label="Quick quote" onPress={() => router.push('/calculator')} />
+        <QuickAction icon="chat" label="Message owner" onPress={() => router.navigate('/inbox')} />
+      </View>
+
+      <MyTasks data={data} onTask={onTask} />
+
+      {data.assignedClients.length ? (
+        <>
+          <SectionHeader title="My clients" action="All" onAction={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })} />
+          <Card padded={false}>
+            {data.assignedClients.slice(0, 5).map((c, i) => (
+              <View key={c.id}>
+                {i ? <Divider inset={16} /> : null}
+                <ListRow title={c.contactName} subtitle={`${c.referenceCode} · ${c.sourceChannel} · ${aed(c.propertyPriceAed)}`} right={<Txt variant="caption" tone="muted">{humanize(c.status)}</Txt>} chevron={false} />
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
+
+      <Deadlines data={data} />
+      <Alerts data={data} />
+    </View>
+  );
+}
+
+function MyTasks({ data, onTask }: { data: DashboardOverview; onTask: (t: Task) => void }) {
+  const open = data.myTasks.filter((x) => x.status !== 'Done').slice(0, 6);
+  return (
+    <>
+      <SectionHeader title="My tasks" action="Add" onAction={() => router.push('/new-task')} />
+      <Card padded={false}>
+        {open.length ? (
+          open.map((task, i) => (
+            <View key={task.id}>
+              {i ? <Divider inset={52} /> : null}
+              <TaskRow task={task} onChange={onTask} />
+            </View>
+          ))
+        ) : (
+          <EmptyState icon="checkCircle" title="All clear" body="No open tasks. Nice work." />
+        )}
+      </Card>
+    </>
+  );
+}
+
+function Deadlines({ data }: { data: DashboardOverview }) {
+  if (!data.upcomingDeadlines.length) return null;
+  return (
+    <>
+      <SectionHeader title="Coming up" />
+      <Card padded={false}>
+        {data.upcomingDeadlines.slice(0, 4).map((e, i) => (
+          <View key={e.id}>
+            {i ? <Divider inset={64} /> : null}
+            <ListRow left={<IconBubble name="clock" color={Brand.gold} />} title={e.title} subtitle={eventTime(e.starts_at)} chevron={false} />
+          </View>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+function Alerts({ data }: { data: DashboardOverview }) {
+  const t = useTheme();
+  const items = data.criticalAlerts.filter((n) => !n.is_read).slice(0, 3);
+  if (!items.length) return null;
+  return (
+    <>
+      <SectionHeader title="Alerts" action="All" onAction={() => router.push('/notifications')} />
+      <Card padded={false}>
+        {items.map((n, i) => (
+          <View key={n.id}>
+            {i ? <Divider inset={64} /> : null}
+            <ListRow
+              left={<IconBubble name={n.severity === 'info' ? 'bell' : 'warning'} color={n.severity === 'critical' ? t.danger : n.severity === 'warning' ? t.warning : t.info} />}
+              title={n.title}
+              subtitle={`${n.body} · ${timeAgo(n.created_at)}`}
+              chevron={false}
+            />
+          </View>
+        ))}
+      </Card>
+    </>
+  );
+}
+
+function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Card onPress={onPress} style={{ flex: 1, minWidth: '46%' }}>
+      <Row>
+        <Icon name={icon} size={18} color={t.primary} />
+        <Txt variant="bodyStrong">{label}</Txt>
+      </Row>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
+  heroMark: { position: 'absolute', right: -18, top: -10, width: 150, height: 165, opacity: 0.13 },
+  heroValue: { color: '#fff', fontSize: 38, lineHeight: 46, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
+  heroChip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
+  funnelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 7 },
+  dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+});

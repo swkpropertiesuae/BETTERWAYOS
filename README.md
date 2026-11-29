@@ -27,11 +27,9 @@ Full-stack **UAE Mortgage Brokerage Operating System (30 Routes)** and **Dedicat
 - **Finance & Zero-Personal-Account Guard (`/finance`)**: Bank DSA commission ledger, 5% UAE VAT, partner payouts, and strict server-side block against personal accounts.
 - **Compliance & Owner Delete Bin (`/compliance`)**, **50 Excel Reports (`/data-hub`)**, **Al Nasr Plaza Office QR & Mandatory Daily Close (`/reception-qr`)**, **HR/Visas/Leave/WPS (`/hr`)**, **8K Team Directory (`/team`)**, and **Website & Brand Studio (`/website-studio`)**.
 
-### 5. Dedicated Betterway Mobile App (`/mobile/`)
-- Installable **PWA + Capacitor 7** mobile bundle with strict Content-Security-Policy (zero inline styles/scripts):
-  - **Advisor OS**: `Today` (KPIs, 1-tap Task checklist, 8-Bank partner ribbon), `Clients` (hard-masked Vault + 12-Step Deals), `24 Banks` (filter pills), `Quote` (instant CBUAE calculator), and `Field` (GPS Visits, SOS, Office Check-In/Out & Daily Close).
-  - **Borrower Mode**: Live 12-step progress tracker, dedicated advisor card, bank offers, and camera/PDF document vault upload.
-  - **RERA Partner Mode**: 60-second buyer referral attribution lock (incl. SWK Properties Relay) and live Commission Payout Wallet.
+### 5. Native Betterway Mobile App (`/mobile/`)
+- True native **Android & iOS** app (React Native + Expo, native tab bars, Face ID / fingerprint), built for owners first: Command dashboard, biometric owner approvals, 12-stage pipeline with stage moves, team tasks & assignment, Inside chat/DMs, QR office check-in, daily close and quick quote.
+- Uses the same `/api/v1` with a Bearer session token. See [mobile/README.md](mobile/README.md) for roles, local runs and CI builds (APK/AAB/IPA).
 
 ---
 
@@ -46,13 +44,11 @@ npm run build
 
 # 3. Verify TypeScript, strict Mobile CSP, and all 5 E2E API test suites
 npm run typecheck
-node mobile/scripts/build-www.mjs --check
 npm test
 
 # 4. Run Betterway OS + Mobile Server
 npm start
 # Web OS:     http://127.0.0.1:8088
-# Mobile App: http://127.0.0.1:8088/mobile/
 ```
 
 ### Staff Accounts

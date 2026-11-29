@@ -132,7 +132,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const raw = req.cookies.get('bw_os_session')?.value;
+  const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization')?.trim() || '')?.[1];
+  const raw = req.cookies.get('bw_os_session')?.value || bearer;
   const session = raw ? await verifyEdgeSessionCookie(raw) : null;
   if (!session) {
     if (pathname.startsWith('/api/')) {
