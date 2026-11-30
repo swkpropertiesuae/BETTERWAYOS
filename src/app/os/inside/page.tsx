@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   BellOff,
   BellRing,
@@ -164,7 +164,6 @@ function BetterwayInsideInner() {
   const searchParams = useSearchParams();
   const dmParam = searchParams?.get('dm') || '';
 
-  const [activeThread, setActiveThread] = useState<string>('attendance-checkin');
   const [railTab, setRailTab] = useState<'all' | 'channels' | 'direct' | 'pinned'>('all');
   const [searchQ, setSearchQ] = useState('');
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -193,12 +192,18 @@ function BetterwayInsideInner() {
     [user?.id],
   );
 
-  // Sync deep-link ?dm=USR-XX from SIP Call Desk
-  useEffect(() => {
-    if (dmParam && user?.id && dmParam !== user.id) {
-      setActiveThread(makeDmChannelId(user.id, dmParam));
-    }
-  }, [dmParam, user?.id]);
+  // The open thread lives in the URL: ?tab=<channel> (listed in the SWKOS sidebar, src/lib/os-nav.ts)
+  // or ?dm=<staff id> (also the deep link from the SIP Call Desk). No parameter opens #attendance-checkin.
+  const router = useRouter();
+  const tabParam = searchParams?.get('tab') || '';
+  const activeThread =
+    dmParam && user?.id && dmParam !== user.id
+      ? makeDmChannelId(user.id, dmParam)
+      : visibleChannels.some((c) => c.id === tabParam)
+        ? tabParam
+        : 'attendance-checkin';
+  const openChannel = (id: string) => router.replace(id === 'attendance-checkin' ? '/os/inside' : `/os/inside?tab=${encodeURIComponent(id)}`, { scroll: false });
+  const openDm = (peerId: string) => router.replace(`/os/inside?dm=${encodeURIComponent(peerId)}`, { scroll: false });
 
   // Persist pinned/muted thread preferences per authenticated user
   useEffect(() => {
@@ -509,7 +514,7 @@ function BetterwayInsideInner() {
                     <button
                       key={c.id}
                       type="button"
-                      onClick={() => setActiveThread(c.id)}
+                      onClick={() => openChannel(c.id)}
                       className={`w-full p-2.5 rounded-xl text-start transition cursor-pointer ${
                         active
                           ? 'bg-[var(--bw-panel)] text-white shadow-md'
@@ -560,7 +565,7 @@ function BetterwayInsideInner() {
                     <button
                       key={peer.id}
                       type="button"
-                      onClick={() => setActiveThread(dmId)}
+                      onClick={() => openDm(peer.id)}
                       className={`w-full p-2.5 rounded-xl text-start transition cursor-pointer flex items-center gap-2.5 ${
                         active
                           ? 'bg-[var(--bw-panel)] text-white shadow-md'

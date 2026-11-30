@@ -19,6 +19,8 @@ describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
     expect(findNav('/os/corner', '?tab=approvals')?.section.label).toBe('Owner');
     expect(findNav('/os/sip-calls', '?tab=history')?.item.label).toBe('Call history');
     expect(findNav('/os/coordinator', '?tab=disbursed')?.section.label).toBe('Mortgage Desk');
+    expect(findNav('/os/inside', '?tab=bank-desk')?.item.label).toBe('# bank-rm-updates');
+    expect(findNav('/os/inside', '?dm=USR-03')?.item.label).toBe('# attendance-checkin');
     expect(findNav('/os/nowhere')).toBeNull();
   });
 
@@ -32,6 +34,8 @@ describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
     expect(hr).toContain('team');
     expect(hr).not.toContain('shabib_corner');
     expect(hr).not.toContain('pipeline');
+    const advisorInside = launcherApps({ role: 'ADVISOR', isOwner: false }).find((a) => a.key === 'messages')!;
+    expect(advisorInside.items.map((i) => i.to)).not.toContain('/os/inside?tab=owners-private');
     expect(launcherApps({ role: 'OWNER', isOwner: true })).toHaveLength(NAV.length);
   });
 

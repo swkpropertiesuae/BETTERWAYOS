@@ -79,7 +79,17 @@ export const NAV: NavSection[] = [
   {
     key: 'messages',
     label: 'Betterway Inside',
-    items: [{ label: 'Betterway Inside Messenger', to: '/os/inside', icon: MessagesSquare, desc: 'Team chats, check-in group, bank desk and disbursal channels' }],
+    // Inside channels (src/app/os/inside/page.tsx INSIDE_CHANNELS); direct messages stay in the page's own list.
+    items: [
+      { label: '# attendance-checkin', to: '/os/inside', icon: MessagesSquare, desc: 'Live feed of reception QR check-ins' },
+      { label: '# general-desk', to: '/os/inside?tab=general', icon: MessagesSquare, desc: 'Company announcements and team huddles' },
+      { label: '# bank-rm-updates', to: '/os/inside?tab=bank-desk', icon: Landmark, desc: 'Bank rate changes, promos and RM desk updates' },
+      { label: '# pre-approvals', to: '/os/inside?tab=pre-approvals', icon: FileCheck2, desc: 'Steps 01–06 submissions and pre-approval sign-offs' },
+      { label: '# valuations-and-fol', to: '/os/inside?tab=progression', icon: CalendarClock, desc: 'Steps 07–09 valuations, FOL and developer NOCs' },
+      { label: '# disbursals-payouts', to: '/os/inside?tab=disbursals', icon: Banknote, desc: 'Steps 10–12 transfers, manager cheques and DSA invoices' },
+      { label: '# urgent-alerts-sos', to: '/os/inside?tab=urgent-alerts', icon: ShieldAlert, desc: 'SLA escalations and field SOS alerts' },
+      { label: '# owners-private', to: '/os/inside?tab=owners-private', icon: Crown, access: 'owner', desc: 'Private channel for the Owners' },
+    ],
   },
   {
     key: 'phone',
