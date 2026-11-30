@@ -139,10 +139,14 @@ jobs:
           set -e
           TAG=mobile-latest; REPO="${{ github.repository }}"
           TITLE="Betterway Mortgages app v${APP_VERSION} (Android APK/AAB & iOS)"
-          NOTES="Native React Native (Expo) app for owners and staff: Command dashboard, biometric owner approvals, 12-stage pipeline, team tasks, Inside chat, QR office check-in and quick quote."
+          NOTES="Native React Native (Expo) app for owners and staff: Command dashboard, biometric owner approvals, 12-stage pipeline, team tasks, Inside chat, geofenced office check-in, field duty & SOS, 12 calculators, scan-to-PDF, letters and Excel reports."
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes "$NOTES"
           else
             gh release create "$TAG" out/* --repo "$REPO" --title "$TITLE" --notes "$NOTES"
           fi
+          # Remove files from older builds so staff can only download the current version.
+          gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | while read -r NAME; do
+            [ -f "out/$NAME" ] || gh release delete-asset "$TAG" "$NAME" --repo "$REPO" --yes
+          done
