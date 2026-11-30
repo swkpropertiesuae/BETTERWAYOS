@@ -1,0 +1,359 @@
+/**
+ * Betterway OS navigation — same sections, order, names and placement as SWKOS (`src/web/swk/nav.ts`),
+ * pointed at the Betterway mortgage pages. One section = one app on the launcher and one sidebar;
+ * its items are the sidebar links and the numbered workflow steps above each page.
+ */
+import {
+  BadgeCheck,
+  Banknote,
+  BookOpen,
+  Briefcase,
+  Building2,
+  Calculator,
+  CalendarCheck,
+  CalendarClock,
+  CheckCheck,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  Contact,
+  Crown,
+  Database,
+  FileCheck2,
+  FileCode2,
+  FileLock2,
+  FileSignature,
+  FileSpreadsheet,
+  FileText,
+  Flame,
+  Gavel,
+  Globe,
+  HandCoins,
+  History,
+  Home,
+  KanbanSquare,
+  Landmark,
+  Languages,
+  LayoutDashboard,
+  ListChecks,
+  Mail,
+  MapPin,
+  MessageCircle,
+  MessagesSquare,
+  Navigation,
+  Palette,
+  Percent,
+  PhoneCall,
+  Plane,
+  QrCode,
+  Radio,
+  Receipt,
+  Scale,
+  ScanText,
+  Search,
+  Settings,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Target,
+  Trash2,
+  Trophy,
+  UserPlus,
+  Users,
+  Wallet,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from '@/components/ui/icons';
+
+/** Who may open an item. Mirrors the access the old top bar applied. */
+export type NavAccess = 'all' | 'owner' | 'admin' | 'pipeline' | 'website';
+export type NavItem = { label: string; to: string; icon: LucideIcon; access?: NavAccess; desc?: string };
+export type NavSection = { key: string; label: string; items: NavItem[] };
+export type AppTone = 'navy' | 'champ' | 'oasis' | 'ocean' | 'dune' | 'plum';
+export type NavUser = { role?: string | null; isOwner?: boolean | null } | null | undefined;
+
+export const NAV: NavSection[] = [
+  {
+    key: 'messages',
+    label: 'Betterway Inside',
+    items: [{ label: 'Betterway Inside Messenger', to: '/os/inside', icon: MessagesSquare, desc: 'Team chats, check-in group, bank desk and disbursal channels' }],
+  },
+  {
+    key: 'phone',
+    label: 'Betterway Phone',
+    items: [
+      { label: 'Betterway Phone & Dialer', to: '/os/sip-calls', icon: PhoneCall, desc: 'Softphone and live dialer with masked calling' },
+      { label: 'Extensions & bank RMs', to: '/os/sip-calls?tab=directory', icon: Users, desc: 'Staff extensions and direct bank RM numbers' },
+      { label: 'Call history', to: '/os/sip-calls?tab=history', icon: History, desc: 'Call log and recordings' },
+      { label: 'SIP trunk & PBX', to: '/os/sip-calls?tab=trunk', icon: Settings2, desc: 'Trunk and PBX settings' },
+    ],
+  },
+  {
+    key: 'shabib_corner',
+    label: 'Owner',
+    items: [
+      { label: 'Owner Home', to: '/os/place', icon: Home, access: 'owner', desc: 'Team to-dos and today’s numbers' },
+      { label: 'Decisions', to: '/os/corner?tab=approvals', icon: CheckCheck, access: 'owner', desc: 'Approve or reject every request in one list' },
+      { label: 'Owner workspace', to: '/os/corner', icon: Crown, access: 'owner', desc: '1–12 playbook and mortgage Kanban' },
+      { label: 'Next-day plan & report', to: '/os/place?tab=daily-plan', icon: ListChecks, access: 'owner', desc: 'What each person plans and reported today' },
+      { label: 'Verified field meetings', to: '/os/place?tab=visits', icon: MapPin, access: 'owner', desc: 'Bank, valuation and developer visits with location' },
+      { label: 'APL projects & brochures', to: '/os/place?tab=catalog', icon: Building2, access: 'owner', desc: 'Bank-approved projects and brochures' },
+      { label: 'Mortgage forms', to: '/os/place?tab=legal', icon: FileSignature, access: 'owner', desc: 'Client mandate, KFS and bank forms (Word, JPEG, PDF)' },
+      { label: 'Disbursal closing files', to: '/os/place?tab=closings', icon: ClipboardCheck, access: 'owner', desc: 'Step-by-step files for each disbursal track' },
+      { label: 'Commissions & expenses', to: '/os/place?tab=commissions', icon: Percent, access: 'owner', desc: 'Bank DSA payouts, advisor shares and expenses' },
+      { label: 'Private deals', to: '/os/corner?tab=fasttrack', icon: Flame, access: 'owner', desc: 'Urgent and VIP cases only the Owner sees' },
+      { label: 'Bulk upload', to: '/os/corner?tab=bulkai', icon: Sparkles, access: 'owner', desc: 'Import a sheet or WhatsApp export into leads' },
+      { label: 'Combined accounts', to: '/os/corner?tab=vat', icon: Wallet, access: 'owner', desc: 'Profit, loss and VAT including private deals' },
+    ],
+  },
+  {
+    key: 'command',
+    label: 'Team today',
+    items: [
+      { label: 'Team today', to: '/os/command-center', icon: Radio, access: 'pipeline', desc: 'Who is in, cases by stage, tasks and alerts' },
+      { label: 'Operations records', to: '/os/command-center?tab=operations', icon: ShieldCheck, access: 'pipeline', desc: 'Daily reports, NOCs, commissions and controls' },
+      { label: 'Manager approvals', to: '/os/command-center?tab=approvals', icon: CheckCheck, access: 'pipeline', desc: 'Requests waiting for a Manager' },
+      { label: 'Delete requests', to: '/os/command-center?tab=delete_bin', icon: Trash2, access: 'pipeline', desc: 'Deletions waiting for the Owner' },
+      { label: 'Calendar', to: '/os/command-center?tab=calendar', icon: CalendarCheck, access: 'pipeline', desc: 'Valuations, FOL signings and trustee appointments' },
+    ],
+  },
+  {
+    key: 'dashboard',
+    label: 'Dashboard',
+    items: [
+      { label: 'Business dashboard', to: '/os/dashboard', icon: LayoutDashboard, desc: 'Cases by stage, disbursals, commissions, tasks and alerts' },
+      { label: 'Executive overview', to: '/os/executive', icon: Crown, access: 'owner', desc: 'Owner view across the whole company' },
+    ],
+  },
+  {
+    key: 'master_log',
+    label: 'Company records',
+    items: [
+      { label: 'Company records', to: '/os/master-log', icon: Database, access: 'admin', desc: 'Core lists of the company; changes need Owner approval' },
+      { label: 'Partner banks & APL', to: '/os/master-log/banks', icon: Landmark, access: 'admin', desc: '24 UAE partner banks and approved project lists' },
+      { label: 'Communities', to: '/os/master-log/communities', icon: MapPin, access: 'admin', desc: 'Dubai and UAE communities' },
+      { label: 'Developers', to: '/os/master-log/developers', icon: Building2, access: 'admin', desc: 'Master developers, NOC portals and escrow banks' },
+      { label: 'Branches', to: '/os/master-log/office_branches', icon: Building2, access: 'admin', desc: 'Offices, Wi-Fi and location area for check-in' },
+      { label: 'Departments', to: '/os/master-log/departments', icon: Users, access: 'admin', desc: 'Management, advisory, coordination, HR and accounts' },
+      { label: 'Payment plans', to: '/os/master-log/offplan_payment_plans', icon: CalendarClock, access: 'admin', desc: 'Off-plan and handover payment plans' },
+    ],
+  },
+  {
+    key: 'pipeline',
+    label: 'Deals board',
+    items: [{ label: 'Deals board', to: '/os/pipeline', icon: KanbanSquare, access: 'pipeline', desc: 'Every mortgage case by stage, from enquiry to disbursal' }],
+  },
+  {
+    key: 'clients',
+    label: 'Clients',
+    items: [
+      { label: 'Leads & Enquiries', to: '/os/crm', icon: UserPlus, access: 'pipeline', desc: 'Daily enquiries, routing and assigned clients' },
+      { label: 'Contacts & Clients', to: '/os/crm?tab=contacts', icon: Users, access: 'pipeline', desc: 'Borrowers, co-borrowers and guarantors' },
+      { label: 'Client vault', to: '/os/crm?tab=vault', icon: ShieldCheck, access: 'pipeline', desc: 'Private client database; hand out leads with numbers hidden' },
+      { label: 'My deals', to: '/os/crm?tab=assigned', icon: Briefcase, access: 'pipeline', desc: 'Cases given to me; call without seeing the number' },
+      { label: 'WhatsApp', to: '/os/crm?tab=whatsapp', icon: MessageCircle, access: 'pipeline', desc: 'Live client WhatsApp threads' },
+      { label: 'Email Inbox', to: '/os/crm?tab=email', icon: Mail, access: 'pipeline', desc: 'Client email inbox' },
+      { label: 'Follow-Ups & Calls', to: '/os/crm?tab=followups', icon: CalendarCheck, access: 'pipeline', desc: 'Callbacks, meetings and activity log' },
+      { label: 'Opportunities', to: '/os/crm?tab=opportunities', icon: Target, access: 'pipeline', desc: 'Qualified borrower requirements' },
+      { label: 'Lead assignment rules', to: '/os/crm?tab=routing', icon: History, access: 'pipeline', desc: 'Who gets which new lead automatically' },
+    ],
+  },
+  {
+    key: 'mortgage_desk',
+    label: 'Mortgage Desk',
+    items: [
+      { label: 'Mortgage desk', to: '/os/mortgage-desk', icon: FileSpreadsheet, access: 'pipeline', desc: '3-bank proposal maker' },
+      { label: 'Eligibility', to: '/os/mortgage-desk?tab=matcher', icon: Zap, access: 'pipeline', desc: 'Which banks can lend, by CBUAE rules' },
+      { label: 'Statements & DBR', to: '/os/mortgage-desk?tab=statement', icon: FileText, access: 'pipeline', desc: 'DBR, credit-card reducer and statements' },
+      { label: 'Valuations', to: '/os/mortgage-desk?tab=schedule', icon: CalendarClock, access: 'pipeline', desc: 'Valuation schedule and bank deadlines' },
+      { label: 'Mortgage Cases', to: '/os/coordinator', icon: ClipboardList, access: 'pipeline', desc: 'Coordinator sheet: every bank file in 32 columns' },
+      { label: 'Advisor logins', to: '/os/coordinator?tab=logins', icon: Users, access: 'pipeline', desc: 'Bank logins submitted by each advisor' },
+      { label: 'Disbursed & payouts', to: '/os/coordinator?tab=disbursed', icon: Banknote, access: 'pipeline', desc: 'Monthly disbursals and bank DSA payouts' },
+    ],
+  },
+  {
+    key: 'sales',
+    label: 'Sales & disbursal',
+    items: [
+      { label: 'Deal files', to: '/os/sales', icon: FileSignature, access: 'pipeline', desc: 'One file per mortgage case, with the commission split' },
+      { label: 'Client mandate & KFS', to: '/os/sales?tab=mandate', icon: FileText, access: 'pipeline', desc: 'Signed mandate and key facts statement' },
+      { label: 'Bank consultations', to: '/os/sales?tab=consultations', icon: CalendarCheck, access: 'pipeline', desc: 'Client meetings with bank RMs' },
+      { label: 'Pre-approval offers', to: '/os/sales?tab=offers', icon: HandCoins, access: 'pipeline', desc: 'Bank pre-approvals received' },
+      { label: 'Form F / Sale Contract', to: '/os/sales?tab=form_f', icon: FileCheck2, access: 'pipeline', desc: 'Signed MOU / SPA' },
+      { label: 'Developer NOC', to: '/os/sales?tab=noc', icon: FileCheck2, access: 'pipeline', desc: 'SOA and developer clearance' },
+      { label: 'DLD Transfer / Oqood', to: '/os/sales?tab=dld', icon: FileCheck2, access: 'pipeline', desc: 'Trustee transfer and title deed' },
+      { label: 'Final Offer Letters', to: '/os/sales?tab=fol', icon: FileText, access: 'pipeline', desc: 'FOL issued and signed' },
+      { label: 'Rate-reset schedules', to: '/os/sales?tab=schedules', icon: CalendarClock, access: 'pipeline', desc: 'Fixed-rate expiry and buyout watch' },
+      { label: 'Manager cheques', to: '/os/sales?tab=cheques', icon: Wallet, access: 'pipeline', desc: 'Manager cheques for transfer day' },
+      { label: 'RERA partner hub', to: '/os/sales?tab=partners', icon: Users, access: 'pipeline', desc: 'Referring agencies and their share' },
+      { label: 'Withdrawals & Refunds', to: '/os/sales?tab=refunds', icon: Scale, access: 'pipeline', desc: 'Cancellations and Owner sign-off' },
+    ],
+  },
+  {
+    key: 'vault',
+    label: 'Documents',
+    items: [
+      { label: 'Client documents', to: '/os/vault', icon: FileLock2, access: 'pipeline', desc: 'Each client’s passport, Emirates ID, payslips and statements' },
+      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID, passport or salary certificate' },
+    ],
+  },
+  {
+    key: 'finance',
+    label: 'Accounts',
+    items: [
+      { label: 'Tax Invoices', to: '/os/accounts', icon: Receipt, access: 'admin', desc: 'Bank and client VAT invoices' },
+      { label: 'Receipts', to: '/os/accounts?tab=receipts', icon: HandCoins, access: 'admin', desc: 'Confirmed bank receipts' },
+      { label: 'Commissions (50/50)', to: '/os/accounts?tab=commissions', icon: Percent, access: 'admin', desc: 'Advisor commission splits and payouts' },
+      { label: 'Supplier Bills', to: '/os/accounts?tab=bills', icon: FileText, access: 'admin', desc: 'Incoming vendor bills' },
+      { label: 'Payments', to: '/os/accounts?tab=payments', icon: Banknote, access: 'admin', desc: 'Outgoing company transfers' },
+      { label: 'Bank Matching', to: '/os/accounts?tab=matching', icon: Scale, access: 'admin', desc: 'Statement reconciliation' },
+      { label: 'Profit, Balance & VAT', to: '/os/accounts?tab=reports', icon: FileSpreadsheet, access: 'admin', desc: 'P&L, ledger and UAE VAT 201' },
+    ],
+  },
+  {
+    key: 'compliance',
+    label: 'Compliance',
+    items: [
+      { label: 'KYC Checks', to: '/os/compliance', icon: ShieldCheck, access: 'admin', desc: 'Client ID, PEP and source of funds' },
+      { label: 'CBUAE & RERA Centre', to: '/os/compliance?tab=regulatory', icon: Gavel, access: 'admin', desc: 'CBUAE mortgage rules and RERA forms' },
+      { label: 'AML & goAML Reports', to: '/os/compliance?tab=aml', icon: ShieldAlert, access: 'admin', desc: 'Sanctions screening and goAML filings' },
+      { label: 'Trade Licences', to: '/os/compliance?tab=licences', icon: BadgeCheck, access: 'admin', desc: 'Company licences and statutory calendar' },
+      { label: 'Advisor & partner cards', to: '/os/compliance?tab=cards', icon: Contact, access: 'admin', desc: 'Advisor and partner card renewals' },
+      { label: 'Risk Cases', to: '/os/compliance?tab=risk', icon: ShieldAlert, access: 'admin', desc: 'Compliance investigations and delete bin' },
+    ],
+  },
+  {
+    key: 'website',
+    label: 'Website & Social',
+    items: [{ label: 'Website studio', to: '/os/website-studio', icon: Globe, access: 'website', desc: 'Offers, bank rates and updates on betterwaymortgages.com' }],
+  },
+  {
+    key: 'team',
+    label: 'Team',
+    items: [
+      { label: 'Team Directory', to: '/os/employees', icon: Contact, desc: 'Profiles, bios and role access' },
+      { label: 'Staff & HR Records', to: '/os/employees?tab=records', icon: Users, desc: 'Employee master directory' },
+      { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
+      { label: 'Attendance Log', to: '/os/employees?tab=attendance_log', icon: Clock, desc: 'Daily check-in and check-out log' },
+      { label: 'Leave Requests', to: '/os/employees?tab=leaves', icon: Plane, desc: 'Annual and sick leave approvals' },
+      { label: 'Visas & Emirates IDs', to: '/os/employees?tab=visas', icon: FileText, desc: 'Visa and EID expiry tracking' },
+      { label: 'Payroll (WPS)', to: '/os/employees?tab=payroll', icon: Banknote, desc: 'MOHRE WPS salary slips' },
+      { label: 'Top advisors', to: '/os/employees?tab=leaderboard', icon: Trophy, desc: 'Advisors ranked by cases and disbursals' },
+    ],
+  },
+  {
+    key: 'field',
+    label: 'Field visits',
+    items: [
+      { label: 'Start a field visit', to: '/os/field-gps', icon: Navigation, desc: 'Share location at a bank, valuation or trustee; SOS button' },
+      { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
+    ],
+  },
+  {
+    key: 'ai_lab',
+    label: 'AI assistant',
+    items: [{ label: 'AI training examples', to: '/os/ai', icon: BookOpen, desc: 'Past UAE mortgage cases and bank policy exceptions' }],
+  },
+  {
+    key: 'tools',
+    label: 'Tools',
+    items: [
+      { label: 'All tools', to: '/os/utilities', icon: Wrench, desc: 'Word editor, PDF tools, translator and search' },
+      { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
+      { label: 'Document templates', to: '/os/utilities?tab=letters', icon: FileText, desc: 'Bank letters, quotes and agreements' },
+      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID or passport, merge, split' },
+      { label: 'Translator', to: '/os/utilities?tab=translate', icon: Languages, desc: 'Translate with UAE mortgage terms' },
+      { label: 'Calculators', to: '/os/calculators', icon: Calculator, desc: 'EMI, DBR, LTV, DLD cash-to-close and buyout' },
+      { label: 'Calculators & QR', to: '/os/utilities?tab=calc_qr', icon: QrCode, desc: 'Quick quote and QR codes' },
+      { label: 'Search everything', to: '/os/utilities?tab=search', icon: Search, desc: 'Search Betterway OS, banks and the market' },
+      { label: 'Mobile apps', to: '/os/utilities?tab=mobile', icon: Smartphone, desc: 'Install on Android or iPhone' },
+      { label: 'Customise look & sections', to: '/os/utilities?tab=customise', icon: Palette, desc: 'Colours, text size and pinned shortcuts' },
+    ],
+  },
+  {
+    key: 'admin',
+    label: 'Settings',
+    items: [
+      { label: 'Company settings', to: '/os/settings', icon: Settings, access: 'admin', desc: 'Office Wi-Fi, geofence, reception QR and website sync' },
+      { label: 'Roles & access', to: '/os/master-log/roles_permissions', icon: Settings2, access: 'admin', desc: 'Who can see and change what' },
+    ],
+  },
+];
+
+export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: AppTone }> = {
+  messages: { blurb: 'Team chats, check-in updates and bank desk channels', icon: MessagesSquare, tone: 'oasis' },
+  phone: { blurb: 'Office phone extension and private-number calling', icon: PhoneCall, tone: 'dune' },
+  shabib_corner: { blurb: 'Owner Home, decisions, private deals and combined accounts', icon: Crown, tone: 'champ' },
+  command: { blurb: 'Who is in, cases by stage, tasks, alerts and calendar', icon: Radio, tone: 'navy' },
+  dashboard: { blurb: 'Cases by stage, disbursals, commissions and alerts', icon: LayoutDashboard, tone: 'ocean' },
+  master_log: { blurb: 'Banks, developers, areas and branches; changes need Owner approval', icon: Database, tone: 'champ' },
+  pipeline: { blurb: 'Every mortgage case by stage, enquiry to disbursal', icon: KanbanSquare, tone: 'oasis' },
+  clients: { blurb: 'Leads, clients, client vault, WhatsApp and follow-ups', icon: Users, tone: 'oasis' },
+  mortgage_desk: { blurb: 'Proposals, eligibility, statements and valuations', icon: Landmark, tone: 'plum' },
+  sales: { blurb: 'Deal files, mandate, pre-approval, FOL, NOC, DLD and refunds', icon: FileSignature, tone: 'champ' },
+  vault: { blurb: 'Client documents and scan tools', icon: FileLock2, tone: 'navy' },
+  finance: { blurb: 'Invoices, receipts, commissions, VAT and profit and loss', icon: Wallet, tone: 'oasis' },
+  compliance: { blurb: 'KYC, CBUAE and RERA, AML reports, licences and cards', icon: ShieldCheck, tone: 'dune' },
+  website: { blurb: 'Offers, bank rates and updates on betterwaymortgages.com', icon: Globe, tone: 'oasis' },
+  team: { blurb: 'Staff, check-in, attendance, leave, visas and payroll', icon: Contact, tone: 'ocean' },
+  field: { blurb: 'Field visits with location and SOS', icon: MapPin, tone: 'champ' },
+  ai_lab: { blurb: 'Underwriting cases the team learns from', icon: Sparkles, tone: 'plum' },
+  tools: { blurb: 'Word editor, templates, PDF tools, translator and calculators', icon: Wrench, tone: 'plum' },
+  admin: { blurb: 'Office settings, roles and access', icon: Settings2, tone: 'navy' },
+};
+
+export const QUICK_CREATE: { label: string; desc: string; to: string; icon: LucideIcon; access?: NavAccess }[] = [
+  { label: 'New Lead', desc: 'Log a borrower enquiry', to: '/os/crm', icon: UserPlus, access: 'pipeline' },
+  { label: 'New Deal File', desc: 'Open a mortgage case file', to: '/os/sales', icon: Briefcase, access: 'pipeline' },
+  { label: '3-Bank Proposal', desc: 'Compare three banks for a client', to: '/os/mortgage-desk', icon: FileSpreadsheet, access: 'pipeline' },
+  { label: 'Book Valuation', desc: 'Schedule a property valuation', to: '/os/mortgage-desk?tab=schedule', icon: CalendarClock, access: 'pipeline' },
+  { label: 'Field Visit', desc: 'Start a bank or trustee visit', to: '/os/field-gps', icon: Navigation },
+];
+
+export function canSee(access: NavAccess | undefined, user: NavUser): boolean {
+  if (!user) return false;
+  const role = user.role ?? '';
+  const admin = role === 'OWNER' || role === 'OFFICE_ADMIN';
+  switch (access ?? 'all') {
+    case 'owner':
+      return Boolean(user.isOwner);
+    case 'admin':
+      return admin;
+    case 'pipeline':
+      return role !== 'HR_MANAGER' && role !== 'IT_MARKETING';
+    case 'website':
+      return admin || role === 'IT_MARKETING';
+    default:
+      return true;
+  }
+}
+
+/** The section and item for a URL; an item with `?tab=` wins only on an exact match (as in SWKOS). */
+export function findNav(pathname: string, search = ''): { section: NavSection; item: NavItem } | null {
+  const tab = new URLSearchParams(search).get('tab');
+  const full = tab ? `${pathname}?tab=${tab}` : pathname;
+  let best: { section: NavSection; item: NavItem } | null = null;
+  for (const section of NAV)
+    for (const item of section.items) {
+      if (item.to === full) return { section, item };
+      const p = item.to.split('?')[0]!;
+      if (!item.to.includes('?') && (pathname === p || pathname.startsWith(p + '/')) && (!best || p.length > best.item.to.length)) best = { section, item };
+    }
+  return best;
+}
+
+export type LauncherApp = { key: string; label: string; blurb: string; icon: LucideIcon; tone: AppTone; items: NavItem[]; landing: string };
+
+export function launcherApps(user: NavUser): LauncherApp[] {
+  const out: LauncherApp[] = [];
+  for (const s of NAV) {
+    const items = s.items.filter((i) => canSee(i.access, user));
+    const meta = APP_META[s.key];
+    if (!items.length || !meta) continue;
+    out.push({ key: s.key, label: s.label, ...meta, items, landing: items[0]!.to });
+  }
+  return out;
+}

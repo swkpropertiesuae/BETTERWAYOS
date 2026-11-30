@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -58,7 +59,7 @@ const SALES_SUB_TABS: ReadonlyArray<SubFeatureItem<SalesSubTab>> = [
 
 export default function SalesAndServicesPage() {
   const { user, toast } = useOs();
-  const [subTab, setSubTab] = useState<SalesSubTab>('deals');
+  const [subTab, setSubTab] = useUrlTab<SalesSubTab>(SALES_SUB_TABS.map((t) => t.id), 'deals');
   const { data: liveData, reload } = useInstantApi<{ brokers: any[]; cases: any[]; referrals: any[] }>('/api/v1/sales');
   const data = liveData ?? { brokers: [], cases: [], referrals: [] };
 

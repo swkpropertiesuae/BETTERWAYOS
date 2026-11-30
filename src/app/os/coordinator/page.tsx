@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useState } from 'react';
 import { CheckCircle2, ClipboardList, Download, Landmark, Plus, Receipt } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
@@ -128,7 +129,8 @@ const INITIAL_ROWS: CoordinatorLoginRow[] = [
 
 export default function CoordinatorAndLoginsPage() {
   const { user, toast } = useOs();
-  const [section, setSection] = useState<'coordinator' | 'logins' | 'disbursed'>('coordinator');
+  // Sheet comes from ?tab= (SWKOS sidebar and workflow stepper).
+  const [section] = useUrlTab<'coordinator' | 'logins' | 'disbursed'>(['coordinator', 'logins', 'disbursed'], 'coordinator');
   const [rows, setRows] = useState<CoordinatorLoginRow[]>(INITIAL_ROWS);
   const [loginFiles, setLoginFiles] = useState<File[]>([]);
   const [form, setForm] = useState({
@@ -233,24 +235,6 @@ export default function CoordinatorAndLoginsPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'coordinator', label: 'Coordinator (32 Cols)' },
-            { id: 'logins', label: 'Advisor Logins Sheet' },
-            { id: 'disbursed', label: 'Disbursed & Bank Payouts' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setSection(t.id as any)}
-              className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition ${
-                section === t.id
-                  ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/50 shadow-md'
-                  : 'bg-white dark:bg-[var(--bw-card)] text-[var(--bw-ink)] border border-[var(--bw-line)]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
           <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-gold text-xs py-1.5 min-h-[36px]">
             <Download size={13} /> Full Excel
           </a>

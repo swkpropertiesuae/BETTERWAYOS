@@ -4,10 +4,6 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Calculator,
-  CalendarClock,
-  FileSpreadsheet,
-  FileText,
-  Zap,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, PageHeader } from '@/components/os/UiKit';
@@ -51,20 +47,18 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 function MortgageDeskInner() {
   const { toast } = useOs();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<DeskTab>('proposal');
+  // Tab comes from ?tab= (SWKOS sidebar and workflow stepper); old aliases still open the right tab.
+  const q = searchParams?.get('tab') || '';
+  const tab: DeskTab =
+    q === 'matcher' || q === 'statement' || q === 'schedule'
+      ? q
+      : q === 'cbuae'
+        ? 'statement'
+        : q === 'valuations'
+          ? 'schedule'
+          : 'proposal';
   const { data: liveDesk, reload } = useInstantApi<{ events: any[]; valuations: any[]; banks: any[]; cases: any[] }>('/api/v1/mortgage-desk');
   const desk = liveDesk ?? { events: [], valuations: [], banks: [], cases: [] };
-
-  useEffect(() => {
-    const t = searchParams?.get('tab');
-    if (t === 'proposal' || t === 'matcher') {
-      setTab(t);
-    } else if (t === 'cbuae' || t === 'statement') {
-      setTab('statement');
-    } else if (t === 'valuations' || t === 'schedule') {
-      setTab('schedule');
-    }
-  }, [searchParams]);
 
   // Valuation form
   const [valForm, setValForm] = useState({
@@ -183,34 +177,6 @@ function MortgageDeskInner() {
           </div>
         }
       />
-
-      <div role="tablist" className="flex flex-wrap gap-1 border-b border-[var(--bw-line)] no-print">
-        {[
-          { id: 'proposal', label: '3-bank proposal', icon: FileText },
-          { id: 'matcher', label: 'Eligibility', icon: Zap },
-          { id: 'statement', label: 'Statements & DBR', icon: FileSpreadsheet },
-          { id: 'schedule', label: 'Valuations', icon: CalendarClock },
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setTab(t.id as DeskTab)}
-              className={`-mb-px px-3.5 py-2.5 text-[13px] inline-flex items-center gap-1.5 cursor-pointer border-b-2 transition ${
-                active
-                  ? 'border-[var(--bw-primary)] text-[var(--bw-ink)] font-bold'
-                  : 'border-transparent text-[var(--bw-muted)] font-semibold hover:text-[var(--bw-ink)]'
-              }`}
-            >
-              <Icon size={14} /> {t.label}
-            </button>
-          );
-        })}
-      </div>
 
       {tab === 'proposal' && <ProposalStudioTab />}
       {tab === 'matcher' && <EligibilityTab />}

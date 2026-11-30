@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/shell.css";
 
 /*
  * Betterway OS design system
@@ -7,6 +8,13 @@
  *   (#053B2E / #119C78); logo gold (#D4AE52) is a sparing accent, never a surface.
  * - Every component colour resolves to a token below; dark mode only redefines tokens.
  */
+/* SWKOS typeface (Switzer) for the UI; Plex kept for Arabic and figures. */
+@font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-300-normal.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-500-normal.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-600-normal.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-700-normal.woff2') format('woff2'); font-weight: 700 900; font-style: normal; font-display: swap; }
 @font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-400.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: 'IBM Plex Sans'; src: url('/fonts/plex-sans-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
@@ -17,21 +25,21 @@
 @font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/plex-mono-500.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
 
 :root {
-  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Switzer', 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Switzer', 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
 
   /* Neutral sheets */
-  --bw-bg: #f1f2f4;
-  --bw-canvas-tint: #e8eaed;
+  --bw-bg: #f5f6f8;
+  --bw-canvas-tint: #eef1f5;
   --bw-card: #ffffff;
-  --bw-soft: #f6f7f8;
-  --bw-hover: #eef0f2;
-  --bw-ink: #1a1e23;
-  --bw-body: #394049;
-  --bw-muted: #68717b;
-  --bw-line: #dfe2e6;
-  --bw-line-strong: #c6cbd2;
+  --bw-soft: #f8f9fb;
+  --bw-hover: #f1f5f9;
+  --bw-ink: #0a2f26;
+  --bw-body: #334155;
+  --bw-muted: #64748b;
+  --bw-line: #e2e6ec;
+  --bw-line-strong: #cbd5e1;
   --bw-reverse-muted: #c8d2cd;
 
   /* Brand green (logo #119C78 / #053B2E) */
@@ -86,7 +94,7 @@
   --bw-sky: var(--bw-info-tint);
   --bw-blush: var(--bw-danger-tint);
 
-  --bw-card-radius: 8px;
+  --bw-card-radius: 10px;
   --bw-shadow-raised: 0 1px 2px rgba(16, 24, 32, 0.06);
   --bw-shadow-floating: 0 12px 28px -12px rgba(16, 24, 32, 0.22), 0 2px 6px rgba(16, 24, 32, 0.06);
   --bw-shadow-obsidian: 0 1px 2px rgba(6, 42, 33, 0.24);
@@ -97,16 +105,16 @@
 }
 
 .dark {
-  --bw-bg: #0f1213;
-  --bw-canvas-tint: #141819;
-  --bw-card: #171b1d;
-  --bw-soft: #1e2326;
-  --bw-hover: #252b2e;
-  --bw-ink: #eceff0;
-  --bw-body: #c6cdd1;
-  --bw-muted: #8a9399;
-  --bw-line: #2a3033;
-  --bw-line-strong: #394145;
+  --bw-bg: #111519;
+  --bw-canvas-tint: #141a1f;
+  --bw-card: #171c22;
+  --bw-soft: #1d242c;
+  --bw-hover: #242d37;
+  --bw-ink: #f1f5f9;
+  --bw-body: #cbd5e1;
+  --bw-muted: #94a3b8;
+  --bw-line: #28313b;
+  --bw-line-strong: #374351;
   --bw-reverse-muted: #9fb0a9;
 
   --bw-primary: #2a9475;
@@ -141,6 +149,27 @@
   --bw-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4);
   --bw-shadow-floating: 0 14px 30px -14px rgba(0, 0, 0, 0.75);
 }
+
+/* SWKOS shell variable names, mapped onto Betterway tokens (used by styles/shell.css). */
+:root, .dark {
+  --bg: var(--bw-bg);
+  --card: var(--bw-card);
+  --popover: var(--bw-card);
+  --soft: var(--bw-soft);
+  --hover: var(--bw-hover);
+  --ink: var(--bw-ink);
+  --body: var(--bw-body);
+  --muted: var(--bw-muted);
+  --line: var(--bw-line);
+  --line-strong: var(--bw-line-strong);
+  --emerald: var(--bw-primary);
+  --signal: var(--bw-danger);
+  --logo-gold: var(--bw-gold);
+  --ease: var(--bw-ease);
+  --surface-raised: var(--bw-shadow-raised);
+  --surface-floating: var(--bw-shadow-floating);
+}
+
 
 html,
 body {

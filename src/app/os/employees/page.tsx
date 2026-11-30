@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -86,7 +87,7 @@ interface QrTerminalPayload {
 
 export default function EmployeesPage() {
   const { user, toast } = useOs();
-  const [tab, setTab] = useState<EmployeesSubTab>('directory');
+  const [tab, setTab] = useUrlTab<EmployeesSubTab>(EMPLOYEES_SUB_TABS.map((t) => t.id), 'directory');
   const [hr, setHr] = useState<HrPayload | null>(null);
   const [qr, setQr] = useState<QrTerminalPayload | null>(null);
   const [countdown, setCountdown] = useState(20);

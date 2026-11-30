@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -25,7 +26,6 @@ import {
   Play,
   Radio,
   Search,
-  Settings2,
   ShieldCheck,
   Users,
 } from '@/components/ui/icons';
@@ -83,7 +83,7 @@ type PhoneTab = 'dialer' | 'directory' | 'history' | 'trunk';
 export default function BetterwaySipCallsPage() {
   const { user, toast } = useOs();
   const { config, activeCall, history } = useSipPhone();
-  const [tab, setTab] = useState<PhoneTab>('dialer');
+  const [tab, setTab] = useUrlTab<PhoneTab>(['dialer', 'directory', 'history', 'trunk'], 'dialer');
 
   // Dialer state
   const [dialNumber, setDialNumber] = useState('+971 ');
@@ -283,32 +283,6 @@ export default function BetterwaySipCallsPage() {
           </div>
         </div>
 
-        {/* 4 Navigation Pills Inside Hero */}
-        <div className="flex flex-wrap gap-2 pt-3 border-t border-white/12">
-          {[
-            { id: 'dialer', label: 'Softphone & Live Dialer', icon: Phone },
-            { id: 'directory', label: `Extensions (9)`, icon: Users },
-            { id: 'history', label: `Call History & CDR (${history.length})`, icon: History },
-            { id: 'trunk', label: 'SIP Trunk & PBX Settings', icon: Settings2 },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id as PhoneTab)}
-                className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                  active
-                    ? 'bg-[var(--bw-gold)] text-[var(--bw-panel)] shadow-md'
-                    : 'bg-white/[0.08] text-slate-200 hover:bg-white/[0.16] border border-white/12'
-                }`}
-              >
-                <Icon size={13} /> {t.label}
-              </button>
-            );
-          })}
-        </div>
       </GlossyBlackCard>
 
       {/* TAB 1: SOFTPHONE & LIVE DIALER */}

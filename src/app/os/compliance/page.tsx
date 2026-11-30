@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BadgeCheck,
@@ -41,7 +42,7 @@ export default function CompliancePage() {
   const { user } = useOs();
   const isOwnerOrAdmin = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
   const [data, setData] = useState<CompliancePayload | null>(null);
-  const [tab, setTab] = useState<ComplianceSubTab>('kyc');
+  const [tab, setTab] = useUrlTab<ComplianceSubTab>(COMPLIANCE_SUB_TABS.map((t) => t.id), 'kyc');
   const [subjectName, setSubjectName] = useState('');
   const [checkType, setCheckType] = useState('SANCTIONS_SCREEN');
   const [rawWatchlist, setRawWatchlist] = useState('');

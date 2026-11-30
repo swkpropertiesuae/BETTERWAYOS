@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -76,7 +77,7 @@ const LETTER_TEMPLATES = [
 
 export default function UtilitiesPage() {
   const { toast, setCustomizerOpen, uiConfig, setUiConfig } = useOs();
-  const [tab, setTab] = useState<UtilitySubTab>('hub');
+  const [tab, setTab] = useUrlTab<UtilitySubTab>(UTILITY_SUB_TABS.map((t) => t.id), 'hub');
 
   // Daily Backup state
   const [backupInfo, setBackupInfo] = useState<any>(null);

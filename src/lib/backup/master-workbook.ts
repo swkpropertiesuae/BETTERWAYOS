@@ -50,7 +50,7 @@ export interface MasterBackupResult {
 
 /**
  * Generates the complete 15-Sheet Betterway Mortgages OS Master Excel Workbook (.xlsx)
- * covering ALL operational tables + 18-Bank Policy Matrix + 140+ Direct Bank RM Contacts.
+ * covering all operational tables.
  * Fail-closed: requires an authenticated viewer OR explicit `{ systemCron: true }` option.
  */
 export async function buildMasterBackupWorkbook(
