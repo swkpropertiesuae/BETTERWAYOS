@@ -137,6 +137,8 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
+    // SWKOS shell styles (src/app/styles/shell.css) key dark mode off data-theme.
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
 
   useEffect(() => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -29,7 +30,7 @@ const COMMAND_SUB_TABS: ReadonlyArray<SubFeatureItem<CommandSubTab>> = [
 
 export default function CommandCenterPage() {
   const { user, capabilities } = useOs();
-  const [subTab, setSubTab] = useState<CommandSubTab>('warroom');
+  const [subTab, setSubTab] = useUrlTab<CommandSubTab>(COMMAND_SUB_TABS.map((t) => t.id), 'warroom');
   const [data, setData] = useState<any>(null);
   const [execData, setExecData] = useState<any>(null);
   const [compData, setCompData] = useState<any>(null);
