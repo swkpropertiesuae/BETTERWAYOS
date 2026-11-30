@@ -186,10 +186,12 @@ function AppSidebar({
   items,
   activeTo,
   collapsed,
+  numbered,
   onToggle,
   onClose,
 }: {
   label: string;
+  numbered: boolean;
   items: NavItem[];
   activeTo: string;
   collapsed: boolean;
@@ -234,7 +236,7 @@ function AppSidebar({
               >
                 <i.icon size={16} strokeWidth={1.9} />
                 <span className="swk-sidebar-link-tx">{i.label}</span>
-                {items.length >= 3 && <span className="swk-sidebar-step-badge">{String(idx + 1).padStart(2, '0')}</span>}
+                {numbered && <span className="swk-sidebar-step-badge">{String(idx + 1).padStart(2, '0')}</span>}
               </Link>
             );
           })}
@@ -385,6 +387,8 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   const here = isHome ? null : findNav(pathname, search);
   const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user)) : []), [here, user]);
   const showSidebar = !!here && items.length > 1;
+  // Inside is a chat, not a workflow: no step numbers or Prev / Next (as SWKOS does on /chat).
+  const isChat = pathname.startsWith('/os/inside');
   const pageTitle = isHome ? 'All apps' : here?.item.label ?? 'Betterway OS';
   const quick = QUICK_CREATE.filter((i) => canSee(i.access, user));
   const isOwner = Boolean(user?.isOwner);
@@ -500,10 +504,10 @@ export function OsShell({ children }: { children: React.ReactNode }) {
         <div className={cls('swk-body', drawer && 'sb-open', showSidebar && 'has-sidebar', showSidebar && collapsed && 'is-collapsed')}>
           {drawer && <div className="swk-sb-scrim" onClick={() => setDrawer(false)} />}
           {showSidebar && here && (
-            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
+            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} numbered={!isChat && items.length >= 3} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
           )}
           <main className="swk-main" id="main">
-            {showSidebar && here && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
+            {showSidebar && here && !isChat && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
             <div className="w-full max-w-[1360px] mx-auto">{children}</div>
           </main>
         </div>
