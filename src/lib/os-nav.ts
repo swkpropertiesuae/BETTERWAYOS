@@ -84,7 +84,12 @@ export const NAV: NavSection[] = [
   {
     key: 'phone',
     label: 'Betterway Phone',
-    items: [{ label: 'Betterway Phone & Dialer', to: '/os/sip-calls', icon: PhoneCall, desc: 'SIP extension, bank RM directory and masked calling' }],
+    items: [
+      { label: 'Betterway Phone & Dialer', to: '/os/sip-calls', icon: PhoneCall, desc: 'Softphone and live dialer with masked calling' },
+      { label: 'Extensions & bank RMs', to: '/os/sip-calls?tab=directory', icon: Users, desc: 'Staff extensions and direct bank RM numbers' },
+      { label: 'Call history', to: '/os/sip-calls?tab=history', icon: History, desc: 'Call log and recordings' },
+      { label: 'SIP trunk & PBX', to: '/os/sip-calls?tab=trunk', icon: Settings2, desc: 'Trunk and PBX settings' },
+    ],
   },
   {
     key: 'shabib_corner',
@@ -166,7 +171,9 @@ export const NAV: NavSection[] = [
       { label: 'Bank RMs', to: '/os/mortgage-desk?tab=rms', icon: PhoneCall, access: 'pipeline', desc: 'Direct bank relationship managers' },
       { label: 'CBUAE & statements', to: '/os/mortgage-desk?tab=statement', icon: FileText, access: 'pipeline', desc: 'DBR, credit-card reducer and statements' },
       { label: 'Valuations', to: '/os/mortgage-desk?tab=schedule', icon: CalendarClock, access: 'pipeline', desc: 'Valuation schedule and bank deadlines' },
-      { label: 'Mortgage Cases', to: '/os/coordinator', icon: ClipboardList, access: 'pipeline', desc: 'Coordinator sheet, advisor logins and disbursals' },
+      { label: 'Mortgage Cases', to: '/os/coordinator', icon: ClipboardList, access: 'pipeline', desc: 'Coordinator sheet: every bank file in 32 columns' },
+      { label: 'Advisor logins', to: '/os/coordinator?tab=logins', icon: Users, access: 'pipeline', desc: 'Bank logins submitted by each advisor' },
+      { label: 'Disbursed & payouts', to: '/os/coordinator?tab=disbursed', icon: Banknote, access: 'pipeline', desc: 'Monthly disbursals and bank DSA payouts' },
     ],
   },
   {
