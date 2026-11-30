@@ -3,8 +3,6 @@ import ExcelJS from 'exceljs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import {
-  calculateProposalOption,
-  PROPOSAL_DOCUMENT_CHECKLISTS,
   UAE_BANK_POLICIES,
   UAE_BANK_RMS,
 } from '@/lib/domain/bank-intelligence';
@@ -322,89 +320,3 @@ export async function buildMasterBackupWorkbook(
 }
 
 /** Builds a branded 3-Bank Betterway Proposal Excel Workbook (matching Proposal_Sheet_Auto_Eco_Mode.xlsm) */
-export async function buildProposalExcelBuffer(payload: {
-  clientName: string;
-  advisorName: string;
-  emirate: string;
-  profile: string;
-  txType: string;
-  mortgageType: string;
-  propertyValueAed: number;
-  loanAmountAed: number;
-  ltvPct: number;
-  tenorMonths: number;
-  personalLoanAed?: number;
-  lumpSumMonth12Aed?: number;
-  options: Array<{
-    bankCode: string;
-    fixedRatePct: number;
-    fixedMonths: number;
-    variableRatePct: number;
-    lifeInsurancePaPct: number;
-    processingFeePct: number;
-    valuationFeeAed: number;
-  }>;
-}): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Betterway Mortgages LLC — Proposal Auto-Eco Studio';
-  wb.created = new Date();
-
-  const safeOptions = (payload.options ?? []).slice(0, 6);
-  const computed = safeOptions.map((opt) =>
-    calculateProposalOption({
-      ...opt,
-      propertyValueAed: payload.propertyValueAed,
-      loanAmountAed: payload.loanAmountAed,
-      tenorMonths: payload.tenorMonths,
-      personalLoanAmountAed: payload.personalLoanAed,
-      personalLoanMonths: 48,
-      lumpSumAtMonth12Aed: payload.lumpSumMonth12Aed,
-    }),
-  );
-
-  // Sheet 1: Proposal Comparison
-  const ws = wb.addWorksheet('Proposal_Comparison');
-  styleHeaderRow(ws, ['Betterway Mortgages LLC — Field', 'Option A', 'Option B', 'Option C']);
-  addSafeRow(ws, ['Client Name', payload.clientName, `Profile: ${payload.profile}`, `Emirate: ${payload.emirate}`]);
-  addSafeRow(ws, ['Advisor', payload.advisorName, `Transaction: ${payload.txType}`, `Type: ${payload.mortgageType}`]);
-  addSafeRow(ws, ['Property Value (AED)', payload.propertyValueAed, payload.propertyValueAed, payload.propertyValueAed]);
-  addSafeRow(ws, ['Loan Amount (AED)', payload.loanAmountAed, payload.loanAmountAed, payload.loanAmountAed]);
-  addSafeRow(ws, ['LTV % & Tenor', `${payload.ltvPct}% · ${payload.tenorMonths}m`, `${payload.ltvPct}% · ${payload.tenorMonths}m`, `${payload.ltvPct}% · ${payload.tenorMonths}m`]);
-  addSafeRow(ws, ['Lending Bank', ...computed.map((c) => c.bankName)]);
-  addSafeRow(ws, ['Fixed Rate %', ...computed.map((c) => `${c.fixedRatePct}% (${c.fixedMonths}m)`)]);
-  addSafeRow(ws, ['Post-Fixed Rate %', ...computed.map((c) => `${c.variableRatePct}%`)]);
-  addSafeRow(ws, ['Monthly EMI (Fixed)', ...computed.map((c) => c.fixedPeriodEmiAed)]);
-  addSafeRow(ws, ['Monthly EMI + Life Insurance', ...computed.map((c) => c.fixedPeriodTotalMonthlyAed)]);
-  addSafeRow(ws, ['Post-Fixed Monthly EMI', ...computed.map((c) => c.postFixedEmiAed)]);
-  addSafeRow(ws, ['Life Insurance (% p.a.)', ...computed.map((c) => `${c.lifeInsurancePaPct}%`)]);
-  addSafeRow(ws, ['Valuation Fee (AED)', ...computed.map((c) => c.valuationFeeAed)]);
-  addSafeRow(ws, ['Est. Processing Fee (incl. VAT)', ...computed.map((c) => c.processingFeeEstAed)]);
-  addSafeRow(ws, ['DLD Transfer + Mortgage Reg (AED)', ...computed.map((c) => c.dldTransferFeeAed + c.dldMortgageRegAed)]);
-  addSafeRow(ws, ['Total Cash to Close (AED)', ...computed.map((c) => c.cashToCloseAed)]);
-  addSafeRow(ws, ['Betterway Broker Fee', 'AED 0', 'AED 0', 'AED 0']);
-
-  // Sheets 2+: Amortization schedules per Bank Option (sanitized worksheet names)
-  const usedNames = new Set<string>(['Proposal_Comparison', 'Document_Checklist']);
-  computed.forEach((opt, idx) => {
-    const cleanCode = String(opt.bankCode || 'BANK').replace(/[\\/?*[\]:]/g, '_').replace(/[^A-Za-z0-9_-]/g, '_');
-    let label = `Bank_${String.fromCharCode(65 + idx)}_${cleanCode}`.slice(0, 28);
-    if (usedNames.has(label)) {
-      label = `${label.slice(0, 24)}_${idx + 1}`;
-    }
-    usedNames.add(label);
-    const sws = wb.addWorksheet(label);
-    styleHeaderRow(sws, ['Month', 'Rate %', 'EMI (AED)', 'Life Ins (AED)', 'Total Monthly (AED)', 'Interest (AED)', 'Principal (AED)', 'Closing Balance (AED)']);
-    for (const r of opt.schedulePreview) {
-      addSafeRow(sws, [r.month, r.ratePct, r.emiAed, r.lifeInsuranceAed, r.totalMonthlyAed, r.interestAed, r.principalAed, r.closingBalanceAed]);
-    }
-  });
-
-  // Final Sheet: Document Checklist
-  const dws = wb.addWorksheet('Document_Checklist');
-  styleHeaderRow(dws, ['Borrower Profile', 'Required Document']);
-  const docs = PROPOSAL_DOCUMENT_CHECKLISTS[payload.profile] ?? PROPOSAL_DOCUMENT_CHECKLISTS.Salaried;
-  for (const d of docs) addSafeRow(dws, [payload.profile, d]);
-
-  const raw = await wb.xlsx.writeBuffer();
-  return Buffer.from(raw);
-}

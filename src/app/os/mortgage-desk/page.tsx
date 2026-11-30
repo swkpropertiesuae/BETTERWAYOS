@@ -141,31 +141,29 @@ function MortgageDeskInner() {
     <div className="space-y-6">
       <LiveBankMarquee />
       <PageHeader
-        eyebrow="18-Bank 2026 Policy Matrix · 159 Direct Bank RMs · 3-Bank Auto-Eco Proposal Maker"
-        title="24-Bank Mortgage"
-        accent="Advisory Desk"
-        subtitle="Switch smoothly between 3-Bank Proposals, 60-Sec Eligibility Matcher & Policy Lookup, 2026 18-Bank Matrix, 159 Direct Bank RMs, CBUAE/CTO/Avg Balance & Bank Valuations."
+        eyebrow="Mortgage desk"
+        title="Mortgage Desk"
+        subtitle="Proposals, eligibility, bank policies, bank contacts, statements and valuations."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/os/calculators" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[38px]">
-              <Calculator size={14} className="text-[var(--bw-primary-bright)]" /> All 12 UAE Calculators
+            <Link href="/os/calculators" className="bw-btn bw-btn-outline text-xs py-2 min-h-[38px]">
+              <Calculator size={14} /> Calculators
             </Link>
-            <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-gold text-xs py-2 min-h-[38px]">
-              <Download size={14} /> Download 2026 Matrix (.xlsx)
+            <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-outline text-xs py-2 min-h-[38px]">
+              <Download size={14} /> Bank matrix (.xlsx)
             </a>
           </div>
         }
       />
 
-      {/* Glossy Shining Black Pill Switcher */}
-      <div className="flex flex-wrap gap-2 no-print">
+      <div role="tablist" className="flex flex-wrap gap-1 border-b border-[var(--bw-line)] no-print">
         {[
-          { id: 'proposal', label: '3-Bank Proposal Maker', icon: FileText },
-          { id: 'matcher', label: '60-Sec Matcher & Policy Lookup', icon: Zap },
-          { id: 'matrix', label: '18-Bank Policy & Rates', icon: Building2 },
-          { id: 'rms', label: '140+ Direct Bank RMs', icon: PhoneCall },
-          { id: 'statement', label: 'CBUAE, CC Reducer & Statements', icon: FileSpreadsheet },
-          { id: 'schedule', label: 'Valuations & 24-Bank Logos', icon: CalendarClock },
+          { id: 'proposal', label: '3-bank proposal', icon: FileText },
+          { id: 'matcher', label: 'Eligibility', icon: Zap },
+          { id: 'matrix', label: 'Bank policies & rates', icon: Building2 },
+          { id: 'rms', label: 'Bank contacts', icon: PhoneCall },
+          { id: 'statement', label: 'Statements & DBR', icon: FileSpreadsheet },
+          { id: 'schedule', label: 'Valuations', icon: CalendarClock },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -173,14 +171,16 @@ function MortgageDeskInner() {
             <button
               key={t.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(t.id as DeskTab)}
-              className={`px-4 py-2.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
+              className={`-mb-px px-3.5 py-2.5 text-[13px] inline-flex items-center gap-1.5 cursor-pointer border-b-2 transition ${
                 active
-                  ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/60 shadow-lg'
-                  : 'bg-[var(--bw-card)] text-[var(--bw-body)] border border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
+                  ? 'border-[var(--bw-primary)] text-[var(--bw-ink)] font-bold'
+                  : 'border-transparent text-[var(--bw-muted)] font-semibold hover:text-[var(--bw-ink)]'
               }`}
             >
-              <Icon size={14} className={active ? 'text-[var(--bw-gold-soft)]' : 'text-[var(--bw-primary)]'} /> {t.label}
+              <Icon size={14} /> {t.label}
             </button>
           );
         })}
