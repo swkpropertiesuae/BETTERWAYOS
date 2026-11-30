@@ -17,6 +17,7 @@ import {
   UserPlus,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { GradientWave } from '@/components/ui/gradient-wave';
 import { fmtAed, GlossyBlackCard, StaffAvatar } from '@/components/os/UiKit';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 
@@ -149,9 +150,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bw-bg)] flex flex-col">
+    <div className="relative min-h-screen flex flex-col">
+      <GradientWave className="bg-sky-400" />
       {/* Calm Institutional UAE Mortgage Rate Ribbon */}
-      <div className="w-full bg-[var(--bw-panel)] border-b border-[var(--bw-panel-line)] text-white overflow-hidden py-2">
+      <div className="relative z-10 w-full bg-[var(--bw-panel)] border-b border-[var(--bw-panel-line)] text-white overflow-hidden py-2">
         <div className="bw-ticker-track items-center gap-6 px-4" style={{ animationDuration: '76s' }}>
           {[...LIVE_DUBAI_TICKER, ...LIVE_DUBAI_TICKER].map((item, i) => (
             <div key={`${item.label}-${i}`} className="inline-flex items-center gap-2 text-[11px] whitespace-nowrap">
@@ -166,7 +168,7 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="flex-1 p-4 sm:p-6 lg:p-8 grid lg:grid-cols-[1.16fr_1fr] gap-6 max-w-[1380px] w-full mx-auto items-stretch">
+      <div className="relative z-10 flex-1 p-4 sm:p-6 lg:p-8 grid lg:grid-cols-[1.16fr_1fr] gap-6 max-w-[1380px] w-full mx-auto items-stretch">
         {/* Left Architectural Oxford Midnight Navy Private-Banking Intelligence Panel */}
         <GlossyBlackCard className="hidden lg:flex flex-col justify-between p-7 xl:p-9" accent="dual">
           <div className="space-y-6">
