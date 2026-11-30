@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -75,7 +76,7 @@ const WHATSAPP_TEMPLATES = [
 export default function CrmPage() {
   const { user, capabilities, toast } = useOs();
   const canAccessPipeline = capabilities?.pipelineScope !== 'NONE';
-  const [subTab, setSubTab] = useState<CrmSubTab>('leads');
+  const [subTab, setSubTab] = useUrlTab<CrmSubTab>(CRM_SUB_TABS.map((t) => t.id), 'leads');
   const [data, setData] = useState<{ todayDubai: string; todayCount: number; leads: any[]; vaultLeads: any[] }>({
     todayDubai: '',
     todayCount: 0,

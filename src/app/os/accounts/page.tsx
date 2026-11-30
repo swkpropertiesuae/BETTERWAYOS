@@ -1,5 +1,6 @@
 'use client';
 
+import { useUrlTab } from '@/lib/use-url-tab';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -53,7 +54,7 @@ interface AccountsPayload {
 
 export default function AccountsPage() {
   const { user, toast } = useOs();
-  const [tab, setTab] = useState<AccountsSubTab>('invoices');
+  const [tab, setTab] = useUrlTab<AccountsSubTab>(ACCOUNTS_SUB_TABS.map((t) => t.id), 'invoices');
   const [data, setData] = useState<AccountsPayload | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');

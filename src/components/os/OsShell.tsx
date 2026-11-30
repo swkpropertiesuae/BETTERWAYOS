@@ -1,495 +1,529 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+/**
+ * Betterway OS shell — the SWKOS shell (`src/web/components/Shell.tsx`) in Next.js:
+ * 56px top bar (menu, back, brand, breadcrumb, Dubai clock, search, Customise UI, alerts, Quick Add, account menu),
+ * a collapsible sidebar for the open section, a numbered workflow stepper with Prev / Next, and a phone tab bar.
+ * Sections, names and order come from src/lib/os-nav.ts.
+ */
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bell,
-  BookOpen,
-  Briefcase,
   Calculator,
   Check,
-  ClipboardList,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Crown,
-  Database,
-  FileLock2,
-  Globe,
+  Home,
   KanbanSquare,
   Languages,
-  LayoutDashboard,
   LayoutGrid,
   LogOut,
-  MapPin,
+  Menu,
+  MessagesSquare,
   Moon,
   Palette,
-  Radar,
+  PanelLeft,
+  PhoneCall,
+  Plus,
+  QrCode,
   Search,
-  Settings,
-  ShieldCheck,
   Sun,
-  UserPlus,
+  UserRound,
   Users,
-  Wallet,
-  Wrench,
   X,
-  type LucideIcon,
 } from '@/components/ui/icons';
 import { useOs } from './OsProvider';
 import { StaffAvatar } from './UiKit';
-import { AppIcon } from './AppIcon';
-import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
-import { prefetchApi } from '@/lib/client-cache';
+import { QUICK_CREATE, canSee, findNav, type NavItem } from '@/lib/os-nav';
 
-interface TopNavApp {
-  key: string;
-  label: string;
-  href: string;
-  matchPrefix: string;
-  icon: LucideIcon;
-  visible: boolean;
-  prefetchUrl?: string;
+const START = '/os';
+const cls = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
+
+/** Close a popover when clicking outside it. */
+function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onOutside();
+    };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [onOutside]);
+  return ref;
 }
 
-function DubaiClock({ compact = false }: { compact?: boolean }) {
-  const [text, setText] = useState('');
+/** Live Dubai time (Gulf Standard Time). */
+function DubaiClock() {
+  const [t, setT] = useState<Date | null>(null);
   useEffect(() => {
-    const update = () => {
-      const now = new Date();
-      const t = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Dubai',
-        day: compact ? undefined : '2-digit',
-        month: compact ? undefined : 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      })
-        .format(now)
-        .toUpperCase();
-      setText(compact ? `Dubai ${t} GST` : `${t} Asia/Dubai`);
-    };
-    update();
-    const id = setInterval(update, 15_000);
-    return () => clearInterval(id);
-  }, [compact]);
-  return <span>{text || 'Dubai Live GST'}</span>;
+    setT(new Date());
+    const i = setInterval(() => setT(new Date()), 20000);
+    return () => clearInterval(i);
+  }, []);
+  if (!t) return null;
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: true }).format(t).toUpperCase();
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: '2-digit', month: 'short' }).format(t);
+  return (
+    <span className="swk-chip swk-hide-md" title="Gulf Standard Time (GST, UTC+4)">
+      <span className="dot" />
+      Dubai <b>{time}</b>
+      <span className="text-[var(--bw-muted)]">· {day}</span>
+    </span>
+  );
+}
+
+type Notice = { id: string; title: string; body?: string; href?: string; is_read: boolean };
+
+function NotificationBell({ enabled }: { enabled: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<Notice[]>([]);
+  const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
+  useEffect(() => {
+    if (!enabled) return;
+    fetch('/api/v1/notifications')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.notifications && setRows(d.notifications))
+      .catch(() => {});
+  }, [enabled, pathname]);
+  const unread = rows.filter((n) => !n.is_read).length;
+  const readAll = async () => {
+    try {
+      await fetch('/api/v1/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ markAllRead: true }) });
+      setRows((p) => p.map((n) => ({ ...n, is_read: true })));
+    } catch {
+      /* ignore */
+    }
+  };
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" className="swk-tbtn" onClick={() => setOpen((o) => !o)} aria-label={`Notifications, ${unread} unread`}>
+        <Bell size={17} />
+        {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="swk-menu" style={{ width: 372, padding: 0, overflow: 'hidden' }}>
+          <div className="flex items-center px-4 py-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)]">
+            <b className="font-display text-[14.5px] text-[var(--bw-ink)]">Notifications</b>
+            <div className="flex-1" />
+            {unread > 0 && (
+              <button type="button" className="btn ghost sm" onClick={() => void readAll()}>
+                <Check size={14} /> Mark all read
+              </button>
+            )}
+          </div>
+          <div className="max-h-[60vh] overflow-auto">
+            {!rows.length ? (
+              <div className="p-8 text-center text-[var(--bw-muted)] text-sm">You&apos;re all caught up.</div>
+            ) : (
+              rows.slice(0, 30).map((n) => (
+                <button
+                  type="button"
+                  key={n.id}
+                  className={cls('w-full text-start px-4 py-3 border-0 border-b border-[var(--bw-line)] bg-transparent cursor-pointer hover:bg-[var(--bw-soft)]', !n.is_read && 'bg-[var(--bw-primary-tint)]')}
+                  onClick={() => {
+                    setOpen(false);
+                    if (n.href) router.push(n.href);
+                  }}
+                >
+                  <div className="flex gap-2.5 items-start">
+                    {!n.is_read && <span className="w-2 h-2 rounded-full bg-[var(--bw-panel)] dark:bg-[var(--bw-gold-soft)] mt-1.5 flex-none" />}
+                    <div className="min-w-0">
+                      <div className="text-[13.5px] font-semibold text-[var(--bw-ink)]">{n.title}</div>
+                      {n.body && <div className="text-xs text-[var(--bw-muted)] line-clamp-2 mt-0.5">{n.body}</div>}
+                    </div>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function QuickCreate({ items }: { items: typeof QUICK_CREATE }) {
+  const [open, setOpen] = useState(false);
+  const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
+  if (!items.length) return null;
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" className="swk-create" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Quick Add">
+        <Plus size={16} />
+        <span className="swk-hide-sm">Quick Add</span>
+        <ChevronDown size={14} className="opacity-75 swk-hide-sm" />
+      </button>
+      {open && (
+        <div role="menu" className="swk-menu">
+          {items.map((i) => (
+            <Link key={i.to} role="menuitem" href={i.to} onClick={() => setOpen(false)}>
+              <span className="ic">
+                <i.icon size={16} />
+              </span>
+              <span>
+                <b className="font-semibold text-[var(--bw-ink)]">{i.label}</b>
+                <small>{i.desc}</small>
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Collapsible sidebar for the open section, numbered when it is a workflow (3+ steps). */
+function AppSidebar({
+  label,
+  items,
+  activeTo,
+  collapsed,
+  onToggle,
+  onClose,
+}: {
+  label: string;
+  items: NavItem[];
+  activeTo: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <aside className={cls('swk-app-sidebar no-print', collapsed && 'is-collapsed')}>
+      <nav className="swk-sidebar-nav" aria-label={`${label} pages`}>
+        <div className="flex items-center justify-between gap-2 pb-2 mb-1 border-b border-[var(--bw-line)] lg:hidden">
+          <Link href={START} onClick={onClose} className="inline-flex items-center gap-2 no-underline">
+            <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain" />
+            <span className="font-display font-bold text-sm text-[var(--bw-ink)]">Betterway OS</span>
+          </Link>
+          <button type="button" onClick={onClose} aria-label="Close navigation" className="swk-sidebar-collapse-btn">
+            <X size={15} />
+          </button>
+        </div>
+        <div className="swk-sidebar-head">
+          <Link href={START} onClick={onClose} className="swk-sidebar-back" title="All apps">
+            <ArrowLeft size={14} />
+            <span className="swk-sidebar-link-tx">All apps</span>
+          </Link>
+          <button type="button" onClick={onToggle} className="swk-sidebar-collapse-btn swk-hide-md" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            <PanelLeft size={15} />
+          </button>
+        </div>
+        <div className="swk-sidebar-group">
+          <div className="swk-sidebar-group-label">
+            <span className="swk-sidebar-link-tx">{label}</span>
+          </div>
+          {items.map((i, idx) => {
+            const active = i.to === activeTo;
+            return (
+              <Link
+                key={i.to}
+                href={i.to}
+                onClick={onClose}
+                title={i.desc ? `${i.label} — ${i.desc}` : i.label}
+                className={cls('swk-sidebar-link', active && 'active')}
+                aria-current={active ? 'page' : undefined}
+              >
+                <i.icon size={16} strokeWidth={1.9} />
+                <span className="swk-sidebar-link-tx">{i.label}</span>
+                {items.length >= 3 && <span className="swk-sidebar-step-badge">{String(idx + 1).padStart(2, '0')}</span>}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </aside>
+  );
+}
+
+/** Steps of the open section one after another, with Previous / Next. */
+function WorkflowStepper({ label, items, activeTo }: { label: string; items: NavItem[]; activeTo: string }) {
+  const router = useRouter();
+  const activeRef = useRef<HTMLAnchorElement | null>(null);
+  const idx = items.findIndex((i) => i.to === activeTo);
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+  }, [activeTo]);
+  const prev = idx > 0 ? items[idx - 1] : null;
+  const next = idx >= 0 && idx < items.length - 1 ? items[idx + 1] : null;
+  return (
+    <div className="swk-workflow-bar no-print" role="region" aria-label={`${label} workflow steps`}>
+      <div className="swk-workflow-steps">
+        {items.map((step, n) => {
+          const active = n === idx;
+          return (
+            <Link
+              key={step.to}
+              ref={active ? activeRef : undefined}
+              href={step.to}
+              className={cls('swk-wf-pill', active && 'active')}
+              aria-current={active ? 'step' : undefined}
+              title={step.desc || step.label}
+            >
+              <span className="swk-wf-num">{n + 1}</span>
+              <span>{step.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+      <div className="swk-wf-nav">
+        <button type="button" className="btn outline sm" disabled={!prev} onClick={() => prev && router.push(prev.to)} title={prev ? `Previous: ${prev.label}` : 'First step'}>
+          <ChevronLeft size={14} /> Prev
+        </button>
+        <button type="button" className="btn green sm" disabled={!next} onClick={() => next && router.push(next.to)} title={next ? `Next: ${next.label}` : 'Final step'}>
+          {next ? `Next: ${next.label}` : 'Final step'} <ArrowRight size={14} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SearchPalette({ onClose }: { onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const [res, setRes] = useState<Array<{ type: string; title: string; subtitle: string; href: string }>>([]);
+  const run = async (v: string) => {
+    setQ(v);
+    if (v.trim().length < 2) return setRes([]);
+    try {
+      const r = await fetch(`/api/v1/utilities/search?q=${encodeURIComponent(v)}`);
+      if (r.ok) setRes((await r.json()).results ?? []);
+    } catch {
+      /* ignore */
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/40 flex items-start justify-center pt-20 px-4 no-print" onClick={onClose}>
+      <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-line)]">
+          <Search size={16} className="text-[var(--bw-primary)]" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => void run(e.target.value)}
+            placeholder="Search clients, cases, banks, RMs, developers…"
+            className="flex-1 bg-transparent outline-none text-sm text-[var(--bw-ink)]"
+          />
+          <button type="button" onClick={onClose} className="swk-tbtn" aria-label="Close search">
+            <X size={15} />
+          </button>
+        </div>
+        <div className="max-h-80 overflow-y-auto divide-y divide-[var(--bw-line)]">
+          {!res.length ? (
+            <div className="p-6 text-center text-xs text-[var(--bw-muted)]">Type at least 2 characters to search Betterway OS.</div>
+          ) : (
+            res.map((r, i) => (
+              <Link key={`${r.href}-${i}`} href={r.href} onClick={onClose} className="flex items-center justify-between px-4 py-2.5 hover:bg-[var(--bw-hover)] text-xs">
+                <div>
+                  <div className="font-semibold text-[var(--bw-ink)]">{r.title}</div>
+                  <div className="text-[var(--bw-muted)]">{r.subtitle}</div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-muted)] text-[10px] font-semibold uppercase tracking-wide">{r.type}</span>
+              </Link>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function OsShell({ children }: { children: React.ReactNode }) {
   const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen } = useOs();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const pathname = usePathname() || START;
+  const sp = useSearchParams();
   const router = useRouter();
+  const search = sp?.toString() ? `?${sp.toString()}` : '';
 
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQ, setSearchQ] = useState('');
-  const [searchRes, setSearchRes] = useState<Array<{ type: string; title: string; subtitle: string; href: string }>>([]);
-  const [notifications, setNotifications] = useState<Array<{ id: string; title: string; body?: string; href?: string; is_read: boolean; created_at?: string }>>([]);
-  const [notifOpen, setNotifOpen] = useState(false);
-
-  const currentSection = searchParams?.get('section') || '';
-  const currentTab = searchParams?.get('tab') || '';
+  const [palette, setPalette] = useState(false);
+  const [userMenu, setUserMenu] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const userRef = useClickOutside<HTMLDivElement>(() => setUserMenu(false));
 
   useEffect(() => {
-    const warmRoutes = ['/os', '/os/place', '/os/corner', '/os/dashboard', '/os/pipeline', '/os/coordinator', '/os/mortgage-desk', '/os/utilities'];
-    for (const r of warmRoutes) router.prefetch(r);
-  }, [router]);
-
+    try {
+      setCollapsed(localStorage.getItem('bw.sidebar.collapsed') === '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  useEffect(() => setDrawer(false), [pathname, search]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchOpen((v) => !v);
+        setPalette(true);
       }
       if (e.key === 'Escape') {
-        setSearchOpen(false);
-        setNotifOpen(false);
+        setPalette(false);
+        setDrawer(false);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
-    fetch('/api/v1/notifications')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.notifications) setNotifications(d.notifications);
-      })
-      .catch(() => {});
-  }, [user, pathname]);
-
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
-
-  const markAllRead = async () => {
-    try {
-      await fetch('/api/v1/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ markAllRead: true }),
-      });
-      setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-    } catch {
-      /* ignore */
-    }
-  };
-
-  const runSearch = async (q: string) => {
-    setSearchQ(q);
-    if (q.trim().length < 2) {
-      setSearchRes([]);
-      return;
-    }
-    try {
-      const r = await fetch(`/api/v1/utilities/search?q=${encodeURIComponent(q)}`);
-      if (r.ok) {
-        const d = await r.json();
-        setSearchRes(d.results ?? []);
+  const toggleSidebar = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('bw.sidebar.collapsed', c ? '0' : '1');
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
-    }
-  };
+      return !c;
+    });
 
+  const isHome = pathname === START;
+  const here = isHome ? null : findNav(pathname, search);
+  const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user)) : []), [here, user]);
+  const showSidebar = !!here && items.length > 1;
+  const pageTitle = isHome ? 'All apps' : here?.item.label ?? 'Betterway OS';
+  const quick = QUICK_CREATE.filter((i) => canSee(i.access, user));
   const isOwner = Boolean(user?.isOwner);
-  const isOwnerOrAdmin = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
-  const hasPipelineAccess = user?.role !== 'HR_MANAGER' && user?.role !== 'IT_MARKETING';
-  const hasWebsiteAccess = isOwnerOrAdmin || user?.role === 'IT_MARKETING';
-  const isShabib = Boolean(user?.email?.toLowerCase().includes('shabib'));
-  const placeLabel = isShabib ? "Shabib's Place" : "Warda's Place";
-  const cornerLabel = isShabib ? "Shabib's Corner" : "Warda's Corner";
+  const ownerHome = isOwner ? '/os/place' : '/os/dashboard';
 
-  const navApps: TopNavApp[] = useMemo(
-    () =>
-      [
-        { key: 'apps', label: 'Apps', href: '/os', matchPrefix: '/os', icon: LayoutGrid, visible: true, prefetchUrl: '/api/v1/dashboard/overview' },
-        { key: 'place', label: placeLabel, href: '/os/place', matchPrefix: '/os/place', icon: Crown, visible: isOwner, prefetchUrl: '/api/v1/executive/overview' },
-        { key: 'corner', label: cornerLabel, href: '/os/corner', matchPrefix: '/os/corner', icon: ShieldCheck, visible: isOwner, prefetchUrl: '/api/v1/executive/overview' },
-        { key: 'command', label: 'Command', href: '/os/command-center', matchPrefix: '/os/command-center', icon: Radar, visible: hasPipelineAccess },
-        { key: 'dashboard', label: 'Dashboard', href: '/os/dashboard', matchPrefix: '/os/dashboard', icon: LayoutDashboard, visible: true, prefetchUrl: '/api/v1/dashboard/overview' },
-        { key: 'master', label: 'Master Log', href: '/os/master-log', matchPrefix: '/os/master-log', icon: Database, visible: isOwnerOrAdmin },
-        { key: 'pipeline', label: '12-Step', href: '/os/pipeline', matchPrefix: '/os/pipeline', icon: KanbanSquare, visible: hasPipelineAccess },
-        { key: 'coordinator', label: 'Coordinator', href: '/os/coordinator', matchPrefix: '/os/coordinator', icon: ClipboardList, visible: hasPipelineAccess },
-        { key: 'crm', label: 'CRM', href: '/os/crm', matchPrefix: '/os/crm', icon: UserPlus, visible: hasPipelineAccess },
-        { key: 'desk', label: 'Mortgage Desk', href: '/os/mortgage-desk', matchPrefix: '/os/mortgage-desk', icon: Calculator, visible: hasPipelineAccess, prefetchUrl: '/api/v1/mortgage-desk' },
-        { key: 'calculators', label: 'Calculators', href: '/os/calculators', matchPrefix: '/os/calculators', icon: Calculator, visible: true },
-        { key: 'vault', label: 'Vault', href: '/os/vault', matchPrefix: '/os/vault', icon: FileLock2, visible: hasPipelineAccess },
-        { key: 'accounts', label: 'Accounts', href: '/os/accounts', matchPrefix: '/os/accounts', icon: Wallet, visible: isOwnerOrAdmin },
-        { key: 'compliance', label: 'Compliance', href: '/os/compliance', matchPrefix: '/os/compliance', icon: ShieldCheck, visible: isOwnerOrAdmin },
-        { key: 'website', label: 'Website', href: '/os/website-studio', matchPrefix: '/os/website-studio', icon: Globe, visible: hasWebsiteAccess },
-        { key: 'employees', label: 'Team & QR', href: '/os/employees', matchPrefix: '/os/employees', icon: Users, visible: true },
-        { key: 'gps', label: 'Field GPS', href: '/os/field-gps', matchPrefix: '/os/field-gps', icon: MapPin, visible: true },
-        { key: 'ai', label: 'Case Playbook', href: '/os/ai', matchPrefix: '/os/ai', icon: BookOpen, visible: true },
-        { key: 'utilities', label: 'Utilities', href: '/os/utilities', matchPrefix: '/os/utilities', icon: Wrench, visible: true },
-        { key: 'sales', label: 'Sales', href: '/os/sales', matchPrefix: '/os/sales', icon: Briefcase, visible: hasPipelineAccess },
-        { key: 'settings', label: 'Settings', href: '/os/settings', matchPrefix: '/os/settings', icon: Settings, visible: isOwnerOrAdmin },
-      ].filter((a) => a.visible),
-    [placeLabel, cornerLabel, isOwner, hasPipelineAccess, isOwnerOrAdmin, hasWebsiteAccess],
-  );
-
-  const isNavAppActive = (app: TopNavApp) => {
-    if (app.key === 'apps') return pathname === '/os';
-    if (pathname === '/os/executive') {
-      const cornerTabs = new Set(['fasttrack', 'approvals', 'vat', 'bulkai', 'goldrush']);
-      if (currentSection === 'corner' || cornerTabs.has(currentTab)) return app.key === 'corner';
-      return app.key === 'place';
-    }
-    return pathname === app.matchPrefix || pathname.startsWith(app.matchPrefix + '/');
+  const goBack = () => {
+    if (window.history.length > 1) router.back();
+    else router.push(START);
   };
+
+  const tabs = [
+    { key: 'home', label: 'Home', to: START, icon: LayoutGrid, active: isHome },
+    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome },
+    { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline') },
+    { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk') },
+    { key: 'inside', label: 'Inside', to: '/os/inside', icon: MessagesSquare, active: pathname.startsWith('/os/inside') },
+  ];
 
   return (
-    <div className="h-[100dvh] flex flex-col overflow-hidden bg-[var(--bw-bg)] text-[var(--bw-ink)]">
-      {/* Crisp Enterprise Odoo / Zoho Topbar */}
-      <header className="flex-none h-[60px] px-4 lg:px-6 bg-white dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] flex items-center justify-between gap-3 no-print z-40">
-        {/* Left Brand Mark & Live Dubai Telemetry */}
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href="/os" className="flex items-center shrink-0 py-1" aria-label="Betterway Mortgages OS Home">
+    <div className="swk-app h-[100dvh] overflow-hidden text-[var(--bw-ink)]">
+      <div className="swk-main-col">
+        <header className="swk-top no-print">
+          {showSidebar && (
+            <button type="button" className="swk-menu-btn" onClick={() => setDrawer((d) => !d)} aria-label="Open menu" aria-expanded={drawer}>
+              <Menu size={18} />
+            </button>
+          )}
+          {!isHome && (
+            <button type="button" className="btn outline sm shrink-0 swk-back-btn" onClick={goBack} aria-label="Back to the previous page">
+              <ArrowLeft size={15} /> <span className="swk-hide-sm">Back</span>
+            </button>
+          )}
+          <Link href={START} className="swk-top-brand" aria-label="Betterway Mortgages OS, start page">
             <img
+              className="word"
+              style={{ height: 30 }}
               src={dark ? '/brand/betterway-logo-horizontal-dark-transparent.svg' : '/brand/betterway-logo-horizontal-light-transparent.svg'}
               alt="Betterway Mortgages"
-              className="h-10 sm:h-11 w-auto object-contain"
             />
           </Link>
-          <span className="hidden xl:inline-block h-5 w-px bg-[var(--bw-line)]" aria-hidden />
-          <span className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-mono-num font-semibold text-[var(--bw-ink)] shrink-0">
-            <span className="size-1.5 rounded-full bg-[var(--bw-primary)]" />
-            <DubaiClock compact />
-          </span>
-          <span className="hidden xl:inline-flex items-center px-2.5 py-1 rounded-md bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] dark:border-[var(--bw-primary-line)] text-[11px] font-mono-num font-bold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] shrink-0">
-            3M EIBOR {EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%
-          </span>
-        </div>
-
-        {/* Right Comms Switcher, Customise, Search, Alerts & User Profile */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="hidden lg:inline-flex items-center p-0.5 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] gap-0.5">
-            <Link
-              href="/os/inside"
-              className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-bold transition ${
-                pathname.startsWith('/os/inside')
-                  ? 'bg-[var(--bw-card)] text-[var(--bw-primary-ink)] shadow-[var(--bw-shadow-raised)]'
-                  : 'text-[var(--bw-body)] hover:text-[var(--bw-ink)]'
-              }`}
-              title="Betterway Inside — Team Channels & Direct Messages"
-            >
-              <AppIcon name="inside" size={14} />
-              <span>Inside</span>
-            </Link>
-            <Link
-              href="/os/sip-calls"
-              className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-bold transition ${
-                pathname.startsWith('/os/sip-calls')
-                  ? 'bg-[var(--bw-card)] text-[var(--bw-primary-ink)] shadow-[var(--bw-shadow-raised)]'
-                  : 'text-[var(--bw-body)] hover:text-[var(--bw-ink)]'
-              }`}
-              title="Betterway SIP Calls — Cloud PBX & 159 Direct Bank RMs"
-            >
-              <AppIcon name="sip-calls" size={14} />
-              <span>SIP</span>
-            </Link>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setCustomizerOpen(true)}
-            className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-[var(--bw-soft)] hover:bg-[var(--bw-hover)] text-[var(--bw-ink)] border border-[var(--bw-line)] text-[11px] font-semibold cursor-pointer transition"
-            title="Customise UI colors, fonts, density & pinned layout"
-          >
-            <Palette size={13} className="text-[var(--bw-primary)]" />
-            <span className="hidden sm:inline">Customise</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-[var(--bw-soft)] hover:bg-[var(--bw-hover)] border border-[var(--bw-line)] text-[11px] font-medium text-[var(--bw-muted)] cursor-pointer transition"
-            aria-label="Search OS"
-          >
-            <Search size={13} />
-            <kbd className="text-[10px] px-1 py-0.5 rounded bg-white dark:bg-white/10 text-[var(--bw-muted)] border border-[var(--bw-line)]">
-              ⌘K
-            </kbd>
-          </button>
-
-          {/* Notification Bell */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setNotifOpen((v) => !v)}
-              className="relative size-8 rounded-md hover:bg-[var(--bw-soft)] text-[var(--bw-body)] flex items-center justify-center cursor-pointer transition"
-              aria-label={`Notifications, ${unreadCount} unread`}
-            >
-              <Bell size={15} />
-              {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -end-0.5 min-w-[15px] h-[15px] px-1 rounded bg-[var(--bw-danger)] text-white text-[9px] font-bold flex items-center justify-center">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
+          <div className="swk-top-title">
+            <div className="crumb">
+              <Link href={START}>Betterway OS</Link>
+              {here && (
+                <>
+                  <ChevronRight size={12} />
+                  <span>{here.section.label}</span>
+                </>
               )}
+              <ChevronRight size={12} />
+              <b>{pageTitle}</b>
+            </div>
+          </div>
+          <div className="hidden md:block flex-1" />
+          <DubaiClock />
+          <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
+            <Search size={15} />
+            <span className="swk-hide-sm">Search clients, cases, banks…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise UI — colours, fonts and pinned shortcuts">
+            <Palette size={16} />
+            <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
+          </button>
+          <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
+            <MessagesSquare size={17} />
+          </Link>
+          <NotificationBell enabled={!!user} />
+          <span className="hidden sm:inline-flex">
+            <QuickCreate items={quick} />
+          </span>
+          <div className="relative" ref={userRef}>
+            <button type="button" className="swk-avatar cursor-pointer" onClick={() => setUserMenu((o) => !o)} aria-label="Account menu" aria-expanded={userMenu}>
+              {user ? <StaffAvatar name={user.name} avatarUrl={user.avatarUrl} initials={user.initials} size="sm" /> : <UserRound size={18} />}
             </button>
-            {notifOpen && (
-              <div className="absolute end-0 mt-2 w-[340px] max-w-[90vw] bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden z-50">
-                <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)]">
-                  <span className="font-display font-bold text-xs">Alerts ({unreadCount} unread)</span>
-                  {unreadCount > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void markAllRead()}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--bw-primary)] hover:underline cursor-pointer"
-                    >
-                      <Check size={12} /> Mark all read
-                    </button>
-                  )}
+            {userMenu && (
+              <div className="swk-menu" style={{ minWidth: 260 }}>
+                <div className="px-3 py-2.5">
+                  <div className="font-semibold text-[var(--bw-ink)] text-[14px] truncate">{user?.name}</div>
+                  <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
-                <div className="max-h-72 overflow-y-auto divide-y divide-[var(--bw-line)]">
-                  {notifications.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-[var(--bw-muted)]">You are all caught up.</div>
-                  ) : (
-                    notifications.slice(0, 10).map((n) => (
-                      <button
-                        key={n.id}
-                        type="button"
-                        onClick={() => {
-                          setNotifOpen(false);
-                          if (n.href) router.push(n.href);
-                        }}
-                        className={`w-full text-start px-4 py-2.5 hover:bg-[var(--bw-hover)] cursor-pointer transition ${
-                          !n.is_read ? 'bg-[var(--bw-mint-soft)]' : ''
-                        }`}
-                      >
-                        <div className="flex items-start gap-2">
-                          {!n.is_read && <span className="size-1.5 rounded-full bg-[var(--bw-primary)] mt-1.5 shrink-0" />}
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-[var(--bw-ink)]">{n.title}</div>
-                            {n.body && <div className="text-[11px] text-[var(--bw-muted)] mt-0.5 line-clamp-2">{n.body}</div>}
-                          </div>
-                        </div>
-                      </button>
-                    ))
-                  )}
-                </div>
+                <div className="sep" />
+                <Link href="/os/employees?tab=qr_desk" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><QrCode size={16} /></span>Office check-in
+                </Link>
+                <Link href="/os/sip-calls" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><PhoneCall size={16} /></span>Betterway Phone
+                </Link>
+                <Link href="/os/employees" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><Users size={16} /></span>Team directory
+                </Link>
+                <button type="button" className="item" onClick={() => { setUserMenu(false); toggleRtl(); }}>
+                  <span className="ic"><Languages size={16} /></span>English / Arabic
+                </button>
+                <button type="button" className="item" onClick={() => { setUserMenu(false); toggleDark(); }}>
+                  <span className="ic">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>{dark ? 'Light mode' : 'Dark mode'}
+                </button>
+                <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>
+                  <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Pins)
+                </button>
+                <Link href={START} onClick={() => setUserMenu(false)}>
+                  <span className="ic"><LayoutGrid size={16} /></span>All apps
+                </Link>
+                <div className="sep" />
+                <button type="button" className="item" onClick={() => void logout()}>
+                  <span className="ic"><LogOut size={16} /></span>Sign out
+                </button>
               </div>
             )}
           </div>
+        </header>
 
-          <button
-            type="button"
-            onClick={toggleRtl}
-            className="size-8 rounded-md hover:bg-[var(--bw-soft)] text-[var(--bw-body)] flex items-center justify-center cursor-pointer transition"
-            title="Switch English / Arabic"
-            aria-label="Switch language"
-          >
-            <Languages size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={toggleDark}
-            className="size-8 rounded-md hover:bg-[var(--bw-soft)] text-[var(--bw-body)] flex items-center justify-center cursor-pointer transition"
-            title="Switch Light / Dark"
-            aria-label="Toggle theme"
-          >
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
-
-          {user && (
-            <div className="flex items-center gap-2 ps-2 ms-0.5 border-s border-[var(--bw-line)]">
-              <StaffAvatar name={user.name} avatarUrl={user.avatarUrl} initials={user.initials} size="sm" />
-              <div className="hidden md:block leading-tight">
-                <div className="text-[11.5px] font-bold text-[var(--bw-ink)] flex items-center gap-1">
-                  {user.name}
-                  {isOwner && <Crown size={11} className="text-[var(--bw-gold)]" />}
-                </div>
-                <div className="text-[10px] text-[var(--bw-muted)] max-w-[140px] truncate">{user.designation}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="size-7 rounded-md hover:bg-[var(--bw-danger-tint)] hover:text-[var(--bw-danger)] text-[var(--bw-muted)] flex items-center justify-center cursor-pointer transition"
-                title="Sign Out"
-                aria-label="Sign Out"
-              >
-                <LogOut size={14} />
-              </button>
-            </div>
+        <div className={cls('swk-body', drawer && 'sb-open', showSidebar && 'has-sidebar', showSidebar && collapsed && 'is-collapsed')}>
+          {drawer && <div className="swk-sb-scrim" onClick={() => setDrawer(false)} />}
+          {showSidebar && here && (
+            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
           )}
+          <main className="swk-main" id="main">
+            {showSidebar && here && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
+            <div className="w-full max-w-[1360px] mx-auto">{children}</div>
+          </main>
         </div>
-      </header>
+      </div>
 
-      {/* Enterprise Odoo / Zoho Horizontal Module Bar (Visible Inside Any App, Hidden on /os Home) */}
-      {pathname !== '/os' && (
-        <nav
-          className="flex-none bg-white dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] px-4 lg:px-6 flex items-center gap-0.5 overflow-x-auto no-print [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
-          aria-label="Betterway OS Applications"
-        >
-          {navApps.map((app) => {
-            const active = isNavAppActive(app);
-            return (
-              <Link
-                key={app.key}
-                href={app.href}
-                onMouseEnter={() => {
-                  router.prefetch(app.href);
-                  if (app.prefetchUrl) prefetchApi(app.prefetchUrl);
-                }}
-                className={`group inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] font-medium whitespace-nowrap border-b-2 transition shrink-0 ${
-                  active
-                    ? 'border-[var(--bw-primary)] text-[var(--bw-ink)]'
-                    : 'border-transparent text-[var(--bw-body)] hover:text-[var(--bw-ink)] hover:bg-[var(--bw-soft)]/45'
-                }`}
-              >
-                <AppIcon
-                  name={app.key}
-                  size={14}
-                  className={active ? 'text-[var(--bw-primary)]' : 'text-[var(--bw-muted)] group-hover:text-[var(--bw-body)]'}
-                />
-                <span>{app.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-
-      {/* Centered Enterprise Workspace Canvas */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 sm:pb-12">
-        <div className="w-full max-w-[1260px] mx-auto">{children}</div>
-      </main>
-
-      {/* Native Android & iOS Mobile Bottom Dock */}
-      <nav
-        className="bw-mobile-dock fixed bottom-0 inset-x-0 z-40 bg-[var(--bw-card)] border-t border-[var(--bw-line)] px-2 pt-2 items-center justify-around text-[10px] font-semibold text-[var(--bw-muted)] no-print"
-        aria-label="Mobile quick navigation"
-      >
-        {[
-          { label: 'Apps', href: '/os', icon: LayoutGrid },
-          { label: isOwner ? 'Place' : 'Dashboard', href: isOwner ? '/os/place' : '/os/dashboard', icon: isOwner ? Crown : LayoutDashboard },
-          { label: '24 Banks', href: '/os/mortgage-desk', icon: Calculator },
-          { label: 'Field GPS', href: '/os/field-gps', icon: MapPin },
-          { label: isOwner ? 'Corner' : 'Excel', href: isOwner ? '/os/corner' : '/os/utilities', icon: isOwner ? ShieldCheck : Wrench },
-        ].map((m) => {
-          const Icon = m.icon;
-          const active = pathname === m.href;
-          return (
-            <Link
-              key={m.href}
-              href={m.href}
-              className={`flex flex-col items-center gap-1 px-2.5 py-1 rounded-md transition ${
-                active ? 'text-[var(--bw-primary)] bg-[var(--bw-primary-tint)]' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
-              }`}
-            >
-              <Icon size={17} />
-              <span>{m.label}</span>
+      <nav className="swk-tabbar no-print" aria-label="Main screens">
+        <div className="swk-tabbar-inner" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+          {tabs.map((t) => (
+            <Link key={t.key} href={t.to} className={cls('swk-tabbar-item', t.active && 'active')} aria-current={t.active ? 'page' : undefined}>
+              {t.active && <span className="swk-tabbar-pill" />}
+              <span className="swk-tabbar-icon">
+                <t.icon size={20} />
+              </span>
+              <span className="swk-tabbar-label">{t.label}</span>
             </Link>
-          );
-        })}
+          ))}
+        </div>
       </nav>
 
-      {/* Command Palette Search (Ctrl+K / Cmd+K) */}
-      {searchOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/40 flex items-start justify-center pt-20 px-4 no-print"
-          onClick={() => setSearchOpen(false)}
-        >
-          <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-line)]">
-              <Search size={16} className="text-[var(--bw-primary)]" />
-              <input
-                autoFocus
-                value={searchQ}
-                onChange={(e) => void runSearch(e.target.value)}
-                placeholder="Search clients, case codes, 18-bank rates, 159 RMs, developers..."
-                className="flex-1 bg-transparent outline-none text-sm text-[var(--bw-ink)]"
-              />
-              <button type="button" onClick={() => setSearchOpen(false)} className="size-7 rounded-md hover:bg-[var(--bw-soft)] flex items-center justify-center cursor-pointer">
-                <X size={15} />
-              </button>
-            </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-[var(--bw-line)]">
-              {searchRes.length === 0 ? (
-                <div className="p-6 text-center text-xs text-[var(--bw-muted)]">
-                  Type at least 2 characters to search across Betterway Mortgages OS.
-                </div>
-              ) : (
-                searchRes.map((r, i) => (
-                  <Link
-                    key={`${r.href}-${i}`}
-                    href={r.href}
-                    onClick={() => setSearchOpen(false)}
-                    className="flex items-center justify-between px-4 py-2.5 hover:bg-[var(--bw-hover)] text-xs"
-                  >
-                    <div>
-                      <div className="font-semibold text-[var(--bw-ink)]">{r.title}</div>
-                      <div className="text-[var(--bw-muted)]">{r.subtitle}</div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-muted)] text-[10px] font-semibold uppercase tracking-wide">
-                      {r.type}
-                    </span>
-                  </Link>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {palette && <SearchPalette onClose={() => setPalette(false)} />}
     </div>
   );
 }

@@ -571,8 +571,9 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/SubFeatureTabs.tsx'))).toBe(true);
 
     const homeSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/os/page.tsx'), 'utf8');
-    expect(homeSrc).toContain('Betterway Live Communications Suite');
-    expect(homeSrc).toContain('AppIcon');
+    // SWKOS launcher contract: one card per section from src/lib/os-nav.ts in section[aria-label="Apps"].
+    expect(homeSrc).toContain('aria-label="Apps"');
+    expect(homeSrc).toContain('launcherApps');
 
     const subFeatureFiles: Array<[string, number]> = [
       ['src/app/os/crm/page.tsx', 9],
