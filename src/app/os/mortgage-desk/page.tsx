@@ -3,16 +3,10 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
-  Building2,
   Calculator,
-  CalendarClock,
   CheckSquare,
   CreditCard,
   Download,
-  FileSpreadsheet,
-  FileText,
-  PhoneCall,
-  Zap,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
@@ -32,20 +26,18 @@ type DeskTab = 'proposal' | 'matcher' | 'matrix' | 'rms' | 'statement' | 'schedu
 function MortgageDeskInner() {
   const { toast } = useOs();
   const searchParams = useSearchParams();
-  const [tab, setTab] = useState<DeskTab>('proposal');
+  // Tab comes from ?tab= (SWKOS sidebar and workflow stepper); old aliases still open the right tab.
+  const q = searchParams?.get('tab') || '';
+  const tab: DeskTab =
+    q === 'matcher' || q === 'matrix' || q === 'rms' || q === 'statement' || q === 'schedule'
+      ? q
+      : q === 'cbuae'
+        ? 'statement'
+        : q === 'valuations'
+          ? 'schedule'
+          : 'proposal';
   const { data: liveDesk, reload } = useInstantApi<{ events: any[]; valuations: any[]; banks: any[]; cases: any[] }>('/api/v1/mortgage-desk');
   const desk = liveDesk ?? { events: [], valuations: [], banks: [], cases: [] };
-
-  useEffect(() => {
-    const t = searchParams?.get('tab');
-    if (t === 'proposal' || t === 'matcher' || t === 'matrix' || t === 'rms') {
-      setTab(t);
-    } else if (t === 'cbuae' || t === 'statement') {
-      setTab('statement');
-    } else if (t === 'valuations' || t === 'schedule') {
-      setTab('schedule');
-    }
-  }, [searchParams]);
 
   // Valuation form
   const [valForm, setValForm] = useState({
@@ -156,35 +148,6 @@ function MortgageDeskInner() {
           </div>
         }
       />
-
-      {/* Glossy Shining Black Pill Switcher */}
-      <div className="flex flex-wrap gap-2 no-print">
-        {[
-          { id: 'proposal', label: '3-Bank Proposal Maker', icon: FileText },
-          { id: 'matcher', label: '60-Sec Matcher & Policy Lookup', icon: Zap },
-          { id: 'matrix', label: '18-Bank Policy & Rates', icon: Building2 },
-          { id: 'rms', label: '140+ Direct Bank RMs', icon: PhoneCall },
-          { id: 'statement', label: 'CBUAE, CC Reducer & Statements', icon: FileSpreadsheet },
-          { id: 'schedule', label: 'Valuations & 24-Bank Logos', icon: CalendarClock },
-        ].map((t) => {
-          const Icon = t.icon;
-          const active = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id as DeskTab)}
-              className={`px-4 py-2.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition ${
-                active
-                  ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/60 shadow-lg'
-                  : 'bg-[var(--bw-card)] text-[var(--bw-body)] border border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
-              }`}
-            >
-              <Icon size={14} className={active ? 'text-[var(--bw-gold-soft)]' : 'text-[var(--bw-primary)]'} /> {t.label}
-            </button>
-          );
-        })}
-      </div>
 
       {tab === 'proposal' && <ProposalStudioTab />}
       {tab === 'matcher' && <BankRmAndPolicyTab mode="matcher" />}
