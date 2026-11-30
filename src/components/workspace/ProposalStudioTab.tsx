@@ -20,6 +20,7 @@ import {
   PROPOSAL_RATES_SOURCE,
   RESIDENCY_OPTIONS,
   TRANSACTION_TYPES,
+  trusteeFeeForValue,
   yearlySummary,
   type BankOptionInput,
   type BankOptionResult,
@@ -520,12 +521,12 @@ export function ProposalStudioTab() {
           {(
             [
               ['dldPct', 'DLD transfer (% of value)', '0.5'],
+              ['dldAdminAed', 'DLD transfer admin (AED)', '10'],
               ['agencyPct', 'Agency fee (% of value, + VAT)', '0.5'],
-              ['mortgageRegistrationPct', 'Mortgage registration (% of loan, + VAT)', '0.05'],
-              ['vatPct', 'VAT %', '1'],
-              ['trusteeFeeAed', 'Trustee fee (AED)', '100'],
-              ['titleDeedFeeAed', 'Title deed fee (AED)', '100'],
+              ['mortgageRegistrationPct', 'Mortgage registration (% of loan)', '0.05'],
+              ['mortgageRegistrationAdminAed', 'Mortgage registration admin (AED)', '10'],
               ['arrangementFeeAed', 'Mortgage arrangement fee (AED)', '500'],
+              ['vatPct', 'VAT %', '1'],
             ] as const
           ).map(([key, label, step]) => (
             <Field key={key} label={label}>
@@ -539,6 +540,17 @@ export function ProposalStudioTab() {
               />
             </Field>
           ))}
+          <Field label="Trustee fee (AED, blank = DLD scale)">
+            <input
+              type="number"
+              min={0}
+              step="100"
+              value={fees.trusteeFeeAed == null ? '' : String(fees.trusteeFeeAed)}
+              placeholder={String(trusteeFeeForValue(propertyValueAed || 0))}
+              onChange={(e) => setFees((f) => ({ ...f, trusteeFeeAed: e.target.value.trim() === '' ? null : Math.max(0, num(e.target.value) || 0) }))}
+              className={`${input} font-mono-num`}
+            />
+          </Field>
           <Field label="Other loan EMI per month (AED)">
             <input type="number" min={0} value={showNum(otherLoanEmiAed)} onChange={(e) => setOtherLoanEmiAed(Math.max(0, num(e.target.value) || 0))} className={`${input} font-mono-num`} />
           </Field>

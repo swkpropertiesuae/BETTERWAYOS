@@ -186,24 +186,40 @@ export function bankOptionDefaults(bankCode: string, profile: LoanProfile, finan
 
 export interface ProposalFees {
   dldPct: number; // DLD transfer, % of property value (purchases)
+  dldAdminAed: number; // DLD title deed / admin fee on transfer (purchases)
   agencyPct: number; // real estate agency, % of property value, + VAT (purchases)
-  mortgageRegistrationPct: number; // % of loan, + VAT
-  trusteeFeeAed: number;
-  titleDeedFeeAed: number;
+  mortgageRegistrationPct: number; // DLD, % of loan. Government fee: no VAT.
+  mortgageRegistrationAdminAed: number;
+  /** Registration trustee (service partner) fee incl. VAT. null = DLD scale by property value. */
+  trusteeFeeAed: number | null;
   arrangementFeeAed: number;
   vatPct: number;
 }
 
-/** Workbook defaults (Proposal sheet rows 35-41). */
+/**
+ * Fee defaults, checked 30 Nov 2026 against dubailand.gov.ae service pages:
+ * transfer 4% of price; mortgage registration 0.25% of the loan (no VAT, it is a government fee);
+ * registration trustee AED 2,100 below AED 500,000 and AED 4,200 from AED 500,000 (both incl. VAT).
+ * The admin amounts (AED 580 transfer, AED 290 mortgage) are the figures used across the app; DLD lists
+ * them as title deed AED 250 plus AED 10 knowledge and AED 10 innovation fees per item.
+ * The original Proposal Sheet used trustee AED 21,000, title deed AED 2,900 and VAT on mortgage
+ * registration; those were wrong and are not used.
+ */
 export const DEFAULT_FEES: ProposalFees = {
   dldPct: 4,
+  dldAdminAed: 580,
   agencyPct: 2,
   mortgageRegistrationPct: 0.25,
-  trusteeFeeAed: 21_000,
-  titleDeedFeeAed: 2_900,
+  mortgageRegistrationAdminAed: 290,
+  trusteeFeeAed: null,
   arrangementFeeAed: 0,
   vatPct: 5,
 };
+
+/** DLD registration trustee scale (incl. VAT). */
+export function trusteeFeeForValue(propertyValueAed: number): number {
+  return propertyValueAed >= 500_000 ? 4_200 : 2_100;
+}
 
 export interface ProposalInput {
   propertyValueAed: number;
@@ -350,14 +366,30 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
   const costLines: CostLine[] = [];
   if (purchase) costLines.push({ key: 'down', label: 'Down payment', basis: `${pctLabel(100 - input.financePct)} of property value`, amountAed: value - loan });
   if (purchase && p.fees.dldPct > 0)
-    costLines.push({ key: 'dld', label: 'DLD transfer fee', basis: `${pctLabel(p.fees.dldPct)} of property value`, amountAed: (value * p.fees.dldPct) / 100 });
+    costLines.push({
+      key: 'dld',
+      label: 'DLD transfer fee',
+      basis: `${pctLabel(p.fees.dldPct)} of property value + AED ${p.fees.dldAdminAed.toLocaleString('en-US')}`,
+      amountAed: (value * p.fees.dldPct) / 100 + p.fees.dldAdminAed,
+    });
   if (purchase && p.fees.agencyPct > 0)
     costLines.push({ key: 'agency', label: 'Real estate agency fee', basis: `${pctLabel(p.fees.agencyPct)} + VAT`, amountAed: ((value * p.fees.agencyPct) / 100) * vat });
-  costLines.push({ key: 'mreg', label: 'Mortgage registration', basis: `${pctLabel(p.fees.mortgageRegistrationPct)} of loan + VAT`, amountAed: ((loan * p.fees.mortgageRegistrationPct) / 100) * vat });
+  costLines.push({
+    key: 'mreg',
+    label: 'Mortgage registration (DLD)',
+    basis: `${pctLabel(p.fees.mortgageRegistrationPct)} of loan + AED ${p.fees.mortgageRegistrationAdminAed.toLocaleString('en-US')}`,
+    amountAed: (loan * p.fees.mortgageRegistrationPct) / 100 + p.fees.mortgageRegistrationAdminAed,
+  });
   costLines.push({ key: 'processing', label: 'Bank processing fee', basis: terms.processingText || `${pctLabel(input.processingFeePct)} + VAT`, amountAed: processingFeeAed });
   costLines.push({ key: 'valuation', label: 'Valuation fee', basis: bank.valuationText || 'Fixed', amountAed: input.valuationFeeAed });
-  if (p.fees.trusteeFeeAed > 0) costLines.push({ key: 'trustee', label: 'Trustee fee', basis: 'Fixed', amountAed: p.fees.trusteeFeeAed });
-  if (p.fees.titleDeedFeeAed > 0) costLines.push({ key: 'titledeed', label: 'Title deed fee', basis: 'Fixed', amountAed: p.fees.titleDeedFeeAed });
+  const trustee = p.fees.trusteeFeeAed ?? trusteeFeeForValue(value);
+  if (trustee > 0)
+    costLines.push({
+      key: 'trustee',
+      label: 'Registration trustee fee',
+      basis: p.fees.trusteeFeeAed == null ? `DLD scale, incl. VAT (${value >= 500_000 ? 'AED 500,000 or more' : 'below AED 500,000'})` : 'Entered amount',
+      amountAed: trustee,
+    });
   if (p.fees.arrangementFeeAed > 0) costLines.push({ key: 'arrangement', label: 'Mortgage arrangement fee', basis: 'Fixed', amountAed: p.fees.arrangementFeeAed });
   for (const l of costLines) l.amountAed = round2(l.amountAed);
 

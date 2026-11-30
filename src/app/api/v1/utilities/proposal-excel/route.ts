@@ -26,7 +26,9 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const rawFees = (body.fees ?? {}) as Record<string, unknown>;
-    const fees = Object.fromEntries(Object.keys(DEFAULT_FEES).map((k) => [k, Math.max(0, n(rawFees[k]) || 0)])) as unknown as ProposalFees;
+    const fees = Object.fromEntries(
+      Object.keys(DEFAULT_FEES).map((k) => [k, k === 'trusteeFeeAed' && nullable(rawFees[k]) === null ? null : Math.max(0, n(rawFees[k]) || 0)]),
+    ) as unknown as ProposalFees;
     const options: BankOptionInput[] = (Array.isArray(body.options) ? body.options.slice(0, 3) : []).map((o: Record<string, unknown>) => ({
       bankCode: clampString(o?.bankCode, 24),
       loanProfile: oneOf(o?.loanProfile, Object.keys(LOAN_PROFILE_LABELS) as LoanProfile[], 'STL'),

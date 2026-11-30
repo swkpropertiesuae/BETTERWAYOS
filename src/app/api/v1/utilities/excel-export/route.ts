@@ -40,7 +40,7 @@ export async function GET(req: Request) {
   const db = await getSupabaseAdmin();
   if (spec.exportEntity === 'banks') {
     const { data } = await db.from('banks').select('*');
-    for (const b of data ?? []) addRow([b.code, b.name, b.status, 'Betterway Desk', b.rm_name, 'CBUAE Panel', b.updated_at]);
+    for (const b of data ?? []) addRow([b.code, b.name, b.status, b.updated_at]);
   } else if (spec.exportEntity === 'staff') {
     const { data } = await db.from('users').select('emp_code,name,role,department');
     for (const u of data ?? []) addRow([u.emp_code, 'BR-OUDMETHA', u.role, u.department, 'Active']);

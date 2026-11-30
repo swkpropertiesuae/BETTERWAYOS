@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Betterway Mortgages OS',
     short_name: 'Betterway OS',
     description:
-      'UAE Mortgage Brokerage Operating System — 18-Bank 2026 Matrix, 12-Step Pipeline, Betterway Inside, SIP Cloud Calls, Task Follow-Ups & Attachments, Field GPS & Daily Excel Backups.',
+      'UAE Mortgage Brokerage Operating System — 3-Bank Proposals, 12-Step Pipeline, Betterway Inside, SIP Cloud Calls, Task Follow-Ups & Attachments, Field GPS & Daily Excel Backups.',
     start_url: '/os',
     scope: '/',
     display: 'standalone',
@@ -30,8 +30,8 @@ export default function manifest(): MetadataRoute.Manifest {
     shortcuts: [
       { name: 'My Tasks & Follow-Ups', url: '/os/dashboard', description: 'Live Loan Book, Tasks & Attachments' },
       { name: 'Betterway Inside', url: '/os/inside', description: 'Team Channels & Direct Messages' },
-      { name: 'SIP Call Desk', url: '/os/sip-calls', description: 'Cloud PBX & 159 Bank RM Speed-Dial' },
-      { name: '18-Bank Desk', url: '/os/mortgage-desk', description: '2026 Rates, Proposals & RMs' },
+      { name: 'SIP Call Desk', url: '/os/sip-calls', description: 'Cloud PBX & extensions' },
+      { name: 'Mortgage Desk', url: '/os/mortgage-desk', description: 'Proposals, eligibility & valuations' },
       { name: 'Field GPS', url: '/os/field-gps', description: 'Log GPS Mortgage Field Meetings' },
     ],
   };

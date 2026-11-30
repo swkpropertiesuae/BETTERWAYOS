@@ -199,8 +199,8 @@ export default function CommandCenterPage() {
               {[
                 { title: 'Coordinator & Logins (32-Col)', desc: 'Track Docs Full/Incomplete, Valuation, FOL, Disbursed & Payouts', href: '/os/coordinator' },
                 { title: '12-Step Mortgage Pipeline', desc: 'Move active borrower files from Step 01 Enquiry to Step 12 Care', href: '/os/pipeline' },
-                { title: '24-Bank Advisory Desk', desc: '18-Bank 2026 Policy Matrix, 159 Direct Bank RMs & Valuations', href: '/os/mortgage-desk' },
-                { title: 'Daily Master Excel Backup', desc: '17-sheet live OS snapshot & midnight Dubai GST automated archives', href: '/os/utilities' },
+                { title: 'Mortgage Desk', desc: '3-bank proposals, eligibility, statements & valuations', href: '/os/mortgage-desk' },
+                { title: 'Daily Master Excel Backup', desc: '15-sheet live OS snapshot & midnight Dubai GST automated archives', href: '/os/utilities' },
               ].map((op) => (
                 <Link key={op.title} href={op.href} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/40 hover:border-[var(--bw-primary)] transition block">
                   <div className="font-extrabold text-sm">{op.title}</div>

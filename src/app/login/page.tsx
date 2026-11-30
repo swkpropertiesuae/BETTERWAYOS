@@ -20,19 +20,18 @@ import { useOs } from '@/components/os/OsProvider';
 import { GradientWave } from '@/components/ui/gradient-wave';
 import { fmtAed, GlossyBlackCard, StaffAvatar } from '@/components/os/UiKit';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
+import { PROPOSAL_BANKS } from '@/lib/domain/proposal-rates';
+import { trusteeFeeForValue } from '@/lib/domain/proposal-sheet';
 
+// Rates from the Proposal Sheet (salary transfer, lowest fixed rate per bank); EIBOR and base rate from CBUAE.
 const LIVE_DUBAI_TICKER = [
-  { label: '3M CBUAE EIBOR', value: `${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%`, tag: 'LIVE' },
-  { label: 'CBUAE BASE RATE', value: '3.90%', tag: 'BENCHMARK' },
-  { label: 'RAKBANK ELITE 2Y', value: '3.89%', tag: 'FIXED' },
-  { label: 'ENBD STL 2Y', value: '3.89%', tag: 'FIXED' },
-  { label: 'SCB & HSBC 2Y', value: '3.90%', tag: 'FIXED' },
-  { label: 'DIB ISLAMIC 3Y', value: '3.95%', tag: 'SHARIA' },
-  { label: 'ADIB ISLAMIC 3Y', value: '3.99%', tag: 'ZERO PF' },
-  { label: 'CBD GREEN 3Y', value: '3.99%', tag: 'FIXED' },
-  { label: 'FAB STL 3Y', value: '3.99%', tag: 'FIXED' },
-  { label: 'MASHREQ 2Y', value: '3.99%', tag: 'FAST-PASS' },
-  { label: 'DUBAI MAX LTV', value: '80% EXPAT · 85% UAE', tag: 'CBUAE' },
+  { label: '3M EIBOR', value: `${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%`, tag: EIBOR_SNAPSHOT.asOfDate },
+  { label: 'CBUAE BASE RATE', value: `${EIBOR_SNAPSHOT.baseRatePct.toFixed(2)}%`, tag: 'CBUAE' },
+  ...PROPOSAL_BANKS.flatMap((b) => {
+    const t = b.profiles.STL;
+    return t?.fixedRatePct != null ? [{ label: `${b.name.toUpperCase()} ${(t.fixedMonths ?? 0) / 12}Y`, value: `${t.fixedRatePct.toFixed(2)}%`, tag: 'FIXED' }] : [];
+  }),
+  { label: 'MAX LTV (≤ AED 5M)', value: '80% EXPAT · 85% NATIONAL', tag: 'CBUAE' },
 ];
 
 const DUBAI_PRESETS = [
@@ -101,7 +100,8 @@ export default function LoginPage() {
             : 0.8;
     const loan = Math.round(propPrice * ltv);
     const downPayment = propPrice - loan;
-    const dldFee = Math.round(propPrice * 0.04 + 580);
+    // DLD transfer 4% + AED 580, plus registration trustee (AED 4,200 / 2,100 incl. VAT).
+    const dldFee = Math.round(propPrice * 0.04 + 580 + trusteeFeeForValue(propPrice));
     const monthlyRate = bestRate / 100 / 12;
     const months = 25 * 12;
     const emi = Math.round((loan * monthlyRate * Math.pow(1 + monthlyRate, months)) / (Math.pow(1 + monthlyRate, months) - 1));
@@ -190,7 +190,7 @@ export default function LoginPage() {
 
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
-                <Activity size={13} className="text-[var(--bw-primary-bright)]" /> Dubai Advisory Platform · 18 UAE Banks · 159 Direct RMs
+                <Activity size={13} className="text-[var(--bw-primary-bright)]" /> Dubai Mortgage Advisory
               </div>
               <h1 className="font-display text-white text-3xl xl:text-[36px] font-extrabold leading-[1.12] tracking-[-0.03em]">
                 UAE mortgage operations,{' '}
@@ -388,7 +388,7 @@ export default function LoginPage() {
                     Sign in to Betterway OS
                   </h2>
                   <p className="text-xs text-[var(--bw-muted)] mt-0.5">
-                    Authorized staff portal for 18 UAE banks, 159 direct RMs &amp; CBUAE PDPL vaults.
+                    Authorized staff portal.
                   </p>
                 </div>
 

@@ -2,10 +2,6 @@ import crypto from 'node:crypto';
 import ExcelJS from 'exceljs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
-import {
-  UAE_BANK_POLICIES,
-  UAE_BANK_RMS,
-} from '@/lib/domain/bank-intelligence';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
@@ -53,7 +49,7 @@ export interface MasterBackupResult {
 }
 
 /**
- * Generates the complete 17-Sheet Betterway Mortgages OS Master Excel Workbook (.xlsx)
+ * Generates the complete 15-Sheet Betterway Mortgages OS Master Excel Workbook (.xlsx)
  * covering ALL operational tables + 18-Bank Policy Matrix + 140+ Direct Bank RM Contacts.
  * Fail-closed: requires an authenticated viewer OR explicit `{ systemCron: true }` option.
  */
@@ -156,8 +152,6 @@ export async function buildMasterBackupWorkbook(
     Invoices_VAT: invoices.length,
     RERA_Partners: reraBrokers.length,
     APL_Catalog: communities.length + developers.length + properties.length + units.length,
-    Bank_Policies: UAE_BANK_POLICIES.length,
-    Bank_RMs: UAE_BANK_RMS.length,
     Compliance_Audit: complianceChecks.length + auditEvents.length,
   };
 
@@ -267,29 +261,15 @@ export async function buildMasterBackupWorkbook(
   for (const p of properties) addSafeRow(ws14, ['Project', p.code, p.name, p.emirate, p.completion_status || '']);
   for (const u of units) addSafeRow(ws14, ['Unit', u.code, u.unit_number, u.bedrooms || '', u.asking_price_aed ? `AED ${u.asking_price_aed}` : `${u.area_sqft || 0} sqft`]);
 
-  // 15 18-Bank Policy & Live 2026 Rates
-  const ws15 = wb.addWorksheet('15_18Bank_Policy_Rates');
-  styleHeaderRow(ws15, ['Bank', 'Loan Type', 'From Rate %', 'STL Fixed (2026)', 'NSTL Fixed', 'Self-Employed Fixed', 'Non-Resident', 'Post-Fixed Margin', 'Processing Fee', 'Valuation Fee', 'Partial Settlement', 'Life Ins %', 'Max LTV Local/Expat/NR', 'Total TAT (d)']);
-  for (const b of UAE_BANK_POLICIES) {
-    addSafeRow(ws15, [b.name, b.loanType, b.indicativeBestRatePct, b.stlFixedSummary, b.nstlFixedSummary, b.selfEmployedFixedSummary, b.nonResidentFixedSummary, b.postFixedMargin, b.processingFee, b.valuationFee, b.partialSettlement, b.lifeInsurancePaPct, `${b.maxLtvLocalPct}/${b.maxLtvExpatPct}/${b.maxLtvNonResPct}%`, b.totalTatDays]);
-  }
-
-  // 16 140+ Direct Bank RM Directory
-  const ws16 = wb.addWorksheet('16_Bank_RM_Directory');
-  styleHeaderRow(ws16, ['Bank', 'Desk', 'RM Name', 'Phone', 'Email', 'Escalation POC', 'Escalation Phone', 'Direct Submission']);
-  for (const rm of UAE_BANK_RMS) {
-    addSafeRow(ws16, [rm.bank, rm.desk, rm.rmName, rm.phone, rm.email, rm.escalationName || '', rm.escalationPhone || '', rm.directSubmissionAllowed ? 'Yes' : 'No']);
-  }
-
-  // 17 Audit & Compliance
-  const ws17 = wb.addWorksheet('17_Audit_Compliance');
-  styleHeaderRow(ws17, ['Kind', 'Actor / Type', 'Action / Subject', 'Table / Status', 'Timestamp']);
+  // 15 Audit & Compliance
+  const ws15 = wb.addWorksheet('15_Audit_Compliance');
+  styleHeaderRow(ws15, ['Kind', 'Actor / Type', 'Action / Subject', 'Table / Status', 'Timestamp']);
   for (const cc of complianceChecks) {
-    addSafeRow(ws17, ['Compliance', cc.check_type, cc.subject_name, cc.status, cc.created_at || '']);
+    addSafeRow(ws15, ['Compliance', cc.check_type, cc.subject_name, cc.status, cc.created_at || '']);
   }
   for (const ae of auditEvents) {
     if (!isOwner && (String(ae.entity_table || '').startsWith('privacy_fast_track') || String(ae.action || '').includes('FAST_TRACK'))) continue;
-    addSafeRow(ws17, ['Audit', ae.actor_role, ae.action, ae.entity_table || '', ae.created_at || '']);
+    addSafeRow(ws15, ['Audit', ae.actor_role, ae.action, ae.entity_table || '', ae.created_at || '']);
   }
 
   const rawBuf = await wb.xlsx.writeBuffer();

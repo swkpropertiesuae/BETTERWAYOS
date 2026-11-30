@@ -11,8 +11,7 @@ export interface ExcelSpec {
 }
 
 export const EXCEL_SPECS: ExcelSpec[] = [
-  { num: '01', filename: 'Bank_Master.xlsx', phase: 'Launch', fileType: 'Setup', owner: 'Lending & Compliance', exportEntity: 'banks', columns: ['bank_id', 'legal_name', 'status', 'submission_channel', 'relationship_owner', 'source_ref', 'last_verified_at'] },
-  { num: '02', filename: 'Bank_Contacts_and_SLAs.xlsx', phase: 'Launch', fileType: 'Setup', owner: 'Lending', exportEntity: 'banks', columns: ['bank_id', 'contact_role', 'secure_channel', 'stage_code', 'sla_business_days', 'effective_from', 'effective_to'] },
+  { num: '01', filename: 'Bank_Master.xlsx', phase: 'Launch', fileType: 'Setup', owner: 'Lending & Compliance', exportEntity: 'banks', columns: ['bank_id', 'legal_name', 'status', 'updated_at'] },
   { num: '03', filename: 'Bank_Products_and_Rates.xlsx', phase: 'Launch', fileType: 'Setup', owner: 'Lending', exportEntity: 'banks', columns: ['product_id', 'bank_id', 'product_type', 'rate_type', 'fixed_rate_pct', 'fixed_months', 'benchmark_tenor', 'revert_margin_pct', 'floor_pct', 'fees', 'source_ref', 'effective_from', 'effective_to', 'last_verified_at', 'approved_by'] },
   { num: '04', filename: 'Eligibility_and_Regulatory_Rules.xlsx', phase: 'Launch', fileType: 'Setup', owner: 'Lending & Compliance', columns: ['rule_id', 'scope', 'product_id', 'segment_code', 'condition', 'min_income_aed', 'max_ltv_pct', 'max_dbr_pct', 'max_tenor_months', 'income_factor', 'source_ref', 'effective_from', 'effective_to', 'approver'] },
   { num: '05', filename: 'Employer_and_Income_Policies.xlsx', phase: 'Launch', fileType: 'Setup', owner: 'Lending', columns: ['policy_id', 'bank_id', 'employer_category', 'employment_tenure_months', 'income_type', 'accepted_income_pct', 'salary_transfer_rule', 'source_ref', 'effective_from', 'effective_to'] },

@@ -23,7 +23,7 @@ import {
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
-import { computeCreditCardDbrImpact } from '@/lib/domain/bank-intelligence';
+import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import {
   AED_FX_RATES,

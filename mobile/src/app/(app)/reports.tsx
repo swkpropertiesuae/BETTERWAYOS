@@ -11,7 +11,6 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 type Item = { key: string; title: string; subtitle: string; path: string; filename: string };
 
 const HEADLINE: Item[] = [
-  { key: 'matrix', title: '2026 bank policy matrix', subtitle: 'All partner banks, rates, LTV/DBR rules', path: '/utilities/bank-matrix-excel', filename: 'Betterway_2026_Bank_Matrix.xlsx' },
   { key: 'backup', title: 'Master backup workbook', subtitle: 'Every sheet in one Excel file', path: '/utilities/master-backup-excel', filename: 'Betterway_Master_Backup.xlsx' },
 ];
 

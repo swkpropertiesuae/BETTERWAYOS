@@ -64,18 +64,19 @@ describe('proposal sheet', () => {
     expect(r.lowestIndex).toBe(2);
   });
 
-  it('matches the workbook cost block for a resale', () => {
-    // Workbook: processing 1.05% of loan, DLD 4%, agency 2% + VAT, mortgage reg 0.2625%, trustee 21,000, title deed 2,900.
+  it('cost block uses DLD fees checked 30 Nov 2026 (not the workbook trustee 21,000 / title deed 2,900 / VAT on registration)', () => {
     const r = calculateProposal(base([opt({ processingFeePct: 1, valuationFeeAed: 0 })]));
     const res = r.outcomes[0]!.ok ? (r.outcomes[0] as any).result : null;
     const byKey = Object.fromEntries(res.costLines.map((l: any) => [l.key, l.amountAed]));
     expect(byKey.down).toBe(1_410_000);
-    expect(byKey.dld).toBe(188_000);
-    expect(byKey.agency).toBe(98_700);
-    expect(byKey.mreg).toBeCloseTo(8636.25, 2);
-    expect(byKey.processing).toBeCloseTo(34545, 2);
-    expect(res.customerPaysAed).toBeCloseTo(1_763_781.25, 2);
-    expect(res.totalCostAed).toBeCloseTo(5_053_781.25, 2);
+    expect(byKey.dld).toBe(188_580); // 4% + AED 580
+    expect(byKey.agency).toBe(98_700); // 2% + VAT
+    expect(byKey.mreg).toBe(8_515); // 0.25% of 3,290,000 + AED 290, no VAT
+    expect(byKey.processing).toBeCloseTo(34_545, 2); // 1% + VAT
+    expect(byKey.trustee).toBe(4_200); // DLD scale, property >= AED 500,000
+    expect(res.customerPaysAed).toBeCloseTo(1_744_540, 2);
+    const small = calculateProposal({ ...base([opt({})]), propertyValueAed: 450_000 });
+    expect(((small.outcomes[0] as any).result.costLines as any[]).find((l) => l.key === 'trustee').amountAed).toBe(2_100);
   });
 
   it('adds property insurance on property value and honours free months', () => {

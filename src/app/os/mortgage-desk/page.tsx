@@ -3,28 +3,26 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
-  Building2,
   Calculator,
   CalendarClock,
-  Download,
   FileSpreadsheet,
   FileText,
-  PhoneCall,
   Zap,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, PageHeader } from '@/components/os/UiKit';
 import Link from 'next/link';
+import { STRESS_ADD_PCT } from '@/lib/domain/eligibility';
 import { averageDailyBalance, calculateBuyoutSavings, calculateCbuaeEligibility, calculateCtoAndAvgBalance, USD_AED_PEG } from '@/lib/domain/cbuae-math';
 import { UAE_BANKS } from '@/lib/domain/banks';
-import { computeCreditCardDbrImpact, CREDIT_ANALYST_STATEMENT_CHECKLIST } from '@/lib/domain/bank-intelligence';
+import { computeCreditCardDbrImpact, CREDIT_ANALYST_STATEMENT_CHECKLIST } from '@/lib/domain/credit-desk';
 import { ProposalStudioTab } from '@/components/workspace/ProposalStudioTab';
-import { BankRmAndPolicyTab } from '@/components/workspace/BankRmAndPolicyTab';
+import { EligibilityTab } from '@/components/workspace/EligibilityTab';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { useInstantApi } from '@/lib/client-cache';
 
-type DeskTab = 'proposal' | 'matcher' | 'matrix' | 'rms' | 'statement' | 'schedule';
+type DeskTab = 'proposal' | 'matcher' | 'statement' | 'schedule';
 
 const inp =
   'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
@@ -59,7 +57,7 @@ function MortgageDeskInner() {
 
   useEffect(() => {
     const t = searchParams?.get('tab');
-    if (t === 'proposal' || t === 'matcher' || t === 'matrix' || t === 'rms') {
+    if (t === 'proposal' || t === 'matcher') {
       setTab(t);
     } else if (t === 'cbuae' || t === 'statement') {
       setTab('statement');
@@ -159,7 +157,9 @@ function MortgageDeskInner() {
     minBalanceAed: Math.round(r.minBalanceAed * fx),
     avgBalanceAed: Math.round(r.avgBalanceAed * fx),
   }));
-  const elig = calculateCbuaeEligibility(calc);
+  // Same stress test as the Eligibility tab: offered rate + 2% (bank practice; CBUAE caps DBR at 50%).
+  const stressRatePct = calc.interestRatePct + STRESS_ADD_PCT;
+  const elig = calculateCbuaeEligibility({ ...calc, stressRatePct });
   const buyout = calculateBuyoutSavings({
     outstandingBalanceAed: elig.requestedLoanAed,
     currentRatePct,
@@ -167,22 +167,19 @@ function MortgageDeskInner() {
     remainingYears: Math.min(20, elig.maxTenureYears),
   });
   const cto = calculateCtoAndAvgBalance(ctoNormalized);
-  const ccImpact = computeCreditCardDbrImpact(ccCards);
+  const ccImpact = computeCreditCardDbrImpact(ccCards, stressRatePct);
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Mortgage desk"
         title="Mortgage Desk"
-        subtitle="Proposals, eligibility, bank policies, bank contacts, statements and valuations."
+        subtitle="Proposals, eligibility, statements and valuations."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/os/calculators" className="bw-btn bw-btn-outline text-xs py-2 min-h-[38px]">
               <Calculator size={14} /> Calculators
             </Link>
-            <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-outline text-xs py-2 min-h-[38px]">
-              <Download size={14} /> Bank matrix (.xlsx)
-            </a>
           </div>
         }
       />
@@ -191,8 +188,6 @@ function MortgageDeskInner() {
         {[
           { id: 'proposal', label: '3-bank proposal', icon: FileText },
           { id: 'matcher', label: 'Eligibility', icon: Zap },
-          { id: 'matrix', label: 'Bank policies & rates', icon: Building2 },
-          { id: 'rms', label: 'Bank contacts', icon: PhoneCall },
           { id: 'statement', label: 'Statements & DBR', icon: FileSpreadsheet },
           { id: 'schedule', label: 'Valuations', icon: CalendarClock },
         ].map((t) => {
@@ -218,16 +213,14 @@ function MortgageDeskInner() {
       </div>
 
       {tab === 'proposal' && <ProposalStudioTab />}
-      {tab === 'matcher' && <BankRmAndPolicyTab mode="matcher" />}
-      {tab === 'matrix' && <BankRmAndPolicyTab mode="matrix" />}
-      {tab === 'rms' && <BankRmAndPolicyTab mode="rms" />}
+      {tab === 'matcher' && <EligibilityTab />}
 
       {tab === 'statement' && (
         <div className="space-y-5 text-[var(--bw-ink)]">
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="bw-card p-5">
               <h3 className="text-sm font-bold">Debt burden (DBR) and loan limit</h3>
-              <p className="text-xs text-[var(--bw-muted)] mb-3">CBUAE: total debt up to 50% of income, tested at 6.5%. Credit cards count at 5% of limit.</p>
+              <p className="text-xs text-[var(--bw-muted)] mb-3">CBUAE: total debt at most 50% of income, tenure at most 25 years. Tested at the new rate + {STRESS_ADD_PCT}% ({stressRatePct.toFixed(2)}%); cards count at 5% of limit. Age limits are bank policy (usually 65 salaried, 70 self-employed).</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Property price (AED)"><input type="number" min={0} value={calc.propertyPriceAed} onChange={(e) => setCalc({ ...calc, propertyPriceAed: pos(e.target.value) })} className={inp} /></Field>
                 <Field label="Monthly income (AED)"><input type="number" min={0} value={calc.monthlyIncomeAed} onChange={(e) => setCalc({ ...calc, monthlyIncomeAed: pos(e.target.value) })} className={inp} /></Field>
@@ -242,8 +235,8 @@ function MortgageDeskInner() {
                 </Field>
                 <Field label="Profile">
                   <select value={calc.borrowerProfile} onChange={(e) => setCalc({ ...calc, borrowerProfile: e.target.value as typeof calc.borrowerProfile })} className={inp}>
-                    <option value="salaried">Salaried (max age 65)</option>
-                    <option value="self_employed_full">Self-employed, full doc (max age 70)</option>
+                    <option value="salaried">Salaried</option>
+                    <option value="self_employed_full">Self-employed, full doc</option>
                     <option value="self_employed_low_doc">Self-employed, low doc</option>
                     <option value="non_resident">Non-resident</option>
                   </select>
@@ -289,7 +282,7 @@ function MortgageDeskInner() {
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="bw-card p-5">
               <h3 className="text-sm font-bold">Credit card limit reduction</h3>
-              <p className="text-xs text-[var(--bw-muted)] mb-3">Each AED 1,000 of limit costs AED 50 a month in DBR. Extra loan valued at 6.5% over 25 years.</p>
+              <p className="text-xs text-[var(--bw-muted)] mb-3">Each AED 1,000 of limit costs AED 50 a month in DBR. Extra loan valued at {stressRatePct.toFixed(2)}% over 25 years.</p>
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
@@ -495,14 +488,12 @@ function MortgageDeskInner() {
 
           <section className="bw-card p-0 overflow-x-auto">
             <h3 className="text-sm font-bold px-5 pt-4 pb-2">Lender panel ({UAE_BANKS.length})</h3>
-            <table className="w-full min-w-[640px] text-[13px]">
+            <table className="w-full min-w-[480px] text-[13px]">
               <thead>
                 <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
                   <th className="py-2 px-5 text-start font-semibold">Bank</th>
                   <th className="py-2 px-3 text-start font-semibold">Type</th>
-                  <th className="py-2 px-3 text-end font-semibold">3-year fixed</th>
-                  <th className="py-2 px-3 text-end font-semibold">Broker payout</th>
-                  <th className="py-2 px-5 text-end font-semibold">Bank SLA (days)</th>
+                  <th className="py-2 px-5 text-end font-semibold">Broker payout</th>
                 </tr>
               </thead>
               <tbody>
@@ -515,9 +506,7 @@ function MortgageDeskInner() {
                       </span>
                     </td>
                     <td className="py-2 px-3">{b.type}</td>
-                    <td className="py-2 px-3 text-end font-mono-num">{b.indicativeFixed3Y}%</td>
-                    <td className="py-2 px-3 text-end font-mono-num">{b.dsaRatePct}%</td>
-                    <td className="py-2 px-5 text-end font-mono-num">{b.slaDays}</td>
+                    <td className="py-2 px-5 text-end font-mono-num">{b.dsaRatePct}%</td>
                   </tr>
                 ))}
               </tbody>

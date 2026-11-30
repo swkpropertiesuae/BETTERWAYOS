@@ -242,7 +242,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   ? 'bg-[var(--bw-card)] text-[var(--bw-primary-ink)] shadow-[var(--bw-shadow-raised)]'
                   : 'text-[var(--bw-body)] hover:text-[var(--bw-ink)]'
               }`}
-              title="Betterway SIP Calls — Cloud PBX & 159 Direct Bank RMs"
+              title="Betterway SIP Calls — Cloud PBX"
             >
               <AppIcon name="sip-calls" size={14} />
               <span>SIP</span>
@@ -456,7 +456,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 autoFocus
                 value={searchQ}
                 onChange={(e) => void runSearch(e.target.value)}
-                placeholder="Search clients, case codes, 18-bank rates, 159 RMs, developers..."
+                placeholder="Search clients, case codes, developers..."
                 className="flex-1 bg-transparent outline-none text-sm text-[var(--bw-ink)]"
               />
               <button type="button" onClick={() => setSearchOpen(false)} className="size-7 rounded-md hover:bg-[var(--bw-soft)] flex items-center justify-center cursor-pointer">

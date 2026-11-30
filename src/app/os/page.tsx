@@ -140,10 +140,10 @@ export default function OsApplicationsLauncherPage() {
     {
       key: 'mortgage-desk',
       label: 'Mortgage Exclusive Desk',
-      badge: '18 Banks + 159 RMs',
+      badge: '3-Bank Proposals',
       badgeCls: 'bg-[var(--bw-gold-tint)] text-[var(--bw-gold-deep)] border-[var(--bw-gold-soft)]',
       iconBg: 'bg-[var(--bw-gold-deep)] text-white',
-      desc: '3-Bank Auto-Eco Proposal Maker, 60-Sec Matcher & Policy Finder, 2026 18-Bank Matrix, 159 Direct RMs, CBUAE/CC/CTO & Valuations',
+      desc: '3-bank proposal, eligibility, statements & DBR, valuations',
       href: '/os/mortgage-desk',
       visible: hasPipelineAccess,
     },
@@ -230,10 +230,10 @@ export default function OsApplicationsLauncherPage() {
     {
       key: 'sip-calls',
       label: 'Betterway SIP Calls',
-      badge: 'Cloud PBX + 159 RMs',
+      badge: 'Cloud PBX',
       badgeCls: 'bg-[var(--bw-gold-tint)] text-[var(--bw-gold-deep)] border-[var(--bw-gold-soft)]',
       iconBg: 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/45',
-      desc: 'UAE WebRTC SIP Softphone with DTMF keypad, Mute/Hold/Transfer, Extensions 100–108, 1-click 159 Bank RMs speed-dial & CDR call logs',
+      desc: 'UAE WebRTC SIP Softphone with DTMF keypad, Mute/Hold/Transfer, Extensions 100–108 & CDR call logs',
       href: '/os/sip-calls',
       visible: true,
     },
@@ -260,10 +260,10 @@ export default function OsApplicationsLauncherPage() {
     {
       key: 'utilities',
       label: 'Utilities & Documents',
-      badge: '17-Sheet + 2026 Matrix',
+      badge: '15-Sheet Master Excel',
       badgeCls: 'bg-[var(--bw-gold-tint)] text-[var(--bw-gold-deep)] border-[var(--bw-gold-soft)]',
       iconBg: 'bg-[var(--bw-gold-deep)] text-white',
-      desc: '17-Sheet Master Excel & Daily Backup, Recreated 2026 Bank Matrix (.xlsx), Word/JPEG Studio, 9-Language Translator & OCR',
+      desc: '15-Sheet Master Excel & Daily Backup, Word/JPEG Studio, 9-Language Translator & OCR',
       href: '/os/utilities',
       visible: true,
     },
@@ -464,12 +464,12 @@ export default function OsApplicationsLauncherPage() {
                 </div>
               </div>
               <span className="px-2 py-0.5 rounded-md bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-gold-tint)] border border-[var(--bw-gold-soft)] dark:border-[var(--bw-gold-deep)] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)] text-[10px] font-bold whitespace-nowrap">
-                Ext {myExt.ext} · 159 Bank RMs
+                Ext {myExt.ext}
               </span>
             </div>
 
             <p className="text-xs text-[var(--bw-muted)] leading-relaxed">
-              Browser WebRTC SIP dialpad with DTMF audio tones, Mute/Hold/Blind Transfer, CBUAE call audit, internal Extensions 100–108 &amp; 1-click speed-dial across 159 UAE Bank RMs.
+              Browser WebRTC SIP dialpad with DTMF audio tones, Mute/Hold/Blind Transfer, CBUAE call audit, internal Extensions 100–108 &amp; call logs.
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--bw-line)]">
