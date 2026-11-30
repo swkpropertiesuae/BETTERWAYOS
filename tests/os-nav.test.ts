@@ -17,6 +17,8 @@ describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
     expect(findNav('/os/master-log/banks')?.item.label).toBe('Partner banks & APL');
     expect(findNav('/os/master-log/currencies')?.item.label).toBe('Company records');
     expect(findNav('/os/corner', '?tab=approvals')?.section.label).toBe('Owner');
+    expect(findNav('/os/sip-calls', '?tab=history')?.item.label).toBe('Call history');
+    expect(findNav('/os/coordinator', '?tab=disbursed')?.section.label).toBe('Mortgage Desk');
     expect(findNav('/os/nowhere')).toBeNull();
   });
 
