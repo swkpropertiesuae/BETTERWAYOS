@@ -1,3 +1,4 @@
+import { calculateMaxPrincipalFromEmi } from './cbuae-math';
 /**
  * Betterway Mortgages LLC — Official 18-Bank UAE Policy Matrix, 2026 Quick Rates,
  * 140+ Direct Bank RM & Escalation Contacts, 5-Profile Document Checklists,
@@ -90,8 +91,8 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     lifeInsuranceNote: '0.1908% p.a. (0.0242% p.m. reducing single / 0.055% joint)',
     propertyInsurancePaPct: 0.0348,
     propertyInsuranceNote: '0.0348% p.a. based on property value',
-    processingFee: 'STL: NIL · NSTL/SE: 0.50% + VAT · Buyout: 0%',
-    preApprovalFee: 'NIL (Resident Salaried/SE) · AED 1,050 NR',
+    processingFee: 'STL: nil · NSTL/SE: 0.50% + VAT · Buyout: 0%',
+    preApprovalFee: 'nil (Resident Salaried/SE) · AED 1,050 NR',
     valuationFee: 'AED 3,150 incl. VAT (AED 1,942.50 up to AED 8M promo)',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
@@ -130,17 +131,17 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     selfEmployedFixedSummary: 'Full & Low Doc: 4.99% 3Y · 5.09% 5Y',
     nonResidentFixedSummary: 'Salaried: 4.99% 3Y · Self-Employed: 5.29% 3Y',
     postFixedMargin: '1.99% + 1M EIBOR (1.79% + 1M EIBOR standard post-intro)',
-    day1Variable: '1.10% + 1M EIBOR (STL mandatory, NIL PF)',
+    day1Variable: '1.10% + 1M EIBOR (STL mandatory, nil PF)',
     stressTestRule: 'Post-intro rate 1.79% + 1M EIBOR',
     feeFinance: 'Yes — 6% Secondary / 4% Primary Sale',
     earlySettlement: '1% of outstanding capped at AED 10,500',
     partialSettlement: 'Free up to 20% p.a. (25% if requested at pre-approval)',
     lifeInsurancePaPct: 0.2052,
     lifeInsuranceNote: '0.2052% p.a. (0.0180% p.m. primary; assignment optional)',
-    propertyInsurancePaPct: 0.06,
-    propertyInsuranceNote: '0.06% p.a. (promo 0.001% p.m.)',
-    processingFee: 'STL: 0.25% + VAT · NSTL/SE/NR: 0.50% + VAT · NIL Variable',
-    preApprovalFee: 'NIL',
+    propertyInsurancePaPct: 0.12,
+    propertyInsuranceNote: '0.12% p.a.',
+    processingFee: 'STL: 0.25% + VAT · NSTL/SE/NR: 0.50% + VAT · nil Variable',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 3,150 incl. VAT (refundable on variable disbursal)',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
@@ -189,7 +190,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     propertyInsurancePaPct: 0.06,
     propertyInsuranceNote: '0.06% p.a. (0.04% standard)',
     processingFee: 'STL: 0.25% + VAT (min 3k) · NSTL/LowDoc: 0.50% · SE/NR: 1% · Buyout 0%',
-    preApprovalFee: 'NIL (Revalidation AED 525)',
+    preApprovalFee: 'nil (Revalidation AED 525)',
     valuationFee: 'AED 3,150 incl. VAT (50% refunded post disbursal)',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
@@ -214,7 +215,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '50% of 2-year average fixed bonus',
     rentalIncomeRule: '83% of rental income with NO cap vs salary',
     airlineRule: 'Emirates Airline flying allowance 80% of 6m avg + 25–100% housing',
-    keyNotes: 'Min AED 12k salary for Expats! Best for uncapped rental income (83%), Green LEED loans, and No-Audit SE up to 6M.',
+    keyNotes: 'Min AED 12k salary for Expats. Best for uncapped rental income (83%), Green LEED loans, and No-Audit SE up to 6M.',
   },
   {
     code: 'ADIB',
@@ -232,15 +233,15 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     stressTestRule: 'Rate + Life Takaful (1M EIBOR + 1.49% + Takaful)',
     feeFinance: 'Personal finance 10% over 4y (STL only)',
     earlySettlement: '1% + VAT capped at AED 10,500',
-    partialSettlement: 'Free up to 30% p.a.!',
+    partialSettlement: 'Free up to 30% p.a.',
     lifeInsurancePaPct: 0.3,
     lifeInsuranceNote: '0.30% p.a. (0.025% monthly reducing balance)',
     propertyInsurancePaPct: 0,
-    propertyInsuranceNote: 'FREE FOR LIFE (Complimentary Islamic Property Takaful)',
-    processingFee: 'STL: NIL · NSTL/SE/NR: 0.50% + VAT (min 5k) · Handover/Buyout 0%',
-    preApprovalFee: 'NIL',
-    valuationFee: 'AED 2,625 incl. VAT',
-    valuationFeeAed: 2625,
+    propertyInsuranceNote: 'free FOR LIFE (Complimentary Islamic Property Takaful)',
+    processingFee: 'STL: nil · NSTL/SE/NR: 0.50% + VAT (min 5k) · Handover/Buyout 0%',
+    preApprovalFee: 'nil',
+    valuationFee: 'AED 3,125 incl. VAT',
+    valuationFeeAed: 3125,
     maxLtvLocalPct: 85,
     maxLtvExpatPct: 80,
     maxLtvNonResPct: 50,
@@ -283,11 +284,11 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     earlySettlement: '1.05% capped at AED 10,500',
     partialSettlement: 'Post fixed: Free up to 25% STL / 15% NSTL-SE',
     lifeInsurancePaPct: 0.1344,
-    lifeInsuranceNote: '0.1344% p.a. (0.0112% p.m. — lowest bank life insurance)',
+    lifeInsuranceNote: '0.1344% p.a. (0.0112% p.m.)',
     propertyInsurancePaPct: 0.0528,
     propertyInsuranceNote: '0.0528% p.a. recovered yearly',
-    processingFee: 'STL: NIL · NSTL: 0.50% + VAT · SE: 1% + VAT · Buyout: 0%',
-    preApprovalFee: 'NIL',
+    processingFee: 'STL: nil · NSTL: 0.50% + VAT · SE: 1% + VAT · Buyout: 0%',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 3,150 incl. VAT (refunded on buyout)',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
@@ -330,13 +331,13 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     stressTestRule: 'Follow-on rate (Fixed) / Rate + 2% (Variable)',
     feeFinance: 'Yes — 6% DLD + Broker + 0.25% Mortgage Reg (Secondary)',
     earlySettlement: '1% of outstanding capped at AED 10,500',
-    partialSettlement: 'Free up to 25% p.a.!',
+    partialSettlement: 'Free up to 25% p.a.',
     lifeInsurancePaPct: 0.1656,
     lifeInsuranceNote: '0.1656% p.a. recovered yearly',
     propertyInsurancePaPct: 0.06,
     propertyInsuranceNote: '0.06% p.a. recovered yearly',
-    processingFee: 'STL: NIL · NSTL: 0.50% + VAT · SE: 1% · Buyout: NIL',
-    preApprovalFee: 'NIL Salaried · AED 1,050 Self-Employed / Low-Doc',
+    processingFee: 'STL: nil · NSTL: 0.50% + VAT · SE: 1% · Buyout: nil',
+    preApprovalFee: 'nil Salaried · AED 1,050 Self-Employed / Low-Doc',
     valuationFee: 'AED 2,625 incl. VAT',
     valuationFeeAed: 2625,
     maxLtvLocalPct: 85,
@@ -361,7 +362,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '100% of guaranteed 2y bonus · 50% of 6m commission',
     rentalIncomeRule: '83% capped up to salary income',
     airlineRule: '50% of 6m variable + 100% accommodation for Emirates Airline',
-    keyNotes: 'Fast-Pass 14 working days! Instant digital account link (0 days). Industry-best 60% LTV Low-Doc & Non-Resident speed.',
+    keyNotes: 'Fast-Pass 14 working days. Instant digital account link (0 days). 60% LTV Low-Doc & Non-Resident speed.',
   },
   {
     code: 'DIB',
@@ -381,11 +382,11 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     earlySettlement: '1% of outstanding capped at AED 10,500',
     partialSettlement: '1% or AED 10,000 whichever lower',
     lifeInsurancePaPct: 0.22188,
-    lifeInsuranceNote: '0.22188% p.a. + 1 Year Property Insurance FREE',
-    propertyInsurancePaPct: 0.03325,
-    propertyInsuranceNote: '0.03325% p.a. (Year 1 Free)',
-    processingFee: 'STL / 1st-Time Buyer: NIL · NSTL: 0.50% + VAT · SE/NR: 1% · Buyout: 0%',
-    preApprovalFee: 'NIL',
+    lifeInsuranceNote: '0.22188% p.a. + 1 Year Property Insurance free',
+    propertyInsurancePaPct: 0.033,
+    propertyInsuranceNote: '0.033% p.a. (first year free)',
+    processingFee: 'STL / 1st-Time Buyer: nil · NSTL: 0.50% + VAT · SE/NR: 1% · Buyout: 0%',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 2,500 incl. VAT (DXB/AUH) · AED 3,000 Other Emirates',
     valuationFeeAed: 2500,
     maxLtvLocalPct: 85,
@@ -409,8 +410,8 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     totalTatDays: 17,
     bonusRule: '50% of 2y fixed bonus (or 50% of lowest 3y variable bonus)',
     rentalIncomeRule: '83% of rent (capped 50% fixed salary) · 65% SE',
-    airlineRule: 'Emirates Airline: 100% 6m variable + 100% company accommodation!',
-    keyNotes: 'Ultra-low AED 10k min salary, 2% CC limit in DBR (other banks) vs 5% standard, lowest post-fixed margin (1.00%+3M EIBOR STL)!',
+    airlineRule: 'Emirates Airline: 100% 6m variable + 100% company accommodation',
+    keyNotes: 'AED 10k min salary, 2% CC limit in DBR (other banks) vs 5% standard, lowest post-fixed margin (1.00%+3M EIBOR STL)',
   },
   {
     code: 'SCB',
@@ -420,22 +421,22 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     fastPass14Day: false,
     indicativeBestRatePct: 3.90,
     stlFixedSummary: '3.90% 2Y · 4.10% 3Y · 4.29% 5Y (MortgageOne Offset +0.25%)',
-    nstlFixedSummary: '3.90% 2Y · 4.10% 3Y · 4.29% 5Y (STL not required!)',
+    nstlFixedSummary: '3.90% 2Y · 4.10% 3Y · 4.29% 5Y (STL not required)',
     selfEmployedFixedSummary: '3.90% 2Y · 4.10% 3Y · 4.29% 5Y',
     nonResidentFixedSummary: 'Resident/Global Priority — 50%–60% LTV',
     postFixedMargin: '1.10% + 3M EIBOR (or 1.75% + SCBLR)',
     day1Variable: 'Standard: 0.99% + 3M EIBOR · MortgageOne Offset: 1.25% + 3M',
     stressTestRule: 'Variable: Rate + 2% · Fixed: 1.75% + SCBLR + 2%',
     feeFinance: 'No',
-    earlySettlement: '0.525% capped AED 10,500 · NIL after 5 years!',
-    partialSettlement: 'Free up to 30% every year & NIL after 5 years!',
+    earlySettlement: '0.525% capped AED 10,500 · nil after 5 years',
+    partialSettlement: 'Free up to 30% every year & nil after 5 years',
     lifeInsurancePaPct: 0,
-    lifeInsuranceNote: 'OPTIONAL (Huge monthly savings vs mandatory banks)',
+    lifeInsuranceNote: 'Optional',
     propertyInsurancePaPct: 0.0483,
-    propertyInsuranceNote: '0.0483% p.a. Conv · FREE for entire tenure on Islamic Saadiq!',
-    processingFee: 'NIL (Promo / Buyout NIL · Equity 0.2625%)',
-    preApprovalFee: 'NIL',
-    valuationFee: 'AED 2,625–3,000 + VAT (Refunded upon successful disbursal!)',
+    propertyInsuranceNote: '0.0483% p.a. Conv · free for entire tenure on Islamic Saadiq',
+    processingFee: 'nil (Promo / Buyout nil · Equity 0.2625%)',
+    preApprovalFee: 'nil',
+    valuationFee: 'AED 2,625–3,000 + VAT (Refunded upon successful disbursal)',
     valuationFeeAed: 2625,
     maxLtvLocalPct: 80,
     maxLtvExpatPct: 75,
@@ -459,7 +460,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '70% of last credited bonus',
     rentalIncomeRule: '83% up to primary income',
     airlineRule: '30% basic as accommodation + 70% of 3m variable pay',
-    keyNotes: 'Optional Life Insurance, MortgageOne/SaadiqOne interest-offset current account, 30% free annual prepayment & 0% exit fee after 5 years!',
+    keyNotes: 'Optional Life Insurance, MortgageOne/SaadiqOne interest-offset current account, 30% free annual prepayment & 0% exit fee after 5 years',
   },
   {
     code: 'HSBC',
@@ -476,14 +477,14 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     day1Variable: 'Premier: 1.19% + 3M EIBOR · Advance: 1.37% + 3M',
     stressTestRule: 'Follow-on rate + 2%',
     feeFinance: 'No',
-    earlySettlement: '1% capped AED 10,000 · NIL after 3y (variable)',
+    earlySettlement: '1% capped AED 10,000 · nil after 3y (variable)',
     partialSettlement: 'Free up to 25% every year',
     lifeInsurancePaPct: 0.18,
-    lifeInsuranceNote: 'External Zurich / Sukoon / MetLife accepted!',
+    lifeInsuranceNote: 'External Zurich / Sukoon / MetLife accepted',
     propertyInsurancePaPct: 0.05,
     propertyInsuranceNote: 'External RSA / AXA / Sukoon accepted',
     processingFee: 'Premier: 0.50% (50% promo discount) · Buyout: AED 2,500 waived · Green: 0%',
-    preApprovalFee: 'NIL',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 2,500 + VAT (waived on buyout promos)',
     valuationFeeAed: 2625,
     maxLtvLocalPct: 85,
@@ -494,7 +495,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     maxLoanAed: 35_000_000,
     minSalaryExpatAed: 15_000,
     minSalaryLocalAed: 15_000,
-    minLosRule: '3m (AIP on 1st salary credit! Internal transfer 1 salary credit)',
+    minLosRule: '3m (AIP on 1st salary credit. Internal transfer 1 salary credit)',
     buyoutSupported: true,
     equityReleaseSummary: 'Up to AED 500k renovation / >500k direct to contractor',
     selfEmployedFriendly: 'Mixed',
@@ -508,7 +509,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '50% of 2-year average bonus',
     rentalIncomeRule: '82% of rental income',
     airlineRule: '100% accommodation allowance (variable flying excluded)',
-    keyNotes: 'Fast-Pass 1-day AIP & 15d TAT! Up to AED 35M loan, 25bps Green discount, external life insurance assignment allowed.',
+    keyNotes: 'Fast-Pass 1-day AIP & 15d TAT. Up to AED 35M loan, 25bps Green discount, external life insurance assignment allowed.',
   },
   {
     code: 'ADCB',
@@ -525,15 +526,15 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     day1Variable: 'Excellency: 1.50% + 1M/3M EIBOR · Others: 1.75% + 1M/3M',
     stressTestRule: 'Follow-on Margin + 3M EIBOR',
     feeFinance: 'Yes — 6% (DLD + Broker) + 0.25% Mortgage Reg (Secondary)',
-    earlySettlement: '1.05% capped AED 10,500 · NIL after 7 years',
-    partialSettlement: 'Free up to 30% every year!',
+    earlySettlement: '1.05% capped AED 10,500 · nil after 7 years',
+    partialSettlement: 'Free up to 30% every year',
     lifeInsurancePaPct: 0.2208,
     lifeInsuranceNote: '0.0184% p.m. reducing (External assignment fee AED 5,250)',
     propertyInsurancePaPct: 0.042,
     propertyInsuranceNote: '0.042% p.a. recovered yearly',
     processingFee: 'Excellency/Emirati: 0.525% · Others: 0.7875% (cap AED 52,500) · Buyout: 0%',
-    preApprovalFee: 'NIL',
-    valuationFee: 'AED 3,150 incl. VAT (Free on buyout!)',
+    preApprovalFee: 'nil',
+    valuationFee: 'AED 3,150 incl. VAT (Free on buyout)',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
     maxLtvExpatPct: 80,
@@ -557,7 +558,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '50% of 2y average (listed employers)',
     rentalIncomeRule: '83% up to primary income',
     airlineRule: 'Emirates/Etihad/FlyDubai Aviator 0.25% rate discount + 50% flying allowance',
-    keyNotes: 'No audit needed up to AED 10M (VAT margin method!). 0.25% special rate for ADNOC, Mubadala, Aldar, RTA, Emirates & Etihad.',
+    keyNotes: 'No audit needed up to AED 10M (VAT margin method). 0.25% special rate for ADNOC, Mubadala, Aldar, RTA, Emirates & Etihad.',
   },
   {
     code: 'EIB',
@@ -571,18 +572,18 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     selfEmployedFixedSummary: '4.19% 3Y · 4.59% 5Y',
     nonResidentFixedSummary: '4.19% 3Y · 4.59% 5Y (Freehold)',
     postFixedMargin: '1.99% + 3M EIBOR (All segments)',
-    day1Variable: 'FTV<=75%: 1.74% + 3M (STL) / 1.99% + 3M (NSTL) · Handover NIL PF/Val',
+    day1Variable: 'FTV<=75%: 1.74% + 3M (STL) / 1.99% + 3M (NSTL) · Handover nil PF/Val',
     stressTestRule: 'Current rate + 2%',
     feeFinance: 'Yes — 6%',
     earlySettlement: '1% capped at AED 10,500',
     partialSettlement: '1% capped at AED 10,500',
     lifeInsurancePaPct: 0.1224,
-    lifeInsuranceNote: '0.1224% p.a. (Ultra-competitive Takaful rate)',
+    lifeInsuranceNote: '0.1224% p.a. (Takaful rate)',
     propertyInsurancePaPct: 0.0504,
     propertyInsuranceNote: '0.0504% p.a.',
-    processingFee: 'STL: NIL · NSTL: 0.50% + VAT · Buyout: 0%',
-    preApprovalFee: 'NIL (Standard AED 1,050 freehold, waiver requestable)',
-    valuationFee: 'AED 2,625 incl. VAT (NIL on developer handover promo)',
+    processingFee: 'STL: nil · NSTL: 0.50% + VAT · Buyout: 0%',
+    preApprovalFee: 'nil (Standard AED 1,050 freehold, waiver requestable)',
+    valuationFee: 'AED 2,625 incl. VAT (nil on developer handover promo)',
     valuationFeeAed: 2625,
     maxLtvLocalPct: 85,
     maxLtvExpatPct: 80,
@@ -629,7 +630,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     lifeInsuranceNote: '0.3108% p.a. (0.02358% p.m.)',
     propertyInsurancePaPct: 0.0396,
     propertyInsuranceNote: '0.0396% p.a.',
-    processingFee: 'STL: NIL · NSTL: 0.50% + VAT (0.25% >5M) · SE: 1% · Buyout: 0%',
+    processingFee: 'STL: nil · NSTL: 0.50% + VAT (0.25% >5M) · SE: 1% · Buyout: 0%',
     preApprovalFee: 'AED 1,050 (adjusted to PF; refundable if declined)',
     valuationFee: 'AED 2,625 incl. VAT',
     valuationFeeAed: 2625,
@@ -641,7 +642,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     maxLoanAed: 20_000_000,
     minSalaryExpatAed: 15_000,
     minSalaryLocalAed: 15_000,
-    minLosRule: '6m confirmed (Self-Employed: only 1 YEAR LOB accepted!)',
+    minLosRule: '6m confirmed (Self-Employed: only 1 YEAR LOB accepted)',
     buyoutSupported: true,
     equityReleaseSummary: 'Easiest bank for pure equity (up to 70% LTV, bundled offer)',
     selfEmployedFriendly: 'Yes',
@@ -655,7 +656,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '50% guaranteed bonus',
     rentalIncomeRule: '83% of rental income',
     airlineRule: 'Standard income assessment',
-    keyNotes: 'Accepts Self-Employed with only 1 year Length of Business (LOB) & no audit under AED 5M! Easiest pure equity desk.',
+    keyNotes: 'Accepts Self-Employed with only 1 year Length of Business (LOB) & no audit under AED 5M.',
   },
   {
     code: 'ARAB',
@@ -672,14 +673,14 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     day1Variable: 'Fixed introductory periods preferred',
     stressTestRule: 'STL 6.59%–6.84% / NSTL 6.84%–7.09%',
     feeFinance: 'Personal loan 10% over 4 years',
-    earlySettlement: '1% capped AED 10,500 (0% on property sale!)',
-    partialSettlement: 'Free up to 25% every year!',
+    earlySettlement: '1% capped AED 10,500 (0% on property sale)',
+    partialSettlement: 'Free up to 25% every year',
     lifeInsurancePaPct: 0.42,
     lifeInsuranceNote: '0.42% p.a. (Independent life insurance can be assigned)',
     propertyInsurancePaPct: 0.06,
     propertyInsuranceNote: '0.06% p.a.',
     processingFee: 'STL: 0.25% + VAT · NSTL/SE: 0.50% · Buyout: 0% · Equity: 1%',
-    preApprovalFee: 'NIL by email (AED 1,000 formal letter)',
+    preApprovalFee: 'nil by email (AED 1,000 formal letter)',
     valuationFee: 'AED 3,000 incl. VAT',
     valuationFeeAed: 3000,
     maxLtvLocalPct: 85,
@@ -701,10 +702,10 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     valuationTatDays: 2,
     folTatDays: 2,
     totalTatDays: 12,
-    bonusRule: '90%–100% of lower of 2 years bonus!',
+    bonusRule: '90%–100% of lower of 2 years bonus',
     rentalIncomeRule: '75% of rent up to 25% of gross salary',
-    airlineRule: '75% of 6m commission / 90% of 9m + school education allowance included!',
-    keyNotes: 'Fast-Pass 12 working days total TAT! 90-day payment grace period after disbursal & 0% early exit fee on sale.',
+    airlineRule: '75% of 6m commission / 90% of 9m + school education allowance included',
+    keyNotes: 'Fast-Pass 12 working days total TAT. 90-day payment grace period after disbursal & 0% early exit fee on sale.',
   },
   {
     code: 'SIB',
@@ -723,14 +724,14 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     feeFinance: 'Yes',
     earlySettlement: '1% + VAT capped at AED 10,000',
     partialSettlement: '1% capped at AED 10,500',
-    lifeInsurancePaPct: 0.21,
-    lifeInsuranceNote: '0.21% p.a. (0.0225% monthly reducing)',
-    propertyInsurancePaPct: 0.0175,
-    propertyInsuranceNote: '0.0175% p.a. (min AED 455 — lowest paid property cover)',
-    processingFee: 'STL: NIL · NSTL: 0.50% + VAT (min 2k) · SE: 1% + VAT',
-    preApprovalFee: 'NIL (AED 2,100 adjusted toward PF on commercial)',
-    valuationFee: 'AED 2,625 incl. VAT (Internal ASAS valuation)',
-    valuationFeeAed: 2625,
+    lifeInsurancePaPct: 0.2496,
+    lifeInsuranceNote: '0.2496% p.a.',
+    propertyInsurancePaPct: 0.0176,
+    propertyInsuranceNote: '0.0176% p.a.',
+    processingFee: 'STL: nil · NSTL: 0.50% + VAT (min 2k) · SE: 1% + VAT',
+    preApprovalFee: 'nil (AED 2,100 adjusted toward PF on commercial)',
+    valuationFee: 'AED 3,125 incl. VAT',
+    valuationFeeAed: 3125,
     maxLtvLocalPct: 85,
     maxLtvExpatPct: 80,
     maxLtvNonResPct: 0,
@@ -776,8 +777,8 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     lifeInsuranceNote: '0.324% p.a.',
     propertyInsurancePaPct: 0.03996,
     propertyInsuranceNote: '0.03996% p.a.',
-    processingFee: 'STL: NIL · NSTL: 0.35% + VAT · SE: 0.50% + VAT',
-    preApprovalFee: 'NIL',
+    processingFee: 'STL: nil · NSTL: 0.35% + VAT · SE: 0.50% + VAT',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 2,625 incl. VAT',
     valuationFeeAed: 2625,
     maxLtvLocalPct: 85,
@@ -802,7 +803,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '1y fixed bonus up to 30% salary',
     rentalIncomeRule: '70% with rental assignment (30% standard)',
     airlineRule: '50% of 6m regular commission',
-    keyNotes: 'Ultra-competitive 0.35% NSTL processing fee & 4.10%–4.25% 3Y fixed for Self-Employed!',
+    keyNotes: '0.35% NSTL processing fee & 4.10%–4.25% 3Y fixed for Self-Employed',
   },
   {
     code: 'UAB',
@@ -825,8 +826,8 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     lifeInsuranceNote: '0.18% p.a.',
     propertyInsurancePaPct: 0.06,
     propertyInsuranceNote: '0.06% p.a.',
-    processingFee: 'STL: 0.25% · NSTL: 0.50% · Buyout: NIL · Low Doc: 1%',
-    preApprovalFee: 'NIL',
+    processingFee: 'STL: 0.25% · NSTL: 0.50% · Buyout: nil · Low Doc: 1%',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 3,150 incl. VAT',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
@@ -851,7 +852,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: 'Not considered',
     rentalIncomeRule: '80% of rental income',
     airlineRule: '80% of variable pay + 100% specified accommodation (min 8k basic)',
-    keyNotes: 'Tenor up to AGE 70 for BOTH Salaried and Self-Employed! Low-Doc Non-Resident with AED 50k 6m avg balance.',
+    keyNotes: 'Tenor up to AGE 70 for BOTH Salaried and Self-Employed. Low-Doc Non-Resident with AED 50k 6m avg balance.',
   },
   {
     code: 'BOB',
@@ -875,7 +876,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     propertyInsurancePaPct: 0.05,
     propertyInsuranceNote: 'Applicant assigns property insurance to BoB',
     processingFee: '1% + VAT (Ceiling AED 25,000 + VAT)',
-    preApprovalFee: 'NIL',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 2,500 + VAT (Legal + Val AED 5,000 + VAT)',
     valuationFeeAed: 2625,
     maxLtvLocalPct: 85,
@@ -900,7 +901,7 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     bonusRule: '50% of 2-year average bonus',
     rentalIncomeRule: '12m average bank credit assessment',
     airlineRule: '50% of 2y average other income',
-    keyNotes: 'Up to AED 60M loan ceiling! Strong Indian & GCC National corridor (min AED 10k salary; PAN mandatory for Indians).',
+    keyNotes: 'Up to AED 60M loan ceiling. Strong Indian & GCC National corridor (min AED 10k salary; PAN mandatory for Indians).',
   },
   {
     code: 'ALHILAL',
@@ -923,8 +924,8 @@ export const UAE_BANK_POLICIES: BankPolicyRecord[] = [
     lifeInsuranceNote: 'ADCB Group Islamic Takaful',
     propertyInsurancePaPct: 0.042,
     propertyInsuranceNote: '0.042% p.a.',
-    processingFee: '0.525%–0.7875% · Buyout: NIL',
-    preApprovalFee: 'NIL',
+    processingFee: '0.525%–0.7875% · Buyout: nil',
+    preApprovalFee: 'nil',
     valuationFee: 'AED 3,150 incl. VAT',
     valuationFeeAed: 3150,
     maxLtvLocalPct: 85,
@@ -1367,54 +1368,63 @@ export function evaluateAllBanksEligibility(params: {
       const reasons: string[] = [];
       let score = 2; // 2=Eligible, 1=Borderline, 0=Ineligible
 
-      const maxLtv =
+      const bankLtv =
         params.residency === 'uae_national'
           ? bank.maxLtvLocalPct
           : params.residency === 'non_resident'
             ? bank.maxLtvNonResPct
             : bank.maxLtvExpatPct;
+      // CBUAE: properties above AED 5M are capped at 70% (expat) / 75% (UAE national).
+      const cbuaeCap = params.propertyValueAed > 5_000_000 ? (params.residency === 'uae_national' ? 75 : params.residency === 'expat_resident' ? 70 : 100) : 100;
+      const maxLtv = Math.min(bankLtv, cbuaeCap);
 
       if (params.residency === 'non_resident' && (!bank.nonResidentSupported || maxLtv <= 0)) {
         score = 0;
-        reasons.push('Does not offer Non-Resident program');
+        reasons.push('No non-resident product');
       }
 
       const minSal = params.residency === 'uae_national' ? bank.minSalaryLocalAed : bank.minSalaryExpatAed;
       if (params.monthlyIncomeAed < minSal) {
         score = 0;
-        reasons.push(`Needs min AED ${minSal.toLocaleString()} monthly income`);
+        reasons.push(`Needs minimum income AED ${minSal.toLocaleString('en-US')} a month`);
       }
 
       if (params.employment === 'self_employed' && bank.selfEmployedFriendly === 'Strict') {
         score = Math.min(score, 1);
-        reasons.push('Strict self-employed underwriting (2y audit required)');
-      }
-
-      const maxLoan = Math.min(Math.round((params.propertyValueAed * maxLtv) / 100), bank.maxLoanAed);
-      if (maxLoan < bank.minLoanAed) {
-        score = 0;
-        reasons.push(`Below bank min loan AED ${bank.minLoanAed.toLocaleString()}`);
+        reasons.push('Strict self-employed underwriting (2 years audited accounts)');
       }
 
       const rate = bank.indicativeBestRatePct;
-      const r = rate / 100 / 12;
-      const emi = maxLoan > 0 ? Math.round((maxLoan * (r * Math.pow(1 + r, months))) / (Math.pow(1 + r, months) - 1)) : 0;
-
-      // Stress rate (+2% CBUAE buffer) & DIB 2% CC vs standard 5% CC rule
-      const stressR = (rate + 2) / 100 / 12;
-      const stressedEmi =
-        maxLoan > 0 ? (maxLoan * (stressR * Math.pow(1 + stressR, months))) / (Math.pow(1 + stressR, months) - 1) : 0;
+      const annuity = (principal: number, annualPct: number) => {
+        const r = annualPct / 100 / 12;
+        return principal > 0 ? (principal * r) / (1 - Math.pow(1 + r, -months)) : 0;
+      };
+      // DBR is tested at the bank's rate + 2% (CBUAE stress buffer), max 50% of income.
       const ccFactor = bank.code === 'DIB' ? 0.02 : 0.05;
-      const totalDebt = params.existingEmisAed + params.creditCardLimitsAed * ccFactor + stressedEmi;
-      const dbrPct = params.monthlyIncomeAed > 0 ? Number(((totalDebt / params.monthlyIncomeAed) * 100).toFixed(1)) : 100;
+      const otherDebt = params.existingEmisAed + params.creditCardLimitsAed * ccFactor;
+      const emiRoom = Math.max(0, params.monthlyIncomeAed * 0.5 - otherDebt);
+      const stressUnitEmi = annuity(1, rate + 2);
+      const maxLoanByDbr = stressUnitEmi > 0 ? Math.floor(emiRoom / stressUnitEmi) : 0;
+      const maxLoanByLtv = Math.round((params.propertyValueAed * maxLtv) / 100);
+      const maxLoan = Math.max(0, Math.min(maxLoanByLtv, bank.maxLoanAed, maxLoanByDbr));
 
-      if (dbrPct > 50) {
+      if (maxLoan < bank.minLoanAed) {
+        score = 0;
+        reasons.push(
+          maxLoanByDbr < bank.minLoanAed
+            ? `Debt burden too high: income supports only AED ${maxLoanByDbr.toLocaleString('en-US')}`
+            : `Below bank minimum loan AED ${bank.minLoanAed.toLocaleString('en-US')}`,
+        );
+      } else if (maxLoanByDbr < maxLoanByLtv) {
         score = Math.min(score, 1);
-        reasons.push(`Stressed DBR ${dbrPct}% > 50% (reduce loan or CC limits)`);
+        reasons.push(`Loan limited by 50% DBR to AED ${maxLoan.toLocaleString('en-US')} (${Math.floor((maxLoan / params.propertyValueAed) * 100)}% of value)`);
       }
-      if (reasons.length === 0) {
-        reasons.push(bank.fastPass14Day ? `Fast-Pass (~${bank.totalTatDays}d TAT) · ${bank.stlFixedSummary}` : bank.stlFixedSummary);
-      }
+
+      const emi = Math.round(annuity(maxLoan, rate));
+      const dbrPct =
+        params.monthlyIncomeAed > 0 ? Number((((otherDebt + annuity(maxLoan, rate + 2)) / params.monthlyIncomeAed) * 100).toFixed(1)) : 100;
+
+      if (reasons.length === 0) reasons.push(bank.stlFixedSummary);
 
       return {
         bank,
@@ -1440,7 +1450,10 @@ export function answerBankPolicyQuery(question: string): {
 } {
   const q = question.toLowerCase().trim();
   const findRm = (short: string) => {
-    const rm = UAE_BANK_RMS.find((r) => r.bank.toLowerCase().includes(short.toLowerCase()) && r.directSubmissionAllowed);
+    // Exact bank match only: substring matching paired DIB with ADIB contacts.
+    const alias: Record<string, string> = { RAK: 'RAKBANK', SIB: 'Sharjah Islamic Bank', BoB: 'Bank of Baroda', Ajman: 'Ajman Bank', 'Al Hilal': 'Al Hilal Bank' };
+    const target = (alias[short] ?? short).toLowerCase();
+    const rm = UAE_BANK_RMS.find((r) => r.bank.toLowerCase() === target && r.directSubmissionAllowed);
     return rm ? `${rm.rmName}${rm.phone ? ` (${rm.phone})` : ''} · ${rm.email}` : undefined;
   };
 
@@ -1528,11 +1541,10 @@ export function answerBankPolicyQuery(question: string): {
       .toLowerCase()
       .includes(q),
   );
-  const chosen = hits.length > 0 ? hits : UAE_BANK_POLICIES.slice(0, 6);
   return {
-    headline: hits.length > 0 ? `Found ${hits.length} matching UAE bank policy rules:` : 'Top lowest-rate UAE banks right now:',
-    matchedBanks: chosen.slice(0, 8).map((b) => ({
-      bank: `${b.name} (${b.indicativeBestRatePct}% from)`,
+    headline: hits.length > 0 ? `${hits.length} bank${hits.length === 1 ? '' : 's'} match “${question.trim()}”:` : `No bank policy matches “${question.trim()}”.`,
+    matchedBanks: hits.slice(0, 8).map((b) => ({
+      bank: `${b.name} (from ${b.indicativeBestRatePct}%)`,
       highlight: `${b.stlFixedSummary} · ${b.keyNotes}`,
       rmContact: findRm(b.short),
     })),
@@ -1542,12 +1554,15 @@ export function answerBankPolicyQuery(question: string): {
 /** Credit Card Limit Reduction Impact on CBUAE 5% DBR Liability */
 export function computeCreditCardDbrImpact(
   cards: Array<{ bank: string; oldLimitAed: number; newLimitAed: number }>,
+  stressRatePct = 6.5,
+  tenureYears = 25,
 ) {
   const oldTotal = cards.reduce((s, c) => s + Math.max(0, Number(c.oldLimitAed || 0)), 0);
   const newTotal = cards.reduce((s, c) => s + Math.max(0, Number(c.newLimitAed || 0)), 0);
   const limitReduced = Math.max(0, oldTotal - newTotal);
   const monthlyDbrFreedAed = Math.round(limitReduced * 0.05);
-  // Roughly AED 1,000/mo freed EMI unlocks ~AED 170,000 extra 25y mortgage capacity at 4.5%
-  const extraMortgageCapacityAed = Math.round(monthlyDbrFreedAed * 170);
+  // Banks count 5% of each card limit as a monthly debt. The freed amount can carry extra mortgage EMI,
+  // valued at the stressed rate (default 6.5%) over 25 years, the same test used for eligibility.
+  const extraMortgageCapacityAed = calculateMaxPrincipalFromEmi(monthlyDbrFreedAed, stressRatePct, tenureYears);
   return { oldTotal, newTotal, limitReduced, monthlyDbrFreedAed, extraMortgageCapacityAed };
 }

@@ -100,7 +100,7 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
   const maxLoanByDbrAed = calculateMaxPrincipalFromEmi(availableMortgageEmiAed, stressRate, maxTenureYears);
 
   const eligibleLoanAed = Math.min(maxLoanByLtvAed, maxLoanByDbrAed);
-  const requestedLoanAed = input.requestedLoanAed ?? maxLoanByLtvAed;
+  const requestedLoanAed = input.requestedLoanAed ?? eligibleLoanAed;
   const actualLtvPct = input.propertyPriceAed > 0 ? Number(((requestedLoanAed / input.propertyPriceAed) * 100).toFixed(2)) : 0;
 
   const monthlyEmiAtRateAed = calculateMonthlyEmi(requestedLoanAed, rate, maxTenureYears);
@@ -220,4 +220,22 @@ export function calculateCtoAndAvgBalance(rows: MonthlyStatementRow[]) {
     indicativeMaxLoanAed: qualifiesNonResident ? 2_200_000 : qualifiesLowDocSelfEmployed ? 2_000_000 : 0,
     notes,
   };
+}
+
+/** USD to AED at the CBUAE fixed peg. */
+export const USD_AED_PEG = 3.6725;
+
+/**
+ * Average daily balance for one calendar month, as in the Average Balance workbook:
+ * sum of each day's closing balance divided by the number of days in that month.
+ * Every day must be present (days without transactions repeat the previous closing balance),
+ * otherwise the average would be overstated or understated.
+ */
+export function averageDailyBalance(balances: number[], year: number, month: number, currency: 'AED' | 'USD' = 'AED') {
+  const days = new Date(year, month, 0).getDate(); // month is 1-12
+  const clean = balances.filter((n) => Number.isFinite(n));
+  if (clean.length !== balances.length) return { ok: false as const, days, error: 'Some balances are not numbers.' };
+  if (clean.length !== days) return { ok: false as const, days, error: `Enter ${days} daily balances (got ${clean.length}).` };
+  const avg = clean.reduce((s, n) => s + n, 0) / days;
+  return { ok: true as const, days, average: avg, averageAed: currency === 'USD' ? avg * USD_AED_PEG : avg };
 }

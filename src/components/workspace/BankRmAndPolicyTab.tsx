@@ -1,27 +1,47 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import {
-  BookOpen,
-  Building2,
-  CheckCircle2,
-  Mail,
-  Phone,
-  PhoneCall,
-  Search,
-  Zap,
-} from '@/components/ui/icons';
-import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
+import { Mail, PhoneCall } from '@/components/ui/icons';
+import { fmtAed } from '@/components/os/UiKit';
 import { dialViaSip } from '@/lib/sip-store';
-import {
-  answerBankPolicyQuery,
-  evaluateAllBanksEligibility,
-  UAE_BANK_POLICIES,
-  UAE_BANK_RMS,
-} from '@/lib/domain/bank-intelligence';
+import { answerBankPolicyQuery, evaluateAllBanksEligibility, UAE_BANK_POLICIES, UAE_BANK_RMS } from '@/lib/domain/bank-intelligence';
+
+const input =
+  'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
+const th = 'py-2 px-3 text-start text-xs font-semibold text-[var(--bw-muted)]';
+const td = 'py-2.5 px-3 text-[13px] text-[var(--bw-body)] align-top';
+const num = (v: string) => (v.trim() === '' ? 0 : Math.max(0, Number(v) || 0));
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-semibold text-[var(--bw-body)] mb-1">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="inline-flex flex-wrap rounded-md border border-[var(--bw-line-strong)] overflow-hidden">
+      {options.map(([k, label]) => (
+        <button
+          key={k}
+          type="button"
+          onClick={() => onChange(k)}
+          aria-pressed={value === k}
+          className={`px-3 py-1.5 text-xs font-semibold cursor-pointer border-e last:border-e-0 border-[var(--bw-line)] ${
+            value === k ? 'bg-[var(--bw-ink)] text-[var(--bw-card,white)]' : 'bg-[var(--bw-card,white)] text-[var(--bw-body)] hover:bg-[var(--bw-soft)]'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function BankRmAndPolicyTab({ mode }: { mode: 'matcher' | 'matrix' | 'rms' }) {
-  // 60-Second Multi-Bank Eligibility Matcher
   const [income, setIncome] = useState(35_000);
   const [propVal, setPropVal] = useState(2_800_000);
   const [emis, setEmis] = useState(1_500);
@@ -30,18 +50,14 @@ export function BankRmAndPolicyTab({ mode }: { mode: 'matcher' | 'matrix' | 'rms
   const [employment, setEmployment] = useState<'salaried' | 'self_employed'>('salaried');
   const [pref, setPref] = useState<'all' | 'islamic' | 'conventional'>('all');
   const [tenorY, setTenorY] = useState(25);
+  const [policyQ, setPolicyQ] = useState('');
 
-  // Credit Desk Bank Policy Quick Lookup
-  const [policyQ, setPolicyQ] = useState('Non-Resident 60% LTV');
-
-  // 18-Bank Matrix filters
-  const [matrixFilter, setMatrixFilter] = useState<'all' | 'islamic' | 'conventional' | 'nonres' | 'fastpass' | 'selfemp' | 'commercial'>('all');
+  const [matrixFilter, setMatrixFilter] = useState<'all' | 'islamic' | 'conventional' | 'nonres' | 'selfemp' | 'commercial'>('all');
   const [matrixSearch, setMatrixSearch] = useState('');
-
-  // 140+ RM Directory filters
   const [rmBank, setRmBank] = useState('ALL');
   const [rmSearch, setRmSearch] = useState('');
 
+  const tenorOk = Number.isInteger(tenorY) && tenorY >= 5 && tenorY <= 25;
   const matches = useMemo(
     () =>
       evaluateAllBanksEligibility({
@@ -52,12 +68,11 @@ export function BankRmAndPolicyTab({ mode }: { mode: 'matcher' | 'matrix' | 'rms
         residency,
         employment,
         preference: pref,
-        tenorYears: tenorY,
+        tenorYears: tenorOk ? tenorY : 25,
       }),
-    [income, propVal, emis, ccLimits, residency, employment, pref, tenorY],
+    [income, propVal, emis, ccLimits, residency, employment, pref, tenorY, tenorOk],
   );
-
-  const aiAnswer = useMemo(() => answerBankPolicyQuery(policyQ), [policyQ]);
+  const answer = useMemo(() => (policyQ.trim() ? answerBankPolicyQuery(policyQ) : null), [policyQ]);
 
   const filteredMatrix = useMemo(() => {
     const q = matrixSearch.trim().toLowerCase();
@@ -65,7 +80,6 @@ export function BankRmAndPolicyTab({ mode }: { mode: 'matcher' | 'matrix' | 'rms
       if (matrixFilter === 'islamic' && !b.loanType.includes('Islamic')) return false;
       if (matrixFilter === 'conventional' && !b.loanType.includes('Conventional')) return false;
       if (matrixFilter === 'nonres' && !b.nonResidentSupported) return false;
-      if (matrixFilter === 'fastpass' && !b.fastPass14Day) return false;
       if (matrixFilter === 'selfemp' && b.selfEmployedFriendly === 'Strict') return false;
       if (matrixFilter === 'commercial' && !b.commercialSupported) return false;
       if (q && !`${b.name} ${b.short} ${b.stlFixedSummary} ${b.keyNotes} ${b.emirates}`.toLowerCase().includes(q)) return false;
@@ -73,7 +87,7 @@ export function BankRmAndPolicyTab({ mode }: { mode: 'matcher' | 'matrix' | 'rms
     });
   }, [matrixFilter, matrixSearch]);
 
-  const rmBanks = useMemo(() => ['ALL', ...Array.from(new Set(UAE_BANK_RMS.map((r) => r.bank)))], []);
+  const rmBanks = useMemo(() => ['ALL', ...Array.from(new Set(UAE_BANK_RMS.map((r) => r.bank))).sort()], []);
   const filteredRms = useMemo(() => {
     const q = rmSearch.trim().toLowerCase();
     return UAE_BANK_RMS.filter((r) => {
@@ -84,385 +98,289 @@ export function BankRmAndPolicyTab({ mode }: { mode: 'matcher' | 'matrix' | 'rms
   }, [rmBank, rmSearch]);
 
   if (mode === 'matcher') {
-    const eligibleCount = matches.filter((m) => m.verdict === 'Eligible').length;
-    const fastPassCount = matches.filter((m) => m.verdict === 'Eligible' && m.bank.fastPass14Day).length;
-
+    const eligible = matches.filter((m) => m.verdict === 'Eligible').length;
     return (
-      <div className="space-y-6">
-        {/* Top Row: Instant 60-Second Eligibility Matcher + Credit Desk Policy Lookup */}
-        <div className="grid lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 bw-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-base font-extrabold flex items-center gap-2">
-                  <Zap size={16} className="text-[var(--bw-primary)]" /> 60-Second Instant Multi-Bank Matcher
-                </h2>
-                <p className="text-xs text-[var(--bw-muted)]">
-                  Enter client numbers once to see every matching UAE bank, exact LTV, stressed DBR &amp; 14-Day Fast-Pass lenders.
-                </p>
-              </div>
-              <div className="flex gap-1.5">
-                <StatusPill label={`${eligibleCount} Eligible Banks`} tone="emerald" />
-                <StatusPill label={`${fastPassCount} Fast-Pass`} tone="gold" />
-              </div>
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-              <div>
-                <label className="font-bold block mb-1">Monthly Income (AED)</label>
-                <input type="number" value={income} onChange={(e) => setIncome(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num font-bold" />
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Property Value (AED)</label>
-                <input type="number" value={propVal} onChange={(e) => setPropVal(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num font-bold" />
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Existing EMIs (AED)</label>
-                <input type="number" value={emis} onChange={(e) => setEmis(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Credit Card Limits</label>
-                <input type="number" value={ccLimits} onChange={(e) => setCcLimits(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Residency</label>
-                <select value={residency} onChange={(e) => setResidency(e.target.value as any)} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
-                  <option value="expat_resident">UAE Expat Resident</option>
-                  <option value="uae_national">UAE National</option>
-                  <option value="non_resident">Non-Resident</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Work Type</label>
-                <select value={employment} onChange={(e) => setEmployment(e.target.value as any)} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
-                  <option value="salaried">Salaried</option>
-                  <option value="self_employed">Self-Employed</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Bank Type</label>
-                <select value={pref} onChange={(e) => setPref(e.target.value as any)} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
-                  <option value="all">All (Islamic &amp; Conv.)</option>
-                  <option value="islamic">Islamic Only</option>
-                  <option value="conventional">Conventional Only</option>
-                </select>
-              </div>
-              <div>
-                <label className="font-bold block mb-1">Tenor (Years)</label>
-                <input type="number" min={5} max={25} value={tenorY} onChange={(e) => setTenorY(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
-              </div>
-            </div>
-
-            <div className="space-y-2 max-h-[380px] overflow-y-auto pe-1">
-              {matches.map((m) => (
-                <div
-                  key={m.bank.code}
-                  className="p-3.5 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/70 flex flex-wrap items-center justify-between gap-3 text-xs"
-                >
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display font-extrabold text-sm text-[var(--bw-ink)]">{m.bank.name}</span>
-                      <StatusPill
-                        label={m.verdict}
-                        tone={m.verdict === 'Eligible' ? 'emerald' : m.verdict === 'Borderline' ? 'gold' : 'red'}
-                      />
-                      {m.bank.fastPass14Day && <StatusPill label={`Fast-Pass ~${m.bank.totalTatDays}d`} tone="navy" />}
-                      <StatusPill label={m.bank.loanType} tone="slate" />
-                    </div>
-                    <div className="text-[11px] text-[var(--bw-muted)]">{m.reasons[0]}</div>
-                  </div>
-                  <div className="flex items-center gap-4 font-mono-num text-end shrink-0">
-                    <div>
-                      <div className="text-[10px] text-[var(--bw-muted)]">From Rate</div>
-                      <div className="font-extrabold text-[var(--bw-primary)]">{m.bank.indicativeBestRatePct}%</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[var(--bw-muted)]">Max Loan ({m.maxAllowedLtvPct}%)</div>
-                      <div className="font-extrabold">{fmtAed(m.maxLoanForPropertyAed, true)}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[var(--bw-muted)]">Est. EMI</div>
-                      <div className="font-extrabold">{fmtAed(m.estimatedMonthlyEmiAed)}</div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] text-[var(--bw-muted)]">Stress DBR</div>
-                      <div className={`font-extrabold ${m.stressedDbrPct <= 50 ? 'text-[var(--bw-primary)]' : 'text-[var(--bw-danger)]'}`}>
-                        {m.stressedDbrPct}%
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+      <div className="space-y-5 text-[var(--bw-ink)]">
+        <section className="bw-card p-5">
+          <h2 className="text-sm font-bold">Which banks can lend?</h2>
+          <p className="text-xs text-[var(--bw-muted)] mb-3">
+            Maximum loan is the lowest of the bank&apos;s LTV, the CBUAE cap (70% expat / 75% national above AED 5M) and 50% debt burden tested at the bank rate + 2%. Credit cards count at 5% of limit (DIB 2%).
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Field label="Monthly income (AED)">
+              <input type="number" min={0} value={income} onChange={(e) => setIncome(num(e.target.value))} className={`${input} font-mono-num`} />
+            </Field>
+            <Field label="Property value (AED)">
+              <input type="number" min={0} value={propVal} onChange={(e) => setPropVal(num(e.target.value))} className={`${input} font-mono-num`} />
+            </Field>
+            <Field label="Existing loan EMIs (AED / month)">
+              <input type="number" min={0} value={emis} onChange={(e) => setEmis(num(e.target.value))} className={`${input} font-mono-num`} />
+            </Field>
+            <Field label="Total credit card limits (AED)">
+              <input type="number" min={0} value={ccLimits} onChange={(e) => setCcLimits(num(e.target.value))} className={`${input} font-mono-num`} />
+            </Field>
+            <Field label="Residency">
+              <select value={residency} onChange={(e) => setResidency(e.target.value as typeof residency)} className={input}>
+                <option value="expat_resident">UAE resident (expat)</option>
+                <option value="uae_national">UAE national</option>
+                <option value="non_resident">Non-resident</option>
+              </select>
+            </Field>
+            <Field label="Employment">
+              <select value={employment} onChange={(e) => setEmployment(e.target.value as typeof employment)} className={input}>
+                <option value="salaried">Salaried</option>
+                <option value="self_employed">Self-employed</option>
+              </select>
+            </Field>
+            <Field label="Bank type">
+              <select value={pref} onChange={(e) => setPref(e.target.value as typeof pref)} className={input}>
+                <option value="all">Islamic and conventional</option>
+                <option value="islamic">Islamic only</option>
+                <option value="conventional">Conventional only</option>
+              </select>
+            </Field>
+            <Field label="Tenure (years, 5–25)">
+              <input type="number" min={5} max={25} value={tenorY} onChange={(e) => setTenorY(Number(e.target.value))} className={`${input} font-mono-num`} />
+            </Field>
           </div>
+          {!tenorOk && <p className="mt-2 text-xs text-[var(--bw-danger)]">Tenure must be 5 to 25 years. Showing 25 years.</p>}
+        </section>
 
-          {/* Right: Glossy Black Credit Desk Bank Policy Quick Lookup */}
-          <GlossyBlackCard className="lg:col-span-5 p-5 space-y-4" accent="dual">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">
-                <BookOpen size={13} className="text-[var(--bw-gold-soft)]" /> Credit Desk Bank Policy Lookup
-              </div>
-              <h3 className="font-display text-lg font-extrabold text-white mt-1">
-                Ask any UAE bank policy rule
-              </h3>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Instant answers directly from Betterway&apos;s 18-bank policy sheet + direct RM contact.
-              </p>
-            </div>
-
-            <div className="relative">
-              <Search size={15} className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[var(--bw-primary-bright)]" />
-              <input
-                value={policyQ}
-                onChange={(e) => setPolicyQ(e.target.value)}
-                placeholder="Ask: airline pilots, non-resident, 30% partial, optional life..."
-                className="w-full h-10 ps-10 pe-3 rounded-xl bg-white/10 border border-white/15 text-xs text-white placeholder:text-slate-400 outline-none focus:border-[var(--bw-primary-mid)]"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
-              {[
-                'Non-Resident 60% LTV',
-                'Emirates Airline pilots',
-                'Optional life / free property',
-                '30% free partial settlement',
-                'Self-employed low doc',
-                'Fastest 11-day TAT',
-              ].map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setPolicyQ(chip)}
-                  className={`px-2.5 py-1 rounded-full font-bold cursor-pointer transition ${
-                    policyQ === chip
-                      ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]'
-                      : 'bg-white/10 text-slate-200 hover:bg-white/20'
-                  }`}
-                >
-                  {chip}
-                </button>
+        <section className="bw-card p-0 overflow-x-auto">
+          <div className="px-5 pt-4 pb-2 text-sm font-bold">
+            {eligible} of {matches.length} banks eligible
+          </div>
+          <table className="w-full min-w-[820px] border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--bw-line-strong)]">
+                <th className={th}>Bank</th>
+                <th className={th}>Result</th>
+                <th className={`${th} text-end`}>Rate from</th>
+                <th className={`${th} text-end`}>Max loan</th>
+                <th className={`${th} text-end`}>EMI</th>
+                <th className={`${th} text-end`}>DBR at stress</th>
+                <th className={th}>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {matches.map((m) => (
+                <tr key={m.bank.code} className="border-b border-[var(--bw-line)]">
+                  <td className={`${td} font-semibold text-[var(--bw-ink)]`}>
+                    {m.bank.name}
+                    <div className="text-[11px] font-normal text-[var(--bw-muted)]">{m.bank.loanType}</div>
+                  </td>
+                  <td className={`${td} ${m.verdict === 'Ineligible' ? 'text-[var(--bw-danger)]' : ''} font-semibold`}>{m.verdict}</td>
+                  <td className={`${td} text-end font-mono-num`}>{m.bank.indicativeBestRatePct}%</td>
+                  <td className={`${td} text-end font-mono-num`}>
+                    {fmtAed(m.maxLoanForPropertyAed)}
+                    <div className="text-[11px] text-[var(--bw-muted)]">LTV cap {m.maxAllowedLtvPct}%</div>
+                  </td>
+                  <td className={`${td} text-end font-mono-num`}>{fmtAed(m.estimatedMonthlyEmiAed)}</td>
+                  <td className={`${td} text-end font-mono-num`}>{m.stressedDbrPct}%</td>
+                  <td className={`${td} text-xs`}>{m.reasons.join(' · ')}</td>
+                </tr>
               ))}
-            </div>
+            </tbody>
+          </table>
+        </section>
 
-            <div className="space-y-2.5 pt-2 border-t border-white/12 max-h-[380px] overflow-y-auto pe-1">
-              <div className="text-xs font-extrabold text-[var(--bw-gold-soft)]">{aiAnswer.headline}</div>
-              {aiAnswer.matchedBanks.map((hit) => (
-                <div key={hit.bank} className="p-3 rounded-xl bg-white/[0.06] border border-white/10 text-xs space-y-1">
-                  <div className="font-extrabold text-white flex items-center gap-1.5">
-                    <CheckCircle2 size={13} className="text-[var(--bw-primary-bright)] shrink-0" /> {hit.bank}
-                  </div>
-                  <div className="text-[11px] text-slate-300 leading-relaxed">{hit.highlight}</div>
-                  {hit.rmContact && (
-                    <div className="text-[10.5px] font-semibold text-[var(--bw-gold-soft)] pt-0.5">
-                      Direct RM: {hit.rmContact}
-                    </div>
-                  )}
-                </div>
-              ))}
+        <section className="bw-card p-5">
+          <h2 className="text-sm font-bold mb-2">Policy lookup</h2>
+          <input value={policyQ} onChange={(e) => setPolicyQ(e.target.value)} placeholder="e.g. non-resident, self-employed, partial settlement, rental income" className={input} />
+          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs">
+            {['Non-resident', 'Airline staff', 'Life insurance', 'Partial settlement', 'Self-employed', 'Fastest TAT', 'Rental income'].map((q) => (
+              <button key={q} type="button" onClick={() => setPolicyQ(q)} className="underline text-[var(--bw-primary)] cursor-pointer">
+                {q}
+              </button>
+            ))}
+          </div>
+          {answer && (
+            <div className="mt-4">
+              <div className="text-[13px] font-semibold mb-2">{answer.headline}</div>
+              <ul className="divide-y divide-[var(--bw-line)]">
+                {answer.matchedBanks.map((hit) => (
+                  <li key={hit.bank} className="py-2 text-[13px]">
+                    <div className="font-semibold text-[var(--bw-ink)]">{hit.bank}</div>
+                    <div className="text-[var(--bw-body)]">{hit.highlight}</div>
+                    {hit.rmContact && <div className="text-xs text-[var(--bw-muted)] mt-0.5">RM: {hit.rmContact}</div>}
+                  </li>
+                ))}
+              </ul>
             </div>
-          </GlossyBlackCard>
-        </div>
+          )}
+        </section>
       </div>
     );
   }
 
   if (mode === 'matrix') {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4 text-[var(--bw-ink)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5 text-xs">
-            {[
-              ['all', `All ${UAE_BANK_POLICIES.length} UAE Banks`],
-              ['fastpass', 'Fast-Pass (11–15d)'],
+          <Segmented
+            value={matrixFilter}
+            onChange={setMatrixFilter}
+            options={[
+              ['all', `All (${UAE_BANK_POLICIES.length})`],
               ['islamic', 'Islamic'],
               ['conventional', 'Conventional'],
-              ['selfemp', 'Self-Employed'],
+              ['selfemp', 'Self-employed'],
+              ['nonres', 'Non-resident'],
               ['commercial', 'Commercial'],
-              ['nonres', 'Non-Resident'],
-            ].map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setMatrixFilter(k as any)}
-                className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer transition ${
-                  matrixFilter === k
-                    ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/50'
-                    : 'bg-[var(--bw-card)] border border-[var(--bw-line)] text-[var(--bw-body)]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <input
-            value={matrixSearch}
-            onChange={(e) => setMatrixSearch(e.target.value)}
-            placeholder="Filter bank, rate, Emirates, policy..."
-            className="h-9 px-3.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-xs w-64"
+            ]}
           />
+          <input value={matrixSearch} onChange={(e) => setMatrixSearch(e.target.value)} placeholder="Search bank or policy" className={`${input} sm:w-64`} />
         </div>
 
-        <div className="bw-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[1100px]">
-              <thead>
-                <tr className="bg-[var(--bw-panel)] text-white text-[10.5px] uppercase tracking-wider">
-                  <th className="py-3 px-3.5 text-start">Bank &amp; Type</th>
-                  <th className="py-3 px-3 text-start">STL Fixed (2026)</th>
-                  <th className="py-3 px-3 text-start">NSTL &amp; Self-Employed</th>
-                  <th className="py-3 px-3 text-start">Post-Fixed Margin</th>
-                  <th className="py-3 px-3 text-start">Fees &amp; Insurance</th>
-                  <th className="py-3 px-3 text-start">Partial / Exit</th>
-                  <th className="py-3 px-3 text-start">Max LTV / Min Sal / TAT</th>
+        <section className="bw-card p-0 overflow-x-auto">
+          <table className="w-full min-w-[1100px] border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--bw-line-strong)]">
+                <th className={th}>Bank</th>
+                <th className={th}>Fixed rates</th>
+                <th className={th}>After fixed period</th>
+                <th className={th}>Fees and insurance</th>
+                <th className={th}>Settlement</th>
+                <th className={th}>Limits</th>
+                <th className={th}>Turnaround (working days)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredMatrix.map((b) => (
+                <tr key={b.code} className="border-b border-[var(--bw-line)]">
+                  <td className={td}>
+                    <div className="font-semibold text-[var(--bw-ink)]">{b.name}</div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">{b.loanType}</div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">{b.emirates}</div>
+                  </td>
+                  <td className={`${td} text-xs space-y-0.5 max-w-[230px]`}>
+                    <div><span className="text-[var(--bw-muted)]">STL:</span> {b.stlFixedSummary}</div>
+                    <div><span className="text-[var(--bw-muted)]">NSTL:</span> {b.nstlFixedSummary}</div>
+                    <div><span className="text-[var(--bw-muted)]">SE:</span> {b.selfEmployedFixedSummary}</div>
+                    <div><span className="text-[var(--bw-muted)]">NR:</span> {b.nonResidentFixedSummary}</div>
+                  </td>
+                  <td className={`${td} text-xs max-w-[180px]`}>
+                    <div>{b.postFixedMargin}</div>
+                    <div className="text-[var(--bw-muted)] mt-0.5">Stress test: {b.stressTestRule}</div>
+                  </td>
+                  <td className={`${td} text-xs space-y-0.5 max-w-[220px]`}>
+                    <div><span className="text-[var(--bw-muted)]">Processing:</span> {b.processingFee}</div>
+                    <div><span className="text-[var(--bw-muted)]">Valuation:</span> {b.valuationFee}</div>
+                    <div><span className="text-[var(--bw-muted)]">Life:</span> {b.lifeInsuranceNote}</div>
+                    <div><span className="text-[var(--bw-muted)]">Property:</span> {b.propertyInsuranceNote}</div>
+                    <div><span className="text-[var(--bw-muted)]">Fee finance:</span> {b.feeFinance}</div>
+                  </td>
+                  <td className={`${td} text-xs space-y-0.5 max-w-[190px]`}>
+                    <div><span className="text-[var(--bw-muted)]">Partial:</span> {b.partialSettlement}</div>
+                    <div><span className="text-[var(--bw-muted)]">Early:</span> {b.earlySettlement}</div>
+                  </td>
+                  <td className={`${td} text-xs space-y-0.5 font-mono-num`}>
+                    <div>LTV: national {b.maxLtvLocalPct}% · expat {b.maxLtvExpatPct}% · NR {b.nonResidentSupported ? `${b.maxLtvNonResPct}%` : 'no'}</div>
+                    <div>Min salary {fmtAed(b.minSalaryExpatAed)}</div>
+                    <div>Loan {fmtAed(b.minLoanAed, true)} – {fmtAed(b.maxLoanAed, true)}</div>
+                    <div>Tenure up to {b.maxTenureYears} years</div>
+                  </td>
+                  <td className={`${td} text-xs font-mono-num`}>
+                    <div className="font-semibold text-[var(--bw-ink)]">{b.totalTatDays} total</div>
+                    <div className="text-[var(--bw-muted)]">
+                      Pre-approval {b.paTatDays} · valuation {b.valuationTatDays} · offer letter {b.folTatDays}
+                    </div>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--bw-line)]">
-                {filteredMatrix.map((b) => (
-                  <tr key={b.code} className="hover:bg-[var(--bw-hover)] align-top">
-                    <td className="py-3 px-3.5">
-                      <div className="font-display font-extrabold text-sm text-[var(--bw-ink)]">{b.name}</div>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        <StatusPill label={b.loanType} tone={b.loanType === 'Islamic' ? 'emerald' : 'blue'} />
-                        {b.fastPass14Day && <StatusPill label="Fast-Pass" tone="gold" />}
-                      </div>
-                      <div className="text-[10.5px] text-[var(--bw-muted)] mt-1">{b.emirates}</div>
-                    </td>
-                    <td className="py-3 px-3 font-semibold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] max-w-[200px]">
-                      {b.stlFixedSummary}
-                    </td>
-                    <td className="py-3 px-3 max-w-[220px] space-y-1">
-                      <div><strong>NSTL:</strong> {b.nstlFixedSummary}</div>
-                      <div className="text-[11px] text-[var(--bw-muted)]"><strong>SE:</strong> {b.selfEmployedFixedSummary}</div>
-                      <div className="text-[11px] text-[var(--bw-muted)]"><strong>NR:</strong> {b.nonResidentFixedSummary}</div>
-                    </td>
-                    <td className="py-3 px-3 max-w-[180px] text-[11px]">
-                      <div className="font-bold">{b.postFixedMargin}</div>
-                      <div className="text-[var(--bw-muted)] mt-0.5">Stress: {b.stressTestRule}</div>
-                    </td>
-                    <td className="py-3 px-3 max-w-[200px] text-[11px] space-y-0.5">
-                      <div><strong>PF:</strong> {b.processingFee}</div>
-                      <div><strong>Val:</strong> {b.valuationFee}</div>
-                      <div><strong>Life:</strong> {b.lifeInsurancePaPct}% · <strong>Prop:</strong> {b.propertyInsurancePaPct}%</div>
-                    </td>
-                    <td className="py-3 px-3 max-w-[180px] text-[11px] space-y-0.5">
-                      <div><strong>Partial:</strong> {b.partialSettlement}</div>
-                      <div className="text-[var(--bw-muted)]"><strong>Exit:</strong> {b.earlySettlement}</div>
-                    </td>
-                    <td className="py-3 px-3 text-[11px] font-mono-num space-y-0.5">
-                      <div>Local {b.maxLtvLocalPct}% · Expat {b.maxLtvExpatPct}% · NR {b.maxLtvNonResPct}%</div>
-                      <div>Min Sal: {fmtAed(b.minSalaryExpatAed)} · Max {fmtAed(b.maxLoanAed, true)}</div>
-                      <div className="font-sans font-bold text-[var(--bw-primary)]">TAT: ~{b.totalTatDays} working days (PA {b.paTatDays}d)</div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              ))}
+            </tbody>
+          </table>
+          {filteredMatrix.length === 0 && <p className="p-5 text-xs text-[var(--bw-muted)]">No bank matches.</p>}
+        </section>
       </div>
     );
   }
 
-  // mode === 'rms' (140+ Direct Bank RM & Escalation Directory)
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 text-[var(--bw-ink)]">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-extrabold flex items-center gap-2">
-            <Building2 size={16} className="text-[var(--bw-primary)]" /> Direct UAE Bank RM &amp; Escalation Directory ({filteredRms.length} Contacts)
-          </h2>
-          <p className="text-xs text-[var(--bw-muted)]">
-            1-click call or email verified bank RMs, submission desks, and escalation heads across 18 UAE lenders.
-          </p>
+          <h2 className="text-sm font-bold">Bank contacts ({filteredRms.length})</h2>
+          <p className="text-xs text-[var(--bw-muted)]">Relationship managers, submission desks and escalation contacts.</p>
         </div>
-        <input
-          value={rmSearch}
-          onChange={(e) => setRmSearch(e.target.value)}
-          placeholder="Search RM name, bank, phone, escalation..."
-          className="h-9 px-4 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-xs w-72"
-        />
+        <div className="flex flex-wrap gap-2">
+          <select value={rmBank} onChange={(e) => setRmBank(e.target.value)} className={`${input} sm:w-52`}>
+            {rmBanks.map((b) => (
+              <option key={b} value={b}>
+                {b === 'ALL' ? 'All banks' : b}
+              </option>
+            ))}
+          </select>
+          <input value={rmSearch} onChange={(e) => setRmSearch(e.target.value)} placeholder="Search name, phone, email" className={`${input} sm:w-64`} />
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 text-xs">
-        {rmBanks.map((bank) => (
-          <button
-            key={bank}
-            type="button"
-            onClick={() => setRmBank(bank)}
-            className={`px-3 py-1.5 rounded-full font-bold cursor-pointer transition ${
-              rmBank === bank
-                ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/50'
-                : 'bg-[var(--bw-card)] border border-[var(--bw-line)]'
-            }`}
-          >
-            {bank}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {filteredRms.map((rm, i) => (
-          <div key={`${rm.bank}-${rm.rmName}-${i}`} className="bw-card p-4 space-y-2.5 text-xs">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--bw-primary)]">
-                  {rm.bank} · {rm.desk}
-                </div>
-                <div className="font-display font-extrabold text-sm text-[var(--bw-ink)] mt-0.5">{rm.rmName}</div>
-              </div>
-              <StatusPill
-                label={rm.directSubmissionAllowed ? 'Direct OK' : 'No Direct Sub'}
-                tone={rm.directSubmissionAllowed ? 'emerald' : 'gold'}
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {rm.phone && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      dialViaSip({
-                        number: rm.phone,
-                        name: `${rm.rmName} (${rm.bank})`,
-                        category: 'Bank RM',
-                      })
-                    }
-                    className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] hover:bg-[var(--bw-primary)] text-[var(--bw-primary-bright)] hover:text-white font-mono-num font-bold inline-flex items-center gap-1 cursor-pointer transition"
-                    title={`Dial ${rm.rmName} via Betterway SIP`}
-                  >
-                    <PhoneCall size={11} /> SIP {rm.phone}
-                  </button>
-                  <a
-                    href={`tel:${rm.phone.replace(/\s+/g, '')}`}
-                    className="px-2.5 py-1.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-ink)] font-semibold inline-flex items-center gap-1 hover:border-[var(--bw-primary)]"
-                    title="Call via device dialer"
-                  >
-                    <Phone size={11} className="text-[var(--bw-primary)]" /> Tel
-                  </a>
-                </>
-              )}
-              {rm.email && (
-                <a
-                  href={`mailto:${rm.email}`}
-                  className="px-3 py-1.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-ink)] font-semibold inline-flex items-center gap-1 hover:border-[var(--bw-primary)] truncate max-w-full"
-                >
-                  <Mail size={11} className="text-[var(--bw-primary)] shrink-0" />
-                  <span className="truncate">{rm.email}</span>
-                </a>
-              )}
-            </div>
-
-            {rm.escalationName && (
-              <div className="pt-2 border-t border-[var(--bw-line)] text-[11px] text-[var(--bw-muted)]">
-                <strong className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)]">Escalation POC:</strong> {rm.escalationName}
-                {rm.escalationPhone ? ` · ${rm.escalationPhone}` : ''}
-                {rm.escalationEmail ? ` · ${rm.escalationEmail}` : ''}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <section className="bw-card p-0 overflow-x-auto">
+        <table className="w-full min-w-[900px] border-collapse">
+          <thead>
+            <tr className="border-b border-[var(--bw-line-strong)]">
+              <th className={th}>Bank / desk</th>
+              <th className={th}>Name</th>
+              <th className={th}>Phone</th>
+              <th className={th}>Email</th>
+              <th className={th}>Direct submission</th>
+              <th className={th}>Escalation</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredRms.map((rm, i) => (
+              <tr key={`${rm.bank}-${rm.rmName}-${i}`} className="border-b border-[var(--bw-line)]">
+                <td className={td}>
+                  <div className="font-semibold text-[var(--bw-ink)]">{rm.bank}</div>
+                  <div className="text-[11px] text-[var(--bw-muted)]">{rm.desk}</div>
+                </td>
+                <td className={td}>{rm.rmName}</td>
+                <td className={`${td} whitespace-nowrap`}>
+                  {rm.phone ? (
+                    <span className="inline-flex items-center gap-2">
+                      <a href={`tel:${rm.phone.replace(/\s+/g, '')}`} className="font-mono-num hover:underline">
+                        {rm.phone}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => dialViaSip({ number: rm.phone, name: `${rm.rmName} (${rm.bank})`, category: 'Bank RM' })}
+                        title="Call from office line"
+                        aria-label={`Call ${rm.rmName} from office line`}
+                        className="text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer"
+                      >
+                        <PhoneCall size={13} />
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="text-[var(--bw-muted)]">—</span>
+                  )}
+                </td>
+                <td className={td}>
+                  {rm.email ? (
+                    <a href={`mailto:${rm.email}`} className="inline-flex items-center gap-1 hover:underline break-all">
+                      <Mail size={12} className="shrink-0 text-[var(--bw-muted)]" /> {rm.email}
+                    </a>
+                  ) : (
+                    <span className="text-[var(--bw-muted)]">—</span>
+                  )}
+                </td>
+                <td className={td}>{rm.directSubmissionAllowed ? 'Yes' : 'No'}</td>
+                <td className={`${td} text-xs`}>
+                  {rm.escalationName ? (
+                    <>
+                      {rm.escalationName}
+                      {rm.escalationPhone && <div className="font-mono-num">{rm.escalationPhone}</div>}
+                      {rm.escalationEmail && <div className="break-all">{rm.escalationEmail}</div>}
+                    </>
+                  ) : (
+                    <span className="text-[var(--bw-muted)]">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
     </div>
   );
 }
