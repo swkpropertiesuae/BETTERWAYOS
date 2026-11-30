@@ -1,13 +1,21 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 
 import { LockScreen } from '@/components/lock-screen';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
 import { useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Notifications are native-only; the web build is a UI preview.
+const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+});
 
 function Gate() {
   const { status, locked } = useAuth();
@@ -16,6 +24,13 @@ function Gate() {
   useEffect(() => {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});
   }, [status]);
+
+  // Geofence reminders carry a route (/check-in, /day-close); open it when tapped.
+  const lastResponse = useLastNotificationResponse();
+  useEffect(() => {
+    const url = lastResponse?.notification.request.content.data?.url;
+    if (status === 'signedIn' && typeof url === 'string' && url.startsWith('/')) router.push(url as never);
+  }, [lastResponse, status]);
 
   if (status === 'loading') return null;
 

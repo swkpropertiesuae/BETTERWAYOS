@@ -32,3 +32,16 @@ describe('native app Bearer session', () => {
     expect(src).toMatch(/OWNER_ONLY_PREFIXES\.some/);
   });
 });
+
+describe('mobile calculators stay identical to the web OS', () => {
+  it.each(['uae-calculators.ts', 'cbuae-math.ts', 'excel-specs.ts'])('%s is a byte-for-byte copy', (f) => {
+    expect(read(`mobile/src/lib/shared/${f}`)).toBe(read(`src/lib/domain/${f}`));
+  });
+
+  it('exposes a read-only office geofence for the app', () => {
+    const src = read('src/app/api/v1/attendance/checkin/route.ts');
+    expect(src).toMatch(/export async function GET\(\)/);
+    expect(src).toMatch(/geofence_radius_m/);
+    expect(src).not.toMatch(/office_ip_cidr|wifi_bssid/);
+  });
+});

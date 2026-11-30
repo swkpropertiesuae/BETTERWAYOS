@@ -30,6 +30,16 @@ export default function AppLayout() {
       <Stack.Screen name="calculator" options={{ title: 'Quick quote' }} />
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="all-tasks" options={{ title: 'Team tasks' }} />
+      <Stack.Screen name="utilities" options={{ title: 'Utilities' }} />
+      <Stack.Screen name="tool/[id]" options={{ title: '' }} />
+      <Stack.Screen name="qr" options={{ title: 'QR generator' }} />
+      <Stack.Screen name="search" options={{ title: 'Search' }} />
+      <Stack.Screen name="translator" options={{ title: 'Mortgage glossary' }} />
+      <Stack.Screen name="letters" options={{ title: 'Letter studio' }} />
+      <Stack.Screen name="scan" options={{ title: 'Scan & extract' }} />
+      <Stack.Screen name="field-duty" options={{ title: 'Field duty' }} />
+      <Stack.Screen name="field-report" options={{ title: 'Field report' }} />
+      <Stack.Screen name="reports" options={{ title: 'Excel reports' }} />
     </Stack>
   );
 }

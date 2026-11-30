@@ -5,6 +5,28 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
 
+/** Office geofence + my check-in events today, for the native app's live distance and arrival reminders. */
+export async function GET() {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  const db = await getSupabaseAdmin();
+  const today = todayDubaiIso();
+  const [{ data: branch }, { data: events }] = await Promise.all([
+    db
+      .from('office_branches')
+      .select('id,name,latitude,longitude,geofence_radius_m,geofence_lock_enabled')
+      .eq('id', 'BR-OUDMETHA')
+      .maybeSingle(),
+    db
+      .from('attendance_events')
+      .select('event_kind,dubai_time_str,created_at')
+      .eq('user_id', auth.user.id)
+      .eq('attendance_date_dubai', today)
+      .order('created_at', { ascending: true }),
+  ]);
+  return NextResponse.json({ todayDubai: today, branch, events: events ?? [] });
+}
+
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;

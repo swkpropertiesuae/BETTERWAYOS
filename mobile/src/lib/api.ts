@@ -16,6 +16,8 @@ export function setAuthToken(token: string | null) {
   authToken = token;
 }
 
+export const getAuthToken = () => authToken;
+
 export function setUnauthorizedHandler(fn: (() => void) | null) {
   onUnauthorized = fn;
 }
