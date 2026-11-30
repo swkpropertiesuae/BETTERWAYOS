@@ -55,6 +55,9 @@ export default function Home() {
         title={firstName(user?.name) || 'Betterway'}
         right={
           <Row style={{ gap: space.md }}>
+            <Pressable onPress={() => router.push('/utilities')} hitSlop={10} accessibilityLabel="Utilities">
+              <Icon name="bolt" size={22} color={t.text} />
+            </Pressable>
             <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel={`Notifications, ${unread} unread`}>
               <Icon name="bell" size={22} color={t.text} />
               {unread > 0 ? <View style={[styles.dot, { backgroundColor: t.danger, borderColor: t.bg }]} /> : null}
@@ -262,8 +265,8 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
       <View style={[styles.grid, { marginTop: space.lg }]}>
         <QuickAction icon="personAdd" label="New enquiry" onPress={() => router.push('/new-lead')} />
         <QuickAction icon="plus" label="Add task" onPress={() => router.push('/new-task')} />
-        <QuickAction icon="calculator" label="Quick quote" onPress={() => router.push('/calculator')} />
-        <QuickAction icon="chat" label="Message owner" onPress={() => router.navigate('/inbox')} />
+        <QuickAction icon="pin" label="Field duty" onPress={() => router.push('/field-duty')} />
+        <QuickAction icon="bolt" label="All utilities" onPress={() => router.push('/utilities')} />
       </View>
 
       <MyTasks data={data} onTask={onTask} />

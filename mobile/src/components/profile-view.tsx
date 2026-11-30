@@ -1,10 +1,12 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { COMPANY } from '@/lib/config';
+import { officeRemindersOn, startOfficeReminders, stopOfficeReminders, type AttendanceToday } from '@/lib/geofence';
+import { useApi } from '@/lib/use-api';
 import { humanize } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
 import { Avatar, Card, Divider, IconBubble, ListRow, Row, ScreenHeader, SectionHeader, Txt } from './ui';
@@ -13,6 +15,22 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
   const t = useTheme();
   const { user, signOut, biometricLabel, biometricEnabled, setBiometricEnabled } = useAuth();
   const [bioBusy, setBioBusy] = useState(false);
+  const office = useApi<AttendanceToday>('/attendance/checkin').data?.branch;
+  const [reminders, setReminders] = useState(false);
+  useEffect(() => {
+    void officeRemindersOn().then(setReminders);
+  }, []);
+
+  const toggleReminders = async (on: boolean) => {
+    if (!on) {
+      await stopOfficeReminders();
+      return setReminders(false);
+    }
+    if (!office) return Alert.alert('Office location unavailable', 'Try again when you are online.');
+    const r = await startOfficeReminders(office);
+    if (!r.ok) return Alert.alert('Arrival reminders', r.reason);
+    setReminders(true);
+  };
 
   const toggleBio = (on: boolean) => {
     if (on) return router.push('/bio-setup');
@@ -45,6 +63,8 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
 
         <SectionHeader title="My day" />
         <Card padded={false}>
+          <ListRow left={<IconBubble name="bolt" color={t.primary} />} title="Utilities" subtitle="Calculators, scan, letters, field duty, reports" onPress={() => router.push('/utilities')} />
+          <Divider inset={64} />
           <ListRow left={<IconBubble name="qr" color={t.primary} />} title="Office check-in" subtitle="Scan the reception QR" onPress={() => router.push('/check-in')} />
           <Divider inset={64} />
           <ListRow left={<IconBubble name="note" color={t.accent} />} title="Daily close report" subtitle="Required before check-out" onPress={() => router.push('/day-close')} />
@@ -52,6 +72,14 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
           <ListRow left={<IconBubble name="calculator" color={t.info} />} title="Quick quote" subtitle="EMI, LTV, DBR & cash to close" onPress={() => router.push('/calculator')} />
           <Divider inset={64} />
           <ListRow left={<IconBubble name="bell" color={t.warning} />} title="Notifications" onPress={() => router.push('/notifications')} />
+          <Divider inset={64} />
+          <ListRow
+            left={<IconBubble name="pin" color={t.info} />}
+            title="Office arrival reminders"
+            subtitle={`Geofence alert when you reach or leave ${office?.name ?? 'the office'}`}
+            right={<Switch value={reminders} onValueChange={(v) => void toggleReminders(v)} />}
+            chevron={false}
+          />
         </Card>
 
         <SectionHeader title="Security" />

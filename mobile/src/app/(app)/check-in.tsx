@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { Button, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useOfficeDistance } from '@/lib/geofence';
 import { Brand, radius, space } from '@/lib/theme';
 
 type State = { kind: 'scan' } | { kind: 'busy' } | { kind: 'done'; time: string; late: number } | { kind: 'error'; message: string };
@@ -17,6 +18,7 @@ export default function CheckIn() {
   const [permission, requestPermission] = useCameraPermissions();
   const [state, setState] = useState<State>({ kind: 'scan' });
   const handled = useRef(false);
+  const office = useOfficeDistance();
 
   const onScan = async (qrToken: string) => {
     if (handled.current) return;
@@ -49,7 +51,7 @@ export default function CheckIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Brand.navy }}>
-      {permission?.granted && state.kind === 'scan' ? (
+      {permission?.granted && state.kind === 'scan' && !(office.branch?.geofence_lock_enabled && office.inside === false) ? (
         <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }) => void onScan(data)} />
       ) : null}
 
@@ -58,6 +60,19 @@ export default function CheckIn() {
           Office check-in
         </Txt>
         <Button small kind="secondary" title="Close" color="#fff" style={styles.glass} onPress={() => router.back()} />
+      </View>
+
+      <View style={[styles.fence, { borderColor: office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : 'rgba(255,255,255,0.2)' }]}>
+        <Icon name="pin" size={16} color={office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : '#a9b6c8'} />
+        <Txt variant="caption" tone="heroText" style={{ flex: 1 }}>
+          {office.denied
+            ? 'Location is off. Turn it on so the office geofence can confirm you.'
+            : office.distance === null
+              ? 'Locating you…'
+              : office.inside
+                ? `Inside the office geofence · ${office.distance} m from ${office.branch?.name ?? 'office'}`
+                : `${office.distance >= 1000 ? `${(office.distance / 1000).toFixed(1)} km` : `${office.distance} m`} from the office · check-in opens within ${office.branch?.geofence_radius_m ?? 150} m`}
+        </Txt>
       </View>
 
       <View style={styles.center}>
@@ -109,6 +124,7 @@ export default function CheckIn() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl },
+  fence: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.xl, marginTop: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, backgroundColor: 'rgba(7,14,26,0.7)' },
   glass: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   frame: { width: 250, height: 250, borderRadius: radius.xl, borderWidth: 3, borderColor: Brand.gold },

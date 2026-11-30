@@ -18,6 +18,26 @@ How owners and staff stay connected:
 - Approvals (payouts, seals, leave, deletes) require the owner's Face ID / fingerprint; 2-of-2 items show which owner approved first.
 - Staff check in by scanning the reception QR (GPS + geofence), and submit the daily close before check-out; owners see attendance on Command/Team.
 
+## Utilities (parity with SWKOS utilities hub)
+
+Open **Utilities** from the ⚡ icon on Command/Today or from Me/Profile.
+
+| SWKOS utility | Betterway app |
+|---|---|
+| Field Day Pack: reception QR, field duty GPS, daily report, inspection | Geofenced office check-in, field duty (GPS visits, waypoints, SOS), GPS-pinned field meeting report with photos, daily close |
+| UAE calculators (8) + sqft/sqm, FX, PDC, public QR | 12 Betterway OS calculators (EMI, 50% DBR, cash-to-close, buyout, prepayment, rent vs buy, off-plan vs ready, yield & DSCR, EIBOR shock, card limits, DSA/Golden Visa/age, FX) + area converter, PDC cheque schedule, quick quote, branded QR generator |
+| Word Studio | Letter studio: templates, drafts synced with the web studio (owner seal), branded PDF export |
+| PDF, OCR & camera scan | Multi-page camera scan → PDF → share; Emirates ID / salary / expiry extraction (PII-masked) from text |
+| Real-estate translator | Mortgage glossary: approved terms in 8 languages (the server locks key terms; it does not translate full sentences) |
+| Unified search | Role-scoped search across cases, enquiries, banks, developers, communities |
+| Data hub / Excel | 2026 bank matrix, master backup, 50 data exports → share sheet (server role gates apply) |
+
+`src/lib/shared/` holds byte-for-byte copies of the web OS calculation engines and Excel catalog; `tests/mobile-native-app.test.ts` fails if they drift.
+
+### Geofencing
+- **Check-in**: live distance to the office (from `GET /api/v1/attendance/checkin`). When the office geofence lock is on and you're outside the radius, the scanner stays closed. The server still makes the final check (GPS + rotating QR).
+- **Arrival reminders** (Me → Office arrival reminders, opt-in): OS region monitoring notifies on arriving ("check in") and leaving ("submit daily close"). It needs "Always" location permission. Android declares `ACCESS_BACKGROUND_LOCATION`, so a Play Store listing must include the background-location declaration.
+
 ## Run locally
 
 ```bash
