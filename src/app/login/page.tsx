@@ -41,6 +41,10 @@ const DUBAI_PRESETS = [
   { label: 'Palm · 7.5M', price: 7_500_000 },
 ];
 
+// Brand green + gold (globals.css --bw-panel, --bw-primary, --bw-gold, --bw-primary-mid, --bw-gold-soft, --bw-panel-deep).
+// Module constant so the WebGL scene is not rebuilt on every render.
+const BRAND_WAVE_COLORS = ['#0a3a2e', '#0b6b53', '#b0842c', '#2b8c71', '#e3c47c', '#062a21'];
+
 type ResidencyOption = 'expat' | 'national' | 'nonres';
 
 export default function LoginPage() {
@@ -151,7 +155,7 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-screen flex flex-col">
-      <GradientWave className="bg-sky-400" />
+      <GradientWave colors={BRAND_WAVE_COLORS} className="bg-[#0a3a2e]" />
       {/* Calm Institutional UAE Mortgage Rate Ribbon */}
       <div className="relative z-10 w-full bg-[var(--bw-panel)] border-b border-[var(--bw-panel-line)] text-white overflow-hidden py-2">
         <div className="bw-ticker-track items-center gap-6 px-4" style={{ animationDuration: '76s' }}>
