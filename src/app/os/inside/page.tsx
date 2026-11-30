@@ -1084,14 +1084,6 @@ function BetterwayInsideInner() {
                     </div>
                   ))}
                 </div>
-                <div className="pt-2 border-t border-[var(--bw-line)]">
-                  <Link
-                    href="/os/mortgage-desk?tab=rms"
-                    className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--bw-primary)] hover:underline"
-                  >
-                    <Building2 size={12} /> 159 Direct UAE Bank RMs →
-                  </Link>
-                </div>
               </div>
             )}
           </aside>

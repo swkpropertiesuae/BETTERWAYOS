@@ -579,7 +579,7 @@ export default function AccountsPage() {
                 </div>
                 <div className="bw-card p-5 space-y-2">
                   <div className="font-extrabold text-[var(--bw-ink)] uppercase text-[10.5px]">IFRS Balance &amp; Exports</div>
-                  <p className="text-[11px] text-[var(--bw-muted)]">Export complete Trial Balance, GL &amp; VAT 201 inside the 17-sheet Master Excel workbook.</p>
+                  <p className="text-[11px] text-[var(--bw-muted)]">Export complete Trial Balance, GL &amp; VAT 201 inside the 15-sheet Master Excel workbook.</p>
                   <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-obsidian w-full text-xs py-2 min-h-[36px] mt-1">
                     <Download size={13} className="text-[var(--bw-primary-bright)]" /> Export GL &amp; VAT (.xlsx)
                   </a>

@@ -237,10 +237,10 @@ export const MASTER_REGISTRIES: readonly MasterRegistryDef[] = [
     key: 'banks',
     table: 'banks',
     label: '24 UAE Partner Banks & APL',
-    subtitle: 'Conventional & Islamic rate cards, EIBOR margins, LTV caps & SLAs',
+    subtitle: 'Conventional & Islamic rate cards, EIBOR margins and LTV caps',
     category: 'Real Estate & Mortgage Ops',
     writePolicy: 'ADMIN_APPROVAL_REQUIRED',
-    displayColumns: ['code', 'name', 'bank_type', 'fixed_3y_pct', 'variable_margin_pct', 'dsa_commission_pct', 'sla_preapproval_days'],
+    displayColumns: ['code', 'name', 'bank_type', 'fixed_3y_pct', 'variable_margin_pct', 'dsa_commission_pct'],
     fields: [
       { key: 'code', label: 'Bank Code', type: 'text', required: true },
       { key: 'name', label: 'Bank Legal Name', type: 'text', required: true },
@@ -248,9 +248,6 @@ export const MASTER_REGISTRIES: readonly MasterRegistryDef[] = [
       { key: 'fixed_3y_pct', label: '3Y Fixed %', type: 'number' },
       { key: 'variable_margin_pct', label: 'EIBOR Revert Margin %', type: 'number' },
       { key: 'dsa_commission_pct', label: 'DSA Commission %', type: 'number' },
-      { key: 'sla_preapproval_days', label: 'Pre-Approval SLA (Days)', type: 'number' },
-      { key: 'rm_name', label: 'Bank RM Contact', type: 'text' },
-      { key: 'rm_email', label: 'Bank RM Email', type: 'text' },
     ],
   },
   {

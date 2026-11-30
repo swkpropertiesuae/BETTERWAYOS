@@ -162,7 +162,7 @@ export default function DashboardPage() {
         />
         <MetricTile
           label="3M CBUAE EIBOR"
-          value={`${Number(data.kpis.eibor3m || 4.207).toFixed(3)}%`}
+          value={`${Number(data.kpis.eibor3m || EIBOR_SNAPSHOT.latest.threeMonth).toFixed(3)}%`}
           hint="Live UAE benchmark"
         />
       </section>
@@ -266,7 +266,7 @@ export default function DashboardPage() {
             <div className="flex flex-wrap gap-2">
               {[
                 { label: 'New Lead', href: '/os/crm', icon: UserPlus },
-                { label: '18-Bank Rates', href: '/os/mortgage-desk', icon: Calculator },
+                { label: 'Mortgage Desk', href: '/os/mortgage-desk', icon: Calculator },
                 { label: 'Client Vault', href: '/os/vault', icon: FileLock2 },
                 { label: 'Excel & Forms', href: '/os/utilities', icon: FileText },
                 { label: 'Field GPS', href: '/os/field-gps', icon: MapPin },

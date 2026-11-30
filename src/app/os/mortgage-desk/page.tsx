@@ -4,24 +4,45 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Calculator,
-  CheckSquare,
-  CreditCard,
-  Download,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
-import { fmtAed, GlossyBlackCard, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
-import { LiveBankMarquee } from '@/components/os/LiveBankMarquee';
+import { fmtAed, PageHeader } from '@/components/os/UiKit';
 import Link from 'next/link';
-import { calculateBuyoutSavings, calculateCbuaeEligibility, calculateCtoAndAvgBalance } from '@/lib/domain/cbuae-math';
+import { STRESS_ADD_PCT } from '@/lib/domain/eligibility';
+import { averageDailyBalance, calculateBuyoutSavings, calculateCbuaeEligibility, calculateCtoAndAvgBalance, USD_AED_PEG } from '@/lib/domain/cbuae-math';
 import { UAE_BANKS } from '@/lib/domain/banks';
-import { computeCreditCardDbrImpact, CREDIT_ANALYST_STATEMENT_CHECKLIST } from '@/lib/domain/bank-intelligence';
+import { computeCreditCardDbrImpact, CREDIT_ANALYST_STATEMENT_CHECKLIST } from '@/lib/domain/credit-desk';
 import { ProposalStudioTab } from '@/components/workspace/ProposalStudioTab';
-import { BankRmAndPolicyTab } from '@/components/workspace/BankRmAndPolicyTab';
+import { EligibilityTab } from '@/components/workspace/EligibilityTab';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { useInstantApi } from '@/lib/client-cache';
 
-type DeskTab = 'proposal' | 'matcher' | 'matrix' | 'rms' | 'statement' | 'schedule';
+type DeskTab = 'proposal' | 'matcher' | 'statement' | 'schedule';
+
+const inp =
+  'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
+const cell =
+  'w-full h-8 px-2 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-[13px] font-mono-num outline-none focus:border-[var(--bw-primary)]';
+const pos = (v: string) => Math.max(0, Number(v) || 0);
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="block text-xs font-semibold text-[var(--bw-body)] mb-1">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-1.5">
+      <dt className="text-[var(--bw-body)]">{label}</dt>
+      <dd className={`text-end font-mono-num ${strong ? 'font-bold text-[var(--bw-ink)]' : ''}`}>{value}</dd>
+    </div>
+  );
+}
 
 function MortgageDeskInner() {
   const { toast } = useOs();
@@ -29,7 +50,7 @@ function MortgageDeskInner() {
   // Tab comes from ?tab= (SWKOS sidebar and workflow stepper); old aliases still open the right tab.
   const q = searchParams?.get('tab') || '';
   const tab: DeskTab =
-    q === 'matcher' || q === 'matrix' || q === 'rms' || q === 'statement' || q === 'schedule'
+    q === 'matcher' || q === 'statement' || q === 'schedule'
       ? q
       : q === 'cbuae'
         ? 'statement'
@@ -112,298 +133,351 @@ function MortgageDeskInner() {
     }
   };
 
-  const fx = currency === 'USD' ? 3.6725 : 1;
+  const [currentRatePct, setCurrentRatePct] = useState(6.25);
+  const [dailyMonth, setDailyMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [dailyTarget, setDailyTarget] = useState(0);
+  const [dailyText, setDailyText] = useState('');
+  const dailyValues = dailyText
+    .split(/[\s,;]+/)
+    .filter(Boolean)
+    .map((v) => Number(v.replace(/,/g, '')));
+  const [dYear, dMonth] = dailyMonth.split('-').map(Number);
+  const dailyResult = averageDailyBalance(dailyValues, dYear || 2026, dMonth || 1, currency);
+
+  const fx = currency === 'USD' ? USD_AED_PEG : 1;
   const ctoNormalized = ctoRows.map((r) => ({
     ...r,
     creditsAed: Math.round(r.creditsAed * fx),
     minBalanceAed: Math.round(r.minBalanceAed * fx),
     avgBalanceAed: Math.round(r.avgBalanceAed * fx),
   }));
-  const elig = calculateCbuaeEligibility(calc);
+  // Same stress test as the Eligibility tab: offered rate + 2% (bank practice; CBUAE caps DBR at 50%).
+  const stressRatePct = calc.interestRatePct + STRESS_ADD_PCT;
+  const elig = calculateCbuaeEligibility({ ...calc, stressRatePct });
   const buyout = calculateBuyoutSavings({
     outstandingBalanceAed: elig.requestedLoanAed,
-    currentRatePct: 6.25,
+    currentRatePct,
     newRatePct: calc.interestRatePct,
     remainingYears: Math.min(20, elig.maxTenureYears),
   });
   const cto = calculateCtoAndAvgBalance(ctoNormalized);
-  const ccImpact = computeCreditCardDbrImpact(ccCards);
+  const ccImpact = computeCreditCardDbrImpact(ccCards, stressRatePct);
 
   return (
     <div className="space-y-6">
-      <LiveBankMarquee />
       <PageHeader
-        eyebrow="18-Bank 2026 Policy Matrix · 159 Direct Bank RMs · 3-Bank Auto-Eco Proposal Maker"
-        title="24-Bank Mortgage"
-        accent="Advisory Desk"
-        subtitle="Switch smoothly between 3-Bank Proposals, 60-Sec Eligibility Matcher & Policy Lookup, 2026 18-Bank Matrix, 159 Direct Bank RMs, CBUAE/CTO/Avg Balance & Bank Valuations."
+        eyebrow="Mortgage desk"
+        title="Mortgage Desk"
+        subtitle="Proposals, eligibility, statements and valuations."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/os/calculators" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[38px]">
-              <Calculator size={14} className="text-[var(--bw-primary-bright)]" /> All 12 UAE Calculators
+            <Link href="/os/calculators" className="bw-btn bw-btn-outline text-xs py-2 min-h-[38px]">
+              <Calculator size={14} /> Calculators
             </Link>
-            <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-gold text-xs py-2 min-h-[38px]">
-              <Download size={14} /> Download 2026 Matrix (.xlsx)
-            </a>
           </div>
         }
       />
 
       {tab === 'proposal' && <ProposalStudioTab />}
-      {tab === 'matcher' && <BankRmAndPolicyTab mode="matcher" />}
-      {tab === 'matrix' && <BankRmAndPolicyTab mode="matrix" />}
-      {tab === 'rms' && <BankRmAndPolicyTab mode="rms" />}
+      {tab === 'matcher' && <EligibilityTab />}
 
       {tab === 'statement' && (
-        <div className="space-y-6">
-          {/* Row 1: CBUAE DBR / Buyout Modeller */}
-          <div className="grid lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 bw-card p-5 space-y-3 text-xs">
-              <h3 className="font-display text-sm font-extrabold flex items-center gap-1.5">
-                <Calculator size={15} className="text-[var(--bw-primary)]" /> CBUAE 50% DBR, LTV &amp; Buyout Calculator
-              </h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                <div><label className="font-bold block mb-1">Property Price (AED)</label><input type="number" value={calc.propertyPriceAed} onChange={(e) => setCalc({ ...calc, propertyPriceAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" /></div>
-                <div><label className="font-bold block mb-1">Monthly Income (AED)</label><input type="number" value={calc.monthlyIncomeAed} onChange={(e) => setCalc({ ...calc, monthlyIncomeAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" /></div>
-                <div><label className="font-bold block mb-1">Existing EMIs (AED)</label><input type="number" value={calc.existingEmisAed} onChange={(e) => setCalc({ ...calc, existingEmisAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" /></div>
-                <div><label className="font-bold block mb-1">Credit Card Limits</label><input type="number" value={calc.creditCardLimitsAed} onChange={(e) => setCalc({ ...calc, creditCardLimitsAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" /></div>
-                <div>
-                  <label className="font-bold block mb-1">Residency</label>
-                  <select value={calc.residency} onChange={(e) => setCalc({ ...calc, residency: e.target.value as any })} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
-                    <option value="expat_resident">Expat Resident</option>
-                    <option value="uae_national">UAE National</option>
-                    <option value="non_resident">Non-Resident</option>
+        <div className="space-y-5 text-[var(--bw-ink)]">
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="bw-card p-5">
+              <h3 className="text-sm font-bold">Debt burden (DBR) and loan limit</h3>
+              <p className="text-xs text-[var(--bw-muted)] mb-3">CBUAE: total debt at most 50% of income, tenure at most 25 years. Tested at the new rate + {STRESS_ADD_PCT}% ({stressRatePct.toFixed(2)}%); cards count at 5% of limit. Age limits are bank policy (usually 65 salaried, 70 self-employed).</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Property price (AED)"><input type="number" min={0} value={calc.propertyPriceAed} onChange={(e) => setCalc({ ...calc, propertyPriceAed: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Monthly income (AED)"><input type="number" min={0} value={calc.monthlyIncomeAed} onChange={(e) => setCalc({ ...calc, monthlyIncomeAed: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Existing loan EMIs (AED)"><input type="number" min={0} value={calc.existingEmisAed} onChange={(e) => setCalc({ ...calc, existingEmisAed: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Credit card limits (AED)"><input type="number" min={0} value={calc.creditCardLimitsAed} onChange={(e) => setCalc({ ...calc, creditCardLimitsAed: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Residency">
+                  <select value={calc.residency} onChange={(e) => setCalc({ ...calc, residency: e.target.value as typeof calc.residency })} className={inp}>
+                    <option value="expat_resident">UAE resident (expat)</option>
+                    <option value="uae_national">UAE national</option>
+                    <option value="non_resident">Non-resident</option>
                   </select>
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">Profile</label>
-                  <select value={calc.borrowerProfile} onChange={(e) => setCalc({ ...calc, borrowerProfile: e.target.value as any })} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
-                    <option value="salaried">Salaried (Max Age 65)</option>
-                    <option value="self_employed_full">Self-Employed Full-Doc (Age 70)</option>
-                    <option value="self_employed_low_doc">Self-Employed Low-Doc</option>
-                    <option value="non_resident">Non-Resident</option>
+                </Field>
+                <Field label="Profile">
+                  <select value={calc.borrowerProfile} onChange={(e) => setCalc({ ...calc, borrowerProfile: e.target.value as typeof calc.borrowerProfile })} className={inp}>
+                    <option value="salaried">Salaried</option>
+                    <option value="self_employed_full">Self-employed, full doc</option>
+                    <option value="self_employed_low_doc">Self-employed, low doc</option>
+                    <option value="non_resident">Non-resident</option>
                   </select>
-                </div>
-                <div><label className="font-bold block mb-1">Age (Years)</label><input type="number" value={calc.ageYears} onChange={(e) => setCalc({ ...calc, ageYears: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" /></div>
-                <div><label className="font-bold block mb-1">Fixed Rate (%)</label><input type="number" step="0.05" value={calc.interestRatePct} onChange={(e) => setCalc({ ...calc, interestRatePct: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" /></div>
+                </Field>
+                <Field label="Age (years)"><input type="number" min={21} max={70} value={calc.ageYears} onChange={(e) => setCalc({ ...calc, ageYears: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="First property?">
+                  <select value={calc.isFirstHome ? 'Yes' : 'No'} onChange={(e) => setCalc({ ...calc, isFirstHome: e.target.value === 'Yes' })} className={inp}>
+                    <option>Yes</option>
+                    <option>No</option>
+                  </select>
+                </Field>
+                <Field label="New rate (%)"><input type="number" step="0.01" min={0} value={calc.interestRatePct} onChange={(e) => setCalc({ ...calc, interestRatePct: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Current rate, for buyout (%)"><input type="number" step="0.01" min={0} value={currentRatePct} onChange={(e) => setCurrentRatePct(pos(e.target.value))} className={inp} /></Field>
               </div>
-            </div>
+            </section>
 
-            <div className="lg:col-span-7 space-y-4">
-              <div className="grid sm:grid-cols-3 gap-3">
-                <MetricTile label="Eligible Max Loan" value={fmtAed(elig.eligibleLoanAed)} hint={`Max LTV ${elig.maxLtvPct}% · ${elig.maxTenureYears} yrs`} tone="navy" />
-                <MetricTile label="Monthly EMI" value={fmtAed(elig.monthlyEmiAtRateAed)} hint={`Stressed DBR: ${elig.stressedDbrPct}% (Cap 50%)`} tone={elig.eligible ? 'emerald' : 'red'} />
-                <MetricTile label="Total Cash to Close" value={fmtAed(elig.totalCashToCloseAed)} hint={`DLD + Fees: ${fmtAed(elig.dldClosingCostsAed)}`} tone="gold" />
-              </div>
-              <div className="bw-card p-5 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold">Buyout Savings (vs 6.25% Revert Rate)</span>
-                  <StatusPill label={elig.goldenVisaEligible ? 'Golden Visa AED 2M Eligible' : 'Standard Title'} tone={elig.goldenVisaEligible ? 'gold' : 'slate'} />
-                </div>
-                <div className="grid sm:grid-cols-3 gap-3 pt-2">
-                  <div>Monthly Savings: <strong className="font-mono-num text-[var(--bw-primary)]">{fmtAed(buyout.monthlySavingsAed)}/mo</strong></div>
-                  <div>CBUAE Exit Cap (+VAT): <strong className="font-mono-num">{fmtAed(buyout.earlySettlementInclVat)}</strong></div>
-                  <div>Break-Even: <strong className="font-mono-num">{buyout.breakEvenMonths} months</strong></div>
-                </div>
-              </div>
-            </div>
+            <section className="bw-card p-5">
+              <h3 className="text-sm font-bold mb-3">Result</h3>
+              <dl className="divide-y divide-[var(--bw-line)] text-[13px]">
+                <Line label="Maximum loan" value={fmtAed(elig.eligibleLoanAed)} strong />
+                <Line label="Limited by" value={elig.maxLoanByDbrAed < elig.maxLoanByLtvAed ? `Debt burden (LTV allows ${fmtAed(elig.maxLoanByLtvAed)})` : `LTV ${elig.maxLtvPct}% (DBR allows ${fmtAed(elig.maxLoanByDbrAed)})`} />
+                <Line label="Tenure" value={`${elig.maxTenureYears} years`} />
+                <Line label="Monthly EMI" value={fmtAed(elig.monthlyEmiAtRateAed)} />
+                <Line label="DBR at stress rate" value={`${elig.stressedDbrPct}% (max 50%)`} />
+                <Line label="Down payment" value={fmtAed(elig.downPaymentAed)} />
+                <Line label="DLD and bank fees" value={fmtAed(elig.dldClosingCostsAed)} />
+                <Line label="Cash needed" value={fmtAed(elig.totalCashToCloseAed)} strong />
+              </dl>
+              {!elig.eligible && elig.reasons.length > 0 && (
+                <ul className="mt-3 list-disc ps-5 text-xs text-[var(--bw-danger)]">
+                  {elig.reasons.map((r) => <li key={r}>{r}</li>)}
+                </ul>
+              )}
+              <h4 className="text-xs font-bold mt-5 mb-1">Buyout at {calc.interestRatePct}% instead of {currentRatePct}%</h4>
+              <dl className="divide-y divide-[var(--bw-line)] text-[13px]">
+                <Line label="Monthly saving" value={fmtAed(buyout.monthlySavingsAed)} />
+                <Line label="Early settlement fee (incl. VAT)" value={fmtAed(buyout.earlySettlementInclVat)} />
+                <Line label="Break-even" value={buyout.monthlySavingsAed > 0 ? `${buyout.breakEvenMonths} months` : 'No saving'} />
+              </dl>
+            </section>
           </div>
 
-          {/* Row 2: Credit Card Limit Reduction Planner + 7-Point Statement Checklist */}
-          <div className="grid lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bw-card p-5 space-y-3 text-xs">
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-sm font-extrabold flex items-center gap-1.5">
-                  <CreditCard size={15} className="text-[var(--bw-primary)]" /> Credit Card Limit Reduction → Extra Mortgage Eligibility
-                </h3>
-                <StatusPill label={`Freed DBR: ${fmtAed(ccImpact.monthlyDbrFreedAed)}/mo`} tone="emerald" />
-              </div>
-              <div className="space-y-2">
-                {ccCards.map((c, idx) => (
-                  <div key={idx} className="grid grid-cols-4 gap-2 items-center">
-                    <input value={c.bank} onChange={(e) => setCcCards((p) => p.map((x, i) => (i === idx ? { ...x, bank: e.target.value } : x)))} className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] font-bold" />
-                    <input type="number" value={c.oldLimitAed} onChange={(e) => setCcCards((p) => p.map((x, i) => (i === idx ? { ...x, oldLimitAed: Number(e.target.value) } : x)))} className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] font-mono-num" placeholder="Old Limit" />
-                    <input type="number" value={c.newLimitAed} onChange={(e) => setCcCards((p) => p.map((x, i) => (i === idx ? { ...x, newLimitAed: Number(e.target.value) } : x)))} className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] font-mono-num" placeholder="New Limit" />
-                    <div className="text-end font-mono-num font-bold text-[var(--bw-primary)]">
-                      -{fmtAed(Math.max(0, c.oldLimitAed - c.newLimitAed))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <GlossyBlackCard className="p-4 grid sm:grid-cols-3 gap-3 font-mono-num" accent="emerald">
-                <div>
-                  <div className="text-[10px] text-slate-400 uppercase">Total Limit Cut</div>
-                  <div className="text-lg font-extrabold text-white">{fmtAed(ccImpact.limitReduced)}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400 uppercase">5% Monthly DBR Saved</div>
-                  <div className="text-lg font-extrabold text-[var(--bw-primary-bright)]">{fmtAed(ccImpact.monthlyDbrFreedAed)}/mo</div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-400 uppercase">Extra Loan Unlocked</div>
-                  <div className="text-lg font-extrabold text-[var(--bw-gold-soft)]">+{fmtAed(ccImpact.extraMortgageCapacityAed, true)}</div>
-                </div>
-              </GlossyBlackCard>
-            </div>
-
-            <div className="lg:col-span-5 bw-card p-5 space-y-3 text-xs">
-              <h3 className="font-display text-sm font-extrabold flex items-center gap-1.5">
-                <CheckSquare size={15} className="text-[var(--bw-primary)]" /> 7-Point Credit Analyst Bank Statement Checklist
-              </h3>
-              <div className="space-y-2">
-                {CREDIT_ANALYST_STATEMENT_CHECKLIST.map((item) => (
-                  <label key={item} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(analystChecks[item])}
-                      onChange={(e) => setAnalystChecks((p) => ({ ...p, [item]: e.target.checked }))}
-                      className="mt-0.5"
-                    />
-                    <span className="font-medium text-[var(--bw-ink)]">{item}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Row 3: 6-Month Bank Statement CTO & Daily Average Balance (AED / USD) */}
-          <div className="grid lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bw-card p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-display text-sm font-extrabold">6-Month Bank Statement CTO &amp; Average Balance ({currency})</h3>
-                <div className="flex gap-1 text-xs">
-                  {(['AED', 'USD'] as const).map((cur) => (
-                    <button
-                      key={cur}
-                      type="button"
-                      onClick={() => setCurrency(cur)}
-                      className={`px-3 py-1 rounded-full font-bold cursor-pointer ${
-                        currency === cur ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]' : 'border border-[var(--bw-line)]'
-                      }`}
-                    >
-                      {cur}
-                    </button>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="bw-card p-5">
+              <h3 className="text-sm font-bold">Credit card limit reduction</h3>
+              <p className="text-xs text-[var(--bw-muted)] mb-3">Each AED 1,000 of limit costs AED 50 a month in DBR. Extra loan valued at {stressRatePct.toFixed(2)}% over 25 years.</p>
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
+                    <th className="py-1.5 text-start font-semibold">Card</th>
+                    <th className="py-1.5 text-end font-semibold">Current limit</th>
+                    <th className="py-1.5 text-end font-semibold">New limit</th>
+                    <th className="py-1.5 text-end font-semibold">Reduced by</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ccCards.map((c, idx) => (
+                    <tr key={idx} className="border-b border-[var(--bw-line)]">
+                      <td className="py-1.5 pe-2"><input value={c.bank} onChange={(e) => setCcCards((p) => p.map((x, i) => (i === idx ? { ...x, bank: e.target.value } : x)))} className={cell} aria-label="Card bank" /></td>
+                      <td className="py-1.5 px-1"><input type="number" min={0} value={c.oldLimitAed} onChange={(e) => setCcCards((p) => p.map((x, i) => (i === idx ? { ...x, oldLimitAed: pos(e.target.value) } : x)))} className={`${cell} text-end`} aria-label="Current limit" /></td>
+                      <td className="py-1.5 px-1"><input type="number" min={0} max={c.oldLimitAed} value={c.newLimitAed} onChange={(e) => setCcCards((p) => p.map((x, i) => (i === idx ? { ...x, newLimitAed: Math.min(x.oldLimitAed, pos(e.target.value)) } : x)))} className={`${cell} text-end`} aria-label="New limit" /></td>
+                      <td className="py-1.5 ps-2 text-end font-mono-num">{fmtAed(Math.max(0, c.oldLimitAed - c.newLimitAed))}</td>
+                    </tr>
                   ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                {ctoRows.map((row, idx) => (
-                  <div key={row.month} className="grid grid-cols-4 gap-2 text-xs items-center">
-                    <span className="font-bold">{row.month}</span>
-                    <input type="number" value={row.creditsAed} onChange={(e) => setCtoRows((p) => p.map((r, i) => (i === idx ? { ...r, creditsAed: Number(e.target.value) } : r)))} className="h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] font-mono-num" placeholder="Credits" />
-                    <input type="number" value={row.minBalanceAed} onChange={(e) => setCtoRows((p) => p.map((r, i) => (i === idx ? { ...r, minBalanceAed: Number(e.target.value) } : r)))} className="h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] font-mono-num" placeholder="Min Bal" />
-                    <input type="number" value={row.avgBalanceAed} onChange={(e) => setCtoRows((p) => p.map((r, i) => (i === idx ? { ...r, avgBalanceAed: Number(e.target.value) } : r)))} className="h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] font-mono-num" placeholder="Avg Bal" />
-                  </div>
+                </tbody>
+              </table>
+              <dl className="mt-3 divide-y divide-[var(--bw-line)] text-[13px]">
+                <Line label="Total limit reduced" value={fmtAed(ccImpact.limitReduced)} />
+                <Line label="Monthly DBR freed" value={fmtAed(ccImpact.monthlyDbrFreedAed)} />
+                <Line label="Extra loan possible" value={fmtAed(ccImpact.extraMortgageCapacityAed)} strong />
+              </dl>
+            </section>
+
+            <section className="bw-card p-5">
+              <h3 className="text-sm font-bold mb-3">Bank statement checklist</h3>
+              <ul className="space-y-2 text-[13px]">
+                {CREDIT_ANALYST_STATEMENT_CHECKLIST.map((item) => (
+                  <li key={item}>
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input type="checkbox" checked={Boolean(analystChecks[item])} onChange={(e) => setAnalystChecks((p) => ({ ...p, [item]: e.target.checked }))} className="mt-0.5" />
+                      <span>{item}</span>
+                    </label>
+                  </li>
                 ))}
+              </ul>
+              <p className="mt-3 text-xs text-[var(--bw-muted)]">
+                {Object.values(analystChecks).filter(Boolean).length} of {CREDIT_ANALYST_STATEMENT_CHECKLIST.length} checked
+              </p>
+            </section>
+          </div>
+
+          <div className="grid gap-5 lg:grid-cols-2">
+            <section className="bw-card p-5">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <h3 className="text-sm font-bold">6-month statement summary</h3>
+                <select value={currency} onChange={(e) => setCurrency(e.target.value as 'AED' | 'USD')} className="h-8 px-2 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-xs" aria-label="Statement currency">
+                  <option value="AED">Statement in AED</option>
+                  <option value="USD">Statement in USD (× {USD_AED_PEG})</option>
+                </select>
               </div>
-            </div>
-            <div className="lg:col-span-5 bw-card p-5 space-y-3 text-xs">
-              <h3 className="font-display text-sm font-extrabold">Betterway Low-Doc &amp; Non-Resident Verdict (in AED)</h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                <MetricTile label="Avg Monthly Credits" value={fmtAed(cto.avgMonthlyCreditsAed)} tone="emerald" />
-                <MetricTile label="Overall Avg Balance" value={fmtAed(cto.overallAvgBalanceAed)} tone="navy" />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <StatusPill label={cto.qualifiesLowDocSelfEmployed ? '✓ Low-Doc Qualified (up to 2.0M)' : '✗ Below Low-Doc Rules'} tone={cto.qualifiesLowDocSelfEmployed ? 'emerald' : 'red'} />
-                <StatusPill label={cto.qualifiesNonResident ? '✓ Non-Resident Qualified (up to 2.2M)' : '✗ Below Non-Res Rules'} tone={cto.qualifiesNonResident ? 'gold' : 'red'} />
-              </div>
-              <ul className="list-disc ps-4 space-y-1 text-[var(--bw-muted)]">
+              <p className="text-xs text-[var(--bw-muted)] mb-3">Enter figures in the statement currency; results are shown in AED.</p>
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
+                    <th className="py-1.5 text-start font-semibold">Month</th>
+                    <th className="py-1.5 text-end font-semibold">Credits</th>
+                    <th className="py-1.5 text-end font-semibold">Lowest balance</th>
+                    <th className="py-1.5 text-end font-semibold">Average balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ctoRows.map((row, idx) => (
+                    <tr key={row.month} className="border-b border-[var(--bw-line)]">
+                      <td className="py-1.5 pe-2">{row.month}</td>
+                      {(['creditsAed', 'minBalanceAed', 'avgBalanceAed'] as const).map((k) => (
+                        <td key={k} className="py-1.5 px-1">
+                          <input type="number" value={row[k]} onChange={(e) => setCtoRows((p) => p.map((r, i) => (i === idx ? { ...r, [k]: Number(e.target.value) || 0 } : r)))} className={`${cell} text-end`} aria-label={`${row.month} ${k}`} />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <dl className="mt-3 divide-y divide-[var(--bw-line)] text-[13px]">
+                <Line label="Average monthly credits" value={fmtAed(cto.avgMonthlyCreditsAed)} />
+                <Line label="Lowest balance in 6 months" value={fmtAed(cto.lowestEndBalanceAed)} />
+                <Line label="Average balance" value={fmtAed(cto.overallAvgBalanceAed)} />
+                <Line label="Low-doc self-employed (up to AED 2.0M)" value={cto.qualifiesLowDocSelfEmployed ? 'Meets' : 'Does not meet'} strong />
+                <Line label="Non-resident (up to AED 2.2M)" value={cto.qualifiesNonResident ? 'Meets' : 'Does not meet'} strong />
+              </dl>
+              <ul className="mt-2 list-disc ps-5 text-xs text-[var(--bw-muted)] space-y-0.5">
                 {cto.notes.map((n, i) => <li key={i}>{n}</li>)}
               </ul>
-            </div>
+            </section>
+
+            <section className="bw-card p-5">
+              <h3 className="text-sm font-bold">Average balance from daily balances</h3>
+              <p className="text-xs text-[var(--bw-muted)] mb-3">
+                Paste each day&apos;s closing balance for one month (one per line, every day of the month). Average = total ÷ days in the month.
+              </p>
+              <div className="grid grid-cols-3 gap-3 mb-3">
+                <Field label="Month">
+                  <input type="month" value={dailyMonth} onChange={(e) => setDailyMonth(e.target.value)} className={inp} />
+                </Field>
+                <Field label="Apply to">
+                  <select value={dailyTarget} onChange={(e) => setDailyTarget(Number(e.target.value))} className={inp}>
+                    {ctoRows.map((r, i) => <option key={r.month} value={i}>{r.month}</option>)}
+                  </select>
+                </Field>
+                <Field label="Currency">
+                  <input readOnly value={currency} className={`${inp} bg-[var(--bw-soft)]`} />
+                </Field>
+              </div>
+              <textarea value={dailyText} onChange={(e) => setDailyText(e.target.value)} rows={8} placeholder={'12500\n12500\n13820\n…'} className="w-full px-2.5 py-2 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] font-mono-num text-[13px] outline-none focus:border-[var(--bw-primary)]" />
+              {dailyText.trim() && (
+                dailyResult.ok ? (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                    <span>
+                      Average over {dailyResult.days} days: <strong className="font-mono-num">{currency} {dailyResult.average.toLocaleString('en-US', { maximumFractionDigits: 2 })}</strong>
+                    </span>
+                    <button type="button" onClick={() => setCtoRows((p) => p.map((r, i) => (i === dailyTarget ? { ...r, avgBalanceAed: Math.round(dailyResult.average), minBalanceAed: Math.round(Math.min(...dailyValues)) } : r)))} className="bw-btn bw-btn-outline text-xs min-h-[32px]">
+                      Use for {ctoRows[dailyTarget]?.month}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-[var(--bw-danger)]">{dailyResult.error}</p>
+                )
+              )}
+            </section>
           </div>
         </div>
       )}
 
       {tab === 'schedule' && (
-        <div className="space-y-6">
-          <div className="grid lg:grid-cols-12 gap-6">
-            <form onSubmit={bookValuation} className="lg:col-span-5 bw-card p-5 space-y-3 text-xs">
-              <h3 className="font-display text-sm font-extrabold">Book Property Valuation &amp; Sync Calendar</h3>
-              <div>
-                <label className="font-bold block mb-1">Mortgage Case</label>
-                <select value={valForm.caseId} onChange={(e) => setValForm({ ...valForm, caseId: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
-                  <option value="">Select case...</option>
+        <div className="space-y-5 text-[var(--bw-ink)]">
+          <div className="grid gap-5 lg:grid-cols-12">
+            <form onSubmit={bookValuation} className="lg:col-span-5 bw-card p-5 space-y-3">
+              <h3 className="text-sm font-bold">Book a valuation</h3>
+              <Field label="Mortgage case">
+                <select required value={valForm.caseId} onChange={(e) => setValForm({ ...valForm, caseId: e.target.value })} className={inp}>
+                  <option value="">Select case…</option>
                   {desk.cases.map((c) => (
                     <option key={c.id} value={c.id}>{c.case_code} · {c.borrower_name} ({c.community})</option>
                   ))}
                 </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-bold block mb-1">Lending Bank</label>
-                  <select value={valForm.bankKey} onChange={(e) => setValForm({ ...valForm, bankKey: e.target.value })} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Bank">
+                  <select value={valForm.bankKey} onChange={(e) => setValForm({ ...valForm, bankKey: e.target.value })} className={inp}>
                     {UAE_BANKS.map((b) => <option key={b.key} value={b.key}>{b.name}</option>)}
                   </select>
-                </div>
-                <div>
-                  <label className="font-bold block mb-1">Valuation Fee (AED)</label>
-                  <input type="number" value={valForm.feeAed} onChange={(e) => setValForm({ ...valForm, feeAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
-                </div>
+                </Field>
+                <Field label="Valuation fee (AED)">
+                  <input type="number" min={0} value={valForm.feeAed} onChange={(e) => setValForm({ ...valForm, feeAed: pos(e.target.value) })} className={inp} />
+                </Field>
               </div>
-              <input required value={valForm.valuationCompany} onChange={(e) => setValForm({ ...valForm, valuationCompany: e.target.value })} placeholder="Valuation panel firm (CBRE, JLL, Cavendish...)" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              <input required value={valForm.accessContact} onChange={(e) => setValForm({ ...valForm, accessContact: e.target.value })} placeholder="Property access contact / key holder" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              <input type="datetime-local" value={valForm.bookedDate} onChange={(e) => setValForm({ ...valForm, bookedDate: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              <AttachmentPicker files={valFiles} onChange={setValFiles} label="Attach Title Deed / Oqood / Floor Plan / Fee Slip" compact />
-              <button type="submit" className="bw-btn bw-btn-obsidian w-full text-xs">
-                Book Valuation &amp; Sync Schedule
-              </button>
+              <Field label="Valuation company">
+                <input required value={valForm.valuationCompany} onChange={(e) => setValForm({ ...valForm, valuationCompany: e.target.value })} className={inp} />
+              </Field>
+              <Field label="Property access contact">
+                <input required value={valForm.accessContact} onChange={(e) => setValForm({ ...valForm, accessContact: e.target.value })} placeholder="Name and phone of key holder" className={inp} />
+              </Field>
+              <Field label="Date and time">
+                <input type="datetime-local" required value={valForm.bookedDate} onChange={(e) => setValForm({ ...valForm, bookedDate: e.target.value })} className={inp} />
+              </Field>
+              <AttachmentPicker files={valFiles} onChange={setValFiles} label="Title deed, Oqood, floor plan or fee receipt" compact />
+              <button type="submit" className="bw-btn bw-btn-primary w-full text-xs">Book valuation</button>
             </form>
 
-            <div className="lg:col-span-7 space-y-4">
-              <div className="bw-card p-5 space-y-3">
-                <h3 className="font-display text-sm font-extrabold">Active Bank Valuations ({desk.valuations.length})</h3>
+            <div className="lg:col-span-7 space-y-5">
+              <section className="bw-card p-5">
+                <h3 className="text-sm font-bold mb-2">Booked valuations ({desk.valuations.length})</h3>
                 {desk.valuations.length === 0 ? (
-                  <div className="text-xs text-[var(--bw-muted)] py-6 text-center">No valuations booked yet.</div>
+                  <p className="text-xs text-[var(--bw-muted)]">No valuations booked yet.</p>
                 ) : (
-                  desk.valuations.map((v) => (
-                    <div key={v.id} className="p-3 rounded-xl border border-[var(--bw-line)] flex items-center justify-between text-xs">
-                      <div>
-                        <div className="font-bold">{v.valuation_company} · {v.bank_key.toUpperCase()}</div>
-                        <div className="text-[var(--bw-muted)]">Access: {v.access_contact} · Fee: {fmtAed(v.fee_aed)}</div>
-                      </div>
-                      <StatusPill label={v.status} tone="emerald" />
-                    </div>
-                  ))
+                  <ul className="divide-y divide-[var(--bw-line)] text-[13px]">
+                    {desk.valuations.map((v) => (
+                      <li key={v.id} className="py-2 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="font-semibold">{v.valuation_company} · {String(v.bank_key).toUpperCase()}</div>
+                          <div className="text-xs text-[var(--bw-muted)]">Access: {v.access_contact} · Fee {fmtAed(v.fee_aed)}</div>
+                        </div>
+                        <span className="text-xs text-[var(--bw-body)]">{v.status}</span>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-              <div className="bw-card p-5 space-y-3">
-                <h3 className="font-display text-sm font-extrabold">Upcoming Deadlines &amp; Follow-Ups ({desk.events.length})</h3>
-                {desk.events.map((ev) => (
-                  <div key={ev.id} className="p-3 rounded-xl border border-[var(--bw-line)] flex items-center justify-between text-xs">
-                    <div>
-                      <div className="font-bold">{ev.title}</div>
-                      <div className="text-[var(--bw-muted)]">{new Date(ev.starts_at).toLocaleString()} · {ev.location}</div>
-                    </div>
-                    <StatusPill label={ev.event_type} tone="gold" />
-                  </div>
-                ))}
-              </div>
+              </section>
+              <section className="bw-card p-5">
+                <h3 className="text-sm font-bold mb-2">Upcoming deadlines and follow-ups ({desk.events.length})</h3>
+                {desk.events.length === 0 ? (
+                  <p className="text-xs text-[var(--bw-muted)]">Nothing scheduled.</p>
+                ) : (
+                  <ul className="divide-y divide-[var(--bw-line)] text-[13px]">
+                    {desk.events.map((ev) => (
+                      <li key={ev.id} className="py-2 flex items-start justify-between gap-3">
+                        <div>
+                          <div className="font-semibold">{ev.title}</div>
+                          <div className="text-xs text-[var(--bw-muted)]">{new Date(ev.starts_at).toLocaleString('en-GB')} · {ev.location}</div>
+                        </div>
+                        <span className="text-xs text-[var(--bw-body)]">{ev.event_type}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </div>
           </div>
 
-          {/* 24-Bank Brand Logo Wall */}
-          <div className="space-y-3">
-            <h3 className="font-display text-sm font-extrabold">Full 24-Bank UAE Lender Panel</h3>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {UAE_BANKS.map((b) => (
-                <div key={b.id} className="bw-card p-4 space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="h-9 px-2.5 rounded-xl bg-white border border-slate-200 flex items-center">
-                      <img src={b.logo} alt={b.name} className="h-6 max-w-[110px] object-contain" />
-                    </div>
-                    <StatusPill label={b.type} tone={b.type === 'Islamic' ? 'emerald' : 'blue'} />
-                  </div>
-                  <div className="font-display font-extrabold text-sm">{b.name}</div>
-                  <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-[var(--bw-line)] font-mono-num">
-                    <div><div className="text-[9.5px] text-[var(--bw-muted)]">3Y Fixed</div><strong>{b.indicativeFixed3Y}%</strong></div>
-                    <div><div className="text-[9.5px] text-[var(--bw-muted)]">DSA</div><strong className="text-[var(--bw-primary)]">{b.dsaRatePct}%</strong></div>
-                    <div><div className="text-[9.5px] text-[var(--bw-muted)]">SLA</div><strong>{b.slaDays}d</strong></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <section className="bw-card p-0 overflow-x-auto">
+            <h3 className="text-sm font-bold px-5 pt-4 pb-2">Lender panel ({UAE_BANKS.length})</h3>
+            <table className="w-full min-w-[480px] text-[13px]">
+              <thead>
+                <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
+                  <th className="py-2 px-5 text-start font-semibold">Bank</th>
+                  <th className="py-2 px-3 text-start font-semibold">Type</th>
+                  <th className="py-2 px-5 text-end font-semibold">Broker payout</th>
+                </tr>
+              </thead>
+              <tbody>
+                {UAE_BANKS.map((b) => (
+                  <tr key={b.id} className="border-b border-[var(--bw-line)]">
+                    <td className="py-2 px-5">
+                      <span className="inline-flex items-center gap-2.5">
+                        <img src={b.logo} alt="" className="h-5 w-16 object-contain" />
+                        {b.name}
+                      </span>
+                    </td>
+                    <td className="py-2 px-3">{b.type}</td>
+                    <td className="py-2 px-5 text-end font-mono-num">{b.dsaRatePct}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
         </div>
       )}
     </div>
@@ -412,7 +486,7 @@ function MortgageDeskInner() {
 
 export default function MortgageDeskPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-xs text-[var(--bw-muted)]">Loading 24-Bank Mortgage Hub...</div>}>
+    <Suspense fallback={<div className="p-8 text-xs text-[var(--bw-muted)]">Loading…</div>}>
       <MortgageDeskInner />
     </Suspense>
   );

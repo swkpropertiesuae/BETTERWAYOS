@@ -1,15 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect } from 'vitest';
-import {
-  answerBankPolicyQuery,
-  calculateProposalOption,
-  computeCreditCardDbrImpact,
-  evaluateAllBanksEligibility,
-  PROPOSAL_DOCUMENT_CHECKLISTS,
-  UAE_BANK_POLICIES,
-  UAE_BANK_RMS,
-} from '@/lib/domain/bank-intelligence';
+import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
+import { evaluateBanks } from '@/lib/domain/eligibility';
+import { calculateProposal, DEFAULT_FEES, PROPOSAL_BANKS, PROPOSAL_DOCUMENTS } from '@/lib/domain/proposal-sheet';
 import {
   assertCleanBetterwayPublicText,
   BROCHURE_THEME_PRESETS,
@@ -287,11 +281,11 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/workspace/PinToPinClosingsTab.tsx',
       'src/components/workspace/CommissionsExpensesTab.tsx',
       'src/components/workspace/ProposalStudioTab.tsx',
-      'src/components/workspace/BankRmAndPolicyTab.tsx',
+      'src/components/workspace/EligibilityTab.tsx',
       'src/app/os/mortgage-desk/page.tsx',
       'src/app/os/sales/page.tsx',
       'src/app/os/utilities/page.tsx',
-      'src/lib/domain/bank-intelligence.ts',
+      'src/lib/domain/proposal-rates.ts',
     ];
     const forbiddenRefBrandTerms = ['elvora', 'elvorashipping', 'freight forwarding', 'bill of lading', 'container shipment', 'huspy'];
     for (const rel of uiFilesToAudit) {
@@ -304,45 +298,47 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     }
   });
 
-  it('verifies 18-Bank Policy Matrix, 120+ Direct Bank RM Contacts, 3-Bank Proposal math, Master Excel Daily Backup & Native Mobile App', () => {
-    expect(UAE_BANK_POLICIES.length).toBeGreaterThanOrEqual(18);
-    expect(UAE_BANK_RMS.length).toBeGreaterThanOrEqual(120);
-    expect(Object.keys(PROPOSAL_DOCUMENT_CHECKLISTS)).toHaveLength(5);
+  it('verifies 3-Bank Proposal math, eligibility, Master Excel Daily Backup & Native Mobile App', () => {
+    expect(PROPOSAL_BANKS.length).toBe(12);
+    expect(Object.keys(PROPOSAL_DOCUMENTS)).toHaveLength(5);
 
-    const opt = calculateProposalOption({
-      bankCode: 'ENBD',
+    const proposal = calculateProposal({
       propertyValueAed: 3_500_000,
-      loanAmountAed: 2_800_000,
-      tenorMonths: 300,
-      fixedRatePct: 3.89,
-      fixedMonths: 36,
-      variableRatePct: 5.5,
-      lifeInsurancePaPct: 0.2052,
-      processingFeePct: 0.25,
-      valuationFeeAed: 3150,
-      personalLoanAmountAed: 100_000,
-      personalLoanMonths: 48,
+      residency: 'UAE Resident (Expat)',
+      employment: 'Salaried',
+      transactionType: 'Resale',
+      firstProperty: true,
+      fees: DEFAULT_FEES,
+      partPaymentAed: 0,
+      partPaymentMonth: 12,
+      otherLoanEmiAed: 0,
+      options: [
+        {
+          bankCode: 'ENBD', loanProfile: 'STL', financePct: 80, tenureMonths: 300, fixedRatePct: 3.89, fixedMonths: 24,
+          followOnRatePct: 6.26, lifeInsurancePaPct: 0.2052, propertyInsurancePaPct: 0.12, processingFeePct: 0.25,
+          processingFeeMinAed: 0, valuationFeeAed: 3150,
+        },
+      ],
     });
-    expect(opt.fixedPeriodEmiAed).toBeGreaterThan(14_000);
-    expect(opt.fixedPeriodTotalMonthlyAed).toBeGreaterThan(opt.fixedPeriodEmiAed);
-    expect(opt.personalLoanMonthlyAed).toBeGreaterThan(2_000);
-    expect(opt.schedulePreview.length).toBeGreaterThanOrEqual(12);
+    expect(proposal.ready).toBe(true);
+    const opt = (proposal.outcomes[0] as { ok: true; result: { first: { emi: number; total: number }; schedule: unknown[] } }).result;
+    expect(opt.first.emi).toBeGreaterThan(14_000);
+    expect(opt.first.total).toBeGreaterThan(opt.first.emi);
+    expect(opt.schedule).toHaveLength(300);
 
-    const matches = evaluateAllBanksEligibility({
+    const matches = evaluateBanks({
       monthlyIncomeAed: 45_000,
       propertyValueAed: 3_000_000,
       existingEmisAed: 1_500,
       creditCardLimitsAed: 30_000,
       residency: 'expat_resident',
       employment: 'salaried',
+      firstProperty: true,
       preference: 'all',
-      tenorYears: 25,
+      tenureYears: 25,
     });
-    expect(matches.length).toBe(UAE_BANK_POLICIES.length);
+    expect(matches.length).toBe(PROPOSAL_BANKS.length);
     expect(matches.some((m) => m.verdict === 'Eligible')).toBe(true);
-
-    const aiReply = answerBankPolicyQuery('Non-Resident 60% LTV');
-    expect(aiReply.matchedBanks.length).toBeGreaterThanOrEqual(5);
 
     const cc = computeCreditCardDbrImpact([{ bank: 'EIB', oldLimitAed: 70_000, newLimitAed: 20_000 }]);
     expect(cc.limitReduced).toBe(50_000);
@@ -373,14 +369,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(salesSrc).not.toMatch(/\bswk\b/i);
   });
 
-  it('verifies shining-black home SVG consistency, Place vs Corner routes, Coordinator workflow & recreated 6-sheet 2026 Bank Matrix workbook', async () => {
-    const { buildUpdated2026BankMatrixWorkbook } = await import('@/lib/backup/bank-matrix-workbook');
-    const matrix = await buildUpdated2026BankMatrixWorkbook();
-    expect(matrix.sheetCount).toBe(6);
-    expect(matrix.bankCount).toBe(18);
-    expect(matrix.rmCount).toBeGreaterThanOrEqual(140);
-    expect(matrix.buffer.subarray(0, 2).toString('utf8')).toBe('PK');
-
+  it('verifies shining-black home SVG consistency, Place vs Corner routes & Coordinator workflow', async () => {
     for (const svg of [
       'public/brand/betterway-icon.svg',
       'public/brand/betterway-favicon.svg',
@@ -397,7 +386,6 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/app/os/coordinator/page.tsx',
       'src/components/workspace/OwnerSectionView.tsx',
       'src/components/workspace/DailyPlanAndReportTab.tsx',
-      'src/app/api/v1/utilities/bank-matrix-excel/route.ts',
       'src/lib/ui-customizer.ts',
       'src/components/os/CustomiseUiDrawer.tsx',
     ]) {
@@ -516,8 +504,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     const marqueeSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/os/LiveBankMarquee.tsx'), 'utf8');
     const loginSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/login/page.tsx'), 'utf8');
     expect(cssSrc).toContain('82s linear infinite');
-    expect(marqueeSrc).toContain("animationDuration: '92s'");
-    expect(marqueeSrc).toContain("animationDuration: '104s'");
+    expect(marqueeSrc).toContain("animationDuration: '110s'");
     expect(loginSrc).toContain("animationDuration: '76s'");
 
     // Human-agency craftsmanship guard — zero generic AI clichés or Sparkles icon in UI
@@ -537,7 +524,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/os/CustomiseUiDrawer.tsx',
       'src/components/os/AttachmentPicker.tsx',
       'src/components/os/TaskFollowUpDrawer.tsx',
-      'src/components/workspace/BankRmAndPolicyTab.tsx',
+      'src/components/workspace/EligibilityTab.tsx',
       'src/components/workspace/OwnerSectionView.tsx',
       'src/components/workspace/ProposalStudioTab.tsx',
     ];

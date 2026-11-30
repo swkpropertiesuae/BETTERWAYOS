@@ -124,7 +124,7 @@ export default function UtilitiesPage() {
         return;
       }
       setLastRun(out);
-      toast(`Full 17-Sheet Daily Backup saved (${out.totalRows} live rows)!`);
+      toast(`Full 15-Sheet Daily Backup saved (${out.totalRows} live rows)!`);
       await loadBackupStatus();
     } finally {
       setRunningBackup(false);
@@ -169,7 +169,7 @@ export default function UtilitiesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="17-Sheet Master Excel · Automated Daily Backup · Word/Letter Studio · 9-Lang Translator · Mobile Apps"
+        eyebrow="15-Sheet Master Excel · Automated Daily Backup · Word/Letter Studio · 9-Lang Translator · Mobile Apps"
         title="Utilities &"
         accent="Document Studio"
         subtitle="Full 9-module Betterway utility hub: Master Excel & Daily Backups, Word & Letter Studios, PII-Safe OCR, 9-Language Translator, Calculators & QR, Unified Search, Android/iOS Mobile Apps & Customise UI."
@@ -188,15 +188,12 @@ export default function UtilitiesPage() {
                 </div>
                 <h2 className="font-display text-2xl font-extrabold text-white">100% of Betterway OS Data in One Excel Workbook</h2>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Exports all 17 live sheets in 1 click: Staff, Leads CRM, 12-Step Cases, Bank Submissions, Valuations, GPS Field Meetings, 5-Track Disbursals, Manager Cheques, Advisor DSA &amp; Expenses, Daily Tasks, Invoices &amp; VAT, RERA Partners, Bank APL Catalog, 18-Bank Rates, 159 Direct Bank RMs, and Compliance Audit.
+                  Exports all 15 live sheets in 1 click: Staff, Leads CRM, 12-Step Cases, Bank Submissions, Valuations, GPS Field Meetings, 5-Track Disbursals, Manager Cheques, Advisor DSA &amp; Expenses, Daily Tasks, Invoices &amp; VAT, RERA Partners, Bank APL Catalog and Compliance Audit.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2.5">
                 <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-primary text-xs">
-                  <Download size={14} /> Download 17-Sheet Master Excel (.xlsx)
-                </a>
-                <a href="/api/v1/utilities/bank-matrix-excel" className="bw-btn bw-btn-obsidian text-xs border-[var(--bw-primary-mid)]/45">
-                  <FileSpreadsheet size={14} className="text-[var(--bw-primary-bright)]" /> Recreated 2026 Bank Matrix (.xlsx)
+                  <Download size={14} /> Download 15-Sheet Master Excel (.xlsx)
                 </a>
                 <button type="button" disabled={runningBackup} onClick={() => void triggerBackupNow()} className="bw-btn bw-btn-gold text-xs">
                   <RefreshCw size={14} className={runningBackup ? 'animate-spin' : ''} /> {runningBackup ? 'Saving Backup…' : 'Run Daily Backup Now'}
@@ -208,7 +205,7 @@ export default function UtilitiesPage() {
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Workbook Coverage</div>
                 <div className="font-display text-2xl font-extrabold text-white mt-0.5">17 Sheets</div>
-                <div className="text-[11px] text-[var(--bw-primary-bright)]">All Supabase tables + 159 RMs</div>
+                <div className="text-[11px] text-[var(--bw-primary-bright)]">All Supabase tables</div>
               </div>
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Automatic Schedule</div>
@@ -291,7 +288,7 @@ export default function UtilitiesPage() {
           </div>
 
           <div className="grid sm:grid-cols-3 gap-3">
-            <MetricTile label="All-Data Sheets" value="17 Tabs" hint="Includes 18 Banks & 159 RMs" tone="navy" />
+            <MetricTile label="All-Data Sheets" value="15 Tabs" hint="All live OS data" tone="navy" />
             <MetricTile label="50-Spec Operational Hub" value={`${EXCEL_SPECS.length} Files`} hint="Role-scoped individual Excel exports" tone="emerald" />
             <MetricTile label="Daily Archive Retention" value="90 Days" hint="GitHub Actions + Local + Supabase" tone="gold" />
           </div>

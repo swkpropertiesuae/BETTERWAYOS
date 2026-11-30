@@ -31,7 +31,6 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { GlossyBlackCard, PageHeader, StaffAvatar, StatusPill } from '@/components/os/UiKit';
-import { UAE_BANK_RMS } from '@/lib/domain/bank-intelligence';
 import {
   answerIncomingSipCall,
   BETTERWAY_EXTENSIONS,
@@ -94,8 +93,6 @@ export default function BetterwaySipCallsPage() {
   const [elapsedSec, setElapsedSec] = useState(0);
 
   // Directory filters
-  const [rmSearch, setRmSearch] = useState('');
-  const [rmBank, setRmBank] = useState('ALL');
 
   // CDR filters
   const [cdrFilter, setCdrFilter] = useState<'ALL' | 'OUTBOUND' | 'INBOUND' | 'INTERNAL' | 'MISSED' | 'BANK_RM'>('ALL');
@@ -120,15 +117,6 @@ export default function BetterwaySipCallsPage() {
     return () => clearInterval(id);
   }, [activeCall?.connectedAtMs]);
 
-  const rmBanks = useMemo(() => ['ALL', ...Array.from(new Set(UAE_BANK_RMS.map((r) => r.bank)))], []);
-  const filteredRms = useMemo(() => {
-    const q = rmSearch.trim().toLowerCase();
-    return UAE_BANK_RMS.filter((r) => {
-      if (rmBank !== 'ALL' && r.bank !== rmBank) return false;
-      if (q && !`${r.bank} ${r.desk} ${r.rmName} ${r.phone} ${r.email}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [rmBank, rmSearch]);
 
   const filteredHistory = useMemo(() => {
     const q = cdrQuery.trim().toLowerCase();
@@ -232,10 +220,10 @@ export default function BetterwaySipCallsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Betterway Cloud PBX · UAE WebRTC SIP Softphone · Direct 159 Bank RMs & Team Extensions"
+        eyebrow="Betterway Cloud PBX · UAE WebRTC SIP Softphone · Team Extensions"
         title="Betterway SIP"
         accent="Call Desk"
-        subtitle="Place and receive mortgage desk calls directly from your browser with DTMF keypad tones, blind transfer, call recording audit, internal extensions (100–108), and 1-click dialing to all 159 UAE Bank RMs."
+        subtitle="Place and receive mortgage desk calls directly from your browser with DTMF keypad tones, blind transfer, call recording audit, internal extensions (100–108)."
         actions={
           <div className="flex flex-wrap gap-2">
             <button
@@ -554,7 +542,7 @@ export default function BetterwaySipCallsPage() {
                     onClick={() => setTab('directory')}
                     className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline cursor-pointer"
                   >
-                    + 159 Bank RMs →
+                    All extensions →
                   </button>
                 </div>
                 <div className="grid sm:grid-cols-3 gap-2.5">
@@ -662,7 +650,7 @@ export default function BetterwaySipCallsPage() {
         </div>
       )}
 
-      {/* TAB 2: EXTENSIONS & 159 DIRECT UAE BANK RMs SPEED-DIAL */}
+      {/* TAB 2: EXTENSIONS */}
       {tab === 'directory' && (
         <div className="space-y-6">
           <div className="bw-card p-5 space-y-3">
@@ -706,86 +694,6 @@ export default function BetterwaySipCallsPage() {
                     >
                       <MessagesSquare size={12} />
                     </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* 159 Direct UAE Bank RMs Speed Dial */}
-          <div className="bw-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-sm font-extrabold flex items-center gap-2">
-                  <Building2 size={15} className="text-[var(--bw-primary)]" /> 159 Direct UAE Bank RMs — 1-Click SIP Speed-Dial ({filteredRms.length})
-                </h2>
-                <p className="text-[11px] text-[var(--bw-muted)]">
-                  Click any Bank RM to dial directly through your Betterway SIP extension with automatic CDR logging.
-                </p>
-              </div>
-              <label className="flex items-center gap-2 px-3.5 h-9 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] w-72">
-                <Search size={13} className="text-[var(--bw-muted)]" />
-                <input
-                  value={rmSearch}
-                  onChange={(e) => setRmSearch(e.target.value)}
-                  placeholder="Search bank, RM name, desk..."
-                  className="flex-1 bg-transparent outline-none text-xs"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
-              {rmBanks.map((b) => (
-                <button
-                  key={b}
-                  type="button"
-                  onClick={() => setRmBank(b)}
-                  className={`px-3 py-1 rounded-full font-bold cursor-pointer transition ${
-                    rmBank === b
-                      ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border border-[var(--bw-primary-mid)]/50'
-                      : 'bg-[var(--bw-soft)] border border-[var(--bw-line)]'
-                  }`}
-                >
-                  {b}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-[540px] overflow-y-auto pe-1">
-              {filteredRms.map((rm, idx) => (
-                <div
-                  key={`${rm.bank}-${rm.rmName}-${idx}`}
-                  className="p-3.5 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 space-y-2 text-xs"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--bw-primary)]">
-                        {rm.bank} · {rm.desk}
-                      </div>
-                      <div className="font-display font-extrabold text-sm truncate">{rm.rmName}</div>
-                    </div>
-                    <StatusPill label={rm.directSubmissionAllowed ? 'Direct OK' : 'Desk'} tone={rm.directSubmissionAllowed ? 'emerald' : 'gold'} />
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="font-mono-num text-[11px] text-[var(--bw-muted)] truncate">
-                      {rm.phone ? formatPhoneForDisplay(rm.phone, maskPdpl) : 'Email desk only'}
-                    </span>
-                    {rm.phone && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          dialViaSip({
-                            number: rm.phone,
-                            name: `${rm.rmName} (${rm.bank})`,
-                            category: 'Bank RM',
-                          });
-                          toast(`Calling ${rm.rmName} (${rm.bank}) via SIP`);
-                        }}
-                        className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] hover:bg-[var(--bw-primary)] text-[var(--bw-primary-bright)] hover:text-white font-extrabold inline-flex items-center gap-1 cursor-pointer transition shrink-0"
-                      >
-                        <PhoneCall size={11} /> SIP Call
-                      </button>
-                    )}
                   </div>
                 </div>
               ))}
@@ -1041,9 +949,8 @@ export default function BetterwaySipCallsPage() {
             </h3>
             <ul className="space-y-2.5 text-slate-300 leading-relaxed">
               <li>• <strong className="text-white">Dedicated UAE Caller ID:</strong> All outbound calls present Betterway Mortgages LLC registered Dubai landline / DID.</li>
-              <li>• <strong className="text-white">Persistent Softphone Dock:</strong> Active SIP calls stay connected while advisors switch between 18-Bank Matrix, 3-Bank Proposal Maker, and 12-Step Pipeline.</li>
+              <li>• <strong className="text-white">Persistent Softphone Dock:</strong> Active SIP calls stay connected while advisors switch between the 3-Bank Proposal Maker and 12-Step Pipeline.</li>
               <li>• <strong className="text-white">PDPL Call Masking:</strong> Advisors can toggle number masking on shared screens while retaining 1-click redial and full Case Ref notes.</li>
-              <li>• <strong className="text-white">1-Click Bank RM Escalation:</strong> Every one of the 159 direct UAE bank RMs can be called directly from the directory or inside Mortgage Desk.</li>
             </ul>
           </GlossyBlackCard>
         </div>

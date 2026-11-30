@@ -338,7 +338,7 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
 
           <div className="flex items-center justify-between pt-2 border-t border-white/10 text-[10.5px]">
             <Link href="/os/sip-calls" className="text-[var(--bw-primary-bright)] font-bold hover:underline">
-              159 Bank RMs &amp; CDR Log →
+              Extensions &amp; call log →
             </Link>
             <button
               type="button"

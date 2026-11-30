@@ -16,7 +16,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: 'Betterway Mortgages OS v3 — Executive Operating System',
   description:
-    'UAE Mortgage Brokerage Operating System for Betterway Mortgages LLC (Al Nasr Plaza, Oud Metha, Dubai) — 24-Bank Policy Matrix, 12-Step Pipeline, Warda & Shabib Executive Workspace, Full Excel Backups & Native Mobile App.',
+    'UAE Mortgage Brokerage Operating System for Betterway Mortgages LLC (Al Nasr Plaza, Oud Metha, Dubai) — 3-Bank Proposals, 12-Step Pipeline, Warda & Shabib Executive Workspace, Full Excel Backups & Native Mobile App.',
   applicationName: 'Betterway Mortgages OS',
   appleWebApp: {
     capable: true,

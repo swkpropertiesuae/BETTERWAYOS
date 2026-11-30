@@ -1,5 +1,5 @@
 // Calculator definitions for the app; the maths lives in lib/shared (byte-identical copies of the web OS engines).
-import { calculateCbuaeEligibility } from './shared/cbuae-math';
+import { calculateCbuaeEligibility, calculateMaxPrincipalFromEmi } from './shared/cbuae-math';
 import {
   AED_FX_RATES,
   calcAdvisorTools,
@@ -354,7 +354,7 @@ export const CALCULATORS: CalcDef[] = [
       { key: 'loan', label: 'Loan', kind: 'num', def: 2_000_000 },
       { key: 'tenure', label: 'Tenure', kind: 'num', def: 25 },
       { key: 'fixed', label: 'Fixed rate', kind: 'num', def: 3.99, suffix: '%' },
-      { key: 'eibor', label: '3M EIBOR', kind: 'num', def: 4.07, suffix: '%' },
+      { key: 'eibor', label: '3M EIBOR', kind: 'num', def: 4.41, suffix: '%' },
       { key: 'margin', label: 'Bank margin', kind: 'num', def: 1.5, suffix: '%' },
     ],
     compute: (v: V) => {
@@ -379,16 +379,16 @@ export const CALCULATORS: CalcDef[] = [
       { key: 'newLimit', label: 'After closing / reducing', kind: 'num', def: 30_000 },
     ],
     compute: (v: V) => {
-      // Mirrors computeCreditCardDbrImpact (web bank-intelligence): 5% of limit counts as monthly debt.
+      // Mirrors computeCreditCardDbrImpact (web credit-desk): 5% of limit counts as monthly debt.
       const reduced = Math.max(0, v.oldLimit - v.newLimit);
       const freed = Math.round(reduced * 0.05);
       return {
-        headline: { label: 'Extra mortgage capacity', value: full(freed * 170) },
+        headline: { label: 'Extra mortgage capacity', value: full(calculateMaxPrincipalFromEmi(freed, 6.5, 25)) },
         rows: [
           { label: 'Limit reduced', value: full(reduced) },
           { label: 'Monthly DBR freed', value: full(freed), tone: 'good' },
         ],
-        note: 'Approximation: AED 1,000/mo freed ≈ AED 170,000 of 25-year capacity at 4.5%.',
+        note: 'Freed monthly amount valued at a 6.5% stress rate over 25 years.',
       };
     },
   },
