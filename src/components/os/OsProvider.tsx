@@ -13,6 +13,7 @@ import {
   type UiCustomConfig,
 } from '@/lib/ui-customizer';
 import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
+import { DocumentPreviewStudio } from './DocumentPreviewStudio';
 import { SipSoftphoneDock } from './SipSoftphoneDock';
 import { AlarmWatcher } from '@/components/office/AlarmWatcher';
 import { clearSipSessionData } from '@/lib/sip-store';
@@ -281,6 +282,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
           toast('UI theme & layout reset to Betterway default — applied to every account');
         }}
       />}
+      <DocumentPreviewStudio onToast={toast} />
       <div className="fixed bottom-28 sm:bottom-14 end-5 z-[90] flex flex-col gap-2 max-w-sm no-print">
         {toasts.map((t) => (
           <div

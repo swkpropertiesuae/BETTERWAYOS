@@ -78,13 +78,15 @@
     gap: 10px;
     height: 56px;
     padding: 0 clamp(14px, 1.8vw, 24px);
-    background: var(--card);
+    background: color-mix(in srgb, var(--card) 84%, transparent);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--line);
     color: var(--ink);
     flex: none;
   }
   :root[data-theme='dark'] .swk-top {
-    background: var(--card);
+    background: color-mix(in srgb, var(--card) 86%, transparent);
     border-bottom-color: var(--line);
   }
   .swk-top-brand {

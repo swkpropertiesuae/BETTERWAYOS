@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Banknote, Edit3, Eye, Plus, Printer, Save, Trash2 } from '@/components/ui/icons';
+import { Banknote, Edit3, Eye, Plus, Save, Trash2 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
-import { fmtMoney, printElement, useFormLayout, useOffice } from '@/lib/office/client';
+import { fmtMoney, useFormLayout, useOffice } from '@/lib/office/client';
+import { CorporateLetterheadShell } from './CorporateLetterheadShell';
 import {
   ADMIN_ROLES,
   UAE_VAT_PCT,
@@ -288,97 +289,109 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
   };
   return (
     <Modal title={`Commission · ${c.agentName}`} onClose={onClose} wide>
-      <div className="mb-3">
-        <Btn tone="primary" onClick={() => printElement('bw-commission-sheet')}>
-          <Printer size={14} /> Print statement
-        </Btn>
-      </div>
-      <div id="bw-commission-sheet" className="grid gap-4 rounded-[20px] bg-white p-6 text-[#131a15]">
-        <div className="flex flex-wrap justify-between gap-4 border-b-[3px] border-[#1d7347] pb-3">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">Agent commission statement</div>
-            <div className="text-[20px] font-extrabold">{c.agentName}</div>
-            <div className="text-[12px] text-[#3c453f]">{[c.agentType, c.agentCompany, c.agentPhone, c.agentEmail].filter(Boolean).join(' · ')}</div>
-          </div>
-          <div className="text-right text-[12px]">
-            <div>Client: <b>{c.clientName || '—'}</b></div>
-            <div>Case: <b>{c.caseRef || '—'}</b> · Bank: <b>{c.bank || '—'}</b></div>
-            <div>Deal date: <b>{c.dealDate}</b></div>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 text-[12px]">
-          {[
-            ['Loan amount', fmtMoney(c.loanAmount, c.currency)],
-            ['Commission', fmtMoney(f.base, c.currency)],
-            [`VAT ${c.vatPct}%`, fmtMoney(f.vat, c.currency)],
-            ['Paid', fmtMoney(f.paid, c.currency)],
-            ['Balance', fmtMoney(f.balance, c.currency)],
-          ].map(([l, v]) => (
-            <div key={l} className="rounded-xl bg-[#f5f6f5] p-3">
-              <div className="text-[#646d67]">{l}</div>
-              <div className="font-mono text-[14px] font-bold">{v}</div>
+      <CorporateLetterheadShell
+        printId="bw-commission-sheet"
+        docLabel="COMMISSION STATEMENT"
+        refNo={c.caseRef || c.id.slice(-6).toUpperCase()}
+        dateLabel={c.dealDate}
+        allowHideBanks
+        toggles={[
+          { key: 'payments', label: 'Payment Records' },
+          { key: 'agentBank', label: 'Agent Bank Details' },
+          { key: 'notes', label: 'Notes & Custom Fields' },
+        ]}
+      >
+        {({ visible, hideBankNames }) => (
+          <div className="grid gap-4 text-[#12221d]">
+            <div className="flex flex-wrap justify-between gap-4 border-b border-[#d6e7e1] pb-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#167D62]">Agent commission statement</div>
+                <div className="text-[20px] font-extrabold">{c.agentName}</div>
+                <div className="text-[12px] text-[#445952]">{[c.agentType, c.agentCompany, c.agentPhone, c.agentEmail].filter(Boolean).join(' · ')}</div>
+              </div>
+              <div className="text-right text-[12px]">
+                <div>Client: <b>{c.clientName || '—'}</b></div>
+                <div>Case: <b>{c.caseRef || '—'}</b> · Bank: <b>{hideBankNames ? 'UAE Partner Bank' : (c.bank || '—')}</b></div>
+                <div>Deal date: <b>{c.dealDate}</b></div>
+              </div>
             </div>
-          ))}
-        </div>
-        <div>
-          <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">Payment records</div>
-          {c.payments.length === 0 ? (
-            <p className="m-0 text-[12px] text-[#646d67]">No payments recorded yet.</p>
-          ) : (
-            <table className="w-full border-collapse text-[12px]">
-              <thead>
-                <tr className="bg-[#0d3520] text-left text-white">
-                  <th className="px-2 py-1.5">Date</th>
-                  <th className="px-2 py-1.5">Method</th>
-                  <th className="px-2 py-1.5">Reference</th>
-                  <th className="px-2 py-1.5">Note</th>
-                  <th className="px-2 py-1.5 text-right">Amount</th>
-                  {admin && <th className="no-print" />}
-                </tr>
-              </thead>
-              <tbody>
-                {c.payments.map((x) => (
-                  <tr key={x.id} className="border-b border-[#e3e7e4]">
-                    <td className="px-2 py-1.5 font-mono">{x.date}</td>
-                    <td className="px-2 py-1.5">{x.method}</td>
-                    <td className="px-2 py-1.5 font-mono">{x.reference || '—'}</td>
-                    <td className="px-2 py-1.5">{x.note || '—'}</td>
-                    <td className="px-2 py-1.5 text-right font-mono font-semibold">{fmtMoney(x.amount, c.currency)}</td>
-                    {admin && (
-                      <td className="no-print px-2 py-1.5 text-right">
-                        <button
-                          type="button"
-                          aria-label="Remove payment"
-                          onClick={() => window.confirm('Remove this payment record?') && void onSave({ ...c, payments: c.payments.filter((y) => y.id !== x.id) })}
-                          className="border-0 bg-transparent text-[#c23b3b]"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 text-[12px]">
+              {[
+                ['Loan amount', fmtMoney(c.loanAmount, c.currency)],
+                ['Commission', fmtMoney(f.base, c.currency)],
+                [`VAT ${c.vatPct}%`, fmtMoney(f.vat, c.currency)],
+                ['Paid', fmtMoney(f.paid, c.currency)],
+                ['Balance', fmtMoney(f.balance, c.currency)],
+              ].map(([l, v]) => (
+                <div key={l} className="rounded-xl bg-[#f4fbf8] p-3 border border-[#e1ece8]">
+                  <div className="text-[#5b6d66]">{l}</div>
+                  <div className="font-mono text-[14px] font-bold">{v}</div>
+                </div>
+              ))}
+            </div>
+            {visible('payments') && (
+              <div>
+                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#167D62]">Payment records</div>
+                {c.payments.length === 0 ? (
+                  <p className="m-0 text-[12px] text-[#5b6d66]">No payments recorded yet.</p>
+                ) : (
+                  <table className="w-full border-collapse text-[12px]">
+                    <thead>
+                      <tr className="bg-[#167D62] text-left text-white">
+                        <th className="px-2 py-1.5">Date</th>
+                        <th className="px-2 py-1.5">Method</th>
+                        <th className="px-2 py-1.5">Reference</th>
+                        <th className="px-2 py-1.5">Note</th>
+                        <th className="px-2 py-1.5 text-right">Amount</th>
+                        {admin && <th className="no-print" />}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {c.payments.map((x) => (
+                        <tr key={x.id} className="border-b border-[#e1ece8]">
+                          <td className="px-2 py-1.5 font-mono">{x.date}</td>
+                          <td className="px-2 py-1.5">{x.method}</td>
+                          <td className="px-2 py-1.5 font-mono">{x.reference || '—'}</td>
+                          <td className="px-2 py-1.5">{x.note || '—'}</td>
+                          <td className="px-2 py-1.5 text-right font-mono font-semibold">{fmtMoney(x.amount, c.currency)}</td>
+                          {admin && (
+                            <td className="no-print px-2 py-1.5 text-right">
+                              <button
+                                type="button"
+                                aria-label="Remove payment"
+                                onClick={() => window.confirm('Remove this payment record?') && void onSave({ ...c, payments: c.payments.filter((y) => y.id !== x.id) })}
+                                className="border-0 bg-transparent text-[#c23b3b]"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
+            {visible('agentBank') && (c.agentBank.iban || c.agentBank.accountNumber) && (
+              <div className="text-[12px]">
+                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#167D62]">Agent bank account</div>
+                {[c.agentBank.accountName, hideBankNames ? 'UAE Beneficiary Bank' : c.agentBank.bankName, c.agentBank.accountNumber && `A/C ${c.agentBank.accountNumber}`, c.agentBank.iban && `IBAN ${c.agentBank.iban}`, c.agentBank.swift && `SWIFT ${c.agentBank.swift}`, c.agentBank.ifsc && `IFSC ${c.agentBank.ifsc}`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </div>
+            )}
+            {visible('notes') && layout.fields.some((fl) => c.extra?.[fl.key]) && (
+              <div className="grid gap-1 text-[12px] sm:grid-cols-2">
+                {layout.fields.filter((fl) => c.extra?.[fl.key]).map((fl) => (
+                  <div key={fl.key}><span className="text-[#5b6d66]">{fl.label}: </span><b>{c.extra[fl.key]}</b></div>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-        {(c.agentBank.iban || c.agentBank.accountNumber) && (
-          <div className="text-[12px]">
-            <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">Agent bank account</div>
-            {[c.agentBank.accountName, c.agentBank.bankName, c.agentBank.accountNumber && `A/C ${c.agentBank.accountNumber}`, c.agentBank.iban && `IBAN ${c.agentBank.iban}`, c.agentBank.swift && `SWIFT ${c.agentBank.swift}`, c.agentBank.ifsc && `IFSC ${c.agentBank.ifsc}`]
-              .filter(Boolean)
-              .join(' · ')}
+              </div>
+            )}
+            {visible('notes') && c.notes && <p className="m-0 whitespace-pre-wrap text-[12px]"><b>Notes: </b>{c.notes}</p>}
           </div>
         )}
-        {layout.fields.some((fl) => c.extra?.[fl.key]) && (
-          <div className="grid gap-1 text-[12px] sm:grid-cols-2">
-            {layout.fields.filter((fl) => c.extra?.[fl.key]).map((fl) => (
-              <div key={fl.key}><span className="text-[#646d67]">{fl.label}: </span><b>{c.extra[fl.key]}</b></div>
-            ))}
-          </div>
-        )}
-        {c.notes && <p className="m-0 whitespace-pre-wrap text-[12px]"><b>Notes: </b>{c.notes}</p>}
-      </div>
+      </CorporateLetterheadShell>
 
       {admin && (
         <Section title="Record a payment">

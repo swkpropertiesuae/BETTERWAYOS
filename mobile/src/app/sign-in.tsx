@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -19,7 +18,7 @@ import { Icon } from '@/components/icon';
 import { Button, Row, success, Txt, warn } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { COMPANY } from '@/lib/config';
-import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { radius, space, useTheme } from '@/lib/theme';
 
 type AuthMode = 'signin' | 'request';
 
@@ -92,60 +91,79 @@ export default function SignIn() {
   const isDark = t.scheme === 'dark';
 
   return (
-    <LinearGradient colors={['#071e12', '#0d3520', '#134a2d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: isDark ? '#0c1714' : '#f5faf8' }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
-            { paddingTop: insets.top + 28, paddingBottom: insets.bottom + space.xl },
+            { paddingTop: insets.top + 24, paddingBottom: insets.bottom + space.xl },
           ]}
           keyboardShouldPersistTaps="handled">
-          {/* Top Brand Header + Live Status Badge */}
+          {/* Clean Top Brand Header + Live UAE Pill */}
           <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Image
-              source={require('@/../assets/brand/logo-on-dark.png')}
+              source={
+                isDark
+                  ? require('@/../assets/brand/logo-on-dark.png')
+                  : require('@/../assets/brand/logo-on-light.png')
+              }
               style={styles.logo}
               contentFit="contain"
               accessibilityLabel="Betterway Mortgages"
             />
-            <View style={styles.livePill}>
+            <View
+              style={[
+                styles.livePill,
+                {
+                  backgroundColor: isDark ? 'rgba(27,148,116,0.22)' : '#e6f4ef',
+                  borderColor: isDark ? 'rgba(82,184,154,0.3)' : 'rgba(27,148,116,0.2)',
+                },
+              ]}>
               <View style={styles.liveDot} />
-              <Text style={styles.livePillText}>Dubai OS v4</Text>
+              <Text style={[styles.livePillText, { color: isDark ? '#8ae0c4' : '#136e56' }]}>
+                MortgageUAE
+              </Text>
             </View>
           </Row>
 
-          {/* Editorial Headline */}
-          <View style={{ marginTop: space.xl }}>
-            <Txt variant="label" style={{ color: Brand.goldGleam }}>
+          {/* Clean Light Editorial Headline */}
+          <View style={{ marginTop: space.lg }}>
+            <Txt variant="label" style={{ color: '#1b9474' }}>
               Dubai Mortgage Advisory
             </Txt>
-            <Txt variant="display" tone="heroText" style={{ marginTop: 6, lineHeight: 35 }}>
-              Calm control over every{'\n'}UAE mortgage case.
+            <Txt variant="display" style={{ marginTop: 6, lineHeight: 35, color: isDark ? '#eef7f4' : '#0f2921' }}>
+              UAE mortgage desk,{'\n'}engineered for clarity.
             </Txt>
-            <Txt variant="caption" tone="heroMuted" style={{ marginTop: 6 }}>
+            <Txt variant="caption" tone="muted" style={{ marginTop: 6 }}>
               Unified tasks, 12-step pipeline, all-format uploads &amp; Owner governance.
             </Txt>
           </View>
 
-          {/* Elevated World-Class Fernly Auth Card */}
+          {/* Glossy Crystal-Glass Auth Card */}
           <View
             style={[
               styles.card,
               {
-                backgroundColor: isDark ? '#141c16' : '#fdfdfc',
-                borderColor: isDark ? '#243029' : '#e3e7e4',
+                backgroundColor: isDark ? 'rgba(20,34,29,0.94)' : 'rgba(255,255,255,0.94)',
+                borderColor: isDark ? 'rgba(130,204,180,0.2)' : 'rgba(255,255,255,0.98)',
               },
             ]}>
-            {/* Animated-feel Pill Mode Switcher */}
+            {/* Glossy top accent ribbon */}
+            <View style={styles.glossBar} />
+
+            {/* Pill Mode Switcher */}
             <View
               style={[
                 styles.switcher,
-                { backgroundColor: isDark ? '#0d140f' : '#f0f3f1', borderColor: t.border },
+                {
+                  backgroundColor: isDark ? '#101d19' : '#edf5f2',
+                  borderColor: isDark ? 'rgba(130,204,180,0.16)' : 'rgba(27,148,116,0.16)',
+                },
               ]}>
               {(
                 [
                   { id: 'signin', label: 'Staff Sign In' },
-                  { id: 'request', label: 'Request Seat' },
+                  { id: 'request', label: 'Register / Seat' },
                 ] as const
               ).map((tab) => {
                 const active = mode === tab.id;
@@ -181,7 +199,7 @@ export default function SignIn() {
                   </Txt>
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
                   <Icon name="mail" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -197,7 +215,7 @@ export default function SignIn() {
                   />
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
                   <Icon name="lock" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -251,13 +269,13 @@ export default function SignIn() {
             ) : (
               <View style={{ gap: space.md, marginTop: space.lg }}>
                 <View>
-                  <Txt variant="title">Request a staff seat</Txt>
+                  <Txt variant="title">Register for a staff seat</Txt>
                   <Txt variant="caption" tone="muted" style={{ marginTop: 2 }}>
                     Seats are provisioned directly by Warda Kapadia &amp; Shabib Siraj.
                   </Txt>
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
                   <Icon name="me" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -268,7 +286,7 @@ export default function SignIn() {
                   />
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
                   <Icon name="mail" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -323,22 +341,22 @@ export default function SignIn() {
                 `https://wa.me/${COMPANY.whatsapp}?text=${encodeURIComponent('Hi, I need help signing in to the Betterway app.')}`,
               )
             }>
-            <Txt variant="caption" tone="heroMuted" style={{ textAlign: 'center', marginTop: space.lg }}>
+            <Txt variant="caption" tone="muted" style={{ textAlign: 'center', marginTop: space.lg }}>
               Trouble signing in? WhatsApp the office · {COMPANY.phone}
             </Txt>
           </Pressable>
-          <Txt variant="caption" style={{ textAlign: 'center', color: 'rgba(185,212,195,0.55)', marginTop: 4 }}>
+          <Txt variant="caption" tone="faint" style={{ textAlign: 'center', marginTop: 4 }}>
             {COMPANY.legalName} · {COMPANY.licence}
           </Txt>
         </ScrollView>
       </KeyboardAvoidingView>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, paddingHorizontal: space.xl },
-  logo: { width: 170, height: 52 },
+  logo: { width: 170, height: 50 },
   livePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -346,22 +364,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
   },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#6ee7a8' },
-  livePillText: { color: '#cde8d8', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#1b9474' },
+  livePillText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
   card: {
-    marginTop: space.xl,
-    borderRadius: 26,
+    marginTop: space.lg,
+    borderRadius: 28,
     padding: space.xl,
-    borderWidth: 1,
-    shadowColor: '#020e08',
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    shadowColor: '#165a48',
+    shadowOpacity: 0.14,
+    shadowRadius: 26,
     shadowOffset: { width: 0, height: 14 },
-    elevation: 6,
+    elevation: 5,
+  },
+  glossBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: '#1b9474',
   },
   switcher: {
     flexDirection: 'row',

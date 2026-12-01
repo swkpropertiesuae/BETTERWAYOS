@@ -31,7 +31,8 @@ import {
   type Residency,
   type TransactionType,
 } from '@/lib/domain/proposal-sheet';
-import { downloadWordDocument, printBrandedDocument, type ExportDocumentPayload } from '@/lib/workspace/exporters';
+import { Eye, EyeOff, ShieldCheck } from '@/components/ui/icons';
+import { downloadWordDocument, maskBankNamesInText, openDocumentPreviewStudio, printBrandedDocument, type ExportDocumentPayload } from '@/lib/workspace/exporters';
 
 const input =
   'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
@@ -102,6 +103,8 @@ export function ProposalStudioTab() {
   const [scheduleIdx, setScheduleIdx] = useState(0);
   const [monthly, setMonthly] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [hideBankNames, setHideBankNames] = useState(false);
+  const [bankAliases, setBankAliases] = useState<string[]>(['UAE Partner Bank A', 'UAE Partner Bank B', 'UAE Partner Bank C']);
 
   const ltvCap = maxLtvPct({ residency, employment, propertyValueAed, firstProperty });
 
@@ -157,14 +160,69 @@ export function ProposalStudioTab() {
   const docs = PROPOSAL_DOCUMENTS[employment];
   const purchase = isPurchase(transactionType);
 
+  const buildBankAliasMap = (): Record<string, string> => {
+    const map: Record<string, string> = {};
+    results.forEach((r, i) => {
+      if (!r) return;
+      const alias = bankAliases[i]?.trim() || `UAE Partner Bank ${String.fromCharCode(65 + i)}`;
+      map[r.bank.name] = alias;
+      map[r.bank.code] = alias;
+    });
+    return map;
+  };
+
+  const exportExcel = async (override?: { hideBankNames: boolean; bankAliases: Record<string, string> }) => {
+    setExporting(true);
+    try {
+      const effectiveHide = override ? override.hideBankNames : hideBankNames;
+      const effectiveAliases = override ? override.bankAliases : buildBankAliasMap();
+      const r = await fetch('/api/v1/utilities/proposal-excel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientName: clientLabel,
+          emirate,
+          mortgageType,
+          hideBankNames: effectiveHide,
+          bankAliases: effectiveAliases,
+          ...proposalInput,
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => null);
+        toast(err?.error || 'Could not create the Excel file.', 'err');
+        return;
+      }
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}${effectiveHide ? '_Blind' : ''}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const docPayload = (): ExportDocumentPayload => {
     const valid = results.map((r, i) => ({ r, i })).filter((x): x is { r: BankOptionResult; i: number } => Boolean(x.r));
+    const aliasMap = buildBankAliasMap();
     return {
       filename: `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}`,
-      badge: 'MORTGAGE PROPOSAL',
+      badge: 'UAE MORTGAGE PROPOSAL',
       title: `Mortgage proposal for ${clientLabel}`,
       subtitle: `${today} · Advisor: ${advisor}`,
       sealedBy: advisor,
+      branding: {
+        showLetterhead: true,
+        showWatermark: true,
+        showFooter: true,
+        showMeta: true,
+        showSeal: true,
+        hideBankNames,
+        bankAliases: aliasMap,
+        onDownloadExcel: (opts) => exportExcel(opts),
+      },
       metaPairs: [
         { label: 'Property value', value: fmtAed(propertyValueAed) },
         { label: 'Client', value: `${employment} · ${residency}` },
@@ -199,10 +257,12 @@ export function ProposalStudioTab() {
   };
 
   const copyWhatsApp = () => {
+    const aliasMap = buildBankAliasMap();
     const lines = [`*Mortgage proposal — ${clientLabel}*`, `Property value: ${fmtAed(propertyValueAed)} · ${transactionType}, ${emirate}`, ''];
     results.forEach((r, i) => {
       if (!r) return;
-      lines.push(`*Option ${i + 1}: ${r.bank.name}*`);
+      const bankTitle = hideBankNames ? maskBankNamesInText(r.bank.name, aliasMap) : r.bank.name;
+      lines.push(`*Option ${i + 1}: ${bankTitle}*`);
       lines.push(`Loan ${fmtAed(r.loanAmountAed)} · ${r.input.tenureMonths / 12} years`);
       lines.push(`Rate: ${r.input.fixedRatePct}% fixed for ${r.input.fixedMonths} months, then ${r.input.followOnRatePct}%`);
       lines.push(`Monthly incl. insurance: ${fmtAed(r.first.total)}`);
@@ -211,31 +271,7 @@ export function ProposalStudioTab() {
     });
     lines.push('Figures are approximate and subject to bank approval.');
     void navigator.clipboard?.writeText(lines.join('\n'));
-    toast('Proposal copied for WhatsApp.');
-  };
-
-  const exportExcel = async () => {
-    setExporting(true);
-    try {
-      const r = await fetch('/api/v1/utilities/proposal-excel', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: clientLabel, emirate, mortgageType, ...proposalInput }),
-      });
-      if (!r.ok) {
-        const err = await r.json().catch(() => null);
-        toast(err?.error || 'Could not create the Excel file.', 'err');
-        return;
-      }
-      const url = URL.createObjectURL(await r.blob());
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } finally {
-      setExporting(false);
-    }
+    toast(hideBankNames ? 'Blind proposal copied for WhatsApp (bank names hidden).' : 'Proposal copied for WhatsApp.');
   };
 
   const schedRows = shownSchedule ? (monthly ? shownSchedule.schedule : null) : null;
@@ -245,26 +281,63 @@ export function ProposalStudioTab() {
     <div className="space-y-5 text-[var(--bw-ink)]">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-lg font-bold">3-bank mortgage proposal</h2>
+          <h2 className="font-display text-lg font-bold">3-bank UAE mortgage proposal</h2>
           <p className="text-xs text-[var(--bw-muted)]">
-            Rates and fees from the {PROPOSAL_RATES_SOURCE}. Follow-on rates use EIBOR of {EIBOR_SNAPSHOT.asOfDate}. Every figure can be edited.
+            Rates and fees from the {PROPOSAL_RATES_SOURCE}. Follow-on rates use EIBOR of {EIBOR_SNAPSHOT.asOfDate}. Every figure can be edited, hidden, or bank-masked before sending.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHideBankNames((v) => !v)}
+            className={`bw-btn text-xs min-h-[36px] ${hideBankNames ? 'bw-btn-primary' : 'bw-btn-outline'}`}
+          >
+            {hideBankNames ? <EyeOff size={14} /> : <Eye size={14} />}
+            {hideBankNames ? 'Bank Names Hidden' : 'Hide Bank Names'}
+          </button>
+          <button
+            type="button"
+            disabled={!result.ready}
+            onClick={() => openDocumentPreviewStudio(docPayload(), 'preview')}
+            className="bw-btn bw-btn-primary text-xs min-h-[36px]"
+          >
+            <ShieldCheck size={14} /> Preview, Edit &amp; Send
+          </button>
           <button type="button" disabled={!result.ready} onClick={copyWhatsApp} className="bw-btn bw-btn-outline text-xs min-h-[36px]">
-            Copy for WhatsApp
+            Copy WhatsApp
           </button>
           <button type="button" disabled={!result.ready} onClick={() => downloadWordDocument(docPayload())} className="bw-btn bw-btn-outline text-xs min-h-[36px]">
             Word
           </button>
           <button type="button" disabled={!result.ready} onClick={() => printBrandedDocument(docPayload())} className="bw-btn bw-btn-outline text-xs min-h-[36px]">
-            Print / PDF
+            PDF
           </button>
-          <button type="button" disabled={!result.ready || exporting} onClick={() => void exportExcel()} className="bw-btn bw-btn-primary text-xs min-h-[36px]">
+          <button type="button" disabled={!result.ready || exporting} onClick={() => void exportExcel()} className="bw-btn bw-btn-outline text-xs min-h-[36px]">
             {exporting ? 'Preparing…' : 'Excel'}
           </button>
         </div>
       </div>
+
+      {hideBankNames && (
+        <div className="rounded-2xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] p-4 space-y-2.5">
+          <div className="text-xs font-bold text-[var(--bw-ink)] flex items-center gap-1.5">
+            <EyeOff size={14} className="text-[var(--bw-primary)]" /> Blind Proposal Mode Active — Custom Bank Labels for Client Exports
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {[0, 1, 2].map((i) => (
+              <label key={i} className="block text-[11px] font-semibold text-[var(--bw-muted)]">
+                Option {i + 1} Client Label
+                <input
+                  value={bankAliases[i] ?? ''}
+                  onChange={(e) => setBankAliases((prev) => prev.map((v, idx) => (idx === i ? e.target.value : v)))}
+                  placeholder={`UAE Partner Bank ${String.fromCharCode(65 + i)}`}
+                  className="mt-1 w-full h-8 px-2.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-xs font-semibold text-[var(--bw-ink)]"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {!result.ready && (
         <div role="alert" className="rounded-md border border-[var(--bw-danger-line)] bg-[var(--bw-danger-tint)] px-4 py-3 text-[13px] text-[var(--bw-danger)]">

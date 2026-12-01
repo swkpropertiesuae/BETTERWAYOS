@@ -589,12 +589,12 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     // Sovereign Private-Banking Corporate Palette guard — zero neon mint/cyan, loud yellow, or generic SaaS rainbow hexes
     const { DEFAULT_UI_CONFIG } = await import('@/lib/ui-customizer');
-    // Fernly redesign (Dec 2026): forest-green accent on a calm grey-green canvas
-    expect(DEFAULT_UI_CONFIG.presetId).toBe('fernly');
-    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#e9ebe9');
-    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#0d3520');
-    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#1d7347');
-    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#b0842c');
+    // Corbel Betterway lighter logo-color redesign: lighter emerald-teal & champagne gold on airy glass canvas
+    expect(DEFAULT_UI_CONFIG.presetId).toBe('corbel-betterway');
+    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#edf5f2');
+    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#165a48');
+    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#1b9474');
+    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#c69f42');
 
     const paletteGuardFiles = [
       'src/app/globals.css',
@@ -605,6 +605,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/os/LiveBankMarquee.tsx',
       'src/components/os/UiKit.tsx',
       'src/components/os/AppIcon.tsx',
+      'src/components/ui/corbel-sales-dashboard.tsx',
       'src/app/os/vault/page.tsx',
       'src/app/os/website-studio/page.tsx',
       'src/components/os/AttachmentPicker.tsx',
