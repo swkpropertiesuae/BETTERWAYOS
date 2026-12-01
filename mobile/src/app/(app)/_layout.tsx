@@ -45,6 +45,10 @@ export default function AppLayout() {
       <Stack.Screen name="office/new-note" options={sheet} />
       <Stack.Screen name="office/invoices" options={{ title: 'Invoices' }} />
       <Stack.Screen name="office/invoice" options={{ title: 'Invoice' }} />
+      <Stack.Screen name="office/commissions" options={{ title: 'Agent commissions' }} />
+      <Stack.Screen name="office/commission" options={{ title: 'Commission' }} />
+      <Stack.Screen name="office/warnings" options={{ title: 'Warnings' }} />
+      <Stack.Screen name="office/warning" options={{ title: 'Warning' }} />
     </Stack>
   );
 }

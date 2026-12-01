@@ -411,6 +411,20 @@ function OfficeDesk() {
             <ListRow title="Invoices" subtitle="UAE VAT invoices with IBAN, SWIFT & IFSC · share as PDF" left={<IconBubble name="doc" color={t.info} />} onPress={() => router.push('/office/invoices')} />
           </>
         ) : null}
+        <Divider inset={64} />
+        <ListRow
+          title={admin ? 'Agent commissions' : 'My commissions'}
+          subtitle="Commission per deal, VAT, payment records and balance"
+          left={<IconBubble name="money" color={t.success} />}
+          onPress={() => router.push('/office/commissions')}
+        />
+        <Divider inset={64} />
+        <ListRow
+          title={user?.role === 'OWNER' ? 'Warning register' : 'My warnings'}
+          subtitle={user?.role === 'OWNER' ? 'Issue warnings and track acknowledgement' : 'Read and acknowledge warnings issued to you'}
+          left={<IconBubble name="flag" color={t.danger} />}
+          onPress={() => router.push('/office/warnings')}
+        />
       </Card>
     </View>
   );

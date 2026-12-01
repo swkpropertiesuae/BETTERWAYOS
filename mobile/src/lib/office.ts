@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 
 import { api } from './api';
 import { esc, shareLetterheadPdf } from './files';
-import { invoiceTotals, lineAmount, type Invoice, type OfficeCollection, type OfficeNote } from './shared/office';
+import { commissionFigures, invoiceTotals, lineAmount, type AgentCommission, type Invoice, type OfficeCollection, type OfficeNote, type WarningRecord } from './shared/office';
 
 /* Office desk records (notes, alerts, alarms, invoices) share the web OS API: /api/v1/office/<collection>. */
 
@@ -104,4 +104,76 @@ export async function shareInvoicePdf(inv: Invoice) {
       .tot{margin:10px 0 0 auto;min-width:240px}.tot td{padding:4px 6px}.tot .big td{background:#e3efe7;font-weight:800;color:#0d3520;font-size:11pt}
       .k{color:#646d67;padding-right:10px}.small{font-size:8.5pt;color:#646d67}`,
   });
+}
+
+const PDF_CSS = `.lbl{font-size:8pt;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1d7347;margin:14px 0 4px}
+  table{border-collapse:collapse;font-size:10pt;width:100%}td,th{padding:5px;border-bottom:1px solid #e3e7e4;text-align:left;vertical-align:top}
+  th{background:#0d3520;color:#fff}.n{text-align:right;white-space:nowrap}.k{color:#646d67;width:38%}
+  .sig{display:flex;gap:40px;margin-top:40px;font-size:9pt;color:#646d67}.sig div{flex:1;border-top:1px solid #131a15;padding-top:4px}`;
+
+const kv = (rows: [string, string][]) =>
+  `<table>${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td class="k">${esc(k)}</td><td><b>${esc(v)}</b></td></tr>`).join('')}</table>`;
+
+/** Agent commission statement with payment records, on the letterhead. */
+export async function shareCommissionPdf(c: AgentCommission) {
+  const f = commissionFigures(c);
+  const m = (n: number) => money(n, c.currency || 'AED');
+  const b = c.agentBank;
+  const body = `
+    <div class="lbl">Agent</div>${kv([
+      ['Name', c.agentName],
+      ['Type', c.agentType],
+      ['Company', c.agentCompany],
+      ['Contact', [c.agentPhone, c.agentEmail].filter(Boolean).join(' · ')],
+    ])}
+    <div class="lbl">Deal</div>${kv([
+      ['Client', c.clientName],
+      ['Case', c.caseRef],
+      ['Bank', c.bank],
+      ['Deal date', c.dealDate],
+      ['Loan amount', m(c.loanAmount)],
+    ])}
+    <div class="lbl">Commission</div>${kv([
+      ['Commission', m(f.base)],
+      [`VAT ${c.vatPct}%`, m(f.vat)],
+      ['Total due', m(f.gross)],
+      ['Paid', m(f.paid)],
+      ['Balance', m(f.balance)],
+      ['Status', c.status],
+    ])}
+    <div class="lbl">Payment records</div>
+    ${
+      c.payments.length
+        ? `<table><tr><th>Date</th><th>Method</th><th>Reference</th><th>Note</th><th class="n">Amount</th></tr>${c.payments
+            .map((p) => `<tr><td>${esc(p.date)}</td><td>${esc(p.method)}</td><td>${esc(p.reference || '—')}</td><td>${esc(p.note || '—')}</td><td class="n"><b>${m(p.amount)}</b></td></tr>`)
+            .join('')}</table>`
+        : '<p>No payments recorded yet.</p>'
+    }
+    ${b.iban || b.accountNumber ? `<div class="lbl">Agent bank account</div>${kv([['Account name', b.accountName], ['Bank', b.bankName], ['Account no.', b.accountNumber], ['IBAN', b.iban], ['SWIFT', b.swift], ['IFSC', b.ifsc]])}` : ''}
+    ${c.notes ? `<p><b>Notes:</b> ${esc(c.notes)}</p>` : ''}`;
+  await shareLetterheadPdf(`Agent commission statement · ${c.agentName}`, body, { extraCss: PDF_CSS });
+}
+
+/** Warning letter with acknowledgement, on the letterhead. */
+export async function shareWarningPdf(w: WarningRecord) {
+  const block = (label: string, v: string) => (v ? `<div class="lbl">${esc(label)}</div><p>${esc(v)}</p>` : '');
+  const body = `
+    ${kv([
+      ['Reference', w.refNo],
+      ['Level', w.level],
+      ['Employee', w.employeeName],
+      ['Designation', w.employeeDesignation],
+      ['Department', w.department],
+      ['Category', w.category],
+      ['Incident date', w.incidentDate],
+      ['Issued', w.issuedDate],
+      ['Status', w.status],
+    ])}
+    <div class="lbl">Subject</div><p><b>${esc(w.subject)}</b></p>
+    ${block('Details of the incident', w.details)}${block('Previous warnings', w.previousWarnings)}${block('Improvement / action required', w.actionRequired)}
+    ${block('Consequence if repeated', w.consequence)}${block('Review date', w.reviewDate)}${block('Employee response', w.employeeResponse)}
+    <div class="sig"><div>Issued by: ${esc(w.issuedByName)}</div><div>Witness: ${esc(w.witness)}</div><div>Employee acknowledgement: ${
+      w.acknowledged ? `acknowledged ${esc(w.acknowledgedAt.slice(0, 16).replace('T', ' '))}` : ''
+    }</div></div>`;
+  await shareLetterheadPdf(`${w.level} · ${w.employeeName}`, body, { extraCss: PDF_CSS });
 }
