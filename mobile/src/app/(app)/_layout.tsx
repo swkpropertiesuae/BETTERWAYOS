@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { useTheme } from '@/lib/theme';
+import { fontFor, useTheme } from '@/lib/theme';
 
 export default function AppLayout() {
   const t = useTheme();
@@ -10,7 +10,7 @@ export default function AppLayout() {
       screenOptions={{
         headerTintColor: t.primary,
         headerStyle: { backgroundColor: t.bg },
-        headerTitleStyle: { color: t.text, fontWeight: '700' },
+        headerTitleStyle: { color: t.text, fontFamily: fontFor(700) },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: t.bg },

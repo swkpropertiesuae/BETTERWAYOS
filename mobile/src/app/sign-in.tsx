@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { Button, success, Txt, warn } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { COMPANY } from '@/lib/config';
-import { Brand, radius, space } from '@/lib/theme';
+import { Brand, fontFor, radius, space } from '@/lib/theme';
 
 export default function SignIn() {
   const { signIn, signInWithBiometrics, biometricLabel, biometricEnabled } = useAuth();
@@ -48,7 +48,7 @@ export default function SignIn() {
   };
 
   return (
-    <LinearGradient colors={[Brand.navy, '#0a1f2b', '#0b2f2a']} style={{ flex: 1 }}>
+    <LinearGradient colors={[Brand.navy, '#0a2a1a', '#071d12']} style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + space.xl }]}
@@ -68,7 +68,7 @@ export default function SignIn() {
             <TextInput
               style={styles.input}
               placeholder="Work email"
-              placeholderTextColor="#7f8ca0"
+              placeholderTextColor="#8fa597"
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -80,7 +80,7 @@ export default function SignIn() {
             <TextInput
               style={styles.input}
               placeholder="Password"
-              placeholderTextColor="#7f8ca0"
+              placeholderTextColor="#8fa597"
               secureTextEntry
               autoComplete="password"
               textContentType="password"
@@ -117,7 +117,7 @@ export default function SignIn() {
               Trouble signing in? WhatsApp the office · {COMPANY.phone}
             </Txt>
           </Pressable>
-          <Txt variant="caption" style={{ textAlign: 'center', color: '#5d6b80', marginTop: space.xs }}>
+          <Txt variant="caption" style={{ textAlign: 'center', color: '#6f8a7a', marginTop: space.xs }}>
             {COMPANY.legalName} · {COMPANY.licence}
           </Txt>
         </ScrollView>
@@ -131,6 +131,7 @@ const styles = StyleSheet.create({
   logo: { width: 210, height: 69 },
   form: { marginTop: space.xxl, gap: space.md },
   input: {
+    fontFamily: fontFor(400),
     height: 54,
     borderRadius: radius.md,
     paddingHorizontal: space.lg,

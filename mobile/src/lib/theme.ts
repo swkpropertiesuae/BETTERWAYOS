@@ -1,59 +1,59 @@
 import { useColorScheme } from 'react-native';
 
-// Betterway brand palette (from betterwaymortgages.com brand.css).
+// Betterway brand palette, matched to the web OS (Fernly design: forest green, gold, calm grey-green canvas).
 export const Brand = {
-  navy: '#070e1a',
-  navySurface: '#0c1524',
-  teal: '#0e6954',
-  emerald: '#179373',
-  mint: '#34dfac',
-  gold: '#d7b158',
-  goldGleam: '#fcf1b7',
-  goldDeep: '#8a6518',
+  navy: '#0d3520',
+  navySurface: '#16492e',
+  teal: '#1d7347',
+  emerald: '#3a8a60',
+  mint: '#86c7a2',
+  gold: '#d4ae52',
+  goldGleam: '#efd9a6',
+  goldDeep: '#7a5a1a',
 };
 
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  bg: '#f4f6f9',
-  surface: '#ffffff',
-  surfaceAlt: '#eef1f5',
-  border: '#e3e7ee',
-  text: '#0b1320',
-  textMuted: '#5b6676',
-  textFaint: '#8a94a3',
+  bg: '#e9ebe9',
+  surface: '#fdfdfc',
+  surfaceAlt: '#f5f6f5',
+  border: '#e3e7e4',
+  text: '#131a15',
+  textMuted: '#646d67',
+  textFaint: '#8d9a92',
   primary: Brand.teal,
   primaryText: '#ffffff',
-  accent: Brand.goldDeep,
+  accent: '#b0842c',
   gold: Brand.gold,
-  success: '#0f8a5f',
-  warning: '#b45309',
-  danger: '#c0362c',
-  info: '#1d4ed8',
+  success: '#1d7347',
+  warning: '#b06d0a',
+  danger: '#c23b3b',
+  info: '#1f5fa8',
   hero: Brand.navy,
-  heroText: '#ffffff',
-  heroMuted: '#a9b6c8',
+  heroText: '#f1f8f3',
+  heroMuted: '#b9e6cb',
 };
 
 const dark: typeof light = {
   scheme: 'dark',
-  bg: Brand.navy,
-  surface: '#0f1a2c',
-  surfaceAlt: '#16233a',
-  border: '#1f2e47',
-  text: '#f4f7fb',
-  textMuted: '#a3b0c2',
-  textFaint: '#6f7d92',
+  bg: '#0a0e0b',
+  surface: '#172019',
+  surfaceAlt: '#111712',
+  border: '#243029',
+  text: '#e7eee9',
+  textMuted: '#9ba69f',
+  textFaint: '#6c756f',
   primary: Brand.mint,
-  primaryText: Brand.navy,
+  primaryText: '#0a0e0b',
   accent: Brand.gold,
   gold: Brand.gold,
-  success: '#34dfac',
-  warning: '#f0a54a',
-  danger: '#ff6b5e',
-  info: '#7aa7ff',
-  hero: '#0c1524',
-  heroText: '#ffffff',
-  heroMuted: '#a9b6c8',
+  success: Brand.mint,
+  warning: '#f0b45a',
+  danger: '#f39191',
+  info: '#9db3ff',
+  hero: '#0d2b1c',
+  heroText: '#f1f8f3',
+  heroMuted: '#b9e6cb',
 };
 
 export type Theme = typeof light;
@@ -63,4 +63,22 @@ export function useTheme(): Theme {
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
+
+/** Plus Jakarta Sans, the web OS font, one family per weight (React Native needs a family name per weight). */
+export const FONT_FILES = {
+  PlusJakartaSans_400Regular: require('@/../assets/fonts/PlusJakartaSans_400Regular.ttf'),
+  PlusJakartaSans_500Medium: require('@/../assets/fonts/PlusJakartaSans_500Medium.ttf'),
+  PlusJakartaSans_600SemiBold: require('@/../assets/fonts/PlusJakartaSans_600SemiBold.ttf'),
+  PlusJakartaSans_700Bold: require('@/../assets/fonts/PlusJakartaSans_700Bold.ttf'),
+  PlusJakartaSans_800ExtraBold: require('@/../assets/fonts/PlusJakartaSans_800ExtraBold.ttf'),
+};
+
+export function fontFor(weight: string | number | undefined): string {
+  const w = Number(weight ?? 400) || 400;
+  if (w >= 800) return 'PlusJakartaSans_800ExtraBold';
+  if (w >= 700) return 'PlusJakartaSans_700Bold';
+  if (w >= 600) return 'PlusJakartaSans_600SemiBold';
+  if (w >= 500) return 'PlusJakartaSans_500Medium';
+  return 'PlusJakartaSans_400Regular';
+}

@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -8,7 +9,7 @@ import { Platform } from 'react-native';
 import { LockScreen } from '@/components/lock-screen';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
-import { useTheme } from '@/lib/theme';
+import { FONT_FILES, useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 // Notifications are native-only; the web build is a UI preview.
@@ -20,10 +21,13 @@ if (Platform.OS !== 'web') Notifications.setNotificationHandler({
 function Gate() {
   const { status, locked } = useAuth();
   const t = useTheme();
+  // a failed font load falls back to the system font rather than blocking the app
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const fontsReady = fontsLoaded || Boolean(fontError);
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});
-  }, [status]);
+    if (status !== 'loading' && fontsReady) SplashScreen.hideAsync().catch(() => {});
+  }, [status, fontsReady]);
 
   // Geofence reminders carry a route (/check-in, /day-close); open it when tapped.
   const lastResponse = useLastNotificationResponse();
@@ -32,7 +36,7 @@ function Gate() {
     if (status === 'signedIn' && typeof url === 'string' && url.startsWith('/')) router.push(url as never);
   }, [lastResponse, status]);
 
-  if (status === 'loading') return null;
+  if (status === 'loading' || !fontsReady) return null;
 
   const base = t.scheme === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {

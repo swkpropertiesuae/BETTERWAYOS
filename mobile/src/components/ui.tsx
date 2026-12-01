@@ -18,7 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { API_BASE_URL } from '@/lib/config';
-import { Brand, radius, space, useTheme, type Theme } from '@/lib/theme';
+import { Brand, fontFor, radius, space, useTheme, type Theme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 
 type Variant = 'display' | 'title' | 'h2' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'numeral';
@@ -53,7 +53,9 @@ export function Txt({
     heroText: t.heroText,
     heroMuted: t.heroMuted,
   }[tone];
-  return <Text {...rest} style={[TYPE[variant], { color }, style]} />;
+  const flat = StyleSheet.flatten([TYPE[variant], { color }, style]) ?? {};
+  // one Plus Jakarta Sans family per weight; system font only if a screen asks for its own family
+  return <Text {...rest} style={[flat, !flat.fontFamily && { fontFamily: fontFor(flat.fontWeight), fontWeight: undefined }]} />;
 }
 
 export const tap = () => void Haptics.selectionAsync().catch(() => {});
@@ -182,7 +184,7 @@ export function Avatar({ name, initials, url, size = 40, online }: { name?: stri
         <LinearGradient
           colors={[Brand.teal, Brand.emerald]}
           style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{letters}</Text>
+          <Text style={{ color: '#fff', fontFamily: fontFor(700), fontSize: size * 0.38 }}>{letters}</Text>
         </LinearGradient>
       )}
       {online !== undefined ? (
@@ -329,7 +331,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
               onChange(o.value);
             }}
             style={[styles.segment, active && { backgroundColor: t.surface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 }]}>
-            <Text style={{ fontWeight: '600', fontSize: 14, color: active ? t.text : t.textMuted }}>{o.label}</Text>
+            <Text style={{ fontFamily: fontFor(600), fontSize: 14, color: active ? t.text : t.textMuted }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -429,19 +431,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   buttonSmall: { minHeight: 38, paddingHorizontal: space.md, borderRadius: radius.sm },
-  buttonText: { fontSize: 16, fontWeight: '700' },
+  buttonText: { fontSize: 16, fontFamily: fontFor(700) },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill, borderWidth: 1 },
-  chipText: { fontSize: 14, fontWeight: '600' },
-  chipCount: { fontSize: 13, fontWeight: '700' },
+  chipText: { fontSize: 14, fontFamily: fontFor(600) },
+  chipCount: { fontSize: 13, fontFamily: fontFor(700) },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  badgeText: { fontSize: 11, fontFamily: fontFor(700), letterSpacing: 0.3 },
   header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.xxl, marginBottom: space.md },
   kpiIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   listRow: { paddingVertical: space.md, paddingHorizontal: space.lg, minHeight: 56 },
   segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 3 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 34, borderRadius: 9 },
-  input: { minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 16 },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 16, fontFamily: fontFor(400) },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: 48, paddingHorizontal: space.xl },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, marginBottom: space.md },

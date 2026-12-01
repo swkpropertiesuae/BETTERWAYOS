@@ -41,10 +41,10 @@ export const DEFAULT_LETTERHEAD: LetterheadInfo = {
   company: 'Betterway Mortgages LLC',
   tagline: 'Mortgage Advisory · Dubai, United Arab Emirates',
   address: 'Al Nasr Plaza, Plot 319-310, Oud Metha Road, Dubai, UAE',
-  phone: '',
+  phone: '+971 55 155 4680',
   email: '',
   web: 'betterwaymortgages.com',
-  licence: '',
+  licence: 'DET licence 1193921',
 };
 
 export const DEFAULT_DOCUMENT_OPTIONS: DocumentOptions = { letterhead: true, watermark: true, footer: true, confidential: true };

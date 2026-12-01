@@ -86,7 +86,7 @@ export default function Home() {
 
 function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: string; caption: string; chips: [string, string][] }) {
   return (
-    <LinearGradient colors={[Brand.navy, '#0d2c33', Brand.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+    <LinearGradient colors={[Brand.navy, '#16492e', Brand.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       <Image source={require('@/../assets/brand/mark.png')} style={styles.heroMark} contentFit="contain" />
       <Txt variant="label" style={{ color: Brand.gold }}>
         {eyebrow}

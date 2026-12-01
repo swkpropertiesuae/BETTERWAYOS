@@ -63,7 +63,7 @@ export default function CheckIn() {
       </View>
 
       <View style={[styles.fence, { borderColor: office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : 'rgba(255,255,255,0.2)' }]}>
-        <Icon name="pin" size={16} color={office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : '#a9b6c8'} />
+        <Icon name="pin" size={16} color={office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : '#b9e6cb'} />
         <Txt variant="caption" tone="heroText" style={{ flex: 1 }}>
           {office.denied
             ? 'Location is off. Turn it on so the office geofence can confirm you.'
@@ -124,10 +124,10 @@ export default function CheckIn() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl },
-  fence: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.xl, marginTop: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, backgroundColor: 'rgba(7,14,26,0.7)' },
+  fence: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.xl, marginTop: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, backgroundColor: 'rgba(7,29,18,0.7)' },
   glass: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   frame: { width: 250, height: 250, borderRadius: radius.xl, borderWidth: 3, borderColor: Brand.gold },
-  hint: { marginTop: space.xl, textAlign: 'center', backgroundColor: 'rgba(7,14,26,0.6)', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.md, overflow: 'hidden' },
+  hint: { marginTop: space.xl, textAlign: 'center', backgroundColor: 'rgba(7,29,18,0.6)', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.md, overflow: 'hidden' },
   panel: { alignSelf: 'stretch', alignItems: 'center', gap: space.md, padding: space.xxl, borderRadius: radius.xl, backgroundColor: 'rgba(255,255,255,0.06)' },
 });

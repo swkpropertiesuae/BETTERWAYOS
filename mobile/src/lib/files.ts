@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
-import { getAuthToken } from './api';
+import { api, getAuthToken } from './api';
 import { API_BASE_URL } from './config';
 
 /** Download an authenticated /api/v1 file (Excel etc.) and open the share sheet. */
@@ -20,17 +20,63 @@ export async function downloadAndShare(path: string, filename: string, mimeType:
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** Branded PDF from plain text (letters, translations) via the OS print engine, then share. */
+interface Letterhead {
+  company: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  web: string;
+  licence: string;
+}
+
+// Same defaults as the web OS (src/lib/workspace/exporters.ts); the Owner's saved company letterhead wins.
+const DEFAULT_LETTERHEAD: Letterhead = {
+  company: 'Betterway Mortgages LLC',
+  tagline: 'Mortgage Advisory · Dubai, United Arab Emirates',
+  address: 'Al Nasr Plaza, Plot 319-310, Oud Metha Road, Dubai, UAE',
+  phone: '+971 55 155 4680',
+  email: '',
+  web: 'betterwaymortgages.com',
+  licence: 'DET licence 1193921',
+};
+
+async function companyLetterhead(): Promise<Letterhead> {
+  try {
+    const d = await api<{ letterhead?: Partial<Letterhead> }>('/office/letterhead');
+    const saved = Object.fromEntries(Object.entries(d.letterhead ?? {}).filter(([, v]) => v));
+    return { ...DEFAULT_LETTERHEAD, ...saved };
+  } catch {
+    return DEFAULT_LETTERHEAD;
+  }
+}
+
+/** Corporate A4 PDF from plain text (letters, translations): Betterway letterhead, watermark and footer, as on the web OS. */
 export async function shareTextAsPdf(title: string, body: string, rtl = false) {
+  const lh = await companyLetterhead();
+  const contact = [lh.phone && `Tel ${lh.phone}`, lh.email, lh.web].filter(Boolean).join(' · ');
+  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
   const html = `<html><head><meta charset="utf-8"/><style>
-    body{font-family:-apple-system,Roboto,'Noto Naskh Arabic',sans-serif;color:#0b1320;padding:36px;${rtl ? 'direction:rtl;' : ''}}
-    .bar{height:6px;background:linear-gradient(90deg,#0e6954,#d7b158);margin:-36px -36px 24px}
-    h1{font-size:20px;margin:0 0 4px} .meta{color:#5b6676;font-size:11px;margin-bottom:20px}
-    p{white-space:pre-wrap;line-height:1.55;font-size:13px}
-    .foot{position:fixed;bottom:24px;left:36px;right:36px;font-size:9px;color:#8a94a3;border-top:1px solid #e3e7ee;padding-top:6px}
-  </style></head><body><div class="bar"></div><h1>${esc(title)}</h1>
-  <div class="meta">Betterway Mortgage Broker L.L.C · ${new Date().toLocaleDateString('en-GB')}</div>
-  <p>${esc(body)}</p><div class="foot">Betterway Mortgages · Office 603, B1, Umm Hurair 2, Dubai · DET 1193921</div></body></html>`;
+    @page{size:A4;margin:16mm 16mm 18mm}
+    body{font-family:-apple-system,Roboto,'Noto Naskh Arabic',sans-serif;color:#131a15;margin:0;${rtl ? 'direction:rtl;' : ''}}
+    .wm{position:fixed;top:50%;left:50%;width:380px;height:380px;margin:-190px 0 0 -190px;opacity:.06}
+    .head{display:flex;justify-content:space-between;align-items:center;gap:16px}
+    .head img{height:48px}
+    .co{text-align:right;font-size:9pt;line-height:1.5;color:#4a544e}
+    .co b{color:#0d3520;font-size:10.5pt}
+    .g{height:3px;background:#0d3520;margin-top:12px}.y{height:1px;background:#b0842c;margin-top:2px}
+    h1{font-size:18pt;margin:22px 0 2px;color:#0d3520} .meta{color:#646d67;font-size:9.5pt;margin-bottom:18px}
+    p{white-space:pre-wrap;line-height:1.65;font-size:11.5pt;margin:0}
+    .foot{margin-top:36px;border-top:1px solid #b0842c;padding-top:8px;font-size:8.5pt;color:#646d67;line-height:1.5}
+  </style></head><body>
+  <img class="wm" src="${API_BASE_URL}/brand/icon-mark.png"/>
+  <div class="head"><img src="${API_BASE_URL}/brand/logo-horizontal-light.png" alt="${esc(lh.company)}"/>
+    <div class="co"><b>${esc(lh.company)}</b><br/>${esc(lh.tagline)}<br/>${esc(lh.address)}${contact ? `<br/>${esc(contact)}` : ''}${lh.licence ? `<br/>${esc(lh.licence)}` : ''}</div></div>
+  <div class="g"></div><div class="y"></div>
+  <h1>${esc(title)}</h1><div class="meta">Date: ${esc(date)}</div>
+  <p>${esc(body)}</p>
+  <div class="foot">${esc(lh.company)} · ${esc(lh.address)}${lh.web ? ` · ${esc(lh.web)}` : ''}<br/>Confidential. Prepared for the named recipient only.</div>
+  </body></html>`;
   const { uri } = await Print.printToFileAsync({ html });
   await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
 }
