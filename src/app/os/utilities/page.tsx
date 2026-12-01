@@ -76,7 +76,7 @@ const LETTER_TEMPLATES = [
 ];
 
 export default function UtilitiesPage() {
-  const { toast, setCustomizerOpen, uiConfig, setUiConfig } = useOs();
+  const { toast, setCustomizerOpen, uiConfig, setUiConfig, canCustomise } = useOs();
   const [tab, setTab] = useUrlTab<UtilitySubTab>(UTILITY_SUB_TABS.map((t) => t.id), 'hub');
 
   // Daily Backup state
@@ -515,9 +515,13 @@ export default function UtilitiesPage() {
               <h2 className="font-display text-base font-extrabold">Customise UI Studio — Colors, Fonts, Sizes, Highlights &amp; Pin/Drag</h2>
               <p className="text-[11px] text-[var(--bw-muted)]">Switch instant presets below or open the full side studio to adjust every hex color, font family, scale, highlight glow, and pinned bar.</p>
             </div>
+            {canCustomise ? (
             <button type="button" onClick={() => setCustomizerOpen(true)} className="bw-btn bw-btn-obsidian text-xs">
               <Palette size={14} className="text-[var(--bw-primary-bright)]" /> Open Full Customise UI Drawer
             </button>
+            ) : (
+              <span className="text-[11px] font-semibold text-[var(--bw-muted)]">Only the Owner can change the OS look and layout.</span>
+            )}
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
             {UI_PRESETS.map((p) => (

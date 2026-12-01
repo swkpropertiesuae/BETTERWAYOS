@@ -13,6 +13,7 @@ import {
 } from '@/lib/ui-customizer';
 import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
 import { SipSoftphoneDock } from './SipSoftphoneDock';
+import { AlarmWatcher } from '@/components/office/AlarmWatcher';
 import { clearSipSessionData } from '@/lib/sip-store';
 
 interface ToastItem {
@@ -59,6 +60,8 @@ interface OsContextValue {
   resetUiConfig: () => void;
   customizerOpen: boolean;
   setCustomizerOpen: (open: boolean) => void;
+  /** Only the Owner customises the OS; their theme and layout apply to every account. */
+  canCustomise: boolean;
 }
 
 const OsContext = createContext<OsContextValue | null>(null);
@@ -73,19 +76,57 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   const [rtl, setRtl] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [uiConfig, setUiConfigState] = useState<UiCustomConfig>(DEFAULT_UI_CONFIG);
-  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [customizerOpen, setCustomizerOpenState] = useState(false);
+  const canCustomise = user?.role === 'OWNER';
+  const publishTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const publishCompanyUi = useCallback((cfg: UiCustomConfig | null) => {
+    if (publishTimer.current) clearTimeout(publishTimer.current);
+    publishTimer.current = setTimeout(() => {
+      void fetch('/api/v1/office/ui-config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ config: cfg }),
+      }).catch(() => undefined);
+    }, 600);
+  }, []);
 
   const setUiConfig = useCallback((next: UiCustomConfig) => {
+    if (!canCustomise) return;
     setUiConfigState(next);
     saveUiCustomConfig(next);
     applyUiCustomConfigToDom(next);
-  }, []);
+    publishCompanyUi(next);
+  }, [canCustomise, publishCompanyUi]);
 
   const resetUiConfig = useCallback(() => {
+    if (!canCustomise) return;
     setUiConfigState(DEFAULT_UI_CONFIG);
     saveUiCustomConfig(DEFAULT_UI_CONFIG);
     applyUiCustomConfigToDom(DEFAULT_UI_CONFIG);
-  }, []);
+    publishCompanyUi(null);
+  }, [canCustomise, publishCompanyUi]);
+
+  const setCustomizerOpen = useCallback((open: boolean) => setCustomizerOpenState(open && canCustomise), [canCustomise]);
+
+  // Everyone (Owner included) runs on the Owner's published theme and layout.
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    fetch('/api/v1/office/ui-config', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { config?: Partial<UiCustomConfig> | null } | null) => {
+        if (!alive) return;
+        const cfg = d?.config ? { ...DEFAULT_UI_CONFIG, ...d.config } : DEFAULT_UI_CONFIG;
+        setUiConfigState(cfg);
+        saveUiCustomConfig(cfg);
+        applyUiCustomConfigToDom(cfg);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [user]);
 
   const toast = useCallback((text: string, tone: 'ok' | 'err' | 'info' = 'ok') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -195,25 +236,27 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         resetUiConfig,
         customizerOpen,
         setCustomizerOpen,
+        canCustomise,
       }}
     >
       {children}
       <SipSoftphoneDock user={user} />
+      {user && <AlarmWatcher userId={user.id} />}
       <FloatingPinnedDock
         config={uiConfig}
         onChange={setUiConfig}
         onOpenCustomizer={() => setCustomizerOpen(true)}
       />
-      <CustomiseUiDrawer
+      {canCustomise && <CustomiseUiDrawer
         open={customizerOpen}
         onClose={() => setCustomizerOpen(false)}
         config={uiConfig}
         onChange={setUiConfig}
         onReset={() => {
           resetUiConfig();
-          toast('UI theme & layout reset to Betterway default');
+          toast('UI theme & layout reset to Betterway default — applied to every account');
         }}
-      />
+      />}
       <div className="fixed bottom-28 sm:bottom-14 end-5 z-[90] flex flex-col gap-2 max-w-sm no-print">
         {toasts.map((t) => (
           <div

@@ -2,8 +2,10 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { NAV } from '@/lib/os-nav';
 import {
   ArrowDown,
+  EyeOff,
   ArrowUp,
   Check,
   GripHorizontal,
@@ -67,7 +69,7 @@ export function CustomiseUiDrawer({
   onChange: (next: UiCustomConfig) => void;
   onReset: () => void;
 }) {
-  const [tab, setTab] = useState<'colors' | 'fonts' | 'highlight' | 'pins'>('colors');
+  const [tab, setTab] = useState<'colors' | 'fonts' | 'highlight' | 'pins' | 'menu'>('colors');
   const [dragKey, setDragKey] = useState<string | null>(null);
 
   if (!open) return null;
@@ -163,12 +165,13 @@ export function CustomiseUiDrawer({
         </div>
 
         {/* 4 Studio Tabs */}
-        <div className="grid grid-cols-4 gap-1 p-2 bg-[var(--bw-soft)] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[11px] font-extrabold">
+        <div className="grid grid-cols-5 gap-1 p-2 bg-[var(--bw-soft)] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[11px] font-extrabold">
           {[
             { id: 'colors', label: 'Colors', icon: Palette },
             { id: 'fonts', label: 'Fonts', icon: Type },
             { id: 'highlight', label: 'Highlight', icon: Sun },
             { id: 'pins', label: 'Pin & Drag', icon: Pin },
+            { id: 'menu', label: 'Menu', icon: EyeOff },
           ].map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -189,6 +192,36 @@ export function CustomiseUiDrawer({
 
         {/* Scrollable Studio Controls */}
         <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+          {tab === 'menu' && (
+            <div className="space-y-4">
+              <p className="text-[11px] text-[var(--bw-muted)]">
+                Untick an app or a screen to hide it from everyone&apos;s menu and home launcher. You still see it, so you can turn it back on.
+                To hide or add sections inside a page, open the page and use <b>Edit page</b> in the top bar.
+              </p>
+              {NAV.map((s) => {
+                const appOff = config.hiddenNav.includes(`app:${s.key}`);
+                const flip = (k: string) =>
+                  update({ hiddenNav: config.hiddenNav.includes(k) ? config.hiddenNav.filter((x) => x !== k) : [...config.hiddenNav, k] });
+                return (
+                  <div key={s.key} className="rounded-xl border border-[var(--bw-line)] p-3 space-y-1.5">
+                    <label className="flex items-center gap-2 font-extrabold">
+                      <input type="checkbox" checked={!appOff} onChange={() => flip(`app:${s.key}`)} /> {s.label}
+                    </label>
+                    {!appOff && (
+                      <div className="grid gap-1 ps-5">
+                        {s.items.map((i) => (
+                          <label key={i.to} className="flex items-center gap-2">
+                            <input type="checkbox" checked={!config.hiddenNav.includes(i.to)} onChange={() => flip(i.to)} /> {i.label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {tab === 'colors' && (
             <>
               <div className="space-y-2.5">

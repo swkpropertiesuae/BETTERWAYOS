@@ -11,6 +11,7 @@ import { ArrowRight, ArrowUpRight, LayoutDashboard, MessagesSquare, Palette, QrC
 import { useOs } from '@/components/os/OsProvider';
 import { useInstantApi } from '@/lib/client-cache';
 import { launcherApps, type AppTone } from '@/lib/os-nav';
+import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
 
 const TONE: Record<AppTone, string> = { navy: 'navy', champ: 'gold', oasis: 'emerald', ocean: 'slate', dune: 'rose', plum: 'violet' };
 
@@ -20,7 +21,7 @@ function greeting() {
 }
 
 export default function OsApplicationsLauncherPage() {
-  const { user, setCustomizerOpen } = useOs();
+  const { user, setCustomizerOpen, canCustomise, uiConfig } = useOs();
   const router = useRouter();
   const [q, setQ] = useState('');
   const { data: overview } = useInstantApi<{
@@ -28,7 +29,7 @@ export default function OsApplicationsLauncherPage() {
   }>('/api/v1/dashboard/overview');
   const k = overview?.kpis;
 
-  const apps = useMemo(() => launcherApps(user), [user]);
+  const apps = useMemo(() => launcherApps(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
   const needle = q.trim().toLowerCase();
   const shown = needle
     ? apps.filter((a) => [a.label, a.blurb, ...a.items.map((i) => i.label)].some((t) => t.toLowerCase().includes(needle)))
@@ -134,12 +135,16 @@ export default function OsApplicationsLauncherPage() {
             <Link href="/os/inside" className="btn outline sm no-underline">
               <MessagesSquare size={14} /> Inside
             </Link>
-            <button type="button" onClick={() => setCustomizerOpen(true)} className="btn outline sm">
-              <Palette size={14} /> Customise
-            </button>
+            {canCustomise && (
+              <button type="button" onClick={() => setCustomizerOpen(true)} className="btn outline sm">
+                <Palette size={14} /> Customise
+              </button>
+            )}
           </div>
         </div>
       </section>
+
+      {!needle && <HomeStickyBoard />}
 
       {shown.length > 0 ? (
         <div>

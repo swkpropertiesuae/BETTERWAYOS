@@ -10,6 +10,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  Edit3,
   ArrowLeft,
   ArrowRight,
   Bell,
@@ -39,8 +40,9 @@ import {
   X,
 } from '@/components/ui/icons';
 import { useOs } from './OsProvider';
+import { PageSections, TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { StaffAvatar } from './UiKit';
-import { QUICK_CREATE, canSee, findNav, type NavItem } from '@/lib/os-nav';
+import { QUICK_CREATE, canSee, findNav, hiddenFor, type NavItem } from '@/lib/os-nav';
 
 const START = '/os';
 const cls = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -338,7 +340,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
 }
 
 export function OsShell({ children }: { children: React.ReactNode }) {
-  const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen } = useOs();
+  const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen, canCustomise, uiConfig } = useOs();
   const pathname = usePathname() || START;
   const sp = useSearchParams();
   const router = useRouter();
@@ -385,12 +387,13 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
   const isHome = pathname === START;
   const here = isHome ? null : findNav(pathname, search);
-  const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user)) : []), [here, user]);
+  const hiddenNav = useMemo(() => hiddenFor(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
+  const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to)) : []), [here, user, hiddenNav]);
   const showSidebar = !!here && items.length > 1;
   // Inside is a chat, not a workflow: no step numbers or Prev / Next (as SWKOS does on /chat).
   const isChat = pathname.startsWith('/os/inside');
   const pageTitle = isHome ? 'All apps' : here?.item.label ?? 'Betterway OS';
-  const quick = QUICK_CREATE.filter((i) => canSee(i.access, user));
+  const quick = QUICK_CREATE.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to));
   const isOwner = Boolean(user?.isOwner);
   const ownerHome = isOwner ? '/os/place' : '/os/dashboard';
 
@@ -449,10 +452,18 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <span className="swk-hide-sm">Search clients, cases, banks…</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise UI — colours, fonts and pinned shortcuts">
+{canCustomise && (
+          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise the OS for everyone (Owner only) — colours, fonts and pinned shortcuts">
             <Palette size={16} />
             <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
           </button>
+          )}
+          {canCustomise && (
+          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit this page for everyone (Owner only) — hide, show or add sections">
+            <Edit3 size={16} />
+            <span className="hidden xl:inline text-[12px] font-semibold">Edit page</span>
+          </button>
+          )}
           <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
             <MessagesSquare size={17} />
           </Link>
@@ -486,9 +497,16 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 <button type="button" className="item" onClick={() => { setUserMenu(false); toggleDark(); }}>
                   <span className="ic">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>{dark ? 'Light mode' : 'Dark mode'}
                 </button>
+{canCustomise && (
                 <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>
                   <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Pins)
                 </button>
+                )}
+                {canCustomise && (
+                <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT)); }}>
+                  <span className="ic"><Edit3 size={16} /></span>Edit this page (hide / add sections)
+                </button>
+                )}
                 <Link href={START} onClick={() => setUserMenu(false)}>
                   <span className="ic"><LayoutGrid size={16} /></span>All apps
                 </Link>
@@ -508,7 +526,9 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           )}
           <main className="swk-main" id="main">
             {showSidebar && here && !isChat && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
-            <div className="w-full max-w-[1360px] mx-auto">{children}</div>
+            <div className="w-full max-w-[1360px] mx-auto">
+              <PageSections>{children}</PageSections>
+            </div>
           </main>
         </div>
       </div>

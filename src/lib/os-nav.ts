@@ -5,6 +5,7 @@
  */
 import {
   BadgeCheck,
+  BellRing,
   Banknote,
   BookOpen,
   Briefcase,
@@ -136,6 +137,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: 'Business dashboard', to: '/os/dashboard', icon: LayoutDashboard, desc: 'Cases by stage, disbursals, commissions, tasks and alerts' },
       { label: 'Executive overview', to: '/os/executive', icon: Crown, access: 'owner', desc: 'Owner view across the whole company' },
+      { label: 'Project workboard', to: '/os/workboard', icon: KanbanSquare, desc: 'Fernly board: projects, tasks, calendar and time tracker' },
     ],
   },
   {
@@ -221,6 +223,8 @@ export const NAV: NavSection[] = [
       { label: 'Payments', to: '/os/accounts?tab=payments', icon: Banknote, access: 'admin', desc: 'Outgoing company transfers' },
       { label: 'Bank Matching', to: '/os/accounts?tab=matching', icon: Scale, access: 'admin', desc: 'Statement reconciliation' },
       { label: 'Profit, Balance & VAT', to: '/os/accounts?tab=reports', icon: FileSpreadsheet, access: 'admin', desc: 'P&L, ledger and UAE VAT 201' },
+      { label: 'Invoice maker (custom)', to: '/os/office?tab=invoices', icon: Receipt, access: 'admin', desc: 'UAE VAT invoice with TRN, IBAN, SWIFT, IFSC and client account details' },
+      { label: 'Agent commissions', to: '/os/office?tab=agents', icon: HandCoins, access: 'admin', desc: 'Commission per agent and deal, with payment records' },
     ],
   },
   {
@@ -252,6 +256,8 @@ export const NAV: NavSection[] = [
       { label: 'Visas & Emirates IDs', to: '/os/employees?tab=visas', icon: FileText, desc: 'Visa and EID expiry tracking' },
       { label: 'Payroll (WPS)', to: '/os/employees?tab=payroll', icon: Banknote, desc: 'MOHRE WPS salary slips' },
       { label: 'Top advisors', to: '/os/employees?tab=leaderboard', icon: Trophy, desc: 'Advisors ranked by cases and disbursals' },
+      { label: 'Sticky notes & alarms', to: '/os/office', icon: BellRing, desc: 'Notes on the home board, pop-up alerts and alarms with sound' },
+      { label: 'Warning register', to: '/os/office?tab=warnings', icon: ShieldAlert, desc: 'Warnings issued by the Owner, with acknowledgement' },
     ],
   },
   {
@@ -357,10 +363,17 @@ export function findNav(pathname: string, search = ''): { section: NavSection; i
 
 export type LauncherApp = { key: string; label: string; blurb: string; icon: LucideIcon; tone: AppTone; items: NavItem[]; landing: string };
 
-export function launcherApps(user: NavUser): LauncherApp[] {
+/** Owner-hidden menu entries apply to everyone but the Owner, who still sees them to switch them back on. */
+export function hiddenFor(user: NavUser, hiddenNav: readonly string[] = []): Set<string> {
+  return new Set(user?.role === 'OWNER' ? [] : hiddenNav);
+}
+
+export function launcherApps(user: NavUser, hiddenNav: readonly string[] = []): LauncherApp[] {
+  const hidden = hiddenFor(user, hiddenNav);
   const out: LauncherApp[] = [];
   for (const s of NAV) {
-    const items = s.items.filter((i) => canSee(i.access, user));
+    if (hidden.has(`app:${s.key}`)) continue;
+    const items = s.items.filter((i) => canSee(i.access, user) && !hidden.has(i.to));
     const meta = APP_META[s.key];
     if (!items.length || !meta) continue;
     out.push({ key: s.key, label: s.label, ...meta, items, landing: items[0]!.to });

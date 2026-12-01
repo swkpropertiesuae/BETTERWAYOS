@@ -1,6 +1,8 @@
 'use client';
 
 import { useUrlTab } from '@/lib/use-url-tab';
+import { ExtraChips, ExtraFormFields, useCustomRecords } from '@/components/office/CustomColumns';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -84,6 +86,10 @@ export default function CrmPage() {
     vaultLeads: [],
   });
   const [cases, setCases] = useState<any[]>([]);
+  const leadsCustom = useCustomRecords('page:crm_leads');
+  const contactsC = useCustomRecords('page:crm_contacts');
+  const vaultC = useCustomRecords('page:crm_vault');
+  const fuC = useCustomRecords('page:crm_followups');
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskItem[]>([]);
   const [activeFollowUpTask, setActiveFollowUpTask] = useState<FollowUpTaskItem | null>(null);
   const [dateFilter, setDateFilter] = useState('');
@@ -153,6 +159,7 @@ export default function CrmPage() {
       toast(out.error || 'Unable to log enquiry', 'err');
       return;
     }
+    await leadsCustom.commitDraft(out.lead?.id);
     if (leadFiles.length > 0 && out.lead?.id) {
       await uploadFilesToScope(leadFiles, 'lead', out.lead.id).catch(() => null);
     }
@@ -179,6 +186,7 @@ export default function CrmPage() {
     });
     const out = await r.json().catch(() => ({}));
     if (r.ok && out.task?.id) {
+      await fuC.commitDraft(out.task.id);
       if (quickFuFiles.length > 0) {
         await uploadFilesToScope(quickFuFiles, 'task', out.task.id).catch(() => null);
       }
@@ -290,6 +298,19 @@ export default function CrmPage() {
           <form onSubmit={logEnquiry} className="lg:col-span-4 bw-card p-5 space-y-3 text-xs">
             <h3 className="text-sm font-extrabold flex items-center gap-1.5">
               <Plus size={15} className="text-[var(--bw-primary)]" /> Log Daily Enquiry (100% Capture)
+              <span className="ms-auto">
+                <FormCustomiser
+                  form="page:crm_leads"
+                  builtIns={[
+                    { key: 'referrerName', label: 'Referrer / Staff' },
+                    { key: 'community', label: 'Community' },
+                    { key: 'propertyPriceAed', label: 'Property value' },
+                    { key: 'notes', label: 'Notes' },
+                    { key: 'attachments', label: 'Attachments' },
+                    { key: 'source_channel', label: 'Channel tag (list)' },
+                  ]}
+                />
+              </span>
             </h3>
             <div>
               <label className="font-bold block mb-1">Borrower Full Name *</label>
@@ -306,23 +327,24 @@ export default function CrmPage() {
                   {ENQUIRY_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-              <div>
+              {leadsCustom.show('referrerName') && <div>
                 <label className="font-bold block mb-1">Referrer / Staff</label>
                 <input value={form.referrerName} onChange={(e) => setForm({ ...form, referrerName: e.target.value })} placeholder="Referrer name" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              </div>
+              </div>}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div>
+              {leadsCustom.show('community') && <div>
                 <label className="font-bold block mb-1">Community</label>
                 <input value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              </div>
-              <div>
+              </div>}
+              {leadsCustom.show('propertyPriceAed') && <div>
                 <label className="font-bold block mb-1">Property Value (AED)</label>
                 <input type="number" value={form.propertyPriceAed} onChange={(e) => setForm({ ...form, propertyPriceAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
-              </div>
+              </div>}
             </div>
-            <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Mortgage goal, residency, bank preference..." className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-            <AttachmentPicker files={leadFiles} onChange={setLeadFiles} label="Attach Passport / Salary Cert / Quote" />
+            {leadsCustom.show('notes') && <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Mortgage goal, residency, bank preference..." className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />}
+            <ExtraFormFields c={leadsCustom} />
+            {leadsCustom.show('attachments') && <AttachmentPicker files={leadFiles} onChange={setLeadFiles} label="Attach Passport / Salary Cert / Quote" />}
             <button type="submit" className="bw-btn bw-btn-obsidian w-full text-xs">
               Record Daily Enquiry
             </button>
@@ -349,12 +371,13 @@ export default function CrmPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono-num font-bold text-[var(--bw-primary)]">{l.reference_code}</span>
                         <span className="font-extrabold text-sm">{l.contact_name}</span>
-                        <StatusPill label={l.source_channel} tone="blue" />
+                        {leadsCustom.show('source_channel') && <StatusPill label={l.source_channel} tone="blue" />}
                         <StatusPill label={l.status} tone={l.status === 'Converted' ? 'emerald' : 'gold'} />
                       </div>
                       <div className="text-[var(--bw-muted)]">
-                        {l.received_date_dubai} · {l.contact_phone_masked} · {l.community || 'UAE'} ·{' '}
-                        <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.property_price_aed, true)}</strong>
+                        {l.received_date_dubai} · {l.contact_phone_masked}
+                        {leadsCustom.show('community') && <> · {l.community || 'UAE'}</>}
+                        {leadsCustom.show('propertyPriceAed') && <> · <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.property_price_aed, true)}</strong></>}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -370,6 +393,7 @@ export default function CrmPage() {
                         </button>
                       )}
                     </div>
+                    <ExtraChips c={leadsCustom} id={String(l.id)} />
                   </div>
                 ))
               )}
@@ -386,6 +410,7 @@ export default function CrmPage() {
               <h2 className="font-display text-sm font-extrabold">Borrower Contacts &amp; Clients Directory ({filteredContacts.length})</h2>
               <p className="text-[11px] text-[var(--bw-muted)]">PDPL-masked phone numbers unlock only on audited Call or WhatsApp outreach.</p>
             </div>
+            <FormCustomiser form="page:crm_contacts" builtIns={[{ key: 'status', label: 'Status' }, { key: 'asset', label: 'Community & asset' }, { key: 'phone', label: 'Masked phone' }]} />
             <input
               value={contactSearch}
               onChange={(e) => setContactSearch(e.target.value)}
@@ -398,12 +423,13 @@ export default function CrmPage() {
               <div key={c.id} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-extrabold text-sm truncate">{c.contact_name}</div>
-                  <StatusPill label={c.status} tone={c.status === 'Converted' ? 'emerald' : 'gold'} />
+                  {contactsC.show('status') && <StatusPill label={c.status} tone={c.status === 'Converted' ? 'emerald' : 'gold'} />}
                 </div>
-                <div className="text-[11px] text-[var(--bw-muted)]">
+                {contactsC.show('asset') && <div className="text-[11px] text-[var(--bw-muted)]">
                   {c.community || 'Dubai'} · Est. Asset <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(c.property_price_aed, true)}</strong>
-                </div>
-                <div className="font-mono-num text-[11px] text-[var(--bw-primary)]">{c.contact_phone_masked}</div>
+                </div>}
+                {contactsC.show('phone') && <div className="font-mono-num text-[11px] text-[var(--bw-primary)]">{c.contact_phone_masked}</div>}
+                <ExtraChips c={contactsC} id={String(c.id)} />
                 <div className="flex gap-1.5 pt-1">
                   <button type="button" onClick={() => void outreach('lead', c.id, 'Call', c.contact_name)} className="px-3 py-1 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                     <PhoneCall size={11} /> SIP Dial
@@ -426,7 +452,10 @@ export default function CrmPage() {
               <h2 className="font-display text-sm font-extrabold">PDPL-Shielded Mortgage Borrower &amp; Collateral Vault ({data.vaultLeads.length})</h2>
               <p className="text-[11px] text-[var(--bw-muted)]">High-security borrower records with hard-masked phones, LTV asset notes, and audited outbound calls.</p>
             </div>
-            <Link href="/os/vault" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open Client Document Vault →</Link>
+            <span className="flex items-center gap-2">
+              <FormCustomiser form="page:crm_vault" builtIns={[{ key: 'asset', label: 'Community & asset' }, { key: 'badge', label: 'PDPL badge' }]} />
+              <Link href="/os/vault" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open Client Document Vault →</Link>
+            </span>
           </div>
           {data.vaultLeads.length === 0 ? (
             <div className="py-10 text-center text-[var(--bw-muted)]">No protected collateral vault records loaded yet. Use Owner Corner Batch Importer to ingest records.</div>
@@ -436,9 +465,10 @@ export default function CrmPage() {
                 <div key={v.id} className="p-4 rounded-2xl border border-[var(--bw-gold)]/45 bg-[var(--bw-soft)]/50 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-sm">{v.client_name || v.contact_name}</span>
-                    <StatusPill label="PDPL Masked" tone="navy" />
+                    {vaultC.show('badge') && <StatusPill label="PDPL Masked" tone="navy" />}
                   </div>
-                  <div className="text-[11px] text-[var(--bw-muted)]">{v.community || 'UAE'} · {fmtAed(v.property_price_aed, true)}</div>
+                  {vaultC.show('asset') && <div className="text-[11px] text-[var(--bw-muted)]">{v.community || 'UAE'} · {fmtAed(v.property_price_aed, true)}</div>}
+                  <ExtraChips c={vaultC} id={String(v.id)} />
                   <button type="button" onClick={() => void outreach('vault_lead', v.id, 'Call', v.client_name || v.contact_name)} className="px-3 py-1.5 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                     <PhoneCall size={11} /> Audited SIP Call
                   </button>
@@ -565,6 +595,7 @@ export default function CrmPage() {
                 <h2 className="font-display text-sm font-extrabold">Task &amp; To-Do Follow-Up Tracker ({followUpTasks.filter((t) => t.status !== 'Done').length} Open)</h2>
                 <p className="text-[11px] text-[var(--bw-muted)]">Add attachments, schedule next callback time, and track every step.</p>
               </div>
+              <FormCustomiser form="page:crm_followups" builtIns={[{ key: 'attachments', label: 'Attachments' }, { key: 'stage', label: 'Follow-up stage' }, { key: 'next', label: 'Next follow-up date' }]} />
             </div>
 
             <form onSubmit={createQuickFollowUpTask} className="space-y-2">
@@ -585,7 +616,8 @@ export default function CrmPage() {
                   <Plus size={13} /> Add
                 </button>
               </div>
-              <AttachmentPicker files={quickFuFiles} onChange={setQuickFuFiles} label="Attach files to follow-up" compact />
+              <ExtraFormFields c={fuC} />
+              {fuC.show('attachments') && <AttachmentPicker files={quickFuFiles} onChange={setQuickFuFiles} label="Attach files to follow-up" compact />}
             </form>
 
             <div className="space-y-2 max-h-[420px] overflow-y-auto pe-1">
@@ -601,8 +633,8 @@ export default function CrmPage() {
                           <span className={`font-bold ${t.status === 'Done' ? 'line-through text-[var(--bw-muted)]' : ''}`}>{t.title}</span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10.5px] text-[var(--bw-muted)]">
-                          {t.followUpStage && <StatusPill label={t.followUpStage} tone={t.followUpStage === 'Done' ? 'emerald' : 'navy'} />}
-                          {t.nextFollowUpDate && t.status !== 'Done' && (
+                          {fuC.show('stage') && t.followUpStage && <StatusPill label={t.followUpStage} tone={t.followUpStage === 'Done' ? 'emerald' : 'navy'} />}
+                          {fuC.show('next') && t.nextFollowUpDate && t.status !== 'Done' && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] font-mono-num font-bold">
                               <CalendarClock size={10} /> {t.nextFollowUpDate} {t.nextFollowUpTime || ''}
                             </span>
@@ -624,6 +656,7 @@ export default function CrmPage() {
                       </button>
                     </div>
                     {t.attachments && t.attachments.length > 0 && <AttachmentChips attachments={t.attachments} compact />}
+                    <ExtraChips c={fuC} id={String(t.id)} />
                   </div>
                 ))
               )}
