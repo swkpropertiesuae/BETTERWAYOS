@@ -14,7 +14,7 @@ import type { Approval } from '@/lib/types';
 export default function ApprovalSheet() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, confirmWithBiometrics } = useAuth();
+  const { user, biometricLabel, confirmWithBiometrics } = useAuth();
   const { data, reload } = useApi<{ approvals: Approval[] }>('/approvals');
   const a = data?.approvals.find((x) => x.id === id);
   const [note, setNote] = useState('');
@@ -31,14 +31,27 @@ export default function ApprovalSheet() {
   const kind = APPROVAL_KIND[a.approval_kind]?.label ?? humanize(a.approval_kind);
   const canDecide = isOpen(a) && !waitingOnCoOwner(a, user?.id);
 
+  const confirmDialog = (title: string, message: string) =>
+    new Promise<boolean>((resolve) => {
+      Alert.alert(title, message, [
+        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: title, style: title === 'Reject' ? 'destructive' : 'default', onPress: () => resolve(true) },
+      ]);
+    });
+
   const decide = async (decision: 'APPROVED' | 'REJECTED') => {
     if (decision === 'REJECTED' && !note.trim()) {
       warn();
       Alert.alert('Add a reason', 'Tell the team why this is rejected so they can fix it.');
       return;
     }
-    // Money and destructive actions need the owner's biometric, not just a tap.
-    const ok = await confirmWithBiometrics(`${decision === 'APPROVED' ? 'Approve' : 'Reject'}: ${a.title}`);
+    // Money and destructive actions need owner biometric confirmation, or an explicit modal confirm on non-biometric devices.
+    const ok = biometricLabel
+      ? await confirmWithBiometrics(`${decision === 'APPROVED' ? 'Approve' : 'Reject'}: ${a.title}`)
+      : await confirmDialog(
+          decision === 'APPROVED' ? 'Approve' : 'Reject',
+          `${decision === 'APPROVED' ? 'Confirm approval of' : 'Confirm rejection of'} "${a.title}"?`,
+        );
     if (!ok) return;
     setBusy(decision);
     try {

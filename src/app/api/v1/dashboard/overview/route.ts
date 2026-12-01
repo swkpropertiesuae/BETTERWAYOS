@@ -6,8 +6,7 @@ import { PIPELINE_STAGES } from '@/lib/domain/workflow';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
-
-const TASK_SUPERVISOR_ROLES = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER']);
+import { canManageAllTasks, dubaiDateIso, normalizeUnifiedTask, sortUnifiedTasks } from '@/lib/tasks/unified';
 
 export async function GET() {
   const auth = await requireSession();
@@ -15,8 +14,8 @@ export async function GET() {
 
   const db = await getSupabaseAdmin();
   const caps = getCapabilitiesForRole(auth.user.role);
-  const isSupervisor = TASK_SUPERVISOR_ROLES.has(auth.user.role);
-  const todayDubai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+  const isSupervisor = canManageAllTasks(auth.user.role);
+  const todayDubai = dubaiDateIso();
 
   let casesQ = db.from('mortgage_cases').select('*').eq('deleted_soft', false);
   let leadsQ = db.from('leads').select('*').eq('deleted_soft', false);
@@ -25,9 +24,9 @@ export async function GET() {
     leadsQ = leadsQ.eq('assigned_to', auth.user.id);
   }
 
-  let tasksQ = db.from('tasks').select('*').order('due_date', { ascending: true }).limit(200);
+  let tasksQ = db.from('tasks').select('*').order('due_date', { ascending: true }).limit(250);
   if (!isSupervisor) {
-    tasksQ = tasksQ.eq('assigned_to', auth.user.id);
+    tasksQ = tasksQ.or(`assigned_to.eq.${auth.user.id},created_by.eq.${auth.user.id}`);
   }
 
   let fieldQ = db.from('field_visits').select('*').in('status', ['ACTIVE', 'SOS']).order('started_at', { ascending: false });
@@ -66,9 +65,11 @@ export async function GET() {
 
   const cases = casesRes.data ?? [];
   const leads = leadsRes.data ?? [];
-  const allTasks = await hydrateTasksWithMeta(db, tasksRes.data ?? [], auth.user);
-  const myTasks = allTasks.filter((t) => t.assigned_to === auth.user.id);
   const staffList = usersRes.data ?? [];
+  const nameOf = new Map<string, string>(staffList.map((s: { id: string; name: string }) => [s.id, s.name]));
+  const hydratedTasks = await hydrateTasksWithMeta(db, tasksRes.data ?? [], auth.user);
+  const allTasks = sortUnifiedTasks(hydratedTasks.map((t) => normalizeUnifiedTask(t as Record<string, unknown>, nameOf)));
+  const myTasks = allTasks.filter((t) => t.assigned_to === auth.user.id || t.created_by === auth.user.id);
 
   const stageCounts = PIPELINE_STAGES.map((st) => {
     const items = cases.filter((c) => c.stage_code === st.code);

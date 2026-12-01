@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { logAudit } from '@/lib/auth/approvals';
 import { readSetting, writeSetting } from '@/lib/office/store';
 import { CUSTOMISABLE_FORMS, PAGE_SCOPES, type CustomField, type FormLayouts } from '@/lib/office/types';
 
@@ -34,5 +35,10 @@ export async function PUT(req: Request) {
   const all = await readSetting<FormLayouts>(KEY, {});
   all[form] = { fields, hidden };
   await writeSetting(KEY, all, auth.user.id);
+  await logAudit(auth.user, 'app_settings', KEY, 'OWNER_FORM_LAYOUT_UPDATED', {
+    form,
+    fieldCount: fields.length,
+    hiddenCount: hidden.length,
+  }).catch(() => {});
   return NextResponse.json({ ok: true, layouts: all });
 }

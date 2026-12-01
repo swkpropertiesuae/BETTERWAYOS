@@ -10,18 +10,106 @@ export const ISO_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const ISO_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const SAFE_ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
 
+export const BLOCKED_UPLOAD_EXTENSIONS = new Set([
+  'exe',
+  'dll',
+  'bat',
+  'cmd',
+  'com',
+  'msi',
+  'msp',
+  'scr',
+  'pif',
+  'vbs',
+  'vbe',
+  'js',
+  'jse',
+  'mjs',
+  'cjs',
+  'wsf',
+  'wsh',
+  'ps1',
+  'sh',
+  'bash',
+  'zsh',
+  'hta',
+  'jar',
+  'php',
+  'phtml',
+  'jsp',
+  'asp',
+  'aspx',
+  'cgi',
+  'html',
+  'htm',
+  'xhtml',
+  'shtml',
+  'svg',
+  'svgz',
+]);
+
 export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
   'pdf',
   'jpg',
   'jpeg',
   'png',
   'webp',
+  'gif',
+  'heic',
+  'heif',
+  'avif',
+  'bmp',
+  'tif',
+  'tiff',
   'xlsx',
   'xls',
+  'xlsm',
+  'xlsb',
   'csv',
+  'tsv',
   'doc',
   'docx',
+  'rtf',
+  'odt',
+  'ods',
+  'odp',
+  'ppt',
+  'pptx',
+  'pages',
+  'numbers',
+  'key',
   'txt',
+  'md',
+  'json',
+  'xml',
+  'yaml',
+  'yml',
+  'zip',
+  'rar',
+  '7z',
+  'tar',
+  'gz',
+  'eml',
+  'msg',
+  'mp3',
+  'wav',
+  'm4a',
+  'ogg',
+  'aac',
+  'flac',
+  'mp4',
+  'mov',
+  'm4v',
+  'webm',
+  'avi',
+  'mkv',
+  'dwg',
+  'dxf',
+  'psd',
+  'ai',
+  'eps',
+  'ics',
+  'vcf',
 ]);
 
 export const ALLOWED_UPLOAD_MIMES = new Set([
@@ -29,12 +117,49 @@ export const ALLOWED_UPLOAD_MIMES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'image/avif',
+  'image/bmp',
+  'image/tiff',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
+  'application/vnd.ms-excel.sheet.macroenabled.12',
   'text/csv',
+  'text/tab-separated-values',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.oasis.opendocument.text',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'application/vnd.oasis.opendocument.presentation',
+  'application/rtf',
   'text/plain',
+  'text/markdown',
+  'application/json',
+  'application/xml',
+  'application/zip',
+  'application/x-rar-compressed',
+  'application/x-7z-compressed',
+  'application/gzip',
+  'message/rfc822',
+  'application/vnd.ms-outlook',
+  'audio/mpeg',
+  'audio/wav',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/aac',
+  'audio/flac',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'video/x-msvideo',
+  'video/x-matroska',
+  'text/calendar',
+  'text/vcard',
+  'application/octet-stream',
 ]);
 
 export const SAFE_INLINE_MIMES = new Set([
@@ -101,13 +226,18 @@ export function sanitizeHeaderFileName(name: string, fallback = 'export'): strin
   return clean || fallback;
 }
 
+/**
+ * Allows all non-executable business, media, archive, document, and custom file formats
+ * while strictly blocking path traversal and executable/active-script extensions.
+ */
 export function isAllowedUploadFileName(fileName: string): boolean {
   const base = String(fileName || '').trim().toLowerCase();
-  if (!base || base.includes('..') || base.includes('/') || base.includes('\\')) return false;
+  if (!base || base.startsWith('.') || base.includes('..') || base.includes('/') || base.includes('\\') || base.includes('\0')) return false;
   const parts = base.split('.');
-  if (parts.length < 2) return false;
+  if (parts.length < 2 || !parts[0]) return false;
   const ext = parts[parts.length - 1];
-  return ALLOWED_UPLOAD_EXTENSIONS.has(ext);
+  if (!ext || !/^[a-z0-9]{1,16}$/.test(ext)) return false;
+  return !BLOCKED_UPLOAD_EXTENSIONS.has(ext);
 }
 
 export function sanitizeSafeHref(raw: unknown, fallback = '/'): string {

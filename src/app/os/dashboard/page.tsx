@@ -24,7 +24,8 @@ import { fmtAed, GlossyBlackCard, MetricTile, ShineLink, StaffAvatar, StatusPill
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { TaskFollowUpDrawer, type FollowUpTaskItem } from '@/components/os/TaskFollowUpDrawer';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
-import { useInstantApi } from '@/lib/client-cache';
+import { invalidateApiCache, useInstantApi } from '@/lib/client-cache';
+import { canAssignTaskToOthers } from '@/lib/tasks/unified';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 
 const EMPTY_DASHBOARD = {
@@ -89,6 +90,9 @@ export default function DashboardPage() {
         toast(taskFiles.length > 0 ? `Task added with ${taskFiles.length} attachment(s)!` : 'Task added!');
         setTaskTitle('');
         setTaskFiles([]);
+        invalidateApiCache('/api/v1/office/board');
+        invalidateApiCache('/api/v1/tasks');
+        invalidateApiCache('/api/v1/dashboard/overview');
         await reload();
       } else {
         toast(out.error || 'Unable to add task', 'err');
@@ -105,6 +109,9 @@ export default function DashboardPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: next }),
     });
+    invalidateApiCache('/api/v1/office/board');
+    invalidateApiCache('/api/v1/tasks');
+    invalidateApiCache('/api/v1/dashboard/overview');
     await reload();
   };
 
@@ -334,7 +341,7 @@ export default function DashboardPage() {
                 className="h-10 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-xs font-mono-num"
                 title="Due date"
               />
-              {(user?.isOwner || user?.role === 'TEAM_MANAGER' || user?.role === 'OPERATIONS_MANAGER') && (
+              {canAssignTaskToOthers(user?.role) && (
                 <select
                   value={taskAssignee}
                   onChange={(e) => setTaskAssignee(e.target.value)}
@@ -354,7 +361,7 @@ export default function DashboardPage() {
             <AttachmentPicker
               files={taskFiles}
               onChange={setTaskFiles}
-              label="Attach files to task"
+              label="Attach files to task (any format)"
               compact
             />
           </form>
@@ -370,7 +377,7 @@ export default function DashboardPage() {
                 : data.myTasks) ?? []).map((t: any) => {
                 const lastFu = Array.isArray(t.followUps) && t.followUps.length > 0 ? t.followUps[0] : null;
                 return (
-                  <div key={t.id} className="p-3.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/70 space-y-2 text-xs">
+                  <div key={t.id} className="p-3.5 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/70 space-y-2 text-xs">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <button type="button" onClick={() => void toggleDone(t)} className="flex items-start gap-2.5 text-start cursor-pointer min-w-0 flex-1">
                         <CheckCircle2 size={17} className={`mt-0.5 shrink-0 ${t.status === 'Done' ? 'text-[var(--bw-primary)]' : 'text-[var(--bw-muted)]'}`} />
@@ -379,7 +386,12 @@ export default function DashboardPage() {
                             {t.title}
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10.5px] text-[var(--bw-muted)]">
-                            {t.due_date && <span className="font-mono-num">Due {t.due_date}</span>}
+                            {t.fromName && t.toName && (
+                              <span>
+                                <strong className="text-[var(--bw-body)]">{t.fromName}</strong> → <strong className="text-[var(--bw-body)]">{t.toName}</strong>
+                              </span>
+                            )}
+                            {t.due_date && <span className="font-mono-num">· Due {t.due_date}</span>}
                             {t.followUpStage && t.followUpStage !== 'New' && (
                               <StatusPill
                                 label={t.followUpStage}
@@ -472,7 +484,12 @@ export default function DashboardPage() {
             : undefined
         }
         onClose={() => setActiveFollowUpTask(null)}
-        onUpdated={reload}
+        onUpdated={async () => {
+          invalidateApiCache('/api/v1/office/board');
+          invalidateApiCache('/api/v1/tasks');
+          invalidateApiCache('/api/v1/dashboard/overview');
+          await reload();
+        }}
       />
 
       {/* Assigned Clients Table */}

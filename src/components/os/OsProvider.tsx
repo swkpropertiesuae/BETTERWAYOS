@@ -8,6 +8,7 @@ import {
   applyUiCustomConfigToDom,
   DEFAULT_UI_CONFIG,
   loadUiCustomConfig,
+  sanitizeUiConfig,
   saveUiCustomConfig,
   type UiCustomConfig,
 } from '@/lib/ui-customizer';
@@ -88,15 +89,16 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ config: cfg }),
       }).catch(() => undefined);
-    }, 600);
+    }, 450);
   }, []);
 
   const setUiConfig = useCallback((next: UiCustomConfig) => {
     if (!canCustomise) return;
-    setUiConfigState(next);
-    saveUiCustomConfig(next);
-    applyUiCustomConfigToDom(next);
-    publishCompanyUi(next);
+    const clean = sanitizeUiConfig(next);
+    setUiConfigState(clean);
+    saveUiCustomConfig(clean);
+    applyUiCustomConfigToDom(clean);
+    publishCompanyUi(clean);
   }, [canCustomise, publishCompanyUi]);
 
   const resetUiConfig = useCallback(() => {
@@ -109,22 +111,30 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
 
   const setCustomizerOpen = useCallback((open: boolean) => setCustomizerOpenState(open && canCustomise), [canCustomise]);
 
-  // Everyone (Owner included) runs on the Owner's published theme and layout.
+  // Hard sync: every account (Web & Mobile) runs on the Owner's published theme, menu locks & layout.
   useEffect(() => {
     if (!user) return;
     let alive = true;
-    fetch('/api/v1/office/ui-config', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { config?: Partial<UiCustomConfig> | null } | null) => {
-        if (!alive) return;
-        const cfg = d?.config ? { ...DEFAULT_UI_CONFIG, ...d.config } : DEFAULT_UI_CONFIG;
-        setUiConfigState(cfg);
-        saveUiCustomConfig(cfg);
-        applyUiCustomConfigToDom(cfg);
-      })
-      .catch(() => undefined);
+    const pull = () => {
+      fetch('/api/v1/office/ui-config', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { config?: Partial<UiCustomConfig> | null } | null) => {
+          if (!alive) return;
+          const cfg = d?.config ? sanitizeUiConfig(d.config) : DEFAULT_UI_CONFIG;
+          setUiConfigState(cfg);
+          saveUiCustomConfig(cfg);
+          applyUiCustomConfigToDom(cfg);
+        })
+        .catch(() => undefined);
+    };
+    pull();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') pull();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [user]);
 
@@ -144,7 +154,6 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       setDemoAccounts(data.demoAccounts ?? []);
       if (data.user) {
         writeCachedJson('/api/v1/auth/me', data);
-        // Zero-loading background warm-up of role-permitted primary workspaces
         prefetchApi('/api/v1/dashboard/overview');
         if (data.capabilities?.pipelineScope !== 'NONE') {
           prefetchApi('/api/v1/mortgage-desk');
@@ -162,6 +171,12 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     markClientHydrated();
+    try {
+      setDark(window.localStorage.getItem('bw.theme.dark') === '1');
+      setRtl(window.localStorage.getItem('bw.dir.rtl') === '1');
+    } catch {
+      /* ignore */
+    }
     const savedUi = loadUiCustomConfig();
     setUiConfigState(savedUi);
     applyUiCustomConfigToDom(savedUi);
@@ -178,12 +193,21 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
-    // SWKOS shell styles (src/app/styles/shell.css) key dark mode off data-theme.
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try {
+      window.localStorage.setItem('bw.theme.dark', dark ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
   }, [dark]);
 
   useEffect(() => {
     document.documentElement.dir = rtl ? 'rtl' : 'ltr';
+    try {
+      window.localStorage.setItem('bw.dir.rtl', rtl ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
   }, [rtl]);
 
   const logout = useCallback(async () => {

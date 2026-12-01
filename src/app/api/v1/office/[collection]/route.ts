@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { logAudit } from '@/lib/auth/approvals';
 import { OFFICE_COLLECTIONS, type OfficeCollection } from '@/lib/office/types';
 import { actOnRecord, deleteRecord, errorStatus, listFor, upsertRecord } from '@/lib/office/store';
 
@@ -36,6 +37,7 @@ export async function POST(req: Request, ctx: Ctx) {
   try {
     const body = (await req.json()) as { record?: { id: string } & Record<string, unknown> };
     const record = await upsertRecord(c, auth.user, body.record as { id: string } & Record<string, unknown>);
+    await logAudit(auth.user, `office_${c}`, record.id, 'OFFICE_RECORD_SAVED', { collection: c, id: record.id }).catch(() => {});
     return NextResponse.json({ ok: true, record });
   } catch (err) {
     return fail(err);
@@ -52,6 +54,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
     const body = (await req.json()) as { id?: string; action?: 'acknowledge' | 'dismiss' | 'done'; response?: string; day?: string };
     if (!body.id || !body.action) return NextResponse.json({ error: 'id and action are required' }, { status: 400 });
     const record = await actOnRecord(c, auth.user, String(body.id), body.action, body);
+    await logAudit(auth.user, `office_${c}`, record.id, `OFFICE_RECORD_${body.action.toUpperCase()}`, { collection: c, id: record.id }).catch(() => {});
     return NextResponse.json({ ok: true, record });
   } catch (err) {
     return fail(err);
@@ -67,6 +70,7 @@ export async function DELETE(req: Request, ctx: Ctx) {
   if (!id) return NextResponse.json({ error: 'id is required' }, { status: 400 });
   try {
     await deleteRecord(c, auth.user, id);
+    await logAudit(auth.user, `office_${c}`, id, 'OFFICE_RECORD_DELETED', { collection: c, id }).catch(() => {});
     return NextResponse.json({ ok: true });
   } catch (err) {
     return fail(err);

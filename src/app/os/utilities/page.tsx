@@ -467,18 +467,18 @@ export default function UtilitiesPage() {
         <div className="grid md:grid-cols-2 gap-5 text-xs">
           <GlossyBlackCard className="p-6 space-y-4" accent="dual">
             <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">Betterway Mortgages OS v3.2 · Android &amp; iOS</div>
-            <h3 className="font-display text-xl font-extrabold text-white">Native Capacitor 7 Mobile Apps</h3>
+            <h3 className="font-display text-xl font-extrabold text-white">Native Betterway Mobile Apps (Android &amp; iOS)</h3>
             <ul className="space-y-2 text-slate-300 leading-relaxed">
-              <li>• <strong className="text-white">Android (APK + AAB):</strong> Direct-install APK &amp; Google Play AAB built automatically via GitHub Actions (<code className="text-[var(--bw-gold-soft)]">mobile-android-ios.yml</code>) with shining-black house icon, WebRTC SIP audio &amp; file attachments.</li>
-              <li>• <strong className="text-white">iOS (IPA + Xcode):</strong> Native Xcode project (<code className="text-[var(--bw-gold-soft)]">mobile/ios/App</code>) with iOS IPA build, AppIcon, microphone/file-sharing permissions &amp; live sync to <code className="text-[var(--bw-primary-bright)]">betterwayos.vercel.app</code>.</li>
+              <li>• <strong className="text-white">Android (APK + AAB):</strong> Direct-install APK &amp; Google Play AAB built automatically via GitHub Actions (<code className="text-[var(--bw-gold-soft)]">mobile-android-ios.yml</code>) with Fernly UI, biometric approvals, office geofencing &amp; all-format file attachments.</li>
+              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">betterwayos.vercel.app</code> API.</li>
               <li>• <strong className="text-white">Instant PWA Install:</strong> Open on iPhone Safari (Share → <em>Add to Home Screen</em>) or Android Chrome (<em>Install App</em>) for immediate full-screen access.</li>
             </ul>
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="px-3.5 py-2 rounded-lg bg-[var(--bw-primary)] text-white text-xs font-bold inline-flex items-center gap-1.5">
-                <Download size={13} /> Android APK &amp; Play AAB (v3.2.0)
+              <span className="px-3.5 py-2 rounded-full bg-[var(--bw-primary)] text-white text-xs font-bold inline-flex items-center gap-1.5">
+                <Download size={13} /> Android APK &amp; Play AAB (v4.0.0)
               </span>
-              <span className="px-3.5 py-2 rounded-lg bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5">
-                <Smartphone size={13} /> iOS TestFlight / Enterprise IPA (v3.2.0)
+              <span className="px-3.5 py-2 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5">
+                <Smartphone size={13} /> iOS IPA &amp; Simulator (v4.0.0)
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
@@ -489,16 +489,16 @@ export default function UtilitiesPage() {
             <h3 className="font-display text-base font-extrabold">Mobile Field &amp; Executive Capabilities</h3>
             <div className="grid grid-cols-2 gap-2.5">
               {[
-                'Oud Metha QR Scan',
+                'Oud Metha QR & Geofence',
                 '1-Tap Field GPS SOS',
                 'Betterway Inside Chat',
-                'SIP Softphone Dialer',
-                'Task Attachments & Follow-Ups',
+                'Unified Home & Team Tasks',
+                'All-Format File Attachments',
                 '12 UAE Calculators',
-                '3-Bank WhatsApp Quote',
+                'Owner Theme & Menu Sync',
                 'Android APK + iOS IPA',
               ].map((f) => (
-                <div key={f} className="p-3 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] font-bold flex items-center gap-2">
+                <div key={f} className="p-3 rounded-2xl bg-[var(--bw-soft)] border border-[var(--bw-line)] font-semibold flex items-center gap-2">
                   <CheckCircle2 size={13} className="text-[var(--bw-primary)] shrink-0" /> {f}
                 </div>
               ))}
@@ -513,14 +513,16 @@ export default function UtilitiesPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-base font-extrabold">Customise UI Studio — Colors, Fonts, Sizes, Highlights &amp; Pin/Drag</h2>
-              <p className="text-[11px] text-[var(--bw-muted)]">Switch instant presets below or open the full side studio to adjust every hex color, font family, scale, highlight glow, and pinned bar.</p>
+              <p className="text-[11px] text-[var(--bw-muted)]">Owner changes publish globally to every staff account across Web, Tablet, and Native Mobile App.</p>
             </div>
             {canCustomise ? (
-            <button type="button" onClick={() => setCustomizerOpen(true)} className="bw-btn bw-btn-obsidian text-xs">
-              <Palette size={14} className="text-[var(--bw-primary-bright)]" /> Open Full Customise UI Drawer
-            </button>
+              <button type="button" onClick={() => setCustomizerOpen(true)} className="bw-btn bw-btn-obsidian text-xs">
+                <Palette size={14} className="text-[var(--bw-primary-bright)]" /> Open Full Customise UI Drawer
+              </button>
             ) : (
-              <span className="text-[11px] font-semibold text-[var(--bw-muted)]">Only the Owner can change the OS look and layout.</span>
+              <span className="px-3 py-1 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-muted)]">
+                Locked to Owner (Warda Kapadia &amp; Shabib Siraj)
+              </span>
             )}
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
@@ -528,11 +530,16 @@ export default function UtilitiesPage() {
               <button
                 key={p.id}
                 type="button"
+                disabled={!canCustomise}
                 onClick={() => {
+                  if (!canCustomise) {
+                    toast('Only the Owner can change the company theme.', 'err');
+                    return;
+                  }
                   setUiConfig({ ...uiConfig, presetId: p.id, ...p.patch });
-                  toast(`Applied "${p.name}" theme!`);
+                  toast(`Published "${p.name}" theme globally for all staff!`);
                 }}
-                className={`p-4 rounded-2xl border text-start cursor-pointer transition ${
+                className={`p-4 rounded-2xl border text-start transition ${canCustomise ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} ${
                   uiConfig.presetId === p.id ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/50 ring-1 ring-[var(--bw-primary-mid)]' : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/50 hover:border-[var(--bw-primary)]'
                 }`}
               >

@@ -20,11 +20,11 @@ import {
   sanitizeHeaderFileName,
 } from '@/lib/security/guards';
 
-const MAX_BYTES = 15 * 1024 * 1024; // 15 MB per file
+const MAX_BYTES = 25 * 1024 * 1024; // 25 MB per file
 const MAX_FILES_PER_REQUEST = 10;
 const INLINE_FALLBACK_MAX = 512 * 1024; // 512 KB inline fallback if storage bucket rejects mime
 
-const CLIENT_VAULT_MIMES = new Set([
+const CLIENT_VAULT_LEGACY_MIMES = new Set([
   'application/pdf',
   'image/jpeg',
   'image/png',
@@ -33,14 +33,7 @@ const CLIENT_VAULT_MIMES = new Set([
   'text/csv',
 ]);
 
-const FAST_TRACK_MIMES = new Set([
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]);
+const OWNER_FAST_TRACK_SCOPE_PREFIXES = ['bulk', 'fast-track', 'executive', 'owner', 'closing', 'commission', 'catalog'];
 
 const EXT_TO_MIME: Record<string, string> = {
   pdf: 'application/pdf',
@@ -48,26 +41,71 @@ const EXT_TO_MIME: Record<string, string> = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   xls: 'application/vnd.ms-excel',
+  xlsm: 'application/vnd.ms-excel.sheet.macroenabled.12',
   csv: 'text/csv',
+  tsv: 'text/tab-separated-values',
   doc: 'application/msword',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  rtf: 'application/rtf',
   txt: 'text/plain',
+  md: 'text/markdown',
+  json: 'application/json',
+  xml: 'application/xml',
+  zip: 'application/zip',
+  rar: 'application/x-rar-compressed',
+  '7z': 'application/x-7z-compressed',
+  gz: 'application/gzip',
+  eml: 'message/rfc822',
+  msg: 'application/vnd.ms-outlook',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  aac: 'audio/aac',
+  flac: 'audio/flac',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  m4v: 'video/mp4',
+  webm: 'video/webm',
+  avi: 'video/x-msvideo',
+  mkv: 'video/x-matroska',
+  ics: 'text/calendar',
+  vcf: 'text/vcard',
 };
 
 function resolveSafeMimeType(fileName: string): string | null {
   if (!isAllowedUploadFileName(fileName)) return null;
   const ext = fileName.toLowerCase().split('.').pop() || '';
   const mapped = EXT_TO_MIME[ext];
-  if (!mapped || !ALLOWED_UPLOAD_MIMES.has(mapped)) return null;
-  return mapped;
+  if (mapped && ALLOWED_UPLOAD_MIMES.has(mapped)) return mapped;
+  // Safe all-format support: unknown non-executable extensions are stored and served strictly as downloadable binary.
+  return 'application/octet-stream';
 }
 
-function pickBucket(mime: string): { bucket: 'client-vault' | 'privacy-fast-track'; uploadMime: string } {
-  if (CLIENT_VAULT_MIMES.has(mime)) return { bucket: 'client-vault', uploadMime: mime };
-  if (FAST_TRACK_MIMES.has(mime)) return { bucket: 'privacy-fast-track', uploadMime: mime };
-  return { bucket: 'client-vault', uploadMime: 'text/csv' };
+function pickBucket(scope: string, mime: string): { bucket: 'client-vault' | 'privacy-fast-track'; uploadMime: string; fallbackMime: string } {
+  const isOwnerFastTrack = OWNER_FAST_TRACK_SCOPE_PREFIXES.some((p) => scope.toLowerCase().startsWith(p));
+  if (isOwnerFastTrack) {
+    return { bucket: 'privacy-fast-track', uploadMime: mime, fallbackMime: 'application/pdf' };
+  }
+  return {
+    bucket: 'client-vault',
+    uploadMime: mime,
+    fallbackMime: CLIENT_VAULT_LEGACY_MIMES.has(mime) ? mime : 'text/csv',
+  };
 }
 
 function sanitizeSegment(raw: string, fallback: string): string {
@@ -81,7 +119,7 @@ function sanitizeSegment(raw: string, fallback: string): string {
 }
 
 /**
- * Enforces strict RBAC & entity-level ownership checks on attachment scopes
+ * Enforces strict fail-closed RBAC & entity-level ownership checks on attachment scopes
  * to prevent cross-user IDOR and unauthorized access to Owner/Finance/HR/Pipeline files.
  */
 async function assertScopeAccess(
@@ -95,39 +133,39 @@ async function assertScopeAccess(
   const caps = getCapabilitiesForRole(user.role);
 
   // Strictly OWNER-only scopes
-  if (
-    s.startsWith('bulk') ||
-    s.startsWith('fast-track') ||
-    s.startsWith('executive') ||
-    s.startsWith('owner') ||
-    s.startsWith('closing') ||
-    s.startsWith('commission') ||
-    s.startsWith('catalog')
-  ) {
+  if (OWNER_FAST_TRACK_SCOPE_PREFIXES.some((p) => s.startsWith(p))) {
     return { error: NextResponse.json({ error: 'OWNER_ONLY: Restricted attachment scope.' }, { status: 403 }) };
   }
 
-  // Accounts / Finance / Compliance scopes
-  if (s.startsWith('account') || s.startsWith('invoice') || s.startsWith('payout') || s.startsWith('expense') || s.startsWith('compliance')) {
+  // Accounts / Finance / Compliance / Office-financial scopes
+  if (s.startsWith('account') || s.startsWith('invoice') || s.startsWith('payout') || s.startsWith('expense') || s.startsWith('compliance') || s === 'office-invoice' || s === 'office-commission') {
     if (!caps.canViewStandardAccounts && user.role !== 'OFFICE_ADMIN') {
       return { error: NextResponse.json({ error: 'FORBIDDEN: Financial/compliance attachments restricted.' }, { status: 403 }) };
     }
     return { ok: true };
   }
 
-  // HR / Leave scopes — HR managers, or the employee who owns the leave request
-  if (s.startsWith('hr') || s.startsWith('leave')) {
+  // HR / Leave / Warning scopes
+  if (s.startsWith('hr') || s.startsWith('leave') || s === 'office-warning') {
     if (caps.canManageHr || entityId === user.id || entityId.startsWith(`${user.id}-`)) return { ok: true };
     const { data: leave } = await db.from('hr_leave_requests').select('user_id').eq('id', entityId).maybeSingle();
     if (leave && leave.user_id === user.id) return { ok: true };
     return { error: NextResponse.json({ error: 'FORBIDDEN: HR attachments restricted.' }, { status: 403 }) };
   }
 
-  // Daily close evidence — entityId is `${userId}-${timestamp}`; owner of the report or supervisors only
-  if (s === 'daily-close') {
-    const isSupervisor = caps.canManageHr || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER';
-    if (isSupervisor || entityId.startsWith(`${user.id}-`)) return { ok: true };
-    return { error: NextResponse.json({ error: 'FORBIDDEN: Daily close evidence restricted.' }, { status: 403 }) };
+  // Daily close / daily plan / daily report evidence — owner of the report or supervisors only
+  if (s === 'daily-close' || s === 'daily-plan' || s === 'daily-report') {
+    const isSupervisor = caps.canManageHr || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER' || user.role === 'OFFICE_ADMIN';
+    if (isSupervisor || entityId === user.id || entityId.startsWith(`${user.id}-`)) return { ok: true };
+    return { error: NextResponse.json({ error: 'FORBIDDEN: Daily report evidence restricted.' }, { status: 403 }) };
+  }
+
+  // Field GPS & forensic field visit reports — own visits or field supervisors
+  if (s === 'field-gps' || s === 'field-report') {
+    if (caps.canViewFieldGpsAll || entityId === user.id || entityId.startsWith(`${user.id}-`)) return { ok: true };
+    const { data: visit } = await db.from('field_visits').select('user_id').eq('id', entityId).maybeSingle();
+    if (visit && visit.user_id === user.id) return { ok: true };
+    return { error: NextResponse.json({ error: 'FORBIDDEN: Field visit attachments restricted.' }, { status: 403 }) };
   }
 
   // Website studio scopes
@@ -138,7 +176,7 @@ async function assertScopeAccess(
     return { ok: true };
   }
 
-  // Pipeline / Lead / CRM / Coordinator / Valuation scopes
+  // Pipeline / Lead / CRM / Coordinator / Valuation / Partner referral scopes
   if (
     s.startsWith('lead') ||
     s.startsWith('pipeline') ||
@@ -146,7 +184,8 @@ async function assertScopeAccess(
     s.startsWith('coordinator') ||
     s.startsWith('sales') ||
     s.startsWith('mortgage') ||
-    s.startsWith('valuation')
+    s.startsWith('valuation') ||
+    s === 'partner-referral'
   ) {
     if (caps.pipelineScope === 'NONE') {
       return { error: NextResponse.json({ error: 'FORBIDDEN: Pipeline attachments restricted from your role.' }, { status: 403 }) };
@@ -158,18 +197,28 @@ async function assertScopeAccess(
           return { error: NextResponse.json({ error: 'FORBIDDEN: Lead belongs to another advisor.' }, { status: 403 }) };
         }
       } else if (s === 'pipeline' || s === 'pipeline-stage' || s === 'valuation') {
-        // entityId is the case id, or `${caseId}-${stageCode}` for stage evidence
         const { data: owned } = await db.from('mortgage_cases').select('id,advisor_id').eq('advisor_id', user.id).limit(500);
-        const mine = (owned ?? []).some((c) => entityId === String(c.id) || entityId.startsWith(`${c.id}-`));
+        let mine = (owned ?? []).some((c) => entityId === String(c.id) || entityId.startsWith(`${c.id}-`));
+        if (!mine && s === 'valuation') {
+          const { data: val } = await db.from('case_valuations').select('case_id').eq('id', entityId).maybeSingle();
+          mine = Boolean(val && (owned ?? []).some((c) => String(c.id) === String(val.case_id)));
+        }
         if (!mine) {
           return { error: NextResponse.json({ error: 'FORBIDDEN: Case belongs to another advisor.' }, { status: 403 }) };
+        }
+      } else if (entityId !== 'default' && entityId !== user.id && !entityId.startsWith(`${user.id}-`)) {
+        // Scope advisor CRM/sales/coordinator attachments to their own entity IDs or draft keys
+        const { data: lead } = await db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle();
+        const { data: kase } = await db.from('mortgage_cases').select('advisor_id').eq('id', entityId).maybeSingle();
+        if ((lead && lead.assigned_to !== user.id) || (kase && kase.advisor_id !== user.id)) {
+          return { error: NextResponse.json({ error: 'FORBIDDEN: Record belongs to another advisor.' }, { status: 403 }) };
         }
       }
     }
     return { ok: true };
   }
 
-  // Task scope — verify task membership
+  // Task scope — verify task membership (uses unified supervisor rule)
   if (s === 'task') {
     const isSupervisor = user.role === 'OFFICE_ADMIN' || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER';
     if (!isSupervisor) {
@@ -181,9 +230,8 @@ async function assertScopeAccess(
     return { ok: true };
   }
 
-  // Betterway Inside chat uploads — entityId is `${thread}-${timestamp}` after segment sanitising
-  // (':' becomes '_', so DM threads arrive as `dm_USR-03_USR-07-1700000000000`).
-  if (s === 'inside-chat') {
+  // Betterway Inside chat uploads (handles both inside-chat and chat scopes after ':' -> '_' sanitization)
+  if (s === 'inside-chat' || s === 'chat' || s.startsWith('chat')) {
     const lower = entityId.toLowerCase();
     if (lower.startsWith('owners-private')) {
       return { error: NextResponse.json({ error: 'OWNER_ONLY: Private owners chat attachment.' }, { status: 403 }) };
@@ -200,21 +248,13 @@ async function assertScopeAccess(
     return { ok: true };
   }
 
-  // Chat scope — enforce owners-private and DM participation
-  if (s === 'chat' || s.startsWith('chat')) {
-    if (entityId === 'owners-private') {
-      return { error: NextResponse.json({ error: 'OWNER_ONLY: Private owners chat attachment.' }, { status: 403 }) };
-    }
-    if (entityId.startsWith('dm:')) {
-      const parts = entityId.slice(3).split(':');
-      if (parts.length !== 2 || !parts.includes(user.id)) {
-        return { error: NextResponse.json({ error: 'FORBIDDEN: DM thread restricted to participants.' }, { status: 403 }) };
-      }
-    }
+  // Office sticky notes / general workspace notes
+  if (s === 'office-note' || s === 'general') {
     return { ok: true };
   }
 
-  return { ok: true };
+  // Fail closed on unrecognized attachment scopes
+  return { error: NextResponse.json({ error: 'FORBIDDEN: Unrecognized attachment scope.' }, { status: 403 }) };
 }
 
 function isSafeStoragePathForScope(storagePath: string, scope: string, entityId: string): boolean {
@@ -329,29 +369,38 @@ export async function POST(req: Request) {
 
     for (const file of files) {
       if (file.size > MAX_BYTES) {
-        return NextResponse.json({ error: `${sanitizeHeaderFileName(file.name)} exceeds the 15 MB limit.` }, { status: 400 });
+        return NextResponse.json({ error: `${sanitizeHeaderFileName(file.name)} exceeds the 25 MB limit.` }, { status: 400 });
       }
       const mimeType = resolveSafeMimeType(file.name);
       if (!mimeType) {
         return NextResponse.json(
-          { error: `Unsupported or unsafe file type (${sanitizeHeaderFileName(file.name)}). Allowed: PDF, JPG, PNG, WEBP, XLSX, CSV, DOC, DOCX, TXT.` },
+          { error: `Blocked executable or unsafe file type (${sanitizeHeaderFileName(file.name)}). All document, image, office, media, and archive formats are allowed.` },
           { status: 400 },
         );
       }
 
       const id = `att-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
       const safeName = sanitizeSegment(file.name, 'attachment');
-      const { bucket, uploadMime } = pickBucket(mimeType);
+      const { bucket, uploadMime, fallbackMime } = pickBucket(scope, mimeType);
       const storageKey = `attachments/${scope}/${entityId}/${Date.now()}-${crypto.randomBytes(3).toString('hex')}-${safeName}`;
       const buffer = Buffer.from(await file.arrayBuffer());
 
       let storagePath: string | null = null;
       let dataUrl: string | null = null;
 
-      const { error: upErr } = await db.storage.from(bucket).upload(storageKey, buffer, {
+      let { error: upErr } = await db.storage.from(bucket).upload(storageKey, buffer, {
         contentType: uploadMime,
         upsert: false,
       });
+
+      // Fallback for buckets that still restrict MIME types prior to migration 009
+      if (upErr && fallbackMime !== uploadMime) {
+        const retry = await db.storage.from(bucket).upload(storageKey, buffer, {
+          contentType: fallbackMime,
+          upsert: false,
+        });
+        upErr = retry.error;
+      }
 
       if (!upErr) {
         storagePath = `${bucket}:${storageKey}`;

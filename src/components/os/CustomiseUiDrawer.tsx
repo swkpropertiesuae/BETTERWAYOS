@@ -324,7 +324,7 @@ export function CustomiseUiDrawer({
                 <div className="grid grid-cols-1 gap-2">
                   {(
                     [
-                      ['jakarta', 'IBM Plex Sans (default)'],
+                      ['jakarta', 'Plus Jakarta Sans (Fernly default)'],
                       ['system', 'Operating-system font'],
                       ['serif', 'Serif headings (Georgia)'],
                       ['geometric', 'Segoe / Helvetica'],
@@ -647,7 +647,7 @@ export function CustomiseUiDrawer({
 
         {/* Footer Confirm */}
         <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
-          <span className="text-[var(--bw-muted)] font-semibold">Saved automatically for this browser</span>
+          <span className="text-[var(--bw-muted)] font-semibold">Published globally for all staff (Web &amp; Mobile)</span>
           <button type="button" onClick={onClose} className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px] px-4">
             Done
           </button>

@@ -82,12 +82,12 @@ export function AttachmentChips({
 export function AttachmentPicker({
   files,
   onChange,
-  label = 'Attachments (PDF, Image, Excel, Word)',
+  label = 'Attach any file format',
   compact = false,
   existing,
   onRemoveExisting,
-  accept = '.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt',
-  maxFiles = 6,
+  accept,
+  maxFiles = 10,
   className = '',
 }: {
   files: File[];
@@ -140,12 +140,12 @@ export function AttachmentPicker({
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-[var(--bw-line-strong)] bg-white dark:bg-[var(--bw-card)] hover:border-[var(--bw-primary)] hover:text-[var(--bw-primary)] text-[11px] font-bold text-[var(--bw-ink)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] hover:bg-[var(--bw-primary-tint)] text-[11.5px] font-semibold text-[var(--bw-ink)] transition cursor-pointer"
           >
             <Paperclip size={12} className="text-[var(--bw-primary)]" />
             <span>{label}</span>
             {files.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] font-mono-num text-[10px]">
+              <span className="px-1.5 py-0.5 rounded-full bg-[var(--bw-primary)] text-white font-mono-num text-[10px]">
                 {files.length}
               </span>
             )}
@@ -154,7 +154,7 @@ export function AttachmentPicker({
           {files.map((f, idx) => (
             <span
               key={`${f.name}-${f.size}-${idx}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bw-soft)] dark:bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-ink)]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-ink)]"
             >
               <FileKindIcon name={f.name} mimeType={f.type} />
               <span className="max-w-[140px] truncate">{f.name}</span>
@@ -191,10 +191,10 @@ export function AttachmentPicker({
           appendFiles(e.dataTransfer.files);
         }}
         onClick={() => inputRef.current?.click()}
-        className={`rounded-xl border border-dashed px-3.5 py-2.5 transition cursor-pointer flex flex-wrap items-center justify-between gap-2 ${
+        className={`rounded-2xl border border-dashed px-4 py-3 transition cursor-pointer flex flex-wrap items-center justify-between gap-2 ${
           dragging
-            ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)]'
-            : 'border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 hover:border-[var(--bw-primary)]'
+            ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]'
+            : 'border-[var(--bw-line-strong)] bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
         }`}
       >
         <input
@@ -209,19 +209,19 @@ export function AttachmentPicker({
           }}
           className="hidden"
         />
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="size-7 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] flex items-center justify-center shrink-0">
-            <Paperclip size={13} />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="size-8 rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] flex items-center justify-center shrink-0">
+            <Paperclip size={14} />
           </span>
           <div className="min-w-0">
-            <div className="text-[11.5px] font-extrabold text-[var(--bw-ink)] truncate">{label}</div>
-            <div className="text-[10.5px] text-[var(--bw-muted)]">
-              Click or drop files · PDF, JPG/PNG, Word, Excel (up to 10 MB each)
+            <div className="text-[12px] font-semibold text-[var(--bw-ink)] truncate">{label}</div>
+            <div className="text-[11px] text-[var(--bw-muted)]">
+              Click or drop any file · PDF, Images, Word, Excel, Audio, Video, ZIP (up to 25 MB each)
             </div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-[var(--bw-card)] border border-[var(--bw-line)] text-[10.5px] font-bold text-[var(--bw-primary)] shrink-0">
-          <Upload size={11} /> Browse
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-[11px] font-semibold text-[var(--bw-primary)] shrink-0">
+          <Upload size={12} /> Browse
         </span>
       </div>
 

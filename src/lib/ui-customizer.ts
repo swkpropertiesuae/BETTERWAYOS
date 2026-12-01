@@ -213,7 +213,7 @@ function sanitizeShortcuts(raw: unknown): PinnedShortcutItem[] {
   return clean.length > 0 ? clean : DEFAULT_UI_CONFIG.pinnedShortcuts;
 }
 
-function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
+export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
   const fontSize = Number(raw.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
   const radius = Number(raw.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
   return {
@@ -228,8 +228,8 @@ function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
     goldColor: safeHex(raw.goldColor, DEFAULT_UI_CONFIG.goldColor),
     borderColor: safeHex(raw.borderColor, DEFAULT_UI_CONFIG.borderColor),
     fontSizePct: Number.isFinite(fontSize) ? Math.min(125, Math.max(88, Math.round(fontSize))) : DEFAULT_UI_CONFIG.fontSizePct,
-    cardRadiusPx: Number.isFinite(radius) ? Math.min(20, Math.max(4, Math.round(radius))) : DEFAULT_UI_CONFIG.cardRadiusPx,
-    pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 16) : DEFAULT_UI_CONFIG.pinnedAppKeys,
+    cardRadiusPx: Number.isFinite(radius) ? Math.min(28, Math.max(6, Math.round(radius))) : DEFAULT_UI_CONFIG.cardRadiusPx,
+    pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 24) : DEFAULT_UI_CONFIG.pinnedAppKeys,
     appOrder: Array.isArray(raw.appOrder) && raw.appOrder.length > 0 ? raw.appOrder.filter((k) => typeof k === 'string') : DEFAULT_UI_CONFIG.appOrder,
     pinnedShortcuts: sanitizeShortcuts(raw.pinnedShortcuts),
     hiddenNav: Array.isArray(raw.hiddenNav) ? raw.hiddenNav.filter((k) => typeof k === 'string').slice(0, 300) : [],
@@ -312,8 +312,6 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
   const root = document.documentElement;
   const stack = FONT_STACKS[cfg.fontFamily] || FONT_STACKS.jakarta;
 
-  // Colour overrides only when the user picked a non-default palette; otherwise the stylesheet tokens
-  // (including their dark-mode values) stay in charge instead of being pinned by inline light colours.
   const colourVars: Array<[string, string]> = [
     ['--bw-bg', cfg.bgColor],
     ['--bw-card', cfg.cardBgColor],
@@ -323,6 +321,7 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
     ['--bw-body', cfg.textColor],
     ['--bw-muted', cfg.mutedColor],
     ['--bw-primary', cfg.highlightColor],
+    ['--fy-a', cfg.highlightColor],
     ['--bw-gold', cfg.goldColor],
     ['--bw-line', cfg.borderColor],
   ];

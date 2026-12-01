@@ -2,17 +2,21 @@ import { NativeTabs } from 'expo-router/native-tabs';
 
 import { iconPair, type IconName } from '@/components/icon';
 import { isSupervisor, useAuth } from '@/lib/auth';
+import { useOwnerConfig } from '@/lib/owner-config';
 import { useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { DashboardOverview } from '@/lib/types';
 
-// Role-aware tab bar: owners get Approvals + Team, supervisors Team, advisors Me.
+// Role-aware + Owner-governed tab bar: enforces Owner hiddenNav locks across all non-Owner devices.
 export default function TabsLayout() {
   const t = useTheme();
   const { user, capabilities } = useAuth();
+  const { isNavHidden } = useOwnerConfig();
   const owner = !!user?.isOwner;
   const supervisor = isSupervisor(user);
-  const hasPipeline = capabilities?.pipelineScope !== 'NONE';
+  const hasPipeline = capabilities?.pipelineScope !== 'NONE' && !isNavHidden(['app:pipeline', '/os/pipeline']);
+  const showTeam = supervisor && !isNavHidden(['app:employees', '/os/employees']);
+  const showInbox = !isNavHidden(['app:inside', '/os/inside']);
   const { data } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
   const myOpen = data?.myTasks.filter((x) => x.status !== 'Done' && x.due_date <= data.todayDubai).length ?? 0;
@@ -46,11 +50,11 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Pipeline</NativeTabs.Trigger.Label>
         {icon('pipeline')}
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="team" hidden={!supervisor}>
+      <NativeTabs.Trigger name="team" hidden={!showTeam}>
         <NativeTabs.Trigger.Label>Team</NativeTabs.Trigger.Label>
         {icon('team')}
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="inbox">
+      <NativeTabs.Trigger name="inbox" hidden={!showInbox}>
         <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
         {icon('inbox')}
       </NativeTabs.Trigger>

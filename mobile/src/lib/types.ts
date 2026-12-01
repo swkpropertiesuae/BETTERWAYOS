@@ -42,13 +42,21 @@ export interface Task {
   priority: TaskPriority;
   status: TaskStatus;
   due_date: string;
+  dueDate?: string;
   assigned_to: string;
   created_by: string;
+  fromId?: string;
+  fromName?: string;
+  toId?: string;
+  toName?: string;
   case_id: string | null;
   completed_at: string | null;
   contactName?: string;
   bankName?: string;
+  followUpStage?: string;
+  nextFollowUpDate?: string | null;
   followUpCount?: number;
+  attachmentCount?: number;
 }
 
 export interface StageCount {
