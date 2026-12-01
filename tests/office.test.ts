@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alarmIsDue,
   canUseScope,
+  sectionKeyFromHeading,
   commissionFigures,
   deriveCommissionStatus,
   invoiceTotals,
@@ -14,6 +15,7 @@ import {
   type OfficeNote,
 } from '@/lib/office/types';
 import { amountInWords } from '@/components/office/InvoiceStudio';
+import { launcherApps } from '@/lib/os-nav';
 
 describe('office: invoices', () => {
   it('computes UAE VAT per line, rounded to fils', () => {
@@ -96,5 +98,23 @@ describe('office: page customisation scopes', () => {
     expect(canUseScope('page:hr_leaves', 'ADVISOR')).toBe(true);
     expect(canUseScope('page:acc_reports', 'ADVISOR')).toBe(false);
     expect(canUseScope('page:crm_followups', 'ADVISOR')).toBe(true);
+  });
+});
+
+describe('office: page section keys', () => {
+  it('ignores counts so a hidden section stays hidden when numbers change', () => {
+    expect(sectionKeyFromHeading('Leave Requests (3)')).toBe(sectionKeyFromHeading('Leave Requests (12)'));
+    expect(sectionKeyFromHeading('  Recorded   Supplier Bills (1,204) ')).toBe('Recorded Supplier Bills (#)');
+  });
+});
+
+describe('owner-hidden menu entries', () => {
+  it('hides apps and screens from staff but not from the Owner', () => {
+    const hidden = ['app:phone', '/os/crm?tab=email'];
+    const staff = launcherApps({ role: 'ADVISOR', isOwner: false }, hidden);
+    expect(staff.map((a) => a.key)).not.toContain('phone');
+    expect(staff.find((a) => a.key === 'clients')!.items.map((i) => i.to)).not.toContain('/os/crm?tab=email');
+    const owner = launcherApps({ role: 'OWNER', isOwner: true }, hidden);
+    expect(owner.map((a) => a.key)).toContain('phone');
   });
 });

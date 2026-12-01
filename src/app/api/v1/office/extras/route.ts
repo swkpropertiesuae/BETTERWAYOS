@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { PAGE_SCOPES, canUseScope, type FormLayouts } from '@/lib/office/types';
 
 /*
@@ -14,7 +14,6 @@ type Values = Record<string, string>;
 const validScope = (s: string) => /^master:[a-z_]{2,40}$/.test(s) || s in PAGE_SCOPES;
 const legacyKey = (scope: string) => `office:extras:${scope}`;
 const rowPrefix = (scope: string) => `office:extras:${scope}:`;
-const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Record ids this user may touch when the scope is limited to the user's own rows; null = all rows. */
 async function ownIds(scope: string, user: SessionUser): Promise<Set<string> | null> {
@@ -34,12 +33,10 @@ export async function GET(req: Request) {
   // company-record extras stay readable as before; page extras follow the page's audience (e.g. HR salary notes)
   if (!scope.startsWith('master:') && !canUseScope(scope, auth.user.role)) return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
   try {
-    const db = await getSupabaseAdmin();
-    const prefix = rowPrefix(scope);
-    const { data, error } = await db.from('app_settings').select('key,value').like('key', `${likeEscape(prefix)}%`).limit(5000);
-    if (error) throw new Error(error.message);
-    const values: Record<string, Values> = { ...(await readSetting<Record<string, Values>>(legacyKey(scope), {})) };
-    for (const row of data ?? []) values[String(row.key).slice(prefix.length)] = (row.value ?? {}) as Values;
+    const values: Record<string, Values> = {
+      ...(await readSetting<Record<string, Values>>(legacyKey(scope), {})),
+      ...(await listSettings<Values>(rowPrefix(scope))),
+    };
     const allowed = await ownIds(scope, auth.user);
     const out = allowed ? Object.fromEntries(Object.entries(values).filter(([id]) => allowed.has(id))) : values;
     return NextResponse.json({ values: out });

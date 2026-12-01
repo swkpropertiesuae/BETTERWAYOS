@@ -409,3 +409,25 @@ export function alarmIsDue(n: OfficeNote, userId: string, nowLocal = dubaiNowLoc
   }
   return nowLocal >= n.alarmAt && !n.dismissedBy.includes(userId);
 }
+
+/* ------------------------------------------------------------------ page sections */
+
+/** A section the Owner added to a page (shown above or below the page's own sections). */
+export interface AddedSection {
+  id: string;
+  title: string;
+  body: string;
+  position: 'top' | 'bottom';
+  tone: 'plain' | 'green' | 'gold' | 'note';
+}
+
+/** Owner's layout for one page (pathname + ?tab): built-in section keys to hide, and added sections. */
+export interface PageLayout {
+  hidden: string[];
+  added: AddedSection[];
+}
+
+/** Stable key for a built-in section: its heading with numbers blanked (so counts like "(12)" don't change it). */
+export function sectionKeyFromHeading(heading: string): string {
+  return heading.replace(/\d[\d,.]*/g, '#').replace(/\s+/g, ' ').trim().slice(0, 80);
+}

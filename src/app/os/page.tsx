@@ -21,7 +21,7 @@ function greeting() {
 }
 
 export default function OsApplicationsLauncherPage() {
-  const { user, setCustomizerOpen, canCustomise } = useOs();
+  const { user, setCustomizerOpen, canCustomise, uiConfig } = useOs();
   const router = useRouter();
   const [q, setQ] = useState('');
   const { data: overview } = useInstantApi<{
@@ -29,7 +29,7 @@ export default function OsApplicationsLauncherPage() {
   }>('/api/v1/dashboard/overview');
   const k = overview?.kpis;
 
-  const apps = useMemo(() => launcherApps(user), [user]);
+  const apps = useMemo(() => launcherApps(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
   const needle = q.trim().toLowerCase();
   const shown = needle
     ? apps.filter((a) => [a.label, a.blurb, ...a.items.map((i) => i.label)].some((t) => t.toLowerCase().includes(needle)))

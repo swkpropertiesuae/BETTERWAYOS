@@ -363,10 +363,17 @@ export function findNav(pathname: string, search = ''): { section: NavSection; i
 
 export type LauncherApp = { key: string; label: string; blurb: string; icon: LucideIcon; tone: AppTone; items: NavItem[]; landing: string };
 
-export function launcherApps(user: NavUser): LauncherApp[] {
+/** Owner-hidden menu entries apply to everyone but the Owner, who still sees them to switch them back on. */
+export function hiddenFor(user: NavUser, hiddenNav: readonly string[] = []): Set<string> {
+  return new Set(user?.role === 'OWNER' ? [] : hiddenNav);
+}
+
+export function launcherApps(user: NavUser, hiddenNav: readonly string[] = []): LauncherApp[] {
+  const hidden = hiddenFor(user, hiddenNav);
   const out: LauncherApp[] = [];
   for (const s of NAV) {
-    const items = s.items.filter((i) => canSee(i.access, user));
+    if (hidden.has(`app:${s.key}`)) continue;
+    const items = s.items.filter((i) => canSee(i.access, user) && !hidden.has(i.to));
     const meta = APP_META[s.key];
     if (!items.length || !meta) continue;
     out.push({ key: s.key, label: s.label, ...meta, items, landing: items[0]!.to });

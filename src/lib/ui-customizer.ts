@@ -44,6 +44,8 @@ export interface UiCustomConfig {
   pinnedShortcuts: PinnedShortcutItem[];
   dockMode: DockModeChoice;
   dockPos: { x: number; y: number }; // percentage (0..85) or px offset from left/top
+  /** Menu items (`to` links) and whole apps (`app:<key>`) the Owner hid from everyone else. */
+  hiddenNav: string[];
 }
 
 export const ALL_QUICK_SHORTCUTS: PinnedShortcutItem[] = [
@@ -115,6 +117,7 @@ export const DEFAULT_UI_CONFIG: UiCustomConfig = {
   ],
   dockMode: 'hidden',
   dockPos: { x: 24, y: 82 },
+  hiddenNav: [],
 };
 
 export interface UiPreset {
@@ -229,6 +232,7 @@ function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
     pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 16) : DEFAULT_UI_CONFIG.pinnedAppKeys,
     appOrder: Array.isArray(raw.appOrder) && raw.appOrder.length > 0 ? raw.appOrder.filter((k) => typeof k === 'string') : DEFAULT_UI_CONFIG.appOrder,
     pinnedShortcuts: sanitizeShortcuts(raw.pinnedShortcuts),
+    hiddenNav: Array.isArray(raw.hiddenNav) ? raw.hiddenNav.filter((k) => typeof k === 'string').slice(0, 300) : [],
     dockPos:
       raw.dockPos && typeof raw.dockPos.x === 'number' && typeof raw.dockPos.y === 'number'
         ? { x: Math.min(90, Math.max(0, raw.dockPos.x)), y: Math.min(92, Math.max(0, raw.dockPos.y)) }

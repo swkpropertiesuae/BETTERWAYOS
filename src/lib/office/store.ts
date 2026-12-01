@@ -11,12 +11,15 @@ import {
 } from './types';
 
 /*
- * shortcut: each collection is one JSON array in one `app_settings` row, so two people saving the same
- * collection in the same instant can overwrite each other. Fine for an office of this size; move to real
- * tables (one row per record) if volume or concurrent editing grows.
+ * One `app_settings` row per record: `office:<collection>:<id>`. Saves on different records never collide.
+ * The older one-array-per-collection row (`office:<collection>`) is still read and is moved into per-record
+ * rows on the next write to that collection.
  */
-const KEY_PREFIX = 'office:';
-const MAX_RECORDS = 2000;
+const MAX_RECORDS = 5000;
+const legacyKey = (c: OfficeCollection) => `office:${c}`;
+const recKey = (c: OfficeCollection, id: string) => `office:${c}:${id}`;
+const ID_RE = /^[\w.:-]{1,80}$/;
+const likeEscape = (v: string) => v.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
 export async function readSetting<T>(key: string, fallback: T): Promise<T> {
   const db = await getSupabaseAdmin();
@@ -33,15 +36,47 @@ export async function writeSetting(key: string, value: unknown, updatedBy: strin
   if (error) throw new Error(error.message);
 }
 
-type AnyRecord = { id: string } & Record<string, unknown>;
-
-export async function readCollection<T extends AnyRecord>(c: OfficeCollection): Promise<T[]> {
-  const rows = await readSetting<unknown>(`${KEY_PREFIX}${c}`, []);
-  return Array.isArray(rows) ? (rows as T[]) : [];
+export async function deleteSetting(key: string): Promise<void> {
+  const db = await getSupabaseAdmin();
+  const { error } = await db.from('app_settings').delete().eq('key', key);
+  if (error) throw new Error(error.message);
 }
 
-async function writeCollection(c: OfficeCollection, rows: AnyRecord[], by: string) {
-  await writeSetting(`${KEY_PREFIX}${c}`, rows.slice(0, MAX_RECORDS), by);
+/** Every app_settings row whose key starts with `prefix`, as { restOfKey: value }. */
+export async function listSettings<T>(prefix: string, limit = MAX_RECORDS): Promise<Record<string, T>> {
+  const db = await getSupabaseAdmin();
+  const { data, error } = await db.from('app_settings').select('key,value').like('key', `${likeEscape(prefix)}%`).limit(limit);
+  if (error) throw new Error(error.message);
+  return Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [String(r.key).slice(prefix.length), r.value as T]));
+}
+
+type AnyRecord = { id: string } & Record<string, unknown>;
+
+async function readLegacy(c: OfficeCollection): Promise<AnyRecord[]> {
+  const rows = await readSetting<unknown>(legacyKey(c), []);
+  return Array.isArray(rows) ? (rows as AnyRecord[]) : [];
+}
+
+export async function readCollection<T extends AnyRecord>(c: OfficeCollection): Promise<T[]> {
+  const [legacy, rows] = await Promise.all([readLegacy(c), listSettings<AnyRecord>(`office:${c}:`)]);
+  const byId = new Map<string, AnyRecord>(legacy.map((r) => [r.id, r]));
+  for (const r of Object.values(rows)) if (r?.id) byId.set(r.id, r);
+  return [...byId.values()].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))) as T[];
+}
+
+async function readRecord(c: OfficeCollection, id: string): Promise<AnyRecord | null> {
+  const row = await readSetting<AnyRecord | null>(recKey(c, id), null);
+  if (row) return row;
+  return (await readLegacy(c)).find((r) => r.id === id) ?? null;
+}
+
+/** Move the old one-array row into per-record rows (rows already saved win), then drop it. */
+async function migrateLegacy(c: OfficeCollection, by: string): Promise<void> {
+  const legacy = await readLegacy(c);
+  if (legacy.length === 0) return;
+  const existing = await listSettings<AnyRecord>(`office:${c}:`);
+  for (const r of legacy) if (r?.id && ID_RE.test(r.id) && !existing[r.id]) await writeSetting(recKey(c, r.id), r, by);
+  await deleteSetting(legacyKey(c));
 }
 
 const isAdmin = (u: SessionUser) => ADMIN_ROLES.has(u.role);
@@ -119,24 +154,23 @@ export async function listFor(c: OfficeCollection, u: SessionUser): Promise<AnyR
 
 export async function upsertRecord(c: OfficeCollection, u: SessionUser, incoming: AnyRecord): Promise<AnyRecord> {
   if (!incoming || typeof incoming !== 'object' || !incoming.id) throw new Error('BAD_REQUEST: record with an id is required');
+  if (!ID_RE.test(String(incoming.id))) throw new Error('BAD_REQUEST: invalid record id');
   if (JSON.stringify(incoming).length > 200_000) throw new Error('BAD_REQUEST: record is too large');
-  const rows = await readCollection<AnyRecord>(c);
-  const idx = rows.findIndex((r) => r.id === incoming.id);
-  const existing = idx >= 0 ? rows[idx] : null;
+  await migrateLegacy(c, u.id);
+  const existing = await readRecord(c, String(incoming.id));
   if (!canWrite(c, u, existing, incoming)) throw new Error('FORBIDDEN: you cannot change this record');
   const rec = stamp(c, u, incoming, existing);
-  if (idx >= 0) rows[idx] = rec;
-  else rows.unshift(rec);
-  await writeCollection(c, rows, u.id);
+  await writeSetting(recKey(c, rec.id), rec, u.id);
   return rec;
 }
 
 export async function deleteRecord(c: OfficeCollection, u: SessionUser, id: string): Promise<void> {
-  const rows = await readCollection<AnyRecord>(c);
-  const existing = rows.find((r) => r.id === id) ?? null;
+  if (!ID_RE.test(id)) throw new Error('BAD_REQUEST: invalid record id');
+  await migrateLegacy(c, u.id);
+  const existing = await readRecord(c, id);
   if (!existing) return;
   if (!canWrite(c, u, existing)) throw new Error('FORBIDDEN: you cannot delete this record');
-  await writeCollection(c, rows.filter((r) => r.id !== id), u.id);
+  await deleteSetting(recKey(c, id));
 }
 
 /** Narrow actions a reader may take on a record they do not own. */
@@ -147,28 +181,29 @@ export async function actOnRecord(
   action: 'acknowledge' | 'dismiss' | 'done',
   payload: { response?: string; day?: string },
 ): Promise<AnyRecord> {
-  const rows = await readCollection<AnyRecord>(c);
-  const idx = rows.findIndex((r) => r.id === id);
-  if (idx < 0) throw new Error('NOT_FOUND: record not found');
-  const row = rows[idx];
+  if (!ID_RE.test(id)) throw new Error('BAD_REQUEST: invalid record id');
+  await migrateLegacy(c, u.id);
+  const row = await readRecord(c, id);
+  if (!row) throw new Error('NOT_FOUND: record not found');
   if (!canRead(c, u, row)) throw new Error('FORBIDDEN: not yours');
   const now = new Date().toISOString();
+  let next: AnyRecord;
 
   if (c === 'warnings' && action === 'acknowledge') {
     if ((row as unknown as WarningRecord).employeeId !== u.id) throw new Error('FORBIDDEN: only the employee can acknowledge');
-    rows[idx] = { ...row, acknowledged: true, acknowledgedAt: now, employeeResponse: clip(payload.response, 4000), updatedAt: now };
+    next = { ...row, acknowledged: true, acknowledgedAt: now, employeeResponse: clip(payload.response, 4000), updatedAt: now };
   } else if (c === 'notes' && action === 'dismiss') {
     const tag = payload.day && /^\d{4}-\d{2}-\d{2}$/.test(payload.day) ? `${u.id}@${payload.day}` : u.id;
     const list = Array.isArray(row.dismissedBy) ? (row.dismissedBy as string[]) : [];
-    rows[idx] = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500) };
+    next = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500) };
   } else if (c === 'notes' && action === 'done') {
     if (row.createdBy !== u.id && row.audience !== u.id && !isOwner(u)) throw new Error('FORBIDDEN: not yours');
-    rows[idx] = { ...row, done: !row.done, updatedAt: now };
+    next = { ...row, done: !row.done, updatedAt: now };
   } else {
     throw new Error('BAD_REQUEST: unknown action');
   }
-  await writeCollection(c, rows, u.id);
-  return rows[idx];
+  await writeSetting(recKey(c, id), next, u.id);
+  return next;
 }
 
 export function errorStatus(msg: string): number {
