@@ -39,15 +39,22 @@ export const EMPTY_LAYOUT: FormLayout = { fields: [], hidden: [] };
  * Owner-customisable screens on existing pages (CRM, pipeline, HR, accounts) and who may read / write the
  * values of their extra fields. Values live in app_settings `office:extras:<scope>`.
  */
-export const PAGE_SCOPES: Record<string, { label: string; roles: string[] | 'all' }> = {
+export const PAGE_SCOPES: Record<string, { label: string; roles: string[] | 'all'; ownRows?: { table: string; column: string; fullRoles: string[] } }> = {
   'page:crm_leads': { label: 'CRM · daily enquiries', roles: 'all' },
+  'page:crm_contacts': { label: 'CRM · contacts & clients', roles: 'all' },
+  'page:crm_vault': { label: 'CRM · client vault', roles: 'all' },
+  'page:crm_followups': { label: 'CRM · follow-ups & calls', roles: 'all' },
   'page:pipeline_cases': { label: 'Deals board · mortgage cases', roles: 'all' },
   'page:hr_staff': { label: 'HR · staff records', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
-  'page:hr_leaves': { label: 'HR · leave requests', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
+  // staff fill extra fields on their own leave requests; HR sees and edits all of them
+  'page:hr_leaves': { label: 'HR · leave requests', roles: 'all', ownRows: { table: 'hr_leave_requests', column: 'user_id', fullRoles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] } },
   'page:hr_visas': { label: 'HR · visas & Emirates IDs', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
   'page:acc_invoices': { label: 'Accounts · tax invoices', roles: ['OWNER', 'OFFICE_ADMIN'] },
+  'page:acc_receipts': { label: 'Accounts · receipts', roles: ['OWNER', 'OFFICE_ADMIN'] },
   'page:acc_expenses': { label: 'Accounts · supplier bills', roles: ['OWNER', 'OFFICE_ADMIN'] },
   'page:acc_payouts': { label: 'Accounts · payments', roles: ['OWNER', 'OFFICE_ADMIN'] },
+  'page:acc_matching': { label: 'Accounts · bank matching', roles: ['OWNER', 'OFFICE_ADMIN'] },
+  'page:acc_reports': { label: 'Accounts · profit, balance & VAT', roles: ['OWNER', 'OFFICE_ADMIN'] },
 };
 
 export function canUseScope(scope: string, role: string | undefined): boolean {

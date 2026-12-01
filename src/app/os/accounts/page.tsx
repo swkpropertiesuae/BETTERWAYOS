@@ -22,7 +22,7 @@ import { fmtAed, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKi
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
-import { ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
+import { ExtraChips, ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
 import { FormCustomiser } from '@/components/office/FormCustomiser';
 
 type AccountsSubTab = 'invoices' | 'receipts' | 'commissions' | 'bills' | 'payments' | 'matching' | 'reports';
@@ -64,6 +64,9 @@ export default function AccountsPage() {
   const invC = useCustomRecords('page:acc_invoices');
   const expC = useCustomRecords('page:acc_expenses');
   const payC = useCustomRecords('page:acc_payouts');
+  const rctC = useCustomRecords('page:acc_receipts');
+  const matchC = useCustomRecords('page:acc_matching');
+  const repC = useCustomRecords('page:acc_reports');
 
   // Invoice form
   const [invCounterparty, setInvCounterparty] = useState('Emirates NBD PJSC — Mortgage DSA');
@@ -339,19 +342,23 @@ export default function AccountsPage() {
                   <h2 className="font-display text-sm font-extrabold">Bank DSA &amp; Advisory Payment Receipts ({data?.invoices.length ?? 0})</h2>
                   <p className="text-[11px] text-[var(--bw-muted)]">Official receipt vouchers tied to Betterway corporate receiving IBANs.</p>
                 </div>
-                <StatusPill label="Corporate IBAN Verified" tone="emerald" />
+                <span className="flex items-center gap-2">
+                  <FormCustomiser form="page:acc_receipts" builtIns={[{ key: 'iban', label: 'Receiving IBAN' }, { key: 'status', label: 'Status' }]} />
+                  <StatusPill label="Corporate IBAN Verified" tone="emerald" />
+                </span>
               </div>
               <div className="space-y-2">
                 {(data?.invoices ?? []).map((inv) => (
                   <div key={String(inv.id)} className="p-3.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="font-extrabold">RCT-{String(inv.invoice_no)} · {String(inv.counterparty_name)}</div>
-                      <div className="text-[11px] text-[var(--bw-muted)]">IBAN: {String(inv.receiving_corporate_iban || invIban)}</div>
+                      {rctC.show('iban') && <div className="text-[11px] text-[var(--bw-muted)]">IBAN: {String(inv.receiving_corporate_iban || invIban)}</div>}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="font-mono-num font-extrabold text-[var(--bw-primary)]">{fmtAed(Number(inv.total_aed))}</span>
-                      <StatusPill label={String(inv.status || 'ISSUED')} tone="emerald" />
+                      {rctC.show('status') && <StatusPill label={String(inv.status || 'ISSUED')} tone="emerald" />}
                     </div>
+                    <ExtraChips c={rctC} id={String(inv.id)} />
                   </div>
                 ))}
               </div>
@@ -555,7 +562,10 @@ export default function AccountsPage() {
                   <h2 className="font-display text-sm font-extrabold">Corporate Bank Statement Matching (Wio / ENBD)</h2>
                   <p className="text-[11px] text-[var(--bw-muted)]">Match incoming UAE bank DSA transfers against issued Tax Invoices to lock GL cash reconciliation.</p>
                 </div>
-                <StatusPill label={`${Object.values(matchedIds).filter(Boolean).length} Reconciled`} tone="emerald" />
+                <span className="flex items-center gap-2">
+                  <FormCustomiser form="page:acc_matching" builtIns={[{ key: 'expected', label: 'Expected credit' }]} />
+                  <StatusPill label={`${Object.values(matchedIds).filter(Boolean).length} Reconciled`} tone="emerald" />
+                </span>
               </div>
               <div className="space-y-2">
                 {(data?.invoices ?? []).map((inv) => {
@@ -565,7 +575,7 @@ export default function AccountsPage() {
                     <div key={id} className="p-3.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <div className="font-bold">{String(inv.invoice_no)} · {String(inv.counterparty_name)}</div>
-                        <div className="text-[11px] text-[var(--bw-muted)] font-mono-num">Expected Credit: {fmtAed(Number(inv.total_aed))}</div>
+                        {matchC.show('expected') && <div className="text-[11px] text-[var(--bw-muted)] font-mono-num">Expected Credit: {fmtAed(Number(inv.total_aed))}</div>}
                       </div>
                       <button
                         type="button"
@@ -577,6 +587,7 @@ export default function AccountsPage() {
                       >
                         {ok ? '✓ Matched to Bank' : 'Match Bank Credit'}
                       </button>
+                      <ExtraChips c={matchC} id={id} />
                     </div>
                   );
                 })}
@@ -587,46 +598,53 @@ export default function AccountsPage() {
           {/* 07 PROFIT, BALANCE & VAT */}
           {tab === 'reports' && (
             <div className="space-y-5">
+              <div className="flex justify-end">
+                <FormCustomiser
+                  form="page:acc_reports"
+                  builtIns={[{ key: 'pnl', label: 'Profit & loss card' }, { key: 'vat', label: 'VAT 201 card' }, { key: 'exports', label: 'Exports card' }, { key: 'coa', label: 'Chart of accounts' }, { key: 'coaType', label: 'Account type tag' }]}
+                />
+              </div>
+              <ExtraChips c={repC} id="summary" />
               <div className="grid md:grid-cols-3 gap-4 text-xs">
-                <div className="bw-card p-5 space-y-2">
+                {repC.show('pnl') && <div className="bw-card p-5 space-y-2">
                   <div className="font-extrabold text-[var(--bw-primary)] uppercase text-[10.5px]">Statement of Profit &amp; Loss</div>
                   <div className="flex justify-between"><span>Bank DSA Revenue</span><strong className="font-mono-num">{fmtAed(data?.summary.revenueAed)}</strong></div>
                   <div className="flex justify-between"><span>Operating Expenses</span><strong className="font-mono-num">{fmtAed(data?.summary.expensesAed)}</strong></div>
                   <div className="flex justify-between pt-2 border-t border-[var(--bw-line)] text-sm font-extrabold">
                     <span>Net Profit (Standard)</span><span className="font-mono-num text-[var(--bw-primary)]">{fmtAed(data?.summary.netProfitAed)}</span>
                   </div>
-                </div>
-                <div className="bw-card p-5 space-y-2">
+                </div>}
+                {repC.show('vat') && <div className="bw-card p-5 space-y-2">
                   <div className="font-extrabold text-[var(--bw-gold-deep)] uppercase text-[10.5px]">UAE FTA VAT 201 Summary (5%)</div>
                   <div className="flex justify-between"><span>Box 1 Output VAT</span><strong className="font-mono-num">{fmtAed(data?.summary.outputVatAed)}</strong></div>
                   <div className="flex justify-between"><span>Box 9 Recoverable Input VAT</span><strong className="font-mono-num">{fmtAed(data?.summary.inputVatAed)}</strong></div>
                   <div className="flex justify-between pt-2 border-t border-[var(--bw-line)] text-sm font-extrabold">
                     <span>Net FTA VAT Payable</span><span className="font-mono-num text-[var(--bw-gold-deep)]">{fmtAed(data?.summary.netVatPayableAed)}</span>
                   </div>
-                </div>
-                <div className="bw-card p-5 space-y-2">
+                </div>}
+                {repC.show('exports') && <div className="bw-card p-5 space-y-2">
                   <div className="font-extrabold text-[var(--bw-ink)] uppercase text-[10.5px]">IFRS Balance &amp; Exports</div>
                   <p className="text-[11px] text-[var(--bw-muted)]">Export complete Trial Balance, GL &amp; VAT 201 inside the 15-sheet Master Excel workbook.</p>
                   <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-obsidian w-full text-xs py-2 min-h-[36px] mt-1">
                     <Download size={13} className="text-[var(--bw-primary-bright)]" /> Export GL &amp; VAT (.xlsx)
                   </a>
-                </div>
+                </div>}
               </div>
 
-              <div className="bw-card p-5 overflow-x-auto">
+              {repC.show('coa') && <div className="bw-card p-5 overflow-x-auto">
                 <h3 className="text-sm font-extrabold mb-3">UAE IFRS Chart of Accounts ({data?.coa.length ?? 0})</h3>
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {(data?.coa ?? []).map((a) => (
-                    <div key={a.code} className="flex items-center justify-between rounded-xl border border-[var(--bw-line)] px-3 py-2 text-xs">
+                    <div key={a.code} className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-[var(--bw-line)] px-3 py-2 text-xs">
                       <div>
                         <span className="font-mono-num font-bold text-[var(--bw-primary)] mr-2">{a.code}</span>
                         <span className="font-medium">{a.name}</span>
                       </div>
-                      <StatusPill label={a.account_type} tone="slate" />
+                      {repC.show('coaType') && <StatusPill label={a.account_type} tone="slate" />}
                     </div>
                   ))}
                 </div>
-              </div>
+              </div>}
             </div>
           )}
         </>

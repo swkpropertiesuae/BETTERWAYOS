@@ -12,6 +12,21 @@ import type { StageCode } from '@/lib/domain/types';
 import { ExtraChips, ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
 import { FormCustomiser } from '@/components/office/FormCustomiser';
 
+const PIPELINE_BUILTINS = [
+  { key: 'borrowerProfile', label: 'Borrower profile' },
+  { key: 'mortgageType', label: 'Mortgage type' },
+  { key: 'community', label: 'Community' },
+  { key: 'projectName', label: 'Project / tower' },
+  { key: 'monthlyIncomeAed', label: 'Monthly income' },
+  { key: 'attachments', label: 'Attachments' },
+  { key: 'stage', label: 'Stage column' },
+  { key: 'property', label: 'Property column' },
+  { key: 'loan', label: 'Loan column' },
+  { key: 'dbr', label: 'DBR / LTV column' },
+  { key: 'ltv', label: 'LTV badge (board cards)' },
+  { key: 'vault', label: 'Vault count (board cards)' },
+];
+
 export default function PipelinePage() {
   const { toast } = useOs();
   const [cases, setCases] = useState<any[]>([]);
@@ -116,6 +131,7 @@ export default function PipelinePage() {
         subtitle="Enquiry → Eligibility → Pick Banks → Collect Papers → Submit → Pre-Approval → Valuation → Final Offer (FOL) → Developer NOC → Transfer & Disbursal → Commission → Client Care."
         actions={
           <>
+            <FormCustomiser form="page:pipeline_cases" builtIns={PIPELINE_BUILTINS} />
             <div className="inline-flex rounded-full border border-[var(--bw-line)] p-0.5 bg-[var(--bw-card)] text-xs font-bold">
               <button
                 type="button"
@@ -186,18 +202,19 @@ export default function PipelinePage() {
                           >
                             <div className="flex items-center justify-between">
                               <span className="font-mono-num font-bold text-[var(--bw-primary-hover)]">{c.case_code}</span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line)]">
+                              {cc.show('ltv') && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line)]">
                                 {c.ltv_pct}% LTV
-                              </span>
+                              </span>}
                             </div>
                             <div className="font-extrabold text-sm">{c.borrower_name}</div>
-                            <div className="text-[11px] text-[var(--bw-muted)] truncate">
+                            {cc.show('property') && <div className="text-[11px] text-[var(--bw-muted)] truncate">
                               {c.community} · {c.project_name || c.mortgage_type}
-                            </div>
+                            </div>}
                             <div className="flex items-center justify-between pt-1.5 border-t border-[var(--bw-line)] text-[11px]">
                               <span className="font-mono-num font-bold">{fmtAed(c.requested_loan_aed, true)}</span>
-                              <span className="text-[var(--bw-muted)]">Vault {uploaded}/{docs.length}</span>
+                              {cc.show('vault') && <span className="text-[var(--bw-muted)]">Vault {uploaded}/{docs.length}</span>}
                             </div>
+                            <ExtraChips c={cc} id={String(c.id)} />
                             {nextSt && (
                               <button
                                 type="button"
@@ -370,23 +387,7 @@ export default function PipelinePage() {
           <form onSubmit={createCase} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-3">
               <h3 className="text-base font-extrabold">Open 12-Step Mortgage Case (Auto-Spawns Client Vault)</h3>
-              <span className="ms-auto me-2">
-                <FormCustomiser
-                  form="page:pipeline_cases"
-                  builtIns={[
-                    { key: 'borrowerProfile', label: 'Borrower profile' },
-                    { key: 'mortgageType', label: 'Mortgage type' },
-                    { key: 'community', label: 'Community' },
-                    { key: 'projectName', label: 'Project / tower' },
-                    { key: 'monthlyIncomeAed', label: 'Monthly income' },
-                    { key: 'attachments', label: 'Attachments' },
-                    { key: 'stage', label: 'Stage column' },
-                    { key: 'property', label: 'Property column' },
-                    { key: 'loan', label: 'Loan column' },
-                    { key: 'dbr', label: 'DBR / LTV column' },
-                  ]}
-                />
-              </span>
+
               <button type="button" onClick={() => setNewOpen(false)} className="cursor-pointer"><X size={16} /></button>
             </div>
             <div className="grid sm:grid-cols-2 gap-3 text-xs">

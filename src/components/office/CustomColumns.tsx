@@ -143,8 +143,10 @@ function ExtraEditor({ c, id, onClose }: { c: CustomRecords; id: string; onClose
   const [vals, setVals] = useState<Record<string, string>>(c.values[id] ?? {});
   const [busy, setBusy] = useState(false);
   return (
+    // rows and cards that open on click must not see clicks from this modal (backdrop included)
+    <div onClick={(e) => e.stopPropagation()}>
     <Modal title="Extra fields" onClose={onClose}>
-      <div className="grid gap-3" onClick={(e) => e.stopPropagation()}>
+      <div className="grid gap-3">
         <CustomFieldInputs fields={c.layout.fields} values={vals} onChange={setVals} />
         <div className="flex justify-end gap-2">
           <Btn onClick={onClose}>Cancel</Btn>
@@ -163,5 +165,6 @@ function ExtraEditor({ c, id, onClose }: { c: CustomRecords; id: string; onClose
         </div>
       </div>
     </Modal>
+    </div>
   );
 }

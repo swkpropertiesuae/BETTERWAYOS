@@ -92,5 +92,9 @@ describe('office: page customisation scopes', () => {
     expect(canUseScope('master:banks', 'OWNER')).toBe(true);
     expect(canUseScope('master:banks', 'ADVISOR')).toBe(false);
     expect(canUseScope('page:unknown', 'OWNER')).toBe(false);
+    // leave extras: open to staff (server limits them to their own requests)
+    expect(canUseScope('page:hr_leaves', 'ADVISOR')).toBe(true);
+    expect(canUseScope('page:acc_reports', 'ADVISOR')).toBe(false);
+    expect(canUseScope('page:crm_followups', 'ADVISOR')).toBe(true);
   });
 });
