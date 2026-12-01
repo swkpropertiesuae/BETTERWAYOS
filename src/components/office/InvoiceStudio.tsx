@@ -25,6 +25,7 @@ import {
   type InvoiceStatus,
 } from '@/lib/office/types';
 import { FormCustomiser } from './FormCustomiser';
+import { DocFooter, DocLetterhead, DocWatermark } from './LetterheadParts';
 import { Btn, CustomFieldInputs, Empty, Field, Modal, Pick, Pill, Section, Text, Area } from './ui';
 
 const CURRENCIES = ['AED', 'USD', 'EUR', 'GBP', 'INR', 'SAR', 'QAR', 'OMR', 'KWD', 'BHD'];
@@ -486,10 +487,12 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
     </div>
   );
   return (
-    <div id="bw-invoice-sheet" className="mx-auto w-full max-w-[820px] bg-white p-8 text-[#131a15] shadow-[0_1px_2px_rgb(0_0_0/.06),0_20px_40px_-20px_rgb(0_0_0/.25)]" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
-      <div className="flex flex-wrap items-start justify-between gap-6 border-b-[3px] border-[#1d7347] pb-5">
+    <div id="bw-invoice-sheet" className="relative mx-auto w-full max-w-[820px] overflow-hidden bg-white p-8 text-[#131a15] shadow-[0_1px_2px_rgb(0_0_0/.06),0_20px_40px_-20px_rgb(0_0_0/.25)]" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+      <DocWatermark />
+      <DocLetterhead right={<span />} />
+      <div className="relative mt-5 flex flex-wrap items-start justify-between gap-6 pb-5">
         <div className="max-w-[55%]">
-          <div className="text-[22px] font-extrabold tracking-[-0.03em] text-[#0d3520]">{inv.seller.company || inv.seller.name}</div>
+          <div className="text-[18px] font-extrabold tracking-[-0.02em] text-[#0d3520]">{inv.seller.company || inv.seller.name}</div>
           {inv.seller.address && <div className="whitespace-pre-wrap text-[12px] text-[#3c453f]">{inv.seller.address}</div>}
           <div className="text-[12px] text-[#3c453f]">{[inv.seller.phone, inv.seller.email].filter(Boolean).join(' · ')}</div>
           {inv.seller.trn && <div className="mt-1 text-[12px] font-semibold">TRN: {inv.seller.trn}</div>}
@@ -595,10 +598,7 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
           <div className="border-t border-[#131a15] pt-1">Received by (name, signature, date)</div>
         </div>
       )}
-      <p className="m-0 mt-6 text-center text-[10px] text-[#646d67]">
-        {inv.kind === 'Tax Invoice' ? 'This is a tax invoice issued under UAE Federal Decree-Law No. 8 of 2017 on Value Added Tax. ' : ''}
-        Amounts in {inv.currency}.
-      </p>
+      <DocFooter note={`${inv.kind === 'Tax Invoice' ? 'Tax invoice issued under UAE Federal Decree-Law No. 8 of 2017 on Value Added Tax. ' : ''}Amounts in ${inv.currency}.`} />
     </div>
   );
 }

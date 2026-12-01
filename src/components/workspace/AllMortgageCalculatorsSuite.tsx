@@ -21,6 +21,7 @@ import {
   TrendingUp,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { printBrandedDocument } from '@/lib/workspace/exporters';
 import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
 import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
@@ -307,7 +308,25 @@ export function AllMortgageCalculatorsSuite() {
               >
                 <Copy size={13} /> Copy WhatsApp Quote
               </button>
-              <button type="button" onClick={() => window.print()} className="bw-btn bw-btn-outline text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  printBrandedDocument({
+                    filename: 'Betterway_Mortgage_Estimate',
+                    badge: 'Mortgage estimate',
+                    title: 'Home finance estimate',
+                    metaPairs: [
+                      { label: 'Property price', value: fmtAed(emiIn.propertyPriceAed) },
+                      { label: `Loan (${emiIn.ltvPct}% LTV)`, value: fmtAed(emiOut.loanAed) },
+                      { label: `Fixed EMI (${emiIn.fixedRatePct}% for ${emiIn.fixedYears} years)`, value: `${fmtAed(emiOut.fixedEmiAed)} / month` },
+                      { label: 'Total monthly incl. life & property insurance', value: `${fmtAed(emiOut.totalMonthlyWithInsAed)} / month` },
+                      { label: 'Estimated EMI after the fixed period', value: `${fmtAed(emiOut.postFixedEmiAed)} / month` },
+                    ],
+                    sections: [{ heading: 'Notes', text: 'Indicative estimate only. Final terms depend on bank approval, valuation and CBUAE lending rules. No broker fee is charged to the client.' }],
+                  })
+                }
+                className="bw-btn bw-btn-outline text-xs"
+              >
                 <Printer size={13} /> Print
               </button>
             </div>

@@ -65,6 +65,7 @@ export async function POST(req: Request) {
         mortgageType: body.mortgageType === 'Islamic' ? 'Islamic' : 'Conventional',
       },
       input,
+      { hideBankNames: body.hideBankNames === true },
     );
 
     const safeName = sanitizeHeaderFileName(clientName.replace(/[^A-Za-z0-9]+/g, '_'), 'Client');

@@ -18,6 +18,7 @@ import {
   type PaymentMethod,
 } from '@/lib/office/types';
 import { FormCustomiser } from './FormCustomiser';
+import { DocFooter, DocLetterhead, DocWatermark } from './LetterheadParts';
 import { Area, Btn, CustomFieldInputs, Empty, Field, Modal, Pick, Pill, Section, Text } from './ui';
 
 const AGENT_TYPES: AgentCommission['agentType'][] = ['External agent', 'Referral partner', 'Agency', 'In-house advisor'];
@@ -293,8 +294,10 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
           <Printer size={14} /> Print statement
         </Btn>
       </div>
-      <div id="bw-commission-sheet" className="grid gap-4 rounded-[20px] bg-white p-6 text-[#131a15]">
-        <div className="flex flex-wrap justify-between gap-4 border-b-[3px] border-[#1d7347] pb-3">
+      <div id="bw-commission-sheet" className="relative grid gap-4 overflow-hidden rounded-[20px] bg-white p-6 text-[#131a15]">
+        <DocWatermark />
+        <DocLetterhead />
+        <div className="relative flex flex-wrap justify-between gap-4">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">Agent commission statement</div>
             <div className="text-[20px] font-extrabold">{c.agentName}</div>
@@ -378,6 +381,7 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
           </div>
         )}
         {c.notes && <p className="m-0 whitespace-pre-wrap text-[12px]"><b>Notes: </b>{c.notes}</p>}
+        <DocFooter />
       </div>
 
       {admin && (

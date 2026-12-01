@@ -118,3 +118,46 @@ describe('owner-hidden menu entries', () => {
     expect(owner.map((a) => a.key)).toContain('phone');
   });
 });
+
+describe('documents: hide bank names and hidden parts', () => {
+  it('masks every bank name to Bank A / B / C consistently and leaves places alone', async () => {
+    const { createBankNameMasker } = await import('@/lib/domain/banks');
+    const m = createBankNameMasker();
+    expect(m('Option 1: Emirates NBD (3Y fixed)')).toBe('Option 1: Bank A (3Y fixed)');
+    expect(m('ENBD valuation fee AED 2,625')).toBe('Bank A valuation fee AED 2,625');
+    expect(m('Option 2: First Abu Dhabi Bank, then FAB again')).toBe('Option 2: Bank B, then Bank B again');
+    expect(m('Property in Ajman and Abu Dhabi')).toBe('Property in Ajman and Abu Dhabi');
+    expect(createBankNameMasker()('Mashreq')).toBe('Bank A');
+  });
+
+  it('leaves hidden rows, sections and fields out of the exported document', async () => {
+    const { draftToPayload } = await import('@/components/office/DocumentReview');
+    const out = draftToPayload({
+      filename: 'f',
+      title: 'Proposal for Emirates NBD client',
+      subtitle: 'secret subtitle',
+      badge: 'B',
+      reference: 'R1',
+      bodyText: '',
+      sealedBy: 'Advisor',
+      show: { subtitle: false, badge: true, reference: true, body: true, seal: false },
+      meta: [
+        { label: 'Bank', value: 'ADCB', on: true },
+        { label: 'Internal margin', value: '1%', on: false },
+      ],
+      sections: [
+        { heading: 'Option 1: ADCB', text: '', rows: [{ label: 'Rate', value: '3.99%', on: true }], on: true },
+        { heading: 'Internal notes', text: 'x', rows: [], on: false },
+      ],
+      letterhead: { company: 'Betterway Mortgages LLC', tagline: '', address: '', phone: '', email: '', web: '', licence: '' },
+      options: { letterhead: true, watermark: true, footer: true, confidential: true },
+      hideBanks: true,
+      theme: undefined,
+    });
+    expect(out.subtitle).toBeUndefined();
+    expect(out.sealedBy).toBeUndefined();
+    expect(out.title).toBe('Proposal for Bank A client');
+    expect(out.metaPairs).toEqual([{ label: 'Bank', value: 'Bank B' }]);
+    expect(out.sections?.map((s) => s.heading)).toEqual(['Option 1: Bank B']);
+  });
+});

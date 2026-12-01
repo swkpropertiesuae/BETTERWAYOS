@@ -7,6 +7,7 @@ import { useInstantApi } from '@/lib/client-cache';
 import { printElement, useFormLayout, useOffice } from '@/lib/office/client';
 import { WARNING_CATEGORIES, WARNING_LEVELS, dubaiToday, newId, type BoardPayload, type WarningRecord } from '@/lib/office/types';
 import { FormCustomiser } from './FormCustomiser';
+import { DocFooter, DocLetterhead, DocWatermark } from './LetterheadParts';
 import { Area, Btn, CustomFieldInputs, Empty, Field, Modal, Pick, Pill, Section, Text, inputCls } from './ui';
 
 const LEVEL_TONE = (l: string): 'amber' | 'red' | 'slate' => (/final|suspension|termination/i.test(l) ? 'red' : /written/i.test(l) ? 'amber' : 'slate');
@@ -260,12 +261,11 @@ function WarningLetter({ r, canAck, onAck, onClose }: { r: WarningRecord; canAck
           <Printer size={14} /> Print / Save as PDF
         </Btn>
       </div>
-      <div id="bw-warning-letter" className="mx-auto grid max-w-[820px] gap-4 bg-white p-8 text-[#131a15]">
-        <div className="flex justify-between gap-4 border-b-[3px] border-[#1d7347] pb-3">
-          <div>
-            <div className="text-[20px] font-extrabold text-[#0d3520]">Betterway Mortgages LLC</div>
-            <div className="text-[12px] text-[#3c453f]">Oud Metha, Dubai, United Arab Emirates</div>
-          </div>
+      <div id="bw-warning-letter" className="relative mx-auto grid max-w-[820px] gap-4 overflow-hidden bg-white p-8 text-[#131a15]">
+        <DocWatermark />
+        <DocLetterhead />
+        <div className="relative flex justify-between gap-4">
+          <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#b0842c]">Disciplinary notice · Confidential</div>
           <div className="text-right text-[12px]">
             <div className="text-[18px] font-extrabold uppercase text-[#c23b3b]">{r.level}</div>
             <div>Ref: <b className="font-mono">{r.refNo}</b></div>
@@ -295,6 +295,7 @@ function WarningLetter({ r, canAck, onAck, onClose }: { r: WarningRecord; canAck
             Employee acknowledgement: {r.acknowledged ? `acknowledged ${r.acknowledgedAt.slice(0, 16).replace('T', ' ')}` : ''}
           </div>
         </div>
+        <DocFooter note="Confidential. Issued in line with UAE Labour Law (Federal Decree-Law No. 33 of 2021) and company policy." />
       </div>
       {canAck && (
         <Section title="Acknowledge this warning">

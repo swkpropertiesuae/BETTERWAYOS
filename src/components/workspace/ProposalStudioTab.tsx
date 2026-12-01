@@ -32,6 +32,7 @@ import {
   type TransactionType,
 } from '@/lib/domain/proposal-sheet';
 import { downloadWordDocument, printBrandedDocument, type ExportDocumentPayload } from '@/lib/workspace/exporters';
+import { createBankNameMasker } from '@/lib/domain/banks';
 
 const input =
   'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
@@ -102,6 +103,8 @@ export function ProposalStudioTab() {
   const [scheduleIdx, setScheduleIdx] = useState(0);
   const [monthly, setMonthly] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // client copies can show Bank A / B / C instead of lender names
+  const [hideBanks, setHideBanks] = useState(false);
 
   const ltvCap = maxLtvPct({ residency, employment, propertyValueAed, firstProperty });
 
@@ -158,6 +161,7 @@ export function ProposalStudioTab() {
   const purchase = isPurchase(transactionType);
 
   const docPayload = (): ExportDocumentPayload => {
+    const mask = hideBanks ? createBankNameMasker() : (t: string) => t;
     const valid = results.map((r, i) => ({ r, i })).filter((x): x is { r: BankOptionResult; i: number } => Boolean(x.r));
     return {
       filename: `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}`,
@@ -172,7 +176,7 @@ export function ProposalStudioTab() {
       ],
       sections: [
         ...valid.map(({ r, i }) => ({
-          heading: `Option ${i + 1}: ${r.bank.name} (${LOAN_PROFILE_LABELS[r.input.loanProfile]})`,
+          heading: mask(`Option ${i + 1}: ${r.bank.name} (${LOAN_PROFILE_LABELS[r.input.loanProfile]})`),
           rows: [
             { label: 'Loan amount', value: `${fmtAed(r.loanAmountAed)} (${r.input.financePct}% of value, ${r.input.tenureMonths} months)` },
             { label: 'Monthly payment', value: `${aed2(r.first.total)} (EMI ${aed2(r.first.emi)} + life ${aed2(r.first.lifeInsurance)} + property ${aed2(r.first.propertyInsurance)})` },
@@ -187,7 +191,7 @@ export function ProposalStudioTab() {
             { label: 'Partial payment', value: r.bank.partialPaymentText },
             ...r.costLines.map((l) => ({ label: l.label, value: aed2(l.amountAed) })),
             { label: 'Total paid by customer', value: aed2(r.customerPaysAed) },
-          ],
+          ].map((row) => ({ label: mask(row.label), value: mask(row.value) })),
         })),
         { heading: `Documents required (${employment})`, text: docs.map((d, n) => `${n + 1}. ${d}`).join('\n') },
         {
@@ -199,10 +203,11 @@ export function ProposalStudioTab() {
   };
 
   const copyWhatsApp = () => {
+    const mask = hideBanks ? createBankNameMasker() : (t: string) => t;
     const lines = [`*Mortgage proposal — ${clientLabel}*`, `Property value: ${fmtAed(propertyValueAed)} · ${transactionType}, ${emirate}`, ''];
     results.forEach((r, i) => {
       if (!r) return;
-      lines.push(`*Option ${i + 1}: ${r.bank.name}*`);
+      lines.push(`*Option ${i + 1}: ${mask(r.bank.name)}*`);
       lines.push(`Loan ${fmtAed(r.loanAmountAed)} · ${r.input.tenureMonths / 12} years`);
       lines.push(`Rate: ${r.input.fixedRatePct}% fixed for ${r.input.fixedMonths} months, then ${r.input.followOnRatePct}%`);
       lines.push(`Monthly incl. insurance: ${fmtAed(r.first.total)}`);
@@ -220,7 +225,7 @@ export function ProposalStudioTab() {
       const r = await fetch('/api/v1/utilities/proposal-excel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: clientLabel, emirate, mortgageType, ...proposalInput }),
+        body: JSON.stringify({ clientName: clientLabel, emirate, mortgageType, ...proposalInput, hideBankNames: hideBanks }),
       });
       if (!r.ok) {
         const err = await r.json().catch(() => null);
@@ -250,7 +255,10 @@ export function ProposalStudioTab() {
             Rates and fees from the {PROPOSAL_RATES_SOURCE}. Follow-on rates use EIBOR of {EIBOR_SNAPSHOT.asOfDate}. Every figure can be edited.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-line-strong)] px-3 py-1.5 text-xs font-semibold" title="Client copies show Bank A, Bank B, Bank C instead of lender names">
+            <input type="checkbox" checked={hideBanks} onChange={(e) => setHideBanks(e.target.checked)} /> Hide bank names
+          </label>
           <button type="button" disabled={!result.ready} onClick={copyWhatsApp} className="bw-btn bw-btn-outline text-xs min-h-[36px]">
             Copy for WhatsApp
           </button>

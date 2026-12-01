@@ -22,6 +22,7 @@ import {
   Wallet,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { printBrandedDocument } from '@/lib/workspace/exporters';
 import { fmtAed, GlossyBlackCard, PageHeader, StatusPill } from '@/components/os/UiKit';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
@@ -441,7 +442,22 @@ export default function SalesAndServicesPage() {
                 <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Asset protection upon DLD Title Deed issuance</div>
               </div>
             </div>
-            <button type="button" onClick={() => window.print()} className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]">
+            <button
+              type="button"
+              onClick={() =>
+                printBrandedDocument({
+                  filename: 'Betterway_Post_Mortgage_Services',
+                  badge: 'Client care',
+                  title: 'After your mortgage: value-add services',
+                  sections: [
+                    { heading: 'Life & property takaful', text: 'External insurance assignment to save against bank-bundled cover.' },
+                    { heading: 'UAE Golden Visa (AED 2M property)', text: 'Bank NOC and DLD coordination for the 10-year residency.' },
+                    { heading: 'DIFC / Abu Dhabi wills', text: 'Asset protection once the DLD title deed is issued.' },
+                  ],
+                })
+              }
+              className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]"
+            >
               <Printer size={13} /> Print Partner &amp; Value-Add Sheet
             </button>
           </div>

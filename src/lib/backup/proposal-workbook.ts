@@ -7,6 +7,7 @@ import {
   type ProposalInput,
 } from '@/lib/domain/proposal-sheet';
 import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
+import { createBankNameMasker } from '@/lib/domain/banks';
 
 const MONEY = '#,##0.00';
 const BOLD = { bold: true };
@@ -23,7 +24,11 @@ function addRow(ws: ExcelJS.Worksheet, cells: unknown[], opts: { bold?: boolean;
  * Plain proposal workbook: a comparison sheet laid out like the original Proposal sheet, one full
  * monthly schedule per bank, and the document list. Figures are recalculated here from the inputs.
  */
-export async function buildProposalWorkbook(meta: { clientName: string; advisorName: string; emirate: string; mortgageType: string }, input: ProposalInput) {
+export async function buildProposalWorkbook(
+  meta: { clientName: string; advisorName: string; emirate: string; mortgageType: string },
+  input: ProposalInput,
+  opts: { hideBankNames?: boolean } = {},
+) {
   const result = calculateProposal(input);
   if (!result.ready) throw new Error(result.problems.join(' '));
   const options = result.outcomes.map((o) => (o?.ok ? o.result : null)).filter((r): r is BankOptionResult => Boolean(r));
@@ -95,5 +100,15 @@ export async function buildProposalWorkbook(meta: { clientName: string; advisorN
   addRow(ds, [`Documents required (${input.employment})`], { bold: true });
   PROPOSAL_DOCUMENTS[input.employment].forEach((d, n) => addRow(ds, [`${n + 1}. ${d}`]));
 
+  if (opts.hideBankNames) {
+    const mask = createBankNameMasker();
+    wb.eachSheet((ws) =>
+      ws.eachRow((row) =>
+        row.eachCell((cell) => {
+          if (typeof cell.value === 'string') cell.value = mask(cell.value);
+        }),
+      ),
+    );
+  }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

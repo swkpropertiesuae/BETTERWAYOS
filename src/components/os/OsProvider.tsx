@@ -14,6 +14,7 @@ import {
 import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
 import { SipSoftphoneDock } from './SipSoftphoneDock';
 import { AlarmWatcher } from '@/components/office/AlarmWatcher';
+import { DocumentReview } from '@/components/office/DocumentReview';
 import { clearSipSessionData } from '@/lib/sip-store';
 
 interface ToastItem {
@@ -242,6 +243,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       {children}
       <SipSoftphoneDock user={user} />
       {user && <AlarmWatcher userId={user.id} />}
+      {user && <DocumentReview />}
       <FloatingPinnedDock
         config={uiConfig}
         onChange={setUiConfig}

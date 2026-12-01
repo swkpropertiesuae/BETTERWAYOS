@@ -294,3 +294,27 @@ export const DEVELOPER_APL_PROJECTS: DeveloperAplProject[] = [
     approvedBanks: ['FAB', 'ADCB', 'ADIB', 'Al Hilal', 'ENBD', 'HSBC'], maxLtv: 85, typicalYieldPct: 6.5,
   },
 ];
+
+/** Short names that are also ordinary words or places (e.g. "Ajman" the emirate), so they are never masked on their own. */
+const AMBIGUOUS_SHORTS = new Set(['EI', 'SC', 'Ajman']);
+
+/**
+ * Returns a function that replaces every UAE bank name with "Bank A", "Bank B", … in order of first appearance,
+ * keeping the same letter for the same bank across every string it is given (one masker per document).
+ */
+export function createBankNameMasker(): (text: string) => string {
+  const letters = new Map<string, string>();
+  const terms = UAE_BANKS.flatMap((b) => [
+    { term: b.name, key: b.key },
+    ...(AMBIGUOUS_SHORTS.has(b.short) || b.short === b.name ? [] : [{ term: b.short, key: b.key }]),
+  ]).sort((a, b) => b.term.length - a.term.length);
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?<![A-Za-z])(${terms.map((t) => esc(t.term)).join('|')})(?![A-Za-z])`, 'gi');
+  const keyOf = new Map(terms.map((t) => [t.term.toLowerCase(), t.key]));
+  return (text: string) =>
+    String(text ?? '').replace(re, (m) => {
+      const key = keyOf.get(m.toLowerCase()) ?? m;
+      if (!letters.has(key)) letters.set(key, `Bank ${String.fromCharCode(65 + (letters.size % 26))}`);
+      return letters.get(key)!;
+    });
+}
