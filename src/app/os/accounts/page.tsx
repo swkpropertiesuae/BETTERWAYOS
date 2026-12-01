@@ -22,6 +22,8 @@ import { fmtAed, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKi
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
+import { ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
 
 type AccountsSubTab = 'invoices' | 'receipts' | 'commissions' | 'bills' | 'payments' | 'matching' | 'reports';
 
@@ -59,6 +61,9 @@ export default function AccountsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const invC = useCustomRecords('page:acc_invoices');
+  const expC = useCustomRecords('page:acc_expenses');
+  const payC = useCustomRecords('page:acc_payouts');
 
   // Invoice form
   const [invCounterparty, setInvCounterparty] = useState('Emirates NBD PJSC — Mortgage DSA');
@@ -136,6 +141,7 @@ export default function AccountsPage() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Invoice creation failed');
+      await invC.commitDraft(j.invoice?.id);
       if (invFiles.length > 0 && j.invoice?.id) {
         await uploadFilesToScope(invFiles, 'accounts-invoice', String(j.invoice.id)).catch(() => null);
       }
@@ -168,6 +174,7 @@ export default function AccountsPage() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Expense failed');
+      await expC.commitDraft(j.expense?.id);
       if (expFiles.length > 0) {
         await uploadFilesToScope(expFiles, 'accounts-expense', String(j.expense?.id || `exp-${Date.now()}`)).catch(() => null);
       }
@@ -204,6 +211,7 @@ export default function AccountsPage() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Payout rejected');
+      await payC.commitDraft(j.payout?.id);
       if (payFiles.length > 0 && j.payout?.id) {
         await uploadFilesToScope(payFiles, 'accounts-payout', String(j.payout.id)).catch(() => null);
       }
@@ -271,13 +279,17 @@ export default function AccountsPage() {
               <form onSubmit={submitInvoice} className="bw-card p-5 space-y-3">
                 <h2 className="text-sm font-extrabold flex items-center gap-1.5">
                   <Plus size={15} className="text-[var(--bw-primary)]" /> Issue Bank DSA Tax Invoice
+                  <span className="ms-auto">
+                    <FormCustomiser form="page:acc_invoices" builtIns={[{ key: 'trn', label: 'Counterparty TRN' }, { key: 'attachments', label: 'Attachments' }, { key: 'subtotal', label: 'Subtotal column' }, { key: 'vat', label: 'VAT column' }, { key: 'pint', label: 'PINT-AE column' }]} />
+                  </span>
                 </h2>
                 <p className="text-[11px] text-[var(--bw-muted)]">Auto-applies 5% UAE FTA VAT, posts double-entry GL (`1100` Dr / `4000` Cr), and locks to Betterway Corporate IBAN.</p>
                 <input value={invCounterparty} onChange={(e) => setInvCounterparty(e.target.value)} placeholder="Bank / Counterparty Legal Name" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
-                <input value={invTrn} onChange={(e) => setInvTrn(e.target.value)} placeholder="Counterparty UAE TRN (15 digits)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />
+                {invC.show('trn') && <input value={invTrn} onChange={(e) => setInvTrn(e.target.value)} placeholder="Counterparty UAE TRN (15 digits)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />}
                 <input type="number" value={invSubtotal} onChange={(e) => setInvSubtotal(e.target.value)} placeholder="Subtotal AED (excl. VAT)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                 <input value={invIban} onChange={(e) => setInvIban(e.target.value)} placeholder="Betterway Corporate Receiving IBAN (AE...)" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
-                <AttachmentPicker files={invFiles} onChange={setInvFiles} label="Attach Bank Disbursal Advice / DSA Confirmation" compact />
+                <ExtraFormFields c={invC} />
+                {invC.show('attachments') && <AttachmentPicker files={invFiles} onChange={setInvFiles} label="Attach Bank Disbursal Advice / DSA Confirmation" compact />}
                 <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">
                   {busy ? 'Issuing…' : 'Issue UAE Tax Invoice (5% VAT)'}
                 </button>
@@ -290,10 +302,11 @@ export default function AccountsPage() {
                     <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
                       <th className="py-2 pr-3">Invoice #</th>
                       <th className="py-2 pr-3">Counterparty</th>
-                      <th className="py-2 pr-3">Subtotal</th>
-                      <th className="py-2 pr-3">VAT 5%</th>
+                      {invC.show('subtotal') && <th className="py-2 pr-3">Subtotal</th>}
+                      {invC.show('vat') && <th className="py-2 pr-3">VAT 5%</th>}
                       <th className="py-2 pr-3">Total AED</th>
-                      <th className="py-2">PINT-AE</th>
+                      <ExtraTh c={invC} className="py-2 pr-3" />
+                      {invC.show('pint') && <th className="py-2">PINT-AE</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -301,14 +314,15 @@ export default function AccountsPage() {
                       <tr key={String(inv.id)} className="border-b border-[var(--bw-line)]/60">
                         <td className="py-2.5 pr-3 font-mono-num font-bold">{String(inv.invoice_no)}</td>
                         <td className="py-2.5 pr-3">{String(inv.counterparty_name)}</td>
-                        <td className="py-2.5 pr-3 font-mono-num">{fmtAed(Number(inv.subtotal_aed))}</td>
-                        <td className="py-2.5 pr-3 font-mono-num">{fmtAed(Number(inv.vat_amount_aed))}</td>
+                        {invC.show('subtotal') && <td className="py-2.5 pr-3 font-mono-num">{fmtAed(Number(inv.subtotal_aed))}</td>}
+                        {invC.show('vat') && <td className="py-2.5 pr-3 font-mono-num">{fmtAed(Number(inv.vat_amount_aed))}</td>}
                         <td className="py-2.5 pr-3 font-mono-num font-bold">{fmtAed(Number(inv.total_aed))}</td>
-                        <td className="py-2.5">
+                        <ExtraTd c={invC} id={String(inv.id)} className="py-2.5 pr-3" />
+                        {invC.show('pint') && <td className="py-2.5">
                           <a href={`/api/v1/accounts?pintInvoiceId=${String(inv.id)}`} className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--bw-primary)] hover:underline">
                             <Download size={12} /> XML
                           </a>
-                        </td>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>
@@ -401,14 +415,19 @@ export default function AccountsPage() {
           {tab === 'bills' && (
             <div className="grid lg:grid-cols-3 gap-5">
               <form onSubmit={submitExpense} className="bw-card p-5 space-y-3">
-                <h2 className="text-sm font-extrabold">Record Supplier Bill / Corporate Expense</h2>
+                <h2 className="text-sm font-extrabold flex items-center gap-2">Record Supplier Bill / Corporate Expense
+                  <span className="ms-auto">
+                    <FormCustomiser form="page:acc_expenses" builtIns={[{ key: 'attachments', label: 'Attachments' }, { key: 'account', label: 'Account column' }, { key: 'description', label: 'Description column' }, { key: 'vat', label: 'Input VAT column' }]} />
+                  </span>
+                </h2>
                 <input value={expVendor} onChange={(e) => setExpVendor(e.target.value)} placeholder="Vendor Legal Name" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                 <input value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder="Description" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                 <div className="grid grid-cols-2 gap-2">
                   <input type="number" value={expAmount} onChange={(e) => setExpAmount(e.target.value)} placeholder="Amount AED" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                   <input value={expAccount} onChange={(e) => setExpAccount(e.target.value)} placeholder="COA Code (e.g. 5200)" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
                 </div>
-                <AttachmentPicker files={expFiles} onChange={setExpFiles} label="Attach Supplier Tax Invoice / Receipt" compact />
+                <ExtraFormFields c={expC} />
+                {expC.show('attachments') && <AttachmentPicker files={expFiles} onChange={setExpFiles} label="Attach Supplier Tax Invoice / Receipt" compact />}
                 <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">Post Supplier Bill</button>
               </form>
               <div className="lg:col-span-2 bw-card p-5 space-y-3 overflow-x-auto">
@@ -417,20 +436,22 @@ export default function AccountsPage() {
                   <thead>
                     <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
                       <th className="py-2 pr-3">Vendor</th>
-                      <th className="py-2 pr-3">Account</th>
-                      <th className="py-2 pr-3">Description</th>
+                      {expC.show('account') && <th className="py-2 pr-3">Account</th>}
+                      {expC.show('description') && <th className="py-2 pr-3">Description</th>}
                       <th className="py-2 pr-3">Amount</th>
-                      <th className="py-2">Input VAT</th>
+                      {expC.show('vat') && <th className="py-2">Input VAT</th>}
+                      <ExtraTh c={expC} className="py-2 pr-3" />
                     </tr>
                   </thead>
                   <tbody>
                     {(data?.expenses ?? []).map((ex) => (
                       <tr key={String(ex.id)} className="border-b border-[var(--bw-line)]/60">
                         <td className="py-2 pr-3 font-semibold">{String(ex.vendor_name)}</td>
-                        <td className="py-2 pr-3 font-mono-num">{String(ex.account_code)}</td>
-                        <td className="py-2 pr-3 text-[var(--bw-muted)]">{String(ex.description)}</td>
+                        {expC.show('account') && <td className="py-2 pr-3 font-mono-num">{String(ex.account_code)}</td>}
+                        {expC.show('description') && <td className="py-2 pr-3 text-[var(--bw-muted)]">{String(ex.description)}</td>}
                         <td className="py-2 pr-3 font-mono-num">{fmtAed(Number(ex.amount_aed))}</td>
-                        <td className="py-2 font-mono-num">{fmtAed(Number(ex.vat_aed))}</td>
+                        {expC.show('vat') && <td className="py-2 font-mono-num">{fmtAed(Number(ex.vat_aed))}</td>}
+                        <ExtraTd c={expC} id={String(ex.id)} className="py-2 pr-3" />
                       </tr>
                     ))}
                   </tbody>
@@ -445,7 +466,10 @@ export default function AccountsPage() {
               <form onSubmit={submitPayout} className="bw-card p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-extrabold">Corporate Partner Payment</h2>
-                  <StatusPill label="2-of-2 Owners" tone="navy" />
+                  <span className="flex items-center gap-2">
+                    <FormCustomiser form="page:acc_payouts" builtIns={[{ key: 'bank', label: 'Bank name' }, { key: 'attachments', label: 'Attachments' }, { key: 'iban', label: 'IBAN column' }]} />
+                    <StatusPill label="2-of-2 Owners" tone="navy" />
+                  </span>
                 </div>
                 <p className="text-[11px] text-[var(--bw-muted)]">Corporate-Account-Only Guard enforces verified UAE Corporate IBAN, RERA ORN &amp; dual Owner sign-off.</p>
                 <select
@@ -477,7 +501,7 @@ export default function AccountsPage() {
                 </select>
                 <input value={payIban} onChange={(e) => setPayIban(e.target.value)} placeholder="UAE Corporate IBAN" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs font-mono-num" required />
                 <div className="grid grid-cols-2 gap-2">
-                  <input value={payBank} onChange={(e) => setPayBank(e.target.value)} placeholder="Bank Name" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />
+                  {payC.show('bank') && <input value={payBank} onChange={(e) => setPayBank(e.target.value)} placeholder="Bank Name" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />}
                   <input type="number" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="Amount AED" className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" required />
                 </div>
                 <label className="flex items-center gap-2 text-xs">
@@ -486,7 +510,8 @@ export default function AccountsPage() {
                 <label className="flex items-center gap-2 text-xs">
                   <input type="checkbox" checked={payLetterOk} onChange={(e) => setPayLetterOk(e.target.checked)} /> Corporate Bank Account Letter Verified
                 </label>
-                <AttachmentPicker files={payFiles} onChange={setPayFiles} label="Attach Corporate IBAN Letter / ORN / Invoice" compact />
+                <ExtraFormFields c={payC} />
+                {payC.show('attachments') && <AttachmentPicker files={payFiles} onChange={setPayFiles} label="Attach Corporate IBAN Letter / ORN / Invoice" compact />}
                 <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">Queue Payment for 2-of-2 Release</button>
               </form>
 
@@ -497,9 +522,10 @@ export default function AccountsPage() {
                     <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
                       <th className="py-2 pr-3">Code</th>
                       <th className="py-2 pr-3">Payee Entity</th>
-                      <th className="py-2 pr-3">Corporate IBAN</th>
+                      {payC.show('iban') && <th className="py-2 pr-3">Corporate IBAN</th>}
                       <th className="py-2 pr-3">Amount</th>
                       <th className="py-2">Status</th>
+                      <ExtraTh c={payC} className="py-2 pr-3" />
                     </tr>
                   </thead>
                   <tbody>
@@ -507,11 +533,12 @@ export default function AccountsPage() {
                       <tr key={String(p.id)} className="border-b border-[var(--bw-line)]/60">
                         <td className="py-2 pr-3 font-mono-num font-bold">{String(p.payout_code)}</td>
                         <td className="py-2 pr-3">{String(p.payee_name)}</td>
-                        <td className="py-2 pr-3 font-mono-num text-[11px]">{String(p.destination_iban)}</td>
+                        {payC.show('iban') && <td className="py-2 pr-3 font-mono-num text-[11px]">{String(p.destination_iban)}</td>}
                         <td className="py-2 pr-3 font-mono-num font-bold">{fmtAed(Number(p.amount_aed))}</td>
                         <td className="py-2">
                           <StatusPill label={String(p.status)} tone={String(p.status) === 'PAID' ? 'emerald' : 'gold'} />
                         </td>
+                        <ExtraTd c={payC} id={String(p.id)} className="py-2 pr-3" />
                       </tr>
                     ))}
                   </tbody>

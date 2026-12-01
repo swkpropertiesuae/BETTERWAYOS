@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { readSetting, writeSetting } from '@/lib/office/store';
-import { CUSTOMISABLE_FORMS, type CustomField, type FormLayouts } from '@/lib/office/types';
+import { CUSTOMISABLE_FORMS, PAGE_SCOPES, type CustomField, type FormLayouts } from '@/lib/office/types';
 
 const KEY = 'office:form_layouts';
 const TYPES = new Set(['text', 'number', 'date', 'textarea', 'select']);
@@ -19,7 +19,7 @@ export async function PUT(req: Request) {
   if (auth.user.role !== 'OWNER') return NextResponse.json({ error: 'Only the Owner can customise forms' }, { status: 403 });
   const body = (await req.json()) as { form?: string; layout?: { fields?: CustomField[]; hidden?: string[] } };
   const form = String(body.form ?? '');
-  if (!(form in CUSTOMISABLE_FORMS) && !/^master:[a-z_]{2,40}$/.test(form)) return NextResponse.json({ error: 'Unknown form' }, { status: 400 });
+  if (!(form in CUSTOMISABLE_FORMS) && !(form in PAGE_SCOPES) && !/^master:[a-z_]{2,40}$/.test(form)) return NextResponse.json({ error: 'Unknown form' }, { status: 400 });
   const fields = (Array.isArray(body.layout?.fields) ? body.layout!.fields : [])
     .filter((f) => f && typeof f.key === 'string' && typeof f.label === 'string' && TYPES.has(f.type))
     .slice(0, 60)

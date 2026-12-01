@@ -1,6 +1,8 @@
 'use client';
 
 import { useUrlTab } from '@/lib/use-url-tab';
+import { ExtraChips, ExtraFormFields, useCustomRecords } from '@/components/office/CustomColumns';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -84,6 +86,7 @@ export default function CrmPage() {
     vaultLeads: [],
   });
   const [cases, setCases] = useState<any[]>([]);
+  const leadsCustom = useCustomRecords('page:crm_leads');
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskItem[]>([]);
   const [activeFollowUpTask, setActiveFollowUpTask] = useState<FollowUpTaskItem | null>(null);
   const [dateFilter, setDateFilter] = useState('');
@@ -153,6 +156,7 @@ export default function CrmPage() {
       toast(out.error || 'Unable to log enquiry', 'err');
       return;
     }
+    await leadsCustom.commitDraft(out.lead?.id);
     if (leadFiles.length > 0 && out.lead?.id) {
       await uploadFilesToScope(leadFiles, 'lead', out.lead.id).catch(() => null);
     }
@@ -290,6 +294,19 @@ export default function CrmPage() {
           <form onSubmit={logEnquiry} className="lg:col-span-4 bw-card p-5 space-y-3 text-xs">
             <h3 className="text-sm font-extrabold flex items-center gap-1.5">
               <Plus size={15} className="text-[var(--bw-primary)]" /> Log Daily Enquiry (100% Capture)
+              <span className="ms-auto">
+                <FormCustomiser
+                  form="page:crm_leads"
+                  builtIns={[
+                    { key: 'referrerName', label: 'Referrer / Staff' },
+                    { key: 'community', label: 'Community' },
+                    { key: 'propertyPriceAed', label: 'Property value' },
+                    { key: 'notes', label: 'Notes' },
+                    { key: 'attachments', label: 'Attachments' },
+                    { key: 'source_channel', label: 'Channel tag (list)' },
+                  ]}
+                />
+              </span>
             </h3>
             <div>
               <label className="font-bold block mb-1">Borrower Full Name *</label>
@@ -306,23 +323,24 @@ export default function CrmPage() {
                   {ENQUIRY_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
-              <div>
+              {leadsCustom.show('referrerName') && <div>
                 <label className="font-bold block mb-1">Referrer / Staff</label>
                 <input value={form.referrerName} onChange={(e) => setForm({ ...form, referrerName: e.target.value })} placeholder="Referrer name" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              </div>
+              </div>}
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div>
+              {leadsCustom.show('community') && <div>
                 <label className="font-bold block mb-1">Community</label>
                 <input value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-              </div>
-              <div>
+              </div>}
+              {leadsCustom.show('propertyPriceAed') && <div>
                 <label className="font-bold block mb-1">Property Value (AED)</label>
                 <input type="number" value={form.propertyPriceAed} onChange={(e) => setForm({ ...form, propertyPriceAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
-              </div>
+              </div>}
             </div>
-            <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Mortgage goal, residency, bank preference..." className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-            <AttachmentPicker files={leadFiles} onChange={setLeadFiles} label="Attach Passport / Salary Cert / Quote" />
+            {leadsCustom.show('notes') && <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Mortgage goal, residency, bank preference..." className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />}
+            <ExtraFormFields c={leadsCustom} />
+            {leadsCustom.show('attachments') && <AttachmentPicker files={leadFiles} onChange={setLeadFiles} label="Attach Passport / Salary Cert / Quote" />}
             <button type="submit" className="bw-btn bw-btn-obsidian w-full text-xs">
               Record Daily Enquiry
             </button>
@@ -349,12 +367,13 @@ export default function CrmPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono-num font-bold text-[var(--bw-primary)]">{l.reference_code}</span>
                         <span className="font-extrabold text-sm">{l.contact_name}</span>
-                        <StatusPill label={l.source_channel} tone="blue" />
+                        {leadsCustom.show('source_channel') && <StatusPill label={l.source_channel} tone="blue" />}
                         <StatusPill label={l.status} tone={l.status === 'Converted' ? 'emerald' : 'gold'} />
                       </div>
                       <div className="text-[var(--bw-muted)]">
-                        {l.received_date_dubai} · {l.contact_phone_masked} · {l.community || 'UAE'} ·{' '}
-                        <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.property_price_aed, true)}</strong>
+                        {l.received_date_dubai} · {l.contact_phone_masked}
+                        {leadsCustom.show('community') && <> · {l.community || 'UAE'}</>}
+                        {leadsCustom.show('propertyPriceAed') && <> · <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.property_price_aed, true)}</strong></>}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -370,6 +389,7 @@ export default function CrmPage() {
                         </button>
                       )}
                     </div>
+                    <ExtraChips c={leadsCustom} id={String(l.id)} />
                   </div>
                 ))
               )}

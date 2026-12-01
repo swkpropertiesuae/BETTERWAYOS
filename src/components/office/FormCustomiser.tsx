@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Plus, Settings2, Trash2 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { useFormLayout } from '@/lib/office/client';
-import { CUSTOMISABLE_FORMS, type CustomField, type CustomFieldType } from '@/lib/office/types';
+import { CUSTOMISABLE_FORMS, PAGE_SCOPES, type CustomField, type CustomFieldType } from '@/lib/office/types';
 import { Btn, Field, Modal, Pick, Text } from './ui';
 
 const TYPES: CustomFieldType[] = ['text', 'number', 'date', 'textarea', 'select'];
@@ -62,7 +62,7 @@ export function FormCustomiser({ form, builtIns }: { form: string; builtIns: Arr
     setBusy(true);
     try {
       await saveLayout({ fields, hidden });
-      toast(`${CUSTOMISABLE_FORMS[form] ?? form} layout saved for everyone`);
+      toast(`${CUSTOMISABLE_FORMS[form] ?? PAGE_SCOPES[form]?.label ?? form} layout saved for everyone`);
       setOpen(false);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save', 'err');
@@ -77,7 +77,7 @@ export function FormCustomiser({ form, builtIns }: { form: string; builtIns: Arr
         <Settings2 size={14} /> Customise form
       </Btn>
       {open && (
-        <Modal title={`Customise: ${CUSTOMISABLE_FORMS[form] ?? form}`} onClose={() => setOpen(false)}>
+        <Modal title={`Customise: ${CUSTOMISABLE_FORMS[form] ?? PAGE_SCOPES[form]?.label ?? form}`} onClose={() => setOpen(false)}>
           <div className="grid gap-4">
             <p className="m-0 text-[12.5px] text-[var(--bw-muted)]">
               Changes apply to every account. New fields also appear as columns in the list. A new section name adds a new section to the form.

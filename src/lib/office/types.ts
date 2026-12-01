@@ -35,6 +35,28 @@ export type FormLayouts = Record<string, FormLayout>;
 
 export const EMPTY_LAYOUT: FormLayout = { fields: [], hidden: [] };
 
+/**
+ * Owner-customisable screens on existing pages (CRM, pipeline, HR, accounts) and who may read / write the
+ * values of their extra fields. Values live in app_settings `office:extras:<scope>`.
+ */
+export const PAGE_SCOPES: Record<string, { label: string; roles: string[] | 'all' }> = {
+  'page:crm_leads': { label: 'CRM · daily enquiries', roles: 'all' },
+  'page:pipeline_cases': { label: 'Deals board · mortgage cases', roles: 'all' },
+  'page:hr_staff': { label: 'HR · staff records', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
+  'page:hr_leaves': { label: 'HR · leave requests', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
+  'page:hr_visas': { label: 'HR · visas & Emirates IDs', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
+  'page:acc_invoices': { label: 'Accounts · tax invoices', roles: ['OWNER', 'OFFICE_ADMIN'] },
+  'page:acc_expenses': { label: 'Accounts · supplier bills', roles: ['OWNER', 'OFFICE_ADMIN'] },
+  'page:acc_payouts': { label: 'Accounts · payments', roles: ['OWNER', 'OFFICE_ADMIN'] },
+};
+
+export function canUseScope(scope: string, role: string | undefined): boolean {
+  if (scope.startsWith('master:')) return ADMIN_ROLES.has(role ?? '');
+  const def = PAGE_SCOPES[scope];
+  if (!def || !role) return false;
+  return def.roles === 'all' || def.roles.includes(role);
+}
+
 /** Forms whose layout the Owner can change from the "Customise form" panel. */
 export const CUSTOMISABLE_FORMS: Record<string, string> = {
   invoice: 'Tax invoice',

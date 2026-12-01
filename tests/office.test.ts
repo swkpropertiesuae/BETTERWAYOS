@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   alarmIsDue,
+  canUseScope,
   commissionFigures,
   deriveCommissionStatus,
   invoiceTotals,
@@ -77,5 +78,19 @@ describe('office: alarms', () => {
     expect(alarmIsDue({ ...daily, dismissedBy: ['u1@2026-12-03'] }, 'u1', '2026-12-03T10:00')).toBe(false);
     expect(alarmIsDue({ ...daily, dismissedBy: ['u1@2026-12-03'] }, 'u1', '2026-12-04T09:30')).toBe(true);
     expect(alarmIsDue(daily, 'u1', '2026-11-30T09:31')).toBe(false);
+  });
+});
+
+describe('office: page customisation scopes', () => {
+  it('limits extra-field values to each page audience', () => {
+    expect(canUseScope('page:crm_leads', 'ADVISOR')).toBe(true);
+    expect(canUseScope('page:pipeline_cases', 'TEAM_MANAGER')).toBe(true);
+    expect(canUseScope('page:hr_staff', 'HR_MANAGER')).toBe(true);
+    expect(canUseScope('page:hr_staff', 'ADVISOR')).toBe(false);
+    expect(canUseScope('page:acc_invoices', 'OFFICE_ADMIN')).toBe(true);
+    expect(canUseScope('page:acc_invoices', 'HR_MANAGER')).toBe(false);
+    expect(canUseScope('master:banks', 'OWNER')).toBe(true);
+    expect(canUseScope('master:banks', 'ADVISOR')).toBe(false);
+    expect(canUseScope('page:unknown', 'OWNER')).toBe(false);
   });
 });

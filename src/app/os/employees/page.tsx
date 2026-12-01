@@ -28,6 +28,8 @@ import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureT
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { BETTERWAY_EXTENSIONS, dialViaSip } from '@/lib/sip-store';
+import { ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
 
 type EmployeesSubTab =
   | 'directory'
@@ -94,6 +96,9 @@ export default function EmployeesPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const staffC = useCustomRecords('page:hr_staff');
+  const leaveC = useCustomRecords('page:hr_leaves');
+  const visaC = useCustomRecords('page:hr_visas');
   const [dailyCloseFiles, setDailyCloseFiles] = useState<File[]>([]);
   const [leaveFiles, setLeaveFiles] = useState<File[]>([]);
 
@@ -249,6 +254,7 @@ export default function EmployeesPage() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Leave failed');
+      await leaveC.commitDraft(j.leave?.id);
       if (leaveFiles.length > 0) {
         await uploadFilesToScope(leaveFiles, 'hr-leave', String(j.leave?.id || `lv-${Date.now()}`)).catch(() => null);
       }
@@ -414,6 +420,20 @@ export default function EmployeesPage() {
               <h3 className="text-sm font-extrabold">Employee Legal Docs &amp; Full HR Salary Ledger (CRM Excel Standard)</h3>
               <p className="text-xs text-[var(--bw-muted)]">Joining Date, Labour Contract, NOC, Undertaking, Basic, Home Allowance, Transport, Other, Deduction, Airfare &amp; Leave Salary.</p>
             </div>
+            <span className="ms-auto">
+              <FormCustomiser
+                form="page:hr_staff"
+                builtIns={[
+                  { key: 'join', label: 'Joining date' },
+                  { key: 'docs', label: 'Labour · NOC · Undertaking' },
+                  { key: 'basic', label: 'Basic' },
+                  { key: 'allow', label: 'Home + Transport' },
+                  { key: 'other', label: 'Other / Ded.' },
+                  { key: 'total', label: 'Total salary' },
+                  { key: 'airfare', label: 'Airfare / Leave salary' },
+                ]}
+              />
+            </span>
             <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">
               <Download size={13} className="text-[var(--bw-primary-bright)]" /> Export HR Excel
             </a>
@@ -422,13 +442,14 @@ export default function EmployeesPage() {
             <thead>
               <tr className="bg-[var(--bw-panel)] text-white text-[10px] uppercase tracking-wider">
                 <th className="py-2.5 px-3 text-start">Employee &amp; Designation</th>
-                <th className="py-2.5 px-2.5 text-start">Joining Date</th>
-                <th className="py-2.5 px-2.5 text-center">Labour · NOC · Undertaking</th>
-                <th className="py-2.5 px-2.5 text-end">Basic</th>
-                <th className="py-2.5 px-2.5 text-end">Home + Transport</th>
-                <th className="py-2.5 px-2.5 text-end">Other / Ded.</th>
-                <th className="py-2.5 px-2.5 text-end">Total Salary</th>
-                <th className="py-2.5 px-2.5 text-end">Airfare / Leave Sal.</th>
+                {staffC.show('join') && <th className="py-2.5 px-2.5 text-start">Joining Date</th>}
+                {staffC.show('docs') && <th className="py-2.5 px-2.5 text-center">Labour · NOC · Undertaking</th>}
+                {staffC.show('basic') && <th className="py-2.5 px-2.5 text-end">Basic</th>}
+                {staffC.show('allow') && <th className="py-2.5 px-2.5 text-end">Home + Transport</th>}
+                {staffC.show('other') && <th className="py-2.5 px-2.5 text-end">Other / Ded.</th>}
+                {staffC.show('total') && <th className="py-2.5 px-2.5 text-end">Total Salary</th>}
+                {staffC.show('airfare') && <th className="py-2.5 px-2.5 text-end">Airfare / Leave Sal.</th>}
+                <ExtraTh c={staffC} className="py-2.5 px-2.5 text-start" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--bw-line)]">
@@ -444,15 +465,16 @@ export default function EmployeesPage() {
                       <div className="font-bold">{s.name}</div>
                       <div className="text-[10.5px] text-[var(--bw-muted)]">{s.designation} · {s.emp_code}</div>
                     </td>
-                    <td className="py-2.5 px-2.5 font-mono-num">{comp?.join_date ? String(comp.join_date) : '—'}</td>
-                    <td className="py-2.5 px-2.5 text-center">
+                    {staffC.show('join') && <td className="py-2.5 px-2.5 font-mono-num">{comp?.join_date ? String(comp.join_date) : '—'}</td>}
+                    {staffC.show('docs') && <td className="py-2.5 px-2.5 text-center">
                       <StatusPill label={comp?.mohre_labour_card ? `MOHRE ${String(comp.mohre_labour_card)}` : 'On File'} tone="emerald" />
-                    </td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num">{basic !== null ? fmtAed(basic) : 'Restricted'}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num">{allowances !== null ? fmtAed(allowances) : 'Restricted'}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num">{comp?.wps_routing_code ? String(comp.wps_routing_code) : '—'}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num font-extrabold text-[var(--bw-emerald)]">{total !== null ? fmtAed(total) : 'HR / Owner Only'}</td>
-                    <td className="py-2.5 px-2.5 text-end font-mono-num text-[var(--bw-muted)]">{eosb !== null ? `EOSB ${fmtAed(eosb)}` : '—'}</td>
+                    </td>}
+                    {staffC.show('basic') && <td className="py-2.5 px-2.5 text-end font-mono-num">{basic !== null ? fmtAed(basic) : 'Restricted'}</td>}
+                    {staffC.show('allow') && <td className="py-2.5 px-2.5 text-end font-mono-num">{allowances !== null ? fmtAed(allowances) : 'Restricted'}</td>}
+                    {staffC.show('other') && <td className="py-2.5 px-2.5 text-end font-mono-num">{comp?.wps_routing_code ? String(comp.wps_routing_code) : '—'}</td>}
+                    {staffC.show('total') && <td className="py-2.5 px-2.5 text-end font-mono-num font-extrabold text-[var(--bw-emerald)]">{total !== null ? fmtAed(total) : 'HR / Owner Only'}</td>}
+                    {staffC.show('airfare') && <td className="py-2.5 px-2.5 text-end font-mono-num text-[var(--bw-muted)]">{eosb !== null ? `EOSB ${fmtAed(eosb)}` : '—'}</td>}
+                    <ExtraTd c={staffC} id={s.id} className="py-2.5 px-2.5" />
                   </tr>
                 );
               })}
@@ -555,7 +577,11 @@ export default function EmployeesPage() {
       {tab === 'leaves' && (
         <div className="grid lg:grid-cols-3 gap-5">
           <form onSubmit={submitLeave} className="bw-card p-5 space-y-3">
-            <h3 className="text-sm font-extrabold">Apply for UAE MOHRE Leave</h3>
+            <h3 className="text-sm font-extrabold flex items-center gap-2">Apply for UAE MOHRE Leave
+              <span className="ms-auto">
+                <FormCustomiser form="page:hr_leaves" builtIns={[{ key: 'days', label: 'Days' }, { key: 'reason', label: 'Reason' }, { key: 'attachments', label: 'Attachments' }, { key: 'dates', label: 'Dates column' }]} />
+              </span>
+            </h3>
             <select value={leaveType} onChange={(e) => setLeaveType(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs">
               <option value="Annual Leave">Annual Leave (UAE 30-day statutory)</option>
               <option value="Medical Leave">Medical Leave</option>
@@ -566,9 +592,10 @@ export default function EmployeesPage() {
               <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-2.5 py-2 text-xs" />
               <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-2.5 py-2 text-xs" />
             </div>
-            <input type="number" value={days} onChange={(e) => setDays(e.target.value)} placeholder="Days" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />
-            <input value={leaveReason} onChange={(e) => setLeaveReason(e.target.value)} placeholder="Reason" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />
-            <AttachmentPicker files={leaveFiles} onChange={setLeaveFiles} label="Attach Medical Note / Flight Ticket / Proof" compact />
+            {leaveC.show('days') && <input type="number" value={days} onChange={(e) => setDays(e.target.value)} placeholder="Days" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />}
+            {leaveC.show('reason') && <input value={leaveReason} onChange={(e) => setLeaveReason(e.target.value)} placeholder="Reason" className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-3 py-2 text-xs" />}
+            <ExtraFormFields c={leaveC} />
+            {leaveC.show('attachments') && <AttachmentPicker files={leaveFiles} onChange={setLeaveFiles} label="Attach Medical Note / Flight Ticket / Proof" compact />}
             <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">Submit Leave Request</button>
           </form>
 
@@ -579,8 +606,9 @@ export default function EmployeesPage() {
                 <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
                   <th className="py-2 pr-3">Employee</th>
                   <th className="py-2 pr-3">Type</th>
-                  <th className="py-2 pr-3">Dates</th>
+                  {leaveC.show('dates') && <th className="py-2 pr-3">Dates</th>}
                   <th className="py-2 pr-3">Status</th>
+                  <ExtraTh c={leaveC} className="py-2 pr-3" />
                   <th className="py-2">Action</th>
                 </tr>
               </thead>
@@ -591,8 +619,9 @@ export default function EmployeesPage() {
                     <tr key={String(lv.id)} className="border-b border-[var(--bw-line)]/60">
                       <td className="py-2 pr-3 font-semibold">{u?.name || String(lv.user_id)}</td>
                       <td className="py-2 pr-3">{String(lv.leave_type)} ({String(lv.days)}d)</td>
-                      <td className="py-2 pr-3 font-mono-num text-[11px]">{String(lv.from_date)} → {String(lv.to_date)}</td>
+                      {leaveC.show('dates') && <td className="py-2 pr-3 font-mono-num text-[11px]">{String(lv.from_date)} → {String(lv.to_date)}</td>}
                       <td className="py-2 pr-3"><StatusPill label={String(lv.status)} tone={String(lv.status) === 'Approved' ? 'emerald' : String(lv.status) === 'Rejected' ? 'red' : 'gold'} /></td>
+                      <ExtraTd c={leaveC} id={String(lv.id)} className="py-2 pr-3" />
                       <td className="py-2">
                         {(user?.role === 'OWNER' || user?.role === 'HR_MANAGER') && String(lv.status) === 'Pending' && (
                           <div className="flex gap-1.5">
@@ -618,16 +647,20 @@ export default function EmployeesPage() {
               <h3 className="font-display text-sm font-extrabold">UAE Visas, Emirates IDs &amp; Passport Renewal Radar</h3>
               <p className="text-[11px] text-[var(--bw-muted)]">Automated 60-day expiry warnings for GDRFA Dubai residence visas and Emirates IDs.</p>
             </div>
-            <StatusPill label="100% Valid" tone="emerald" />
+            <span className="flex items-center gap-2">
+              <FormCustomiser form="page:hr_visas" builtIns={[{ key: 'eid', label: 'Emirates ID' }, { key: 'visa', label: 'Residence visa no.' }, { key: 'validity', label: 'Validity' }]} />
+              <StatusPill label="100% Valid" tone="emerald" />
+            </span>
           </div>
           <table className="w-full min-w-[780px]">
             <thead>
               <tr className="bg-[var(--bw-panel)] text-white text-[10px] uppercase">
                 <th className="py-2.5 px-3 text-start">Employee</th>
-                <th className="py-2.5 px-3 text-start">Emirates ID</th>
-                <th className="py-2.5 px-3 text-start">Residence Visa No.</th>
-                <th className="py-2.5 px-3 text-start">Validity</th>
+                {visaC.show('eid') && <th className="py-2.5 px-3 text-start">Emirates ID</th>}
+                {visaC.show('visa') && <th className="py-2.5 px-3 text-start">Residence Visa No.</th>}
+                {visaC.show('validity') && <th className="py-2.5 px-3 text-start">Validity</th>}
                 <th className="py-2.5 px-3 text-start">Status</th>
+                <ExtraTh c={visaC} className="py-2.5 px-3 text-start" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--bw-line)]">
@@ -645,12 +678,13 @@ export default function EmployeesPage() {
                       {staffMatch?.name || String(comp.user_id)}{' '}
                       <span className="text-[var(--bw-muted)] font-normal">({staffMatch?.emp_code || 'Staff'})</span>
                     </td>
-                    <td className="py-2.5 px-3 font-mono-num">{comp.emirates_id_no ? String(comp.emirates_id_no) : 'On File'}</td>
-                    <td className="py-2.5 px-3 font-mono-num">{comp.mohre_labour_card ? String(comp.mohre_labour_card) : 'On File'}</td>
-                    <td className="py-2.5 px-3 font-mono-num">EID: {eidExp} · Visa: {visaExp}</td>
+                    {visaC.show('eid') && <td className="py-2.5 px-3 font-mono-num">{comp.emirates_id_no ? String(comp.emirates_id_no) : 'On File'}</td>}
+                    {visaC.show('visa') && <td className="py-2.5 px-3 font-mono-num">{comp.mohre_labour_card ? String(comp.mohre_labour_card) : 'On File'}</td>}
+                    {visaC.show('validity') && <td className="py-2.5 px-3 font-mono-num">EID: {eidExp} · Visa: {visaExp}</td>}
                     <td className="py-2.5 px-3">
                       <StatusPill label={expSoon ? 'Renew <60d' : 'Active'} tone={expSoon ? 'gold' : 'emerald'} />
                     </td>
+                    <ExtraTd c={visaC} id={String(comp.user_id)} className="py-2.5 px-3" />
                   </tr>
                 );
               })}

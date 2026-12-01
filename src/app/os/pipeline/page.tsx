@@ -9,10 +9,13 @@ import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { MORTGAGE_TYPES, PIPELINE_STAGES } from '@/lib/domain/workflow';
 import { UAE_BANKS } from '@/lib/domain/banks';
 import type { StageCode } from '@/lib/domain/types';
+import { ExtraChips, ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
 
 export default function PipelinePage() {
   const { toast } = useOs();
   const [cases, setCases] = useState<any[]>([]);
+  const cc = useCustomRecords('page:pipeline_cases');
   const [view, setView] = useState<'kanban' | 'table'>('kanban');
   const [newOpen, setNewOpen] = useState(false);
   const [selected, setSelected] = useState<any>(null);
@@ -59,6 +62,7 @@ export default function PipelinePage() {
       toast(d.error || 'Failed to create case', 'err');
       return;
     }
+    await cc.commitDraft(d.mortgageCase?.id);
     if (caseFiles.length > 0 && d.mortgageCase?.id) {
       await uploadFilesToScope(caseFiles, 'pipeline', d.mortgageCase.id).catch(() => null);
     }
@@ -223,10 +227,11 @@ export default function PipelinePage() {
               <tr className="border-b border-[var(--bw-line)] text-[10.5px] uppercase text-[var(--bw-muted)]">
                 <th className="py-2 text-start">Case</th>
                 <th className="py-2 text-start">Borrower</th>
-                <th className="py-2 text-start">Stage</th>
-                <th className="py-2 text-start">Property</th>
-                <th className="py-2 text-end">Loan AED</th>
-                <th className="py-2 text-end">DBR / LTV</th>
+                {cc.show('stage') && <th className="py-2 text-start">Stage</th>}
+                {cc.show('property') && <th className="py-2 text-start">Property</th>}
+                {cc.show('loan') && <th className="py-2 text-end">Loan AED</th>}
+                {cc.show('dbr') && <th className="py-2 text-end">DBR / LTV</th>}
+                <ExtraTh c={cc} className="py-2 text-start" />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--bw-line)]">
@@ -234,10 +239,11 @@ export default function PipelinePage() {
                 <tr key={c.id} onClick={() => setSelected(c)} className="hover:bg-[var(--bw-soft)]/60 cursor-pointer">
                   <td className="py-2.5 font-mono-num font-bold text-[var(--bw-primary-hover)]">{c.case_code}</td>
                   <td className="py-2.5 font-bold">{c.borrower_name}</td>
-                  <td className="py-2.5"><StatusPill label={c.stage_code} tone="emerald" /></td>
-                  <td className="py-2.5">{c.community} · {c.project_name}</td>
-                  <td className="py-2.5 text-end font-mono-num font-bold">{fmtAed(c.requested_loan_aed)}</td>
-                  <td className="py-2.5 text-end font-mono-num">{c.dbr_pct}% / {c.ltv_pct}%</td>
+                  {cc.show('stage') && <td className="py-2.5"><StatusPill label={c.stage_code} tone="emerald" /></td>}
+                  {cc.show('property') && <td className="py-2.5">{c.community} · {c.project_name}</td>}
+                  {cc.show('loan') && <td className="py-2.5 text-end font-mono-num font-bold">{fmtAed(c.requested_loan_aed)}</td>}
+                  {cc.show('dbr') && <td className="py-2.5 text-end font-mono-num">{c.dbr_pct}% / {c.ltv_pct}%</td>}
+                  <ExtraTd c={cc} id={String(c.id)} className="py-2.5" />
                 </tr>
               ))}
             </tbody>
@@ -261,6 +267,8 @@ export default function PipelinePage() {
                 <X size={18} />
               </button>
             </div>
+
+            <ExtraChips c={cc} id={String(selected.id)} />
 
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-[var(--bw-bg)]">
@@ -362,6 +370,23 @@ export default function PipelinePage() {
           <form onSubmit={createCase} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-3">
               <h3 className="text-base font-extrabold">Open 12-Step Mortgage Case (Auto-Spawns Client Vault)</h3>
+              <span className="ms-auto me-2">
+                <FormCustomiser
+                  form="page:pipeline_cases"
+                  builtIns={[
+                    { key: 'borrowerProfile', label: 'Borrower profile' },
+                    { key: 'mortgageType', label: 'Mortgage type' },
+                    { key: 'community', label: 'Community' },
+                    { key: 'projectName', label: 'Project / tower' },
+                    { key: 'monthlyIncomeAed', label: 'Monthly income' },
+                    { key: 'attachments', label: 'Attachments' },
+                    { key: 'stage', label: 'Stage column' },
+                    { key: 'property', label: 'Property column' },
+                    { key: 'loan', label: 'Loan column' },
+                    { key: 'dbr', label: 'DBR / LTV column' },
+                  ]}
+                />
+              </span>
               <button type="button" onClick={() => setNewOpen(false)} className="cursor-pointer"><X size={16} /></button>
             </div>
             <div className="grid sm:grid-cols-2 gap-3 text-xs">
@@ -373,7 +398,7 @@ export default function PipelinePage() {
                 <label className="font-bold block mb-1">Phone *</label>
                 <input required value={form.borrowerPhone} onChange={(e) => setForm({ ...form, borrowerPhone: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
               </div>
-              <div>
+              {cc.show('borrowerProfile') && <div>
                 <label className="font-bold block mb-1">Borrower Profile</label>
                 <select value={form.borrowerProfile} onChange={(e) => setForm({ ...form, borrowerProfile: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]">
                   <option value="salaried">Resident Salaried</option>
@@ -381,21 +406,21 @@ export default function PipelinePage() {
                   <option value="self_employed_low_doc">Self-Employed (Low-Doc)</option>
                   <option value="non_resident">Non-Resident Overseas</option>
                 </select>
-              </div>
-              <div>
+              </div>}
+              {cc.show('mortgageType') && <div>
                 <label className="font-bold block mb-1">Mortgage Type</label>
                 <select value={form.mortgageType} onChange={(e) => setForm({ ...form, mortgageType: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]">
                   {MORTGAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
-              </div>
-              <div>
+              </div>}
+              {cc.show('community') && <div>
                 <label className="font-bold block mb-1">Community</label>
                 <input value={form.community} onChange={(e) => setForm({ ...form, community: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
-              </div>
-              <div>
+              </div>}
+              {cc.show('projectName') && <div>
                 <label className="font-bold block mb-1">Project / Tower</label>
                 <input value={form.projectName} onChange={(e) => setForm({ ...form, projectName: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]" />
-              </div>
+              </div>}
               <div>
                 <label className="font-bold block mb-1">Property Price (AED)</label>
                 <input type="number" value={form.propertyPriceAed} onChange={(e) => setForm({ ...form, propertyPriceAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)] font-mono-num" />
@@ -404,10 +429,10 @@ export default function PipelinePage() {
                 <label className="font-bold block mb-1">Requested Loan (AED)</label>
                 <input type="number" value={form.requestedLoanAed} onChange={(e) => setForm({ ...form, requestedLoanAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)] font-mono-num" />
               </div>
-              <div>
+              {cc.show('monthlyIncomeAed') && <div>
                 <label className="font-bold block mb-1">Monthly Income (AED)</label>
                 <input type="number" value={form.monthlyIncomeAed} onChange={(e) => setForm({ ...form, monthlyIncomeAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)] font-mono-num" />
-              </div>
+              </div>}
               <div>
                 <label className="font-bold block mb-1">Primary Bank</label>
                 <select value={form.primaryBankKey} onChange={(e) => setForm({ ...form, primaryBankKey: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]">
@@ -415,8 +440,11 @@ export default function PipelinePage() {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <AttachmentPicker files={caseFiles} onChange={setCaseFiles} label="Initial Case Attachments (Passport, EID, Salary Cert, Form F)" />
+                <ExtraFormFields c={cc} />
               </div>
+              {cc.show('attachments') && <div className="sm:col-span-2">
+                <AttachmentPicker files={caseFiles} onChange={setCaseFiles} label="Initial Case Attachments (Passport, EID, Salary Cert, Form F)" />
+              </div>}
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[var(--bw-line)]">
               <button type="button" onClick={() => setNewOpen(false)} className="px-4 py-2 rounded-full border border-[var(--bw-line)] text-xs font-bold cursor-pointer">Cancel</button>
