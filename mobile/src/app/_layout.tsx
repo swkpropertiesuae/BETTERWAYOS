@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { LockScreen } from '@/components/lock-screen';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
+import { OwnerConfigProvider } from '@/lib/owner-config';
 import { useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -25,12 +26,12 @@ function Gate() {
     if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});
   }, [status]);
 
-  // Geofence reminders carry a route (/check-in, /day-close); open it when tapped.
+  // Geofence reminders carry a route (/check-in, /day-close); open it only once unlocked.
   const lastResponse = useLastNotificationResponse();
   useEffect(() => {
     const url = lastResponse?.notification.request.content.data?.url;
-    if (status === 'signedIn' && typeof url === 'string' && url.startsWith('/')) router.push(url as never);
-  }, [lastResponse, status]);
+    if (status === 'signedIn' && !locked && typeof url === 'string' && url.startsWith('/')) router.push(url as never);
+  }, [lastResponse, status, locked]);
 
   if (status === 'loading') return null;
 
@@ -59,7 +60,9 @@ function Gate() {
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <Gate />
+      <OwnerConfigProvider>
+        <Gate />
+      </OwnerConfigProvider>
     </AuthProvider>
   );
 }

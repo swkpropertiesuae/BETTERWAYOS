@@ -127,6 +127,12 @@ interface Notice {
   view: View;
 }
 
+export type FernlyTaskStatus = Status;
+export type FernlyTask = Task;
+export type FernlyPerson = Person;
+export type FernlyProject = Project;
+export type FernlyMember = Member;
+
 export interface FernlyDashboardProps {
   /** Starting accent. Every other shade is mixed from it; Settings > Appearance can change it live. */
   accent?: string;
@@ -137,6 +143,15 @@ export interface FernlyDashboardProps {
   /** Starting theme. Settings and the top-bar toggle own it after that; a later change from the parent still applies. */
   theme?: Theme;
   className?: string;
+  /** Optional live workspace bindings (when provided, syncs directly with Betterway OS tasks & team). */
+  currentUserId?: string;
+  livePeople?: Person[];
+  liveTasks?: Task[];
+  liveProjects?: Project[];
+  liveTeam?: Member[];
+  liveStats?: { total: number; ended: number; running: number; pending: number };
+  onTaskStatusChange?: (taskId: string, nextStatus: Status) => void | Promise<void>;
+  onTaskCreate?: (draft: { title: string; tag: Tag; pri: Pri }) => void | Promise<void>;
 }
 
 /* ------------------------------------------------------------------- data */
@@ -1267,19 +1282,23 @@ function TasksView({
   tasks,
   setTasks,
   people,
+  meId,
   today,
   fresh,
   onDialog,
   onToast,
+  onStatusChange,
 }: {
   q: string;
   tasks: Task[];
   setTasks: Dispatch<SetStateAction<Task[]>>;
   people: Person[];
+  meId: string;
   today: Date;
   fresh: Set<string>;
   onDialog: (k: DialogKind) => void;
   onToast: (m: string) => void;
+  onStatusChange?: (taskId: string, nextStatus: Status) => void | Promise<void>;
 }) {
   const reduce = useReducedMotion();
   const [filter, setFilter] = useState<TaskFilter>("all");
@@ -1292,11 +1311,13 @@ function TasksView({
   const dragRef = useRef<DragState | null>(null);
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
+  const onStatusRef = useRef(onStatusChange);
+  onStatusRef.current = onStatusChange;
   const gx = useMotionValue(0);
   const gy = useMotionValue(0);
 
   const matches = (t: Task) => {
-    if (filter === "mine" && !t.who.includes(ME)) return false;
+    if (filter === "mine" && !t.who.includes(meId)) return false;
     if (filter === "high" && t.pri !== "high") return false;
     if (filter === "week" && (t.status === "done" || t.due < 0 || t.due > 7)) return false;
     if (q) {
@@ -1324,6 +1345,7 @@ function TasksView({
     if (to !== from) {
       const label = STATUSES.find((s) => s.id === to)?.label ?? to;
       setLive(`Moved ${t.title} to ${label}`);
+      void onStatusRef.current?.(id, to);
       if (to === "done") {
         setCelebrate(id);
         onToast(`“${t.title}” is done`);
@@ -2771,7 +2793,21 @@ function Tray({ notes, people, onRead, onOpen, onClose, bellRef }: { notes: Noti
 
 const mailFor = (name: string, ws: string) => `${slug(name.split(" ")[0] ?? "noah")}@${slug(ws)}.app`;
 
-export default function FernlyDashboard({ accent: accentProp = "#1d7347", workspaceName = "Fernly", userName = "Noah Castell", theme: themeProp = "light", className = "" }: FernlyDashboardProps) {
+export default function FernlyDashboard({
+  accent: accentProp = "#1d7347",
+  workspaceName = "Fernly",
+  userName = "Noah Castell",
+  theme: themeProp = "light",
+  className = "",
+  currentUserId,
+  livePeople,
+  liveTasks,
+  liveProjects,
+  liveTeam,
+  liveStats,
+  onTaskStatusChange,
+  onTaskCreate,
+}: FernlyDashboardProps) {
   /* Props only set the starting look. Settings owns it after that; a prop that
      later changes (the page's dark class, a Controls edit) still wins once. */
   const [theme, setTheme] = useState<Theme>(themeProp);
@@ -2787,13 +2823,14 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
     seen.current = { themeProp, accentProp, userName, workspaceName };
   }, [themeProp, accentProp, userName, workspaceName]);
   const me = profile.name;
+  const meId = currentUserId || ME;
   const [today] = useState(noon);
   const [view, setView] = useState<View>("dashboard");
   const [query, setQuery] = useState("");
-  const [tasks, setTasks] = useState<Task[]>(SEED_TASKS);
-  const [projects, setProjects] = useState<Project[]>(SEED_PROJECTS);
-  const [team, setTeam] = useState<Member[]>(SEED_TEAM);
-  const [stats, setStats] = useState<Stats>({ total: 24, ended: 10, running: 12, pending: 2 });
+  const [tasks, setTasks] = useState<Task[]>(() => liveTasks ?? SEED_TASKS);
+  const [projects, setProjects] = useState<Project[]>(() => liveProjects ?? SEED_PROJECTS);
+  const [team, setTeam] = useState<Member[]>(() => liveTeam ?? SEED_TEAM);
+  const [stats, setStats] = useState<Stats>(() => liveStats ?? { total: 24, ended: 10, running: 12, pending: 2 });
   const [tracker, setTracker] = useState<{ acc: number; since: number | null }>({ acc: 5048, since: null });
   const [meetingAt, setMeetingAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -2806,7 +2843,23 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
   const bellRef = useRef<HTMLButtonElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
-  const people = useMemo(() => PEOPLE.map((p) => (p.id === ME ? { ...p, name: me } : p)), [me]);
+  useEffect(() => {
+    if (liveTasks) setTasks(liveTasks);
+  }, [liveTasks]);
+  useEffect(() => {
+    if (liveProjects) setProjects(liveProjects);
+  }, [liveProjects]);
+  useEffect(() => {
+    if (liveTeam) setTeam(liveTeam);
+  }, [liveTeam]);
+  useEffect(() => {
+    if (liveStats) setStats(liveStats);
+  }, [liveStats]);
+
+  const people = useMemo(() => {
+    if (livePeople && livePeople.length > 0) return livePeople;
+    return PEOPLE.map((p) => (p.id === ME ? { ...p, name: me } : p));
+  }, [livePeople, me]);
   const q = query.trim().toLowerCase();
   const dark = theme === "dark";
   const openCount = tasks.filter((t) => t.status !== "done").length;
@@ -2904,8 +2957,10 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
       const title = v.title.trim().slice(0, 60);
       const id = `t${Date.now()}`;
       const pri: Pri = v.pri === "High" ? "high" : v.pri === "Low" ? "low" : "med";
+      const tag = (TAGS.includes(v.tag as Tag) ? v.tag : "Frontend") as Tag;
       setFresh((f) => new Set(f).add(id));
-      setTasks((ts) => [{ id, title, tag: (TAGS.includes(v.tag as Tag) ? v.tag : "Frontend") as Tag, pri, status: "todo", due: 7, who: [ME], prog: 0, notes: 0 }, ...ts]);
+      setTasks((ts) => [{ id, title, tag, pri, status: "todo", due: 7, who: [meId], prog: 0, notes: 0 }, ...ts]);
+      void onTaskCreate?.({ title, tag, pri });
       say(`“${title}” added to To do`);
     }
   };
@@ -3039,7 +3094,7 @@ export default function FernlyDashboard({ accent: accentProp = "#1d7347", worksp
                       onGo={go}
                     />
                   ) : view === "tasks" ? (
-                    <TasksView q={q} tasks={tasks} setTasks={setTasks} people={people} today={today} fresh={fresh} onDialog={setDialog} onToast={say} />
+                    <TasksView q={q} tasks={tasks} setTasks={setTasks} people={people} meId={meId} today={today} fresh={fresh} onDialog={setDialog} onToast={say} onStatusChange={onTaskStatusChange} />
                   ) : view === "calendar" ? (
                     <CalendarView q={q} people={people} today={today} weekStart={weekStart} />
                   ) : view === "settings" ? (

@@ -1,23 +1,44 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Button, success, Txt, warn } from '@/components/ui';
+import { Button, Row, success, Txt, warn } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { COMPANY } from '@/lib/config';
-import { Brand, radius, space } from '@/lib/theme';
+import { Brand, radius, space, useTheme } from '@/lib/theme';
+
+type AuthMode = 'signin' | 'request';
 
 export default function SignIn() {
+  const t = useTheme();
   const { signIn, signInWithBiometrics, biometricLabel, biometricEnabled } = useAuth();
   const insets = useSafeAreaInsets();
+  const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Request seat form state (honest mailto handoff to Warda & Shabib — identical to web /login)
+  const [reqName, setReqName] = useState('');
+  const [reqEmail, setReqEmail] = useState('');
+  const [reqRole, setReqRole] = useState('Mortgage Advisor');
 
   const submit = async () => {
     if (!email.trim() || !password) {
@@ -47,77 +68,266 @@ export default function SignIn() {
     }
   };
 
+  const openSeatRequest = () => {
+    if (!reqName.trim() || !reqEmail.trim()) {
+      setError('Enter your full name and work email to request a seat.');
+      warn();
+      return;
+    }
+    setError(null);
+    const subject = `Betterway OS Seat Request — ${reqName.trim()} (${reqRole})`;
+    const body = [
+      'Dear Warda Kapadia & Shabib Siraj,',
+      '',
+      'Please provision a Betterway Mortgages OS seat with the details below:',
+      `Full Name: ${reqName.trim()}`,
+      `Work Email: ${reqEmail.trim()}`,
+      `Requested Role: ${reqRole}`,
+    ].join('\n');
+    const url = `mailto:warda@betterwaymortgages.com,shabib@betterwaymortgages.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    void Linking.openURL(url);
+    success();
+  };
+
+  const isDark = t.scheme === 'dark';
+
   return (
-    <LinearGradient colors={[Brand.navy, '#0a1f2b', '#0b2f2a']} style={{ flex: 1 }}>
+    <LinearGradient colors={['#071e12', '#0d3520', '#134a2d']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
-          contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + space.xl }]}
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingTop: insets.top + 28, paddingBottom: insets.bottom + space.xl },
+          ]}
           keyboardShouldPersistTaps="handled">
-          <Image source={require('@/../assets/brand/logo-on-dark.png')} style={styles.logo} contentFit="contain" accessibilityLabel="Betterway Mortgages" />
-          <Txt variant="label" style={{ color: Brand.gold, marginTop: space.xxl }}>
-            Betterway OS
-          </Txt>
-          <Txt variant="display" tone="heroText" style={{ marginTop: space.sm }}>
-            Run every mortgage{'\n'}from your pocket.
-          </Txt>
-          <Txt tone="heroMuted" style={{ marginTop: space.sm }}>
-            Approvals, pipeline, team and clients — live from the office.
-          </Txt>
+          {/* Top Brand Header + Live Status Badge */}
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <Image
+              source={require('@/../assets/brand/logo-on-dark.png')}
+              style={styles.logo}
+              contentFit="contain"
+              accessibilityLabel="Betterway Mortgages"
+            />
+            <View style={styles.livePill}>
+              <View style={styles.liveDot} />
+              <Text style={styles.livePillText}>Dubai OS v4</Text>
+            </View>
+          </Row>
 
-          <View style={styles.form}>
-            <TextInput
-              style={styles.input}
-              placeholder="Work email"
-              placeholderTextColor="#7f8ca0"
-              autoCapitalize="none"
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="username"
-              value={email}
-              onChangeText={setEmail}
-              returnKeyType="next"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor="#7f8ca0"
-              secureTextEntry
-              autoComplete="password"
-              textContentType="password"
-              value={password}
-              onChangeText={setPassword}
-              returnKeyType="go"
-              onSubmitEditing={submit}
-            />
-            {biometricLabel ? (
-              <View style={styles.rememberRow}>
-                <Txt tone="heroMuted" style={{ flex: 1 }}>
-                  Quick sign-in with {biometricLabel}
-                </Txt>
-                <Switch value={remember} onValueChange={setRemember} trackColor={{ true: Brand.emerald }} />
-              </View>
-            ) : null}
-            {error ? (
-              <View style={styles.error} accessibilityLiveRegion="polite">
-                <Icon name="warning" size={15} color="#ffb4ab" />
-                <Txt variant="caption" style={{ color: '#ffb4ab', flex: 1 }}>
-                  {error}
-                </Txt>
-              </View>
-            ) : null}
-            <Button title="Sign in" kind="gold" loading={busy} onPress={submit} />
-            {biometricEnabled && biometricLabel ? (
-              <Button title={`Sign in with ${biometricLabel}`} icon="faceid" kind="secondary" color="#ffffff" onPress={bio} style={styles.bioBtn} />
-            ) : null}
+          {/* Editorial Headline */}
+          <View style={{ marginTop: space.xl }}>
+            <Txt variant="label" style={{ color: Brand.goldGleam }}>
+              Dubai Mortgage Advisory
+            </Txt>
+            <Txt variant="display" tone="heroText" style={{ marginTop: 6, lineHeight: 35 }}>
+              Calm control over every{'\n'}UAE mortgage case.
+            </Txt>
+            <Txt variant="caption" tone="heroMuted" style={{ marginTop: 6 }}>
+              Unified tasks, 12-step pipeline, all-format uploads &amp; Owner governance.
+            </Txt>
           </View>
 
-          <View style={{ flex: 1 }} />
-          <Pressable onPress={() => Linking.openURL(`https://wa.me/${COMPANY.whatsapp}?text=${encodeURIComponent('Hi, I need help signing in to the Betterway app.')}`)}>
-            <Txt variant="caption" tone="heroMuted" style={{ textAlign: 'center', marginTop: space.xxl }}>
+          {/* Elevated World-Class Fernly Auth Card */}
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: isDark ? '#141c16' : '#fdfdfc',
+                borderColor: isDark ? '#243029' : '#e3e7e4',
+              },
+            ]}>
+            {/* Animated-feel Pill Mode Switcher */}
+            <View
+              style={[
+                styles.switcher,
+                { backgroundColor: isDark ? '#0d140f' : '#f0f3f1', borderColor: t.border },
+              ]}>
+              {(
+                [
+                  { id: 'signin', label: 'Staff Sign In' },
+                  { id: 'request', label: 'Request Seat' },
+                ] as const
+              ).map((tab) => {
+                const active = mode === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => {
+                      setMode(tab.id);
+                      setError(null);
+                    }}
+                    style={[
+                      styles.switchBtn,
+                      active && { backgroundColor: t.primary },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.switchText,
+                        { color: active ? '#ffffff' : t.textMuted },
+                      ]}>
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {mode === 'signin' ? (
+              <View style={{ gap: space.md, marginTop: space.lg }}>
+                <View>
+                  <Txt variant="title">Welcome back</Txt>
+                  <Txt variant="caption" tone="muted" style={{ marginTop: 2 }}>
+                    Sign in with your Betterway work account.
+                  </Txt>
+                </View>
+
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                  <Icon name="mail" size={17} color={t.textFaint} />
+                  <TextInput
+                    style={[styles.input, { color: t.text }]}
+                    placeholder="name@betterwaymortgages.com"
+                    placeholderTextColor={t.textFaint}
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    keyboardType="email-address"
+                    textContentType="username"
+                    value={email}
+                    onChangeText={setEmail}
+                    returnKeyType="next"
+                  />
+                </View>
+
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                  <Icon name="lock" size={17} color={t.textFaint} />
+                  <TextInput
+                    style={[styles.input, { color: t.text }]}
+                    placeholder="Password"
+                    placeholderTextColor={t.textFaint}
+                    secureTextEntry={!showPw}
+                    autoComplete="password"
+                    textContentType="password"
+                    value={password}
+                    onChangeText={setPassword}
+                    returnKeyType="go"
+                    onSubmitEditing={submit}
+                  />
+                  <Pressable
+                    onPress={() => setShowPw((v) => !v)}
+                    hitSlop={10}
+                    accessibilityLabel={showPw ? 'Hide password' : 'Show password'}>
+                    <Icon name={showPw ? 'eyeOff' : 'eye'} size={18} color={t.textMuted} />
+                  </Pressable>
+                </View>
+
+                {biometricLabel ? (
+                  <View style={styles.rememberRow}>
+                    <Txt variant="caption" tone="muted" style={{ flex: 1 }}>
+                      Quick sign-in with {biometricLabel}
+                    </Txt>
+                    <Switch value={remember} onValueChange={setRemember} trackColor={{ true: t.primary }} />
+                  </View>
+                ) : null}
+
+                {error ? (
+                  <View style={[styles.error, { backgroundColor: `${t.danger}16`, borderColor: `${t.danger}38` }]} accessibilityLiveRegion="polite">
+                    <Icon name="warning" size={15} color={t.danger} />
+                    <Txt variant="caption" style={{ color: t.danger, flex: 1 }}>
+                      {error}
+                    </Txt>
+                  </View>
+                ) : null}
+
+                <Button title="Open Betterway OS" icon="arrow" kind="primary" loading={busy} onPress={submit} />
+
+                {biometricEnabled && biometricLabel ? (
+                  <Button
+                    title={`Sign in with ${biometricLabel}`}
+                    icon="faceid"
+                    kind="secondary"
+                    onPress={bio}
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <View style={{ gap: space.md, marginTop: space.lg }}>
+                <View>
+                  <Txt variant="title">Request a staff seat</Txt>
+                  <Txt variant="caption" tone="muted" style={{ marginTop: 2 }}>
+                    Seats are provisioned directly by Warda Kapadia &amp; Shabib Siraj.
+                  </Txt>
+                </View>
+
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                  <Icon name="me" size={17} color={t.textFaint} />
+                  <TextInput
+                    style={[styles.input, { color: t.text }]}
+                    placeholder="Full Name *"
+                    placeholderTextColor={t.textFaint}
+                    value={reqName}
+                    onChangeText={setReqName}
+                  />
+                </View>
+
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.border }]}>
+                  <Icon name="mail" size={17} color={t.textFaint} />
+                  <TextInput
+                    style={[styles.input, { color: t.text }]}
+                    placeholder="Work Email (@betterwaymortgages.com) *"
+                    placeholderTextColor={t.textFaint}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    value={reqEmail}
+                    onChangeText={setReqEmail}
+                  />
+                </View>
+
+                <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+                  {['Mortgage Advisor', 'Loan Coordinator', 'RERA Partner', 'Operations'].map((r) => {
+                    const active = reqRole === r;
+                    return (
+                      <Pressable
+                        key={r}
+                        onPress={() => setReqRole(r)}
+                        style={[
+                          styles.rolePill,
+                          {
+                            backgroundColor: active ? t.primary : t.surfaceAlt,
+                            borderColor: active ? t.primary : t.border,
+                          },
+                        ]}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: active ? '#fff' : t.textMuted }}>{r}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </Row>
+
+                {error ? (
+                  <View style={[styles.error, { backgroundColor: `${t.danger}16`, borderColor: `${t.danger}38` }]} accessibilityLiveRegion="polite">
+                    <Icon name="warning" size={15} color={t.danger} />
+                    <Txt variant="caption" style={{ color: t.danger, flex: 1 }}>
+                      {error}
+                    </Txt>
+                  </View>
+                ) : null}
+
+                <Button title="Email Seat Request to Owners" icon="mail" kind="primary" onPress={openSeatRequest} />
+              </View>
+            )}
+          </View>
+
+          <View style={{ flex: 1, minHeight: 16 }} />
+
+          <Pressable
+            onPress={() =>
+              Linking.openURL(
+                `https://wa.me/${COMPANY.whatsapp}?text=${encodeURIComponent('Hi, I need help signing in to the Betterway app.')}`,
+              )
+            }>
+            <Txt variant="caption" tone="heroMuted" style={{ textAlign: 'center', marginTop: space.lg }}>
               Trouble signing in? WhatsApp the office · {COMPANY.phone}
             </Txt>
           </Pressable>
-          <Txt variant="caption" style={{ textAlign: 'center', color: '#5d6b80', marginTop: space.xs }}>
+          <Txt variant="caption" style={{ textAlign: 'center', color: 'rgba(185,212,195,0.55)', marginTop: 4 }}>
             {COMPANY.legalName} · {COMPANY.licence}
           </Txt>
         </ScrollView>
@@ -127,20 +337,69 @@ export default function SignIn() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 1, paddingHorizontal: space.xxl },
-  logo: { width: 210, height: 69 },
-  form: { marginTop: space.xxl, gap: space.md },
-  input: {
-    height: 54,
-    borderRadius: radius.md,
-    paddingHorizontal: space.lg,
-    fontSize: 16,
-    color: '#fff',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+  scroll: { flexGrow: 1, paddingHorizontal: space.xl },
+  logo: { width: 170, height: 52 },
+  livePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
-  rememberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.xs },
-  error: { flexDirection: 'row', gap: space.sm, alignItems: 'center', padding: space.md, borderRadius: radius.md, backgroundColor: 'rgba(255,107,94,0.12)' },
-  bioBtn: { backgroundColor: 'rgba(255,255,255,0.08)', borderColor: 'rgba(255,255,255,0.16)' },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#6ee7a8' },
+  livePillText: { color: '#cde8d8', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  card: {
+    marginTop: space.xl,
+    borderRadius: 26,
+    padding: space.xl,
+    borderWidth: 1,
+    shadowColor: '#020e08',
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 6,
+  },
+  switcher: {
+    flexDirection: 'row',
+    borderRadius: radius.pill,
+    padding: 4,
+    borderWidth: 1,
+  },
+  switchBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  switchText: { fontSize: 13, fontWeight: '700' },
+  inputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 50,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    borderWidth: 1,
+  },
+  input: { flex: 1, fontSize: 15, height: '100%' },
+  rememberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2 },
+  error: {
+    flexDirection: 'row',
+    gap: space.sm,
+    alignItems: 'center',
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  rolePill: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
 });

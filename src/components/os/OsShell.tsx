@@ -388,8 +388,13 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   const isHome = pathname === START;
   const here = isHome ? null : findNav(pathname, search);
   const hiddenNav = useMemo(() => hiddenFor(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
+  const isBlockedByOwner = useMemo(() => {
+    if (!user || user.role === 'OWNER' || isHome || !here) return false;
+    const full = `${pathname}${search}`;
+    return hiddenNav.has(`app:${here.section.key}`) || hiddenNav.has(here.item.to) || hiddenNav.has(pathname) || hiddenNav.has(full);
+  }, [user, isHome, here, hiddenNav, pathname, search]);
   const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to)) : []), [here, user, hiddenNav]);
-  const showSidebar = !!here && items.length > 1;
+  const showSidebar = !!here && items.length > 1 && !isBlockedByOwner;
   // Inside is a chat, not a workflow: no step numbers or Prev / Next (as SWKOS does on /chat).
   const isChat = pathname.startsWith('/os/inside');
   const pageTitle = isHome ? 'All apps' : here?.item.label ?? 'Betterway OS';
@@ -403,12 +408,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   };
 
   const tabs = [
-    { key: 'home', label: 'Home', to: START, icon: LayoutGrid, active: isHome },
-    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome },
-    { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline') },
-    { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk') },
-    { key: 'inside', label: 'Inside', to: '/os/inside', icon: MessagesSquare, active: pathname.startsWith('/os/inside') },
-  ];
+    { key: 'home', label: 'Home', to: START, icon: LayoutGrid, active: isHome, appKey: '' },
+    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome, appKey: isOwner ? 'shabib_corner' : 'dashboard' },
+    { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline'), appKey: 'pipeline' },
+    { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk'), appKey: 'mortgage_desk' },
+    { key: 'inside', label: 'Inside', to: '/os/inside', icon: MessagesSquare, active: pathname.startsWith('/os/inside'), appKey: 'messages' },
+  ].filter((t) => !t.appKey || (!hiddenNav.has(`app:${t.appKey}`) && !hiddenNav.has(t.to)));
 
   return (
     <div className="swk-app h-[100dvh] overflow-hidden text-[var(--bw-ink)]">
@@ -452,18 +457,21 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <span className="swk-hide-sm">Search clients, cases, banks…</span>
             <kbd>Ctrl K</kbd>
           </button>
-{canCustomise && (
-          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise the OS for everyone (Owner only) — colours, fonts and pinned shortcuts">
-            <Palette size={16} />
-            <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
-          </button>
+          {canCustomise && (
+            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise the OS for everyone (Owner only) — colours, fonts and pinned shortcuts">
+              <Palette size={16} />
+              <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
+            </button>
           )}
           {canCustomise && (
-          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit this page for everyone (Owner only) — hide, show or add sections">
-            <Edit3 size={16} />
-            <span className="hidden xl:inline text-[12px] font-semibold">Edit page</span>
-          </button>
+            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit this page for everyone (Owner only) — hide, show or add sections">
+              <Edit3 size={16} />
+              <span className="hidden xl:inline text-[12px] font-semibold">Edit page</span>
+            </button>
           )}
+          <button type="button" className="swk-tbtn swk-hide-sm" onClick={toggleDark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">
+            {dark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
             <MessagesSquare size={17} />
           </Link>
@@ -497,15 +505,15 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 <button type="button" className="item" onClick={() => { setUserMenu(false); toggleDark(); }}>
                   <span className="ic">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>{dark ? 'Light mode' : 'Dark mode'}
                 </button>
-{canCustomise && (
-                <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>
-                  <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Pins)
-                </button>
+                {canCustomise && (
+                  <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>
+                    <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Pins)
+                  </button>
                 )}
                 {canCustomise && (
-                <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT)); }}>
-                  <span className="ic"><Edit3 size={16} /></span>Edit this page (hide / add sections)
-                </button>
+                  <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT)); }}>
+                    <span className="ic"><Edit3 size={16} /></span>Edit this page (hide / add sections)
+                  </button>
                 )}
                 <Link href={START} onClick={() => setUserMenu(false)}>
                   <span className="ic"><LayoutGrid size={16} /></span>All apps
@@ -527,7 +535,22 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <main className="swk-main" id="main">
             {showSidebar && here && !isChat && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
             <div className="w-full max-w-[1360px] mx-auto">
-              <PageSections>{children}</PageSections>
+              {isBlockedByOwner ? (
+                <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">
+                  <div className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]">
+                    <Crown size={22} />
+                  </div>
+                  <h2 className="m-0 font-display text-xl font-semibold text-[var(--bw-ink)]">Hidden by Owner</h2>
+                  <p className="m-0 text-sm text-[var(--bw-muted)]">
+                    This workspace section is currently turned off in the Owner&apos;s navigation controls. Contact Warda Kapadia or Shabib Siraj if you need access.
+                  </p>
+                  <Link href={START} className="bw-btn bw-btn-primary inline-flex no-underline">
+                    Return to Home
+                  </Link>
+                </div>
+              ) : (
+                <PageSections>{children}</PageSections>
+              )}
             </div>
           </main>
         </div>

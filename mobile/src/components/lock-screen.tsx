@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
-import { Brand, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { Button, Txt } from './ui';
 
 export function LockScreen() {
@@ -16,7 +16,7 @@ export function LockScreen() {
   }, []);
 
   return (
-    <LinearGradient colors={[Brand.navy, '#0b2a2a']} style={StyleSheet.absoluteFill}>
+    <LinearGradient colors={['#071e12', '#0d3520', '#134a2d']} style={StyleSheet.absoluteFill}>
       <View style={styles.wrap}>
         <Image source={require('@/../assets/brand/mark.png')} style={{ width: 84, height: 92 }} contentFit="contain" />
         <Txt variant="title" tone="heroText" style={{ marginTop: space.xl }}>
@@ -25,8 +25,8 @@ export function LockScreen() {
         <Txt tone="heroMuted" style={{ marginTop: space.xs }}>
           Betterway is locked to keep client data private.
         </Txt>
-        <Button title={`Unlock with ${biometricLabel ?? 'passcode'}`} icon="faceid" kind="gold" onPress={() => void unlock()} style={{ marginTop: space.xxl, alignSelf: 'stretch' }} />
-        <Button title="Sign out" kind="ghost" color="#a9b6c8" onPress={() => void signOut()} style={{ marginTop: space.sm }} />
+        <Button title={`Unlock with ${biometricLabel ?? 'passcode'}`} icon="faceid" kind="primary" onPress={() => void unlock()} style={{ marginTop: space.xxl, alignSelf: 'stretch' }} />
+        <Button title="Sign out" kind="ghost" color="#b9d4c3" onPress={() => void signOut()} style={{ marginTop: space.sm }} />
       </View>
     </LinearGradient>
   );

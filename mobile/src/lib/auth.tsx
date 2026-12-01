@@ -88,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (err instanceof ApiError && err.status === 401) {
         // Password changed on the web OS: forget the stale stored credentials.
         await secure.del(K_CREDS);
+        await secure.del(K_CREDS_FLAG);
         setBioEnabled(false);
         throw new ApiError('Your password changed. Sign in again to re-enable quick sign-in.', 401);
       }
@@ -224,5 +225,5 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-const SUPERVISOR_ROLES = new Set(['OWNER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'OFFICE_ADMIN']);
+const SUPERVISOR_ROLES = new Set(['OWNER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'OFFICE_ADMIN', 'SALES_MANAGER']);
 export const isSupervisor = (u: SessionUser | null) => !!u && SUPERVISOR_ROLES.has(u.role);

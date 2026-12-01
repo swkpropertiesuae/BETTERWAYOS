@@ -1,7 +1,8 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
 @import "./styles/shell.css";
 
-/* shadcn-style colour names for components/ui (e.g. fernly-project-dashboard), which defines the values on its own root. */
+/* shadcn-style colour names mapped cleanly to the unified Fernly Betterway tokens. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -14,13 +15,12 @@
 }
 
 /*
- * Betterway OS design system
- * - Type: IBM Plex Sans / Plex Sans Arabic / Plex Mono (self-hosted, enterprise grade, CSP-safe).
- * - Colour: neutral "sheet" canvas (Odoo / Zoho discipline) around the real Betterway logo greens
- *   (#053B2E / #119C78); logo gold (#D4AE52) is a sparing accent, never a surface.
- * - Every component colour resolves to a token below; dark mode only redefines tokens.
+ * Betterway OS — Unified Fernly Design System
+ * - Type: Plus Jakarta Sans (primary UI) / IBM Plex Sans Arabic / IBM Plex Mono (figures).
+ * - Colour: Fernly forest-green accent (#1d7347) derived via color-mix into deep pine (#0d3520),
+ *   soft sage-bone canvas (#e9ebe9), crisp 20px cards (#fdfdfc), and sparing logo gold (#b0842c).
+ * - Owner accent changes (--bw-primary / --fy-a) automatically re-derive every shade across light & dark modes.
  */
-/* SWKOS typeface (Switzer) for the UI; Plex kept for Arabic and figures. */
 @font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-300-normal.woff2') format('woff2'); font-weight: 300; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Switzer'; src: url('/fonts/Switzer-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
@@ -34,7 +34,7 @@
 @font-face { font-family: 'IBM Plex Sans Arabic'; src: url('/fonts/plex-sans-arabic-400.woff2') format('woff2'); font-weight: 400 500; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
 @font-face { font-family: 'IBM Plex Sans Arabic'; src: url('/fonts/plex-sans-arabic-600.woff2') format('woff2'); font-weight: 600; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
 @font-face { font-family: 'IBM Plex Sans Arabic'; src: url('/fonts/plex-sans-arabic-700.woff2') format('woff2'); font-weight: 700 900; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF; }
-@font-face { font-family: 'Plus Jakarta Sans'; src: url('/fonts/plus-jakarta-sans-var.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: swap; } /* OFL-1.1, via @fontsource-variable */
+@font-face { font-family: 'Plus Jakarta Sans'; src: url('/fonts/plus-jakarta-sans-var.woff2') format('woff2'); font-weight: 200 800; font-style: normal; font-display: swap; }
 @font-face { font-family: 'IBM Plex Mono'; src: url('/fonts/plex-mono-500.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
 
 :root {
@@ -42,7 +42,20 @@
   --font-display: 'Plus Jakarta Sans', 'Switzer', 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  /* Neutral sheets */
+  /* Fernly accent derivation engine (live-reactive to Owner custom accent) */
+  --bw-primary: #1d7347;
+  --fy-a: var(--bw-primary);
+  --fy-950: color-mix(in srgb, var(--fy-a) 46%, #000);
+  --fy-800: color-mix(in srgb, var(--fy-a) 76%, #000);
+  --fy-700: var(--fy-a);
+  --fy-600: color-mix(in oklab, var(--fy-a) 86%, #fff);
+  --fy-400: color-mix(in oklab, var(--fy-a) 60%, #fff);
+  --fy-100: color-mix(in oklab, var(--fy-a) 13%, #fff);
+  --fy-deep: color-mix(in srgb, var(--fy-950) 55%, #000);
+  --fy-swirl: color-mix(in srgb, var(--fy-400) 22%, transparent);
+  --fy-hatch: #8d9a92;
+
+  /* Neutral Fernly sheets */
   --bw-bg: #e9ebe9;
   --bw-canvas-tint: #eef0ee;
   --bw-card: #fdfdfc;
@@ -55,22 +68,29 @@
   --bw-line-strong: #c9d0cb;
   --bw-reverse-muted: #c8d2cd;
 
-  /* Brand green (logo #119C78 / #053B2E) */
-  --bw-primary: #1d7347;
-  --bw-primary-hover: #165a37;
-  --bw-primary-ink: #0d3520;
-  --bw-primary-mid: #3a8a60;
-  --bw-primary-bright: #86c7a2;
-  --bw-primary-tint: #e3efe7;
-  --bw-primary-line: #bfd9c8;
+  /* shadcn semantic aliases */
+  --background: var(--bw-bg);
+  --foreground: var(--bw-ink);
+  --card-foreground: var(--bw-ink);
+  --muted-foreground: var(--bw-muted);
+  --border: var(--bw-line);
+  --ring: var(--fy-600);
 
-  /* Executive ledger panels (deep logo green, replaces former navy) */
+  /* Brand green scale derived from Fernly accent */
+  --bw-primary-hover: var(--fy-800);
+  --bw-primary-ink: var(--fy-950);
+  --bw-primary-mid: var(--fy-600);
+  --bw-primary-bright: var(--fy-400);
+  --bw-primary-tint: var(--fy-100);
+  --bw-primary-line: color-mix(in oklab, var(--fy-a) 28%, #fff);
+
+  /* Executive ledger panels (deep Fernly forest green) */
   --bw-panel: #0d3520;
   --bw-panel-raised: #16492e;
   --bw-panel-deep: #071d12;
   --bw-panel-line: #235a3b;
 
-  /* Logo gold — accent only */
+  /* Logo gold — sparing executive accent */
   --bw-gold: #b0842c;
   --bw-gold-soft: #e3c47c;
   --bw-gold-bright: #efd9a6;
@@ -79,20 +99,20 @@
   --bw-gold-line: #e6d4a8;
 
   /* Status */
-  --bw-danger: #b3261e;
-  --bw-danger-tint: #fcefee;
-  --bw-danger-line: #f1c4c0;
-  --bw-danger-soft: #f3a39b;
-  --bw-warning: #a65d00;
-  --bw-warning-tint: #fdf4e6;
+  --bw-danger: #c23b3b;
+  --bw-danger-tint: #fdeceb;
+  --bw-danger-line: #f3c4c2;
+  --bw-danger-soft: #f39191;
+  --bw-warning: #b06d0a;
+  --bw-warning-tint: #fdf3e2;
   --bw-warning-line: #f0d3a6;
-  --bw-warning-soft: #f2c27a;
-  --bw-info: #1f5fa8;
-  --bw-info-tint: #ebf2fb;
-  --bw-info-line: #c3d6ee;
-  --bw-info-soft: #93b8e8;
+  --bw-warning-soft: #f0b45a;
+  --bw-info: #2f55c9;
+  --bw-info-tint: #e8eefd;
+  --bw-info-line: #c3d3f7;
+  --bw-info-soft: #9db3ff;
 
-  /* Legacy aliases kept for the Customise UI drawer and older call sites */
+  /* Legacy aliases */
   --bw-emerald: var(--bw-primary);
   --bw-emerald-luminous: var(--bw-primary-mid);
   --bw-emerald-bright: var(--bw-primary-bright);
@@ -109,61 +129,63 @@
 
   --bw-card-radius: 20px;
   --bw-shadow-raised: 0 1px 2px rgb(19 26 21 / 0.04), 0 8px 24px -12px rgb(19 26 21 / 0.10);
-  --bw-shadow-floating: 0 12px 28px -12px rgba(16, 24, 32, 0.22), 0 2px 6px rgba(16, 24, 32, 0.06);
-  --bw-shadow-obsidian: 0 1px 2px rgba(6, 42, 33, 0.24);
-  --bw-shadow-cash: 0 1px 2px rgba(6, 42, 33, 0.24);
-  --bw-focus-ring: 0 0 0 3px rgba(29, 115, 71, 0.2);
-  --bw-ease: cubic-bezier(0.2, 0, 0, 1);
-  --bw-motion-fast: 120ms;
+  --bw-shadow-floating: 0 0 0 1px var(--bw-line), 0 24px 60px -20px rgb(19 26 21 / 0.30);
+  --bw-shadow-obsidian: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent);
+  --bw-shadow-cash: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent);
+  --bw-focus-ring: 0 0 0 3px color-mix(in srgb, var(--fy-600) 24%, transparent);
+  --bw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --bw-motion-fast: 180ms;
 }
 
 .dark {
-  --bw-bg: #111519;
-  --bw-canvas-tint: #141a1f;
-  --bw-card: #171c22;
-  --bw-soft: #1d242c;
-  --bw-hover: #242d37;
-  --bw-ink: #f1f5f9;
-  --bw-body: #cbd5e1;
-  --bw-muted: #94a3b8;
-  --bw-line: #28313b;
-  --bw-line-strong: #374351;
-  --bw-reverse-muted: #9fb0a9;
+  --bw-bg: #0a0e0b;
+  --bw-canvas-tint: #0e1410;
+  --bw-card: #172019;
+  --bw-soft: #111712;
+  --bw-hover: #1e2a21;
+  --bw-ink: #e7eee9;
+  --bw-body: #cfd8d2;
+  --bw-muted: #9ba69f;
+  --bw-line: #243029;
+  --bw-line-strong: #324238;
+  --bw-reverse-muted: #a9bdb2;
+  --fy-hatch: #5f6d65;
 
-  --bw-primary: #2a9475;
-  --bw-primary-hover: #33a583;
-  --bw-primary-ink: #8fd8bd;
-  --bw-primary-mid: #3aab88;
-  --bw-primary-bright: #8fd8bd;
-  --bw-primary-tint: #122c25;
-  --bw-primary-line: #22493d;
+  --bw-primary: #2a9462;
+  --bw-primary-hover: #35a871;
+  --bw-primary-ink: var(--fy-400);
+  --bw-primary-mid: var(--fy-400);
+  --bw-primary-bright: #95d7b3;
+  --bw-primary-tint: color-mix(in oklab, var(--fy-a) 22%, #172019);
+  --bw-primary-line: color-mix(in oklab, var(--fy-a) 40%, #243029);
 
-  --bw-panel: #0d2b23;
-  --bw-panel-raised: #12382d;
-  --bw-panel-deep: #08201a;
-  --bw-panel-line: #1f4a3d;
+  --bw-panel: #0d2b1b;
+  --bw-panel-raised: #143a26;
+  --bw-panel-deep: #07180f;
+  --bw-panel-line: #214e35;
 
   --bw-gold: #d4ae52;
   --bw-gold-soft: #e3c47c;
   --bw-gold-deep: #e3c47c;
-  --bw-gold-tint: #2a2416;
-  --bw-gold-line: #4a3e22;
+  --bw-gold-tint: rgb(212 174 82 / 0.14);
+  --bw-gold-line: rgb(212 174 82 / 0.32);
 
-  --bw-danger: #f0877d;
-  --bw-danger-tint: #321a19;
-  --bw-danger-line: #5b2b28;
-  --bw-warning: #f2b45c;
-  --bw-warning-tint: #2e2414;
-  --bw-warning-line: #574322;
-  --bw-info: #8db6ea;
-  --bw-info-tint: #15233a;
-  --bw-info-line: #2a4266;
+  --bw-danger: #f39191;
+  --bw-danger-tint: rgb(243 145 145 / 0.12);
+  --bw-danger-line: rgb(243 145 145 / 0.30);
+  --bw-warning: #f0b45a;
+  --bw-warning-tint: rgb(240 180 90 / 0.12);
+  --bw-warning-line: rgb(240 180 90 / 0.30);
+  --bw-info: #9db3ff;
+  --bw-info-tint: rgb(157 179 255 / 0.12);
+  --bw-info-line: rgb(157 179 255 / 0.30);
 
-  --bw-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --bw-shadow-floating: 0 14px 30px -14px rgba(0, 0, 0, 0.75);
+  --bw-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.30), 0 14px 30px -16px rgb(0 0 0 / 0.70);
+  --bw-shadow-floating: 0 0 0 1px var(--bw-line), 0 24px 60px -20px rgb(0 0 0 / 0.80);
+  color-scheme: dark;
 }
 
-/* SWKOS shell variable names, mapped onto Betterway tokens (used by styles/shell.css). */
+/* SWKOS shell variable names mapped onto unified Fernly Betterway tokens */
 :root, .dark {
   --bg: var(--bw-bg);
   --card: var(--bw-card);
@@ -182,7 +204,6 @@
   --surface-raised: var(--bw-shadow-raised);
   --surface-floating: var(--bw-shadow-floating);
 }
-
 
 html,
 body {
@@ -203,7 +224,7 @@ h3,
 h4,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 html[dir='rtl'] h1,
@@ -215,16 +236,16 @@ html[dir='rtl'] .font-display {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--bw-line-strong) transparent;
+  scrollbar-color: color-mix(in srgb, var(--fy-hatch) 55%, transparent) transparent;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--bw-primary) 18%, transparent);
+  background: color-mix(in srgb, var(--bw-primary) 22%, transparent);
   color: var(--bw-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--bw-primary);
+  outline: 2px solid var(--fy-600);
   outline-offset: 2px;
 }
 
@@ -246,13 +267,13 @@ textarea:focus-visible {
   box-shadow: var(--bw-focus-ring);
 }
 
-/* ------- Architectural Enterprise Surface Card (Odoo / Zoho) ------- */
+/* ------- Unified Fernly Surface Cards ------- */
 .bw-card {
   background-color: var(--bw-card);
   border: 1px solid var(--bw-line);
-  border-radius: var(--bw-card-radius, 10px);
+  border-radius: var(--bw-card-radius, 20px);
   box-shadow: var(--bw-shadow-raised);
-  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-card:hover {
   border-color: var(--bw-line-strong);
@@ -260,95 +281,97 @@ textarea:focus-visible {
 
 .bw-surface-soft {
   background-color: var(--bw-soft);
-  border-radius: 8px;
+  border-radius: 14px;
 }
 
-/* ------- Flat Sovereign Oxford Midnight Navy Executive Panel (Zero Glare / Zero Mouse Glow) ------- */
+/* ------- Fernly Deep Forest Hero Panel ------- */
 .bw-glossy-black {
   position: relative;
   overflow: hidden;
-  border-radius: var(--bw-card-radius, 10px);
-  background-color: var(--bw-obsidian-custom, var(--bw-panel));
-  color: #ffffff;
-  border: 1px solid var(--bw-panel-line);
-
+  border-radius: var(--bw-card-radius, 20px);
+  background: linear-gradient(135deg, var(--fy-800) 0%, var(--bw-obsidian-custom, var(--fy-950)) 100%);
+  color: #f1f8f3;
+  border: 1px solid color-mix(in srgb, var(--fy-400) 20%, transparent);
   box-shadow: var(--bw-shadow-obsidian);
   transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
-
-.bw-glossy-black:hover {
-  border-color: var(--bw-panel-line);
-
+.bw-glossy-black::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--fy-400) 26%, transparent), transparent 60%);
 }
-
 .bw-glossy-black > * {
   position: relative;
   z-index: 1;
 }
 
-/* Flat Institutional Ledger Summary Card (Zero 3D Tilt) */
+/* Fernly Swirl Executive Cash / Loan Ledger Card */
 .bw-cash-card {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   padding: 20px 22px;
-  border-radius: var(--bw-card-radius, 10px);
-  background-color: var(--bw-panel);
-  color: #ffffff;
-  border: 1px solid var(--bw-panel-line);
-
+  border-radius: var(--bw-card-radius, 20px);
+  background: var(--fy-deep);
+  color: #eef6f1;
+  border: 1px solid color-mix(in srgb, var(--fy-400) 22%, transparent);
   box-shadow: var(--bw-shadow-cash);
   transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
-.bw-cash-card:hover {
-  border-color: var(--bw-panel-line);
+.bw-cash-card::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(circle at 78% 70%, transparent 0 14px, var(--fy-swirl) 15px 16px),
+    radial-gradient(70% 60% at 85% 85%, var(--fy-700), transparent 70%),
+    radial-gradient(60% 50% at 10% 0%, var(--fy-950), transparent 70%);
+}
+.bw-cash-card > * {
+  position: relative;
+  z-index: 1;
 }
 
-/* ------- Crisp Enterprise Action Buttons (Zero Glare Sweep / Zero Vertical Bounce) ------- */
+/* ------- Unified Fernly Pill Action Buttons ------- */
 .bw-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 36px;
-  padding: 7px 14px;
-  border-radius: 7px;
-  font-size: 12.5px;
+  min-height: 38px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
+  transition: background var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-btn:active:not(:disabled) {
-  opacity: 0.92;
+  transform: scale(0.98);
 }
 
-/* Sovereign Oxford Navy Primary Action */
 .bw-btn-obsidian,
-.bw-btn-dark {
-  background-color: var(--bw-panel);
-  color: #ffffff;
-  border-color: var(--bw-panel-line);
+.bw-btn-dark,
+.bw-btn-primary {
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+  color: #f2f8f4;
+  border-color: color-mix(in srgb, var(--fy-950) 70%, transparent);
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--fy-950) 65%, transparent);
 }
 .bw-btn-obsidian:hover:not(:disabled),
-.bw-btn-dark:hover:not(:disabled) {
-  background-color: var(--bw-panel-raised);
-  border-color: var(--bw-panel-raised);
-}
-
-/* Institutional British Pine Primary Action */
-.bw-btn-primary {
-  background-color: var(--bw-primary);
-  color: #ffffff;
-  border-color: var(--bw-primary-ink);
-}
+.bw-btn-dark:hover:not(:disabled),
 .bw-btn-primary:hover:not(:disabled) {
-  background-color: var(--bw-primary-hover);
-  border-color: var(--bw-primary-ink);
+  background: linear-gradient(180deg, var(--fy-600), var(--fy-800));
 }
 
-/* Burnished Sovereign Brass Accent Action */
 .bw-btn-gold {
   background-color: var(--bw-gold-tint);
   color: var(--bw-gold-deep);
@@ -363,53 +386,54 @@ textarea:focus-visible {
   background-color: var(--bw-card);
   color: var(--bw-ink);
   border-color: var(--bw-line-strong);
+  box-shadow: inset 0 0 0 0.5px var(--bw-line);
 }
 .bw-btn-outline:hover:not(:disabled) {
-  background-color: var(--bw-soft);
-  border-color: var(--bw-emerald);
+  background-color: var(--bw-primary-tint);
+  border-color: var(--bw-primary);
   color: var(--bw-primary-ink);
 }
 .dark .bw-btn-outline:hover:not(:disabled) {
-  color: var(--bw-gold-soft);
+  color: var(--fy-400);
 }
 
 .bw-btn-back {
-  background-color: var(--bw-panel);
-  color: #ffffff;
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+  color: #f2f8f4;
   border-color: var(--bw-panel-line);
   min-height: 34px;
-  padding: 5px 12px;
+  padding: 5px 14px;
   font-size: 12px;
 }
 .bw-btn-back:hover:not(:disabled) {
-  background-color: var(--bw-panel-raised);
+  background: linear-gradient(180deg, var(--fy-600), var(--fy-800));
 }
 
-/* ------- Enterprise Navigation Controls ------- */
+/* ------- Unified Fernly Navigation Pills ------- */
 .bw-primary-pill {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 13px;
-  border-radius: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
   background-color: var(--bw-card);
   color: var(--bw-body);
   border: 1px solid var(--bw-line);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
   transition: background-color var(--bw-motion-fast) var(--bw-ease), border-color var(--bw-motion-fast) var(--bw-ease), color var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-primary-pill:hover {
-  background-color: var(--bw-soft);
+  background-color: var(--bw-primary-tint);
   color: var(--bw-ink);
-  border-color: var(--bw-line-strong);
+  border-color: var(--bw-primary-line);
 }
 .bw-primary-pill.active {
-  background-color: var(--bw-primary-tint);
-  color: var(--bw-primary-ink);
-  border-color: var(--bw-primary-line);
+  background: linear-gradient(180deg, var(--fy-700), var(--fy-950));
+  color: #f2f8f4;
+  border-color: transparent;
 }
 
 .bw-tb-btn {

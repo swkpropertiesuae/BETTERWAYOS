@@ -1,66 +1,87 @@
+import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-// Betterway brand palette (from betterwaymortgages.com brand.css).
+import { useOwnerConfig } from './owner-config';
+
+// Unified Fernly + Betterway forest-green & warm-brass brand palette.
 export const Brand = {
-  navy: '#070e1a',
-  navySurface: '#0c1524',
-  teal: '#0e6954',
-  emerald: '#179373',
-  mint: '#34dfac',
-  gold: '#d7b158',
-  goldGleam: '#fcf1b7',
-  goldDeep: '#8a6518',
+  navy: '#0d3520',
+  navySurface: '#092215',
+  teal: '#1d7347',
+  emerald: '#2a8f5b',
+  mint: '#6ee7a8',
+  gold: '#b0842c',
+  goldGleam: '#e3c47c',
+  goldDeep: '#7d5b1a',
 };
 
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  bg: '#f4f6f9',
-  surface: '#ffffff',
-  surfaceAlt: '#eef1f5',
-  border: '#e3e7ee',
-  text: '#0b1320',
-  textMuted: '#5b6676',
-  textFaint: '#8a94a3',
+  bg: '#e9ebe9',
+  surface: '#fdfdfc',
+  surfaceAlt: '#f5f6f5',
+  border: '#e3e7e4',
+  text: '#131a15',
+  textMuted: '#5c6860',
+  textFaint: '#8a958d',
   primary: Brand.teal,
   primaryText: '#ffffff',
   accent: Brand.goldDeep,
   gold: Brand.gold,
-  success: '#0f8a5f',
-  warning: '#b45309',
-  danger: '#c0362c',
-  info: '#1d4ed8',
+  success: '#1d7347',
+  warning: '#a4640e',
+  danger: '#b83227',
+  info: '#1f5494',
   hero: Brand.navy,
-  heroText: '#ffffff',
-  heroMuted: '#a9b6c8',
+  heroText: '#f4faf6',
+  heroMuted: '#b9d4c3',
+  cardRadius: 20,
 };
 
 const dark: typeof light = {
   scheme: 'dark',
-  bg: Brand.navy,
-  surface: '#0f1a2c',
-  surfaceAlt: '#16233a',
-  border: '#1f2e47',
-  text: '#f4f7fb',
-  textMuted: '#a3b0c2',
-  textFaint: '#6f7d92',
-  primary: Brand.mint,
-  primaryText: Brand.navy,
-  accent: Brand.gold,
-  gold: Brand.gold,
-  success: '#34dfac',
-  warning: '#f0a54a',
-  danger: '#ff6b5e',
-  info: '#7aa7ff',
-  hero: '#0c1524',
-  heroText: '#ffffff',
-  heroMuted: '#a9b6c8',
+  bg: '#0a0e0b',
+  surface: '#172019',
+  surfaceAlt: '#111712',
+  border: '#243029',
+  text: '#e7eee9',
+  textMuted: '#9aa79e',
+  textFaint: '#6b7970',
+  primary: '#2fa166',
+  primaryText: '#ffffff',
+  accent: Brand.goldGleam,
+  gold: Brand.goldGleam,
+  success: '#6ee7a8',
+  warning: '#f0b254',
+  danger: '#f27874',
+  info: '#8ab4f8',
+  hero: '#0d2b1b',
+  heroText: '#f4faf6',
+  heroMuted: '#9bc2aa',
+  cardRadius: 20,
 };
 
 export type Theme = typeof light;
 
+/**
+ * Returns the active Fernly theme dynamically synchronized with the Owner's published
+ * company-wide colors and corner radius from `/api/v1/office/ui-config`.
+ */
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const scheme = useColorScheme();
+  const { config } = useOwnerConfig();
+
+  return useMemo(() => {
+    const base = scheme === 'dark' ? dark : light;
+    return {
+      ...base,
+      primary: scheme === 'dark' ? base.primary : config.highlightColor || base.primary,
+      hero: scheme === 'dark' ? base.hero : config.heroBgColor || base.hero,
+      gold: config.goldColor || base.gold,
+      cardRadius: config.cardRadiusPx || base.cardRadius,
+    };
+  }, [scheme, config]);
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, xl: 24, pill: 999 } as const;

@@ -62,7 +62,7 @@ export const warn = () => void Haptics.notificationAsync(Haptics.NotificationFee
 
 export function Card({ children, onPress, style, padded = true }: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const t = useTheme();
-  const base = [styles.card, { backgroundColor: t.surface, borderColor: t.border }, padded && { padding: space.lg }, style];
+  const base = [styles.card, { backgroundColor: t.surface, borderColor: t.border, borderRadius: t.cardRadius }, padded && { padding: space.lg }, style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
     <Pressable
@@ -417,31 +417,39 @@ export function themedStyles(t: Theme) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  card: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#0d1a11',
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 1,
+  },
   button: {
     minHeight: 50,
-    borderRadius: radius.md,
-    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.sm,
     borderWidth: 1,
   },
-  buttonSmall: { minHeight: 38, paddingHorizontal: space.md, borderRadius: radius.sm },
-  buttonText: { fontSize: 16, fontWeight: '700' },
+  buttonSmall: { minHeight: 38, paddingHorizontal: space.md, borderRadius: radius.pill },
+  buttonText: { fontSize: 15, fontWeight: '700' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill, borderWidth: 1 },
   chipText: { fontSize: 14, fontWeight: '600' },
   chipCount: { fontSize: 13, fontWeight: '700' },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.3 },
+  badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
+  badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.25 },
   header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.xxl, marginBottom: space.md },
-  kpiIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  kpiIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   listRow: { paddingVertical: space.md, paddingHorizontal: space.lg, minHeight: 56 },
-  segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 3 },
-  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 34, borderRadius: 9 },
-  input: { minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 16 },
+  segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4 },
+  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 36, borderRadius: radius.pill },
+  input: { minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 15 },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: 48, paddingHorizontal: space.xl },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, marginBottom: space.md },

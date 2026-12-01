@@ -7,11 +7,11 @@ import type { Task, TaskStatus } from '@/lib/types';
 import { Icon } from './icon';
 import { Badge, priorityTone, Row, success, Txt } from './ui';
 
-/** One-tap completable task row; optimistic, reverts on failure. */
+/** One-tap completable unified task row; optimistic, reverts on failure. */
 export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: string; onChange: (next: Task) => void }) {
   const t = useTheme();
   const done = task.status === 'Done';
-  const due = dueLabel(task.due_date);
+  const due = dueLabel(task.due_date || task.dueDate || '');
 
   const toggle = async () => {
     const next: TaskStatus = done ? 'Todo' : 'Done';
@@ -24,8 +24,15 @@ export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: s
     }
   };
 
+  const assignmentLabel =
+    task.fromName && task.toName
+      ? `${task.fromName.split(' ')[0]} → ${task.toName.split(' ')[0]}`
+      : assignee
+        ? assignee
+        : null;
+
   return (
-    <Row style={{ paddingVertical: 12, paddingHorizontal: 16, alignItems: 'flex-start' }}>
+    <Row style={{ paddingVertical: 13, paddingHorizontal: 16, alignItems: 'flex-start' }}>
       <Pressable
         onPress={toggle}
         hitSlop={12}
@@ -41,18 +48,29 @@ export function TaskRow({ task, assignee, onChange }: { task: Task; assignee?: s
         </Txt>
         <Row style={{ gap: 6, flexWrap: 'wrap' }}>
           {task.priority !== 'Normal' ? <Badge label={task.priority} tone={priorityTone(task.priority)} /> : null}
+          {task.followUpStage && task.followUpStage !== 'New' ? (
+            <Badge label={task.followUpStage} tone={task.followUpStage === 'Done' ? 'success' : task.followUpStage === 'Escalated' ? 'danger' : 'gold'} />
+          ) : null}
           <Txt variant="caption" tone={due.overdue && !done ? 'danger' : 'muted'}>
             {due.text}
           </Txt>
-          {assignee ? (
-            <Txt variant="caption" tone="faint">
-              · {assignee}
+          {assignmentLabel ? (
+            <Txt variant="caption" tone="muted">
+              · {assignmentLabel}
             </Txt>
           ) : null}
           {task.contactName ? (
             <Txt variant="caption" tone="faint" numberOfLines={1}>
               · {task.contactName}
             </Txt>
+          ) : null}
+          {task.attachmentCount && task.attachmentCount > 0 ? (
+            <Row style={{ gap: 3 }}>
+              <Icon name="paperclip" size={12} color={t.primary} />
+              <Txt variant="caption" tone="primary">
+                {task.attachmentCount}
+              </Txt>
+            </Row>
           ) : null}
         </Row>
       </View>
