@@ -16,7 +16,7 @@ export function LockScreen() {
   }, []);
 
   return (
-    <LinearGradient colors={['#071e12', '#0d3520', '#134a2d']} style={StyleSheet.absoluteFill}>
+    <LinearGradient colors={['#124c3d', '#165a48', '#1b9474']} style={StyleSheet.absoluteFill}>
       <View style={styles.wrap}>
         <Image source={require('@/../assets/brand/mark.png')} style={{ width: 84, height: 92 }} contentFit="contain" />
         <Txt variant="title" tone="heroText" style={{ marginTop: space.xl }}>

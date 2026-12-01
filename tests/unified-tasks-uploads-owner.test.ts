@@ -128,7 +128,7 @@ describe('Hard Owner-edit enforcement across Web, API & Mobile', () => {
       hiddenNav: ['app:crm', 'app:crm', '/os/pipeline', '', 123],
     });
     expect(clean).not.toBeNull();
-    expect(clean!.bgColor).toBe('#e9ebe9');
+    expect(clean!.bgColor).toBe('#edf5f2');
     expect(clean!.highlightColor).toBe('#1d7347');
     expect(clean!.cardRadiusPx).toBe(28);
     expect(clean!.fontSizePct).toBe(125);
@@ -151,3 +151,143 @@ describe('Hard Owner-edit enforcement across Web, API & Mobile', () => {
     expect(mobileTabs).toMatch(/isNavHidden/);
   });
 });
+
+describe('Corporate Letterhead, Watermark, Footer, View/Hide/Edit & Bank-Name Masking', () => {
+  it('renders official Betterway logo letterhead, icon watermark, statutory footer, and respects View/Hide toggles', async () => {
+    const { buildBrandedDocumentHtml, maskBankNamesInText } = await import('@/lib/workspace/exporters');
+
+    expect(maskBankNamesInText('Compare Emirates NBD vs ADCB and Dubai Islamic Bank')).not.toMatch(/Emirates NBD|ADCB|Dubai Islamic Bank/i);
+
+    const html = buildBrandedDocumentHtml({
+      filename: 'Test_Proposal',
+      title: 'UAE Mortgage Proposal',
+      subtitle: 'Prepared for Emirates NBD & ADCB comparison',
+      badge: 'MORTGAGE PROPOSAL',
+      metaPairs: [
+        { label: 'Client', value: 'Tariq Al Mansoori' },
+        { label: 'Bank', value: 'Emirates NBD' },
+      ],
+      sections: [
+        {
+          heading: 'Option 1 — Emirates NBD',
+          rows: [{ label: 'Rate', value: '3.99% Fixed · Emirates NBD' }],
+        },
+        {
+          heading: 'Internal Notes',
+          text: 'Hidden section content',
+        },
+      ],
+      branding: {
+        showLetterhead: true,
+        showWatermark: true,
+        showFooter: true,
+        hideBankNames: true,
+        bankAliases: { 'Emirates NBD': 'UAE Partner Bank A', ADCB: 'UAE Partner Bank B' },
+        hiddenSectionIndexes: [1],
+      },
+    });
+
+    expect(html).toContain('/brand/betterway-logo-horizontal-light-transparent.svg');
+    expect(html).toContain('/brand/betterway-icon.svg');
+    expect(html).toContain('UAE Partner Bank A');
+    expect(html).not.toContain('Emirates NBD');
+    expect(html).not.toContain('Hidden section content');
+  });
+
+  it('masks bank names and worksheet tabs in Excel proposal workbook when hideBankNames is enabled', async () => {
+    const ExcelJS = (await import('exceljs')).default;
+    const { buildProposalWorkbook } = await import('@/lib/backup/proposal-workbook');
+    const { DEFAULT_FEES } = await import('@/lib/domain/proposal-sheet');
+    const buf = await buildProposalWorkbook(
+      {
+        clientName: 'Client Privacy Test',
+        advisorName: 'Warda Kapadia',
+        emirate: 'Dubai',
+        mortgageType: 'Resale',
+        hideBankNames: true,
+        bankAliases: {
+          'Emirates NBD': 'UAE Partner Bank A',
+          ENBD: 'UAE Partner Bank A',
+          ADCB: 'UAE Partner Bank B',
+          ADIB: 'UAE Partner Bank C',
+          FAB: 'UAE Partner Bank D',
+        },
+      },
+      {
+        propertyValueAed: 3_000_000,
+        residency: 'UAE Resident (Expat)',
+        employment: 'Salaried',
+        transactionType: 'Resale',
+        firstProperty: true,
+        fees: DEFAULT_FEES,
+        partPaymentAed: 0,
+        partPaymentMonth: 12,
+        otherLoanEmiAed: 0,
+        options: [
+          {
+            bankCode: 'ENBD',
+            loanProfile: 'STL',
+            financePct: 80,
+            tenureMonths: 300,
+            fixedRatePct: 3.99,
+            fixedMonths: 36,
+            followOnRatePct: 4.5,
+            lifeInsurancePaPct: 0.3,
+            propertyInsurancePaPct: 0.06,
+            processingFeePct: 0.5,
+            processingFeeMinAed: 0,
+            valuationFeeAed: 3150,
+          },
+          {
+            bankCode: 'ADIB',
+            loanProfile: 'STL',
+            financePct: 80,
+            tenureMonths: 300,
+            fixedRatePct: 4.14,
+            fixedMonths: 36,
+            followOnRatePct: 4.6,
+            lifeInsurancePaPct: 0.3,
+            propertyInsurancePaPct: 0.06,
+            processingFeePct: 0.5,
+            processingFeeMinAed: 0,
+            valuationFeeAed: 3150,
+          },
+        ],
+      },
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf as unknown as ArrayBuffer);
+    const sheetNames = wb.worksheets.map((ws) => ws.name);
+    for (const name of sheetNames) {
+      expect(name).not.toMatch(/Emirates NBD|ADCB|FAB|ENBD|ADIB/i);
+    }
+    const comparison = wb.worksheets[0];
+    const allCells: string[] = [];
+    comparison.eachRow((row) => {
+      row.eachCell((cell) => {
+        if (typeof cell.value === 'string') allCells.push(cell.value);
+      });
+    });
+    const joined = allCells.join(' ');
+    expect(joined).toContain('UAE Partner Bank A');
+    expect(joined).not.toMatch(/Emirates NBD|\bADCB\b|\bENBD\b/);
+  });
+
+  it('keeps Corbel MortgageUAE dashboard 100% UAE mortgage focused and /login glossy background-free', () => {
+    const corbel = read('src/components/ui/corbel-sales-dashboard.tsx');
+    expect(corbel).toContain('Betterway Mortgages UAE');
+    expect(corbel).toContain('CBUAE');
+    expect(corbel).toContain('EIBOR');
+    expect(corbel).toContain('AED');
+    expect(corbel).not.toMatch(/ceramic mug|bath towel|online store|shipping address/i);
+
+    const login = read('src/app/login/page.tsx');
+    expect(login).not.toContain('GradientWave');
+    expect(login).toContain('#1b9474');
+
+    const mobileSignIn = read('mobile/src/app/sign-in.tsx');
+    expect(mobileSignIn).not.toContain('LinearGradient');
+    expect(mobileSignIn).toContain('#1b9474');
+  });
+});
+

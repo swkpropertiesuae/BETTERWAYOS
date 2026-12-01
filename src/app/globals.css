@@ -42,31 +42,31 @@
   --font-display: 'Plus Jakarta Sans', 'Switzer', 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  /* Fernly accent derivation engine (live-reactive to Owner custom accent) */
-  --bw-primary: #1d7347;
+  /* Corbel MortgageUAE accent derivation engine — lighter Betterway logo emerald & gold */
+  --bw-primary: #1b9474;
   --fy-a: var(--bw-primary);
-  --fy-950: color-mix(in srgb, var(--fy-a) 46%, #000);
-  --fy-800: color-mix(in srgb, var(--fy-a) 76%, #000);
+  --fy-950: color-mix(in srgb, var(--fy-a) 52%, #000);
+  --fy-800: color-mix(in srgb, var(--fy-a) 78%, #000);
   --fy-700: var(--fy-a);
-  --fy-600: color-mix(in oklab, var(--fy-a) 86%, #fff);
-  --fy-400: color-mix(in oklab, var(--fy-a) 60%, #fff);
+  --fy-600: color-mix(in oklab, var(--fy-a) 84%, #fff);
+  --fy-400: color-mix(in oklab, var(--fy-a) 58%, #fff);
   --fy-100: color-mix(in oklab, var(--fy-a) 13%, #fff);
-  --fy-deep: color-mix(in srgb, var(--fy-950) 55%, #000);
-  --fy-swirl: color-mix(in srgb, var(--fy-400) 22%, transparent);
-  --fy-hatch: #8d9a92;
+  --fy-deep: color-mix(in srgb, var(--fy-950) 58%, #000);
+  --fy-swirl: color-mix(in srgb, var(--fy-400) 24%, transparent);
+  --fy-hatch: #84a298;
 
-  /* Neutral Fernly sheets */
-  --bw-bg: #e9ebe9;
-  --bw-canvas-tint: #eef0ee;
-  --bw-card: #fdfdfc;
-  --bw-soft: #f5f6f5;
-  --bw-hover: #eef1ef;
-  --bw-ink: #131a15;
-  --bw-body: #2b332e;
-  --bw-muted: #646d67;
-  --bw-line: #e3e7e4;
-  --bw-line-strong: #c9d0cb;
-  --bw-reverse-muted: #c8d2cd;
+  /* Airy Corbel glass surfaces */
+  --bw-bg: #edf5f2;
+  --bw-canvas-tint: #f3f9f6;
+  --bw-card: #ffffff;
+  --bw-soft: #f3f9f7;
+  --bw-hover: #e7f3ee;
+  --bw-ink: #10261f;
+  --bw-body: #254038;
+  --bw-muted: #56736a;
+  --bw-line: #dce9e4;
+  --bw-line-strong: #c2dad1;
+  --bw-reverse-muted: #cbe2d9;
 
   /* shadcn semantic aliases */
   --background: var(--bw-bg);
@@ -76,27 +76,27 @@
   --border: var(--bw-line);
   --ring: var(--fy-600);
 
-  /* Brand green scale derived from Fernly accent */
+  /* Brand emerald teal scale derived from lighter logo accent */
   --bw-primary-hover: var(--fy-800);
   --bw-primary-ink: var(--fy-950);
   --bw-primary-mid: var(--fy-600);
   --bw-primary-bright: var(--fy-400);
   --bw-primary-tint: var(--fy-100);
-  --bw-primary-line: color-mix(in oklab, var(--fy-a) 28%, #fff);
+  --bw-primary-line: color-mix(in oklab, var(--fy-a) 26%, #fff);
 
-  /* Executive ledger panels (deep Fernly forest green) */
-  --bw-panel: #0d3520;
-  --bw-panel-raised: #16492e;
-  --bw-panel-deep: #071d12;
-  --bw-panel-line: #235a3b;
+  /* Executive feature panels (lighter Betterway emerald teal) */
+  --bw-panel: #165a48;
+  --bw-panel-raised: #1e6f5a;
+  --bw-panel-deep: #0f3f32;
+  --bw-panel-line: #2b836c;
 
-  /* Logo gold — sparing executive accent */
-  --bw-gold: #b0842c;
-  --bw-gold-soft: #e3c47c;
-  --bw-gold-bright: #efd9a6;
-  --bw-gold-deep: #7a5a1a;
-  --bw-gold-tint: #f8f2e3;
-  --bw-gold-line: #e6d4a8;
+  /* Lighter logo champagne gold */
+  --bw-gold: #c69f42;
+  --bw-gold-soft: #e9d7a3;
+  --bw-gold-bright: #f2e5be;
+  --bw-gold-deep: #8a681c;
+  --bw-gold-tint: #faf5e6;
+  --bw-gold-line: #e9dbb3;
 
   /* Status */
   --bw-danger: #c23b3b;
@@ -107,10 +107,10 @@
   --bw-warning-tint: #fdf3e2;
   --bw-warning-line: #f0d3a6;
   --bw-warning-soft: #f0b45a;
-  --bw-info: #2f55c9;
-  --bw-info-tint: #e8eefd;
-  --bw-info-line: #c3d3f7;
-  --bw-info-soft: #9db3ff;
+  --bw-info: #226b80;
+  --bw-info-tint: #e6f4f7;
+  --bw-info-line: #bddfe7;
+  --bw-info-soft: #85c5d4;
 
   /* Legacy aliases */
   --bw-emerald: var(--bw-primary);
@@ -127,46 +127,46 @@
   --bw-sky: var(--bw-info-tint);
   --bw-blush: var(--bw-danger-tint);
 
-  --bw-card-radius: 20px;
-  --bw-shadow-raised: 0 1px 2px rgb(19 26 21 / 0.04), 0 8px 24px -12px rgb(19 26 21 / 0.10);
-  --bw-shadow-floating: 0 0 0 1px var(--bw-line), 0 24px 60px -20px rgb(19 26 21 / 0.30);
-  --bw-shadow-obsidian: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent);
-  --bw-shadow-cash: 0 14px 30px -16px color-mix(in srgb, var(--fy-950) 70%, transparent);
+  --bw-card-radius: 22px;
+  --bw-shadow-raised: 0 2px 6px rgb(16 38 31 / 0.04), 0 14px 32px -18px rgb(22 90 72 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.92);
+  --bw-shadow-floating: 0 0 0 1px var(--bw-line), 0 26px 60px -22px rgb(16 38 31 / 0.24);
+  --bw-shadow-obsidian: 0 16px 34px -18px color-mix(in srgb, var(--bw-panel) 62%, transparent);
+  --bw-shadow-cash: 0 16px 34px -18px color-mix(in srgb, var(--bw-panel) 62%, transparent);
   --bw-focus-ring: 0 0 0 3px color-mix(in srgb, var(--fy-600) 24%, transparent);
   --bw-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --bw-motion-fast: 180ms;
 }
 
 .dark {
-  --bw-bg: #0a0e0b;
-  --bw-canvas-tint: #0e1410;
-  --bw-card: #172019;
-  --bw-soft: #111712;
-  --bw-hover: #1e2a21;
-  --bw-ink: #e7eee9;
-  --bw-body: #cfd8d2;
-  --bw-muted: #9ba69f;
-  --bw-line: #243029;
-  --bw-line-strong: #324238;
-  --bw-reverse-muted: #a9bdb2;
-  --fy-hatch: #5f6d65;
+  --bw-bg: #0b1512;
+  --bw-canvas-tint: #0f1c18;
+  --bw-card: #14241f;
+  --bw-soft: #101d19;
+  --bw-hover: #1b302a;
+  --bw-ink: #eaf5f1;
+  --bw-body: #cce0d9;
+  --bw-muted: #8ea9a0;
+  --bw-line: #213730;
+  --bw-line-strong: #2f4b42;
+  --bw-reverse-muted: #a9c7bd;
+  --fy-hatch: #5a746b;
 
-  --bw-primary: #2a9462;
-  --bw-primary-hover: #35a871;
+  --bw-primary: #34a889;
+  --bw-primary-hover: #42bc9b;
   --bw-primary-ink: var(--fy-400);
   --bw-primary-mid: var(--fy-400);
-  --bw-primary-bright: #95d7b3;
-  --bw-primary-tint: color-mix(in oklab, var(--fy-a) 22%, #172019);
-  --bw-primary-line: color-mix(in oklab, var(--fy-a) 40%, #243029);
+  --bw-primary-bright: #8adbc4;
+  --bw-primary-tint: color-mix(in oklab, var(--fy-a) 22%, #14241f);
+  --bw-primary-line: color-mix(in oklab, var(--fy-a) 40%, #213730);
 
-  --bw-panel: #0d2b1b;
-  --bw-panel-raised: #143a26;
-  --bw-panel-deep: #07180f;
-  --bw-panel-line: #214e35;
+  --bw-panel: #123e32;
+  --bw-panel-raised: #195142;
+  --bw-panel-deep: #0b261f;
+  --bw-panel-line: #246452;
 
   --bw-gold: #d4ae52;
-  --bw-gold-soft: #e3c47c;
-  --bw-gold-deep: #e3c47c;
+  --bw-gold-soft: #e9d7a3;
+  --bw-gold-deep: #e9d7a3;
   --bw-gold-tint: rgb(212 174 82 / 0.14);
   --bw-gold-line: rgb(212 174 82 / 0.32);
 
@@ -176,9 +176,9 @@
   --bw-warning: #f0b45a;
   --bw-warning-tint: rgb(240 180 90 / 0.12);
   --bw-warning-line: rgb(240 180 90 / 0.30);
-  --bw-info: #9db3ff;
-  --bw-info-tint: rgb(157 179 255 / 0.12);
-  --bw-info-line: rgb(157 179 255 / 0.30);
+  --bw-info: #85c5d4;
+  --bw-info-tint: rgb(133 197 212 / 0.14);
+  --bw-info-line: rgb(133 197 212 / 0.30);
 
   --bw-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.30), 0 14px 30px -16px rgb(0 0 0 / 0.70);
   --bw-shadow-floating: 0 0 0 1px var(--bw-line), 0 24px 60px -20px rgb(0 0 0 / 0.80);
@@ -267,11 +267,13 @@ textarea:focus-visible {
   box-shadow: var(--bw-focus-ring);
 }
 
-/* ------- Unified Fernly Surface Cards ------- */
+/* ------- Corbel MortgageUAE Frosted Glass Surface Cards ------- */
 .bw-card {
-  background-color: var(--bw-card);
-  border: 1px solid var(--bw-line);
-  border-radius: var(--bw-card-radius, 20px);
+  background: color-mix(in srgb, var(--bw-card) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--bw-line) 85%, #ffffff);
+  border-radius: var(--bw-card-radius, 22px);
   box-shadow: var(--bw-shadow-raised);
   transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
@@ -281,17 +283,17 @@ textarea:focus-visible {
 
 .bw-surface-soft {
   background-color: var(--bw-soft);
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
-/* ------- Fernly Deep Forest Hero Panel ------- */
+/* ------- Corbel Lighter Betterway Logo Emerald Feature Panel ------- */
 .bw-glossy-black {
   position: relative;
   overflow: hidden;
-  border-radius: var(--bw-card-radius, 20px);
-  background: linear-gradient(135deg, var(--fy-800) 0%, var(--bw-obsidian-custom, var(--fy-950)) 100%);
-  color: #f1f8f3;
-  border: 1px solid color-mix(in srgb, var(--fy-400) 20%, transparent);
+  border-radius: var(--bw-card-radius, 22px);
+  background: linear-gradient(135deg, var(--bw-primary) 0%, var(--bw-obsidian-custom, var(--bw-panel)) 100%);
+  color: #f4fbf8;
+  border: 1px solid color-mix(in srgb, var(--fy-400) 28%, transparent);
   box-shadow: var(--bw-shadow-obsidian);
   transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
@@ -301,7 +303,7 @@ textarea:focus-visible {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--fy-400) 26%, transparent), transparent 60%);
+  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--bw-gold-soft) 24%, transparent), transparent 60%);
 }
 .bw-glossy-black > * {
   position: relative;

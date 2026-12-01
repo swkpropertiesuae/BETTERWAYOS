@@ -25,6 +25,7 @@ import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
 import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
+import { openDocumentPreviewStudio } from '@/lib/workspace/exporters';
 import {
   AED_FX_RATES,
   calcAdvisorTools,
@@ -307,8 +308,42 @@ export function AllMortgageCalculatorsSuite() {
               >
                 <Copy size={13} /> Copy WhatsApp Quote
               </button>
-              <button type="button" onClick={() => window.print()} className="bw-btn bw-btn-outline text-xs">
-                <Printer size={13} /> Print
+              <button
+                type="button"
+                onClick={() =>
+                  openDocumentPreviewStudio({
+                    filename: `Betterway_UAE_Mortgage_Estimate_${Math.round(emiIn.propertyPriceAed / 1000)}k`,
+                    title: 'UAE Mortgage EMI & Cost Estimate',
+                    subtitle: `${emiIn.ltvPct}% LTV · ${emiIn.fixedRatePct}% Fixed (${emiIn.fixedYears}Y) · ${emiIn.tenureYears}Y Tenure`,
+                    badge: 'MORTGAGE ESTIMATE',
+                    metaPairs: [
+                      { label: 'Property Price', value: fmtAed(emiIn.propertyPriceAed) },
+                      { label: 'Down Payment', value: `${fmtAed(emiOut.downPaymentAed)} (${100 - emiIn.ltvPct}%)` },
+                      { label: 'Loan Amount', value: `${fmtAed(emiOut.loanAed)} (${emiIn.ltvPct}% LTV)` },
+                      { label: 'Fixed Monthly EMI', value: `${fmtAed(emiOut.fixedEmiAed)} / mo (${emiIn.fixedRatePct}% for ${emiIn.fixedYears}Y)` },
+                      { label: 'Total Monthly incl. Insurance', value: `${fmtAed(emiOut.totalMonthlyWithInsAed)} / mo` },
+                      { label: 'Post-Fixed Reversion EMI', value: `${fmtAed(emiOut.postFixedEmiAed)} / mo @ ${emiIn.reversionRatePct}%` },
+                      { label: 'Estimated Total Interest', value: fmtAed(emiOut.totalInterestAed) },
+                      { label: 'Client Broker Fee', value: 'AED 0 (Bank DSA Paid)' },
+                    ],
+                    sections: [
+                      {
+                        heading: 'Indicative UAE Mortgage Breakdown',
+                        rows: [
+                          { label: 'Property Purchase Value', value: fmtAed(emiIn.propertyPriceAed) },
+                          { label: 'Financing Facility', value: `${fmtAed(emiOut.loanAed)} (${emiIn.ltvPct}% LTV)` },
+                          { label: 'Fixed Period Monthly Payment', value: fmtAed(emiOut.fixedEmiAed) },
+                          { label: 'Insurance-Inclusive Monthly Outflow', value: fmtAed(emiOut.totalMonthlyWithInsAed) },
+                          { label: 'Post-Fixed Indicative Monthly Payment', value: fmtAed(emiOut.postFixedEmiAed) },
+                        ],
+                      },
+                    ],
+                    branding: { hideBankNames: false },
+                  })
+                }
+                className="bw-btn bw-btn-outline text-xs"
+              >
+                <Printer size={13} /> Preview & Export
               </button>
             </div>
           </div>
