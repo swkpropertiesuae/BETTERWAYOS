@@ -40,6 +40,11 @@ export default function AppLayout() {
       <Stack.Screen name="field-duty" options={{ title: 'Field duty' }} />
       <Stack.Screen name="field-report" options={{ title: 'Field report' }} />
       <Stack.Screen name="reports" options={{ title: 'Excel reports' }} />
+      <Stack.Screen name="office/board" options={{ title: 'Home board' }} />
+      <Stack.Screen name="office/notes" options={{ title: 'Notes & alarms' }} />
+      <Stack.Screen name="office/new-note" options={sheet} />
+      <Stack.Screen name="office/invoices" options={{ title: 'Invoices' }} />
+      <Stack.Screen name="office/invoice" options={{ title: 'Invoice' }} />
     </Stack>
   );
 }
