@@ -58,7 +58,7 @@ export default function QrGenerator() {
         ) : (
           <Txt tone="muted">Enter a link or text.</Txt>
         )}
-        <Txt variant="caption" style={{ color: '#5b6676', marginTop: space.md }}>
+        <Txt variant="caption" style={{ color: '#646d67', marginTop: space.md }}>
           Betterway Mortgages · scan with any phone camera
         </Txt>
       </Card>

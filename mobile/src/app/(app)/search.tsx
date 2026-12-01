@@ -4,7 +4,7 @@ import { FlatList, TextInput, View } from 'react-native';
 
 import { Badge, Card, EmptyState, ErrorBanner, Row, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { radius, space, useTheme } from '@/lib/theme';
+import { fontFor, radius, space, useTheme } from '@/lib/theme';
 
 interface Hit {
   type: string;
@@ -59,7 +59,7 @@ export default function Search() {
             placeholderTextColor={t.textFaint}
             autoCorrect={false}
             clearButtonMode="while-editing"
-            style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, color: t.text, paddingHorizontal: space.lg, fontSize: 16 }}
+            style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, color: t.text, paddingHorizontal: space.lg, fontSize: 16, fontFamily: fontFor(400) }}
           />
           {error ? <ErrorBanner message={error} /> : null}
         </View>

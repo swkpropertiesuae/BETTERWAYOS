@@ -63,6 +63,7 @@ export function openDocumentPreviewStudio(payload: ExportDocumentPayload, prefer
   else printBrandedDocument({ ...payload, branding: { ...payload.branding, bypassPreview: true } });
 }
 
+
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 function safeHex(val: unknown, fallback: string): string {

@@ -18,6 +18,7 @@ import {
   XCircle,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { printBrandedDocument } from '@/lib/workspace/exporters';
 import { fmtAed, MetricTile, StaffAvatar, StatusPill } from '@/components/os/UiKit';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
@@ -829,7 +830,26 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               <button type="button" onClick={() => setPrintInvoice(null)} className="px-4 py-2 rounded-full border border-slate-300 text-xs font-bold cursor-pointer">
                 Close
               </button>
-              <button type="button" onClick={() => window.print()} className="bw-btn bw-btn-obsidian text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  printBrandedDocument({
+                    filename: `Betterway_Invoice_${String(printInvoice.invoice_no)}`,
+                    badge: 'Tax invoice · فاتورة ضريبية',
+                    title: `Tax invoice ${String(printInvoice.invoice_no)}`,
+                    metaPairs: [
+                      { label: 'Bill to', value: String(printInvoice.bill_to_name ?? '') },
+                      { label: 'Description', value: String(printInvoice.description ?? '') },
+                      { label: 'Subtotal', value: fmtAed(printInvoice.subtotal_aed) },
+                      { label: `UAE VAT (${printInvoice.vat_rate_pct}%)`, value: fmtAed(printInvoice.vat_amount_aed) },
+                      { label: 'Total due (AED)', value: fmtAed(printInvoice.total_aed) },
+                      { label: 'Pay to IBAN', value: String(printInvoice.corporate_iban ?? '') },
+                    ],
+                    sealedBy: user?.name,
+                  })
+                }
+                className="bw-btn bw-btn-obsidian text-xs"
+              >
                 <FileText size={13} /> Print / Save PDF
               </button>
             </div>

@@ -18,7 +18,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { API_BASE_URL } from '@/lib/config';
-import { Brand, radius, space, useTheme, type Theme } from '@/lib/theme';
+import { Brand, fontFor, radius, space, useTheme, type Theme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 
 type Variant = 'display' | 'title' | 'h2' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'numeral';
@@ -53,7 +53,9 @@ export function Txt({
     heroText: t.heroText,
     heroMuted: t.heroMuted,
   }[tone];
-  return <Text {...rest} style={[TYPE[variant], { color }, style]} />;
+  const flat = StyleSheet.flatten([TYPE[variant], { color }, style]) ?? {};
+  // one Plus Jakarta Sans family per weight; system font only if a screen asks for its own family
+  return <Text {...rest} style={[flat, !flat.fontFamily && { fontFamily: fontFor(flat.fontWeight), fontWeight: undefined }]} />;
 }
 
 export const tap = () => void Haptics.selectionAsync().catch(() => {});
@@ -182,7 +184,7 @@ export function Avatar({ name, initials, url, size = 40, online }: { name?: stri
         <LinearGradient
           colors={[Brand.teal, Brand.emerald]}
           style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{letters}</Text>
+          <Text style={{ color: '#fff', fontFamily: fontFor(700), fontSize: size * 0.38 }}>{letters}</Text>
         </LinearGradient>
       )}
       {online !== undefined ? (
@@ -329,7 +331,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
               onChange(o.value);
             }}
             style={[styles.segment, active && { backgroundColor: t.surface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 }]}>
-            <Text style={{ fontWeight: '600', fontSize: 14, color: active ? t.text : t.textMuted }}>{o.label}</Text>
+            <Text style={{ fontFamily: fontFor(600), fontSize: 14, color: active ? t.text : t.textMuted }}>{o.label}</Text>
           </Pressable>
         );
       })}

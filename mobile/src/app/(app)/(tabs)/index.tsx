@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -26,6 +27,8 @@ import { useAuth } from '@/lib/auth';
 import { aed, eventTime, firstName, greeting, humanize, timeAgo } from '@/lib/format';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { syncAlarmNotifications } from '@/lib/office';
+import { ADMIN_ROLES, type OfficeNote } from '@/lib/shared/office';
 import type { DashboardOverview, Task } from '@/lib/types';
 
 export default function Home() {
@@ -77,7 +80,10 @@ export default function Home() {
             <Skeleton height={220} />
           </View>
         ) : data ? (
-          owner ? <OwnerHome data={data} onTask={updateTask} /> : <StaffHome data={data} onTask={updateTask} />
+          <>
+            <OfficeDesk />
+            {owner ? <OwnerHome data={data} onTask={updateTask} /> : <StaffHome data={data} onTask={updateTask} />}
+          </>
         ) : null}
       </View>
     </ScrollView>
@@ -375,3 +381,52 @@ const styles = StyleSheet.create({
   funnelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 7 },
   dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 });
+
+/** Home board, notes & alarms and invoices (same records as the web OS). Keeps phone alarms in sync. */
+function OfficeDesk() {
+  const t = useTheme();
+  const { user } = useAuth();
+  const { data } = useApi<{ rows: OfficeNote[] }>('/office/notes', { pollMs: 120_000 });
+  useEffect(() => {
+    if (data && user) void syncAlarmNotifications(data.rows, user.id).catch(() => {});
+  }, [data, user]);
+  const open = (data?.rows ?? []).filter((n) => !n.done);
+  const alerts = open.filter((n) => n.kind === 'alert' && n.createdBy !== user?.id && !n.dismissedBy.includes(user?.id ?? '')).length;
+  const alarms = open.filter((n) => n.kind === 'alarm').length;
+  const admin = !!user && ADMIN_ROLES.has(user.role);
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <SectionHeader title="Office desk" />
+      <Card padded={false}>
+        <ListRow title="Home board" subtitle="Daily tasks, completed & closings by department · tasks from → to" left={<IconBubble name="team" color={t.primary} />} onPress={() => router.push('/office/board')} />
+        <Divider inset={64} />
+        <ListRow
+          title="Notes & alarms"
+          subtitle={`${open.length} open${alerts ? ` · ${alerts} new alert${alerts > 1 ? 's' : ''}` : ''}${alarms ? ` · ${alarms} alarm${alarms > 1 ? 's' : ''}` : ''}`}
+          left={<IconBubble name="bell" color={alerts ? t.danger : t.accent} />}
+          onPress={() => router.push('/office/notes')}
+        />
+        {admin ? (
+          <>
+            <Divider inset={64} />
+            <ListRow title="Invoices" subtitle="UAE VAT invoices with IBAN, SWIFT & IFSC · share as PDF" left={<IconBubble name="doc" color={t.info} />} onPress={() => router.push('/office/invoices')} />
+          </>
+        ) : null}
+        <Divider inset={64} />
+        <ListRow
+          title={admin ? 'Agent commissions' : 'My commissions'}
+          subtitle="Commission per deal, VAT, payment records and balance"
+          left={<IconBubble name="money" color={t.success} />}
+          onPress={() => router.push('/office/commissions')}
+        />
+        <Divider inset={64} />
+        <ListRow
+          title={user?.role === 'OWNER' ? 'Warning register' : 'My warnings'}
+          subtitle={user?.role === 'OWNER' ? 'Issue warnings and track acknowledgement' : 'Read and acknowledge warnings issued to you'}
+          left={<IconBubble name="flag" color={t.danger} />}
+          onPress={() => router.push('/office/warnings')}
+        />
+      </Card>
+    </View>
+  );
+}

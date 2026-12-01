@@ -8,7 +8,7 @@ import { Icon } from '@/components/icon';
 import { EmptyState, ErrorBanner, tap, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { radius, space, useTheme } from '@/lib/theme';
+import { fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { ChatMessage } from '@/lib/types';
 
@@ -101,7 +101,7 @@ export default function Thread() {
           placeholderTextColor={t.textFaint}
           multiline
           maxLength={4000}
-          style={[styles.input, { backgroundColor: t.surfaceAlt, color: t.text }]}
+          style={[styles.input, { backgroundColor: t.surfaceAlt, color: t.text, fontFamily: fontFor(400) }]}
         />
         <Pressable onPress={send} disabled={!text.trim() || sending} accessibilityLabel="Send message" hitSlop={8}>
           <Icon name="send" size={32} color={text.trim() ? t.primary : t.textFaint} />

@@ -38,6 +38,14 @@ describe('mobile calculators stay identical to the web OS', () => {
     expect(read(`mobile/src/lib/shared/${f}`)).toBe(read(`src/lib/domain/${f}`));
   });
 
+  it('attachment types used by the shared office types are a byte-for-byte copy', () => {
+    expect(read('mobile/src/lib/workspace/attachments-types.ts')).toBe(read('src/lib/workspace/attachments-types.ts'));
+  });
+
+  it('office types (invoices, notes, alarms, home board) are a byte-for-byte copy', () => {
+    expect(read('mobile/src/lib/shared/office.ts')).toBe(read('src/lib/office/types.ts'));
+  });
+
   it('exposes a read-only office geofence for the app', () => {
     const src = read('src/app/api/v1/attendance/checkin/route.ts');
     expect(src).toMatch(/export async function GET\(\)/);

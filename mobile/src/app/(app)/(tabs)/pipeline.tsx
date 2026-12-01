@@ -5,7 +5,7 @@ import { FlatList, RefreshControl, ScrollView, TextInput, View } from 'react-nat
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Row, ScreenHeader, Segmented, Skeleton, Txt } from '@/components/ui';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { STAGES, stageOf } from '@/lib/stages';
-import { radius, space, useTheme } from '@/lib/theme';
+import { fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { Lead, MortgageCase } from '@/lib/types';
 
@@ -75,7 +75,7 @@ export default function Pipeline() {
             onChangeText={setQ}
             placeholder={view === 'cases' ? 'Search client, case, community' : 'Search name, reference, source'}
             placeholderTextColor={t.textFaint}
-            style={{ flex: 1, color: t.text, fontSize: 15 }}
+            style={{ flex: 1, color: t.text, fontSize: 15, fontFamily: fontFor(400) }}
             clearButtonMode="while-editing"
             autoCorrect={false}
           />

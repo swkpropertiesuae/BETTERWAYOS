@@ -137,7 +137,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: 'Business dashboard', to: '/os/dashboard', icon: LayoutDashboard, desc: 'Cases by stage, disbursals, commissions, tasks and alerts' },
       { label: 'Executive overview', to: '/os/executive', icon: Crown, access: 'owner', desc: 'Owner view across the whole company' },
-      { label: 'Project workboard', to: '/os/workboard', icon: KanbanSquare, desc: 'Fernly board: projects, tasks, calendar and time tracker' },
+      { label: 'Case workboard', to: '/os/workboard', icon: KanbanSquare, desc: 'Mortgage cases, tasks, bank meetings and time tracker' },
     ],
   },
   {

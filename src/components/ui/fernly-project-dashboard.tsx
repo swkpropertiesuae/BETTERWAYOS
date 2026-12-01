@@ -67,7 +67,7 @@ type FullView = "analytics" | "team" | "help";
 type View = "dashboard" | "tasks" | "calendar" | "settings" | FullView;
 type Theme = "light" | "dark";
 type Status = "todo" | "progress" | "review" | "done";
-type Tag = "Design" | "Backend" | "Frontend" | "QA" | "Marketing";
+type Tag = "Advisory" | "Credit" | "Operations" | "Compliance" | "Marketing";
 type Pri = "high" | "med" | "low";
 type Kind = "meeting" | "team" | "review" | "deadline" | "social";
 type TaskFilter = "all" | "mine" | "high" | "week";
@@ -159,71 +159,71 @@ export interface FernlyDashboardProps {
 const ME = "tm";
 
 const PEOPLE: Person[] = [
-  { id: "tm", name: "Noah Castell", tint: "#f4c9b4" },
-  { id: "ad", name: "Priya Raman", tint: "#f6c6c2" },
-  { id: "ea", name: "Mateo Silva", tint: "#cdeccf" },
-  { id: "io", name: "Hana Kobayashi", tint: "#cfd6f7" },
-  { id: "do", name: "Owen Mercer", tint: "#f5dfb5" },
-  { id: "ss", name: "Sofia Sato", tint: "#e5d3f5" },
-  { id: "mk", name: "Maya Kovac", tint: "#c9ebf0" },
-  { id: "lr", name: "Liam Reyes", tint: "#fde2c4" },
-  { id: "nb", name: "Nadia Bello", tint: "#d8eccb" },
+  { id: "tm", name: "Warda Kapadia", tint: "#f4c9b4" },
+  { id: "ad", name: "Shabib Siraj", tint: "#f6c6c2" },
+  { id: "ea", name: "Daniel Xavier", tint: "#cdeccf" },
+  { id: "io", name: "Elton Frank", tint: "#cfd6f7" },
+  { id: "do", name: "Asif Khan", tint: "#f5dfb5" },
+  { id: "ss", name: "Reshma", tint: "#e5d3f5" },
+  { id: "mk", name: "Rahaba Azeez", tint: "#c9ebf0" },
+  { id: "lr", name: "Nusrik", tint: "#fde2c4" },
+  { id: "nb", name: "Office Admin", tint: "#d8eccb" },
 ];
 
 const SEED_TASKS: Task[] = [
-  { id: "t1", title: "Design login & sign-up screens", tag: "Design", pri: "high", status: "progress", due: 2, who: ["ad", "mk"], prog: 0.6, notes: 4 },
-  { id: "t2", title: "Passkey sign-in", tag: "Backend", pri: "high", status: "progress", due: 3, who: ["ea", "tm"], prog: 0.45, notes: 7 },
-  { id: "t3", title: "Saved filters for projects", tag: "Frontend", pri: "med", status: "todo", due: 6, who: ["io"], prog: 0, notes: 2 },
-  { id: "t4", title: "Marketing site refresh", tag: "Frontend", pri: "med", status: "progress", due: 4, who: ["do", "io"], prog: 0.7, notes: 3 },
-  { id: "t5", title: "Write API endpoint docs", tag: "Backend", pri: "low", status: "todo", due: 9, who: ["ea"], prog: 0, notes: 1 },
-  { id: "t6", title: "Safari & Firefox regression pass", tag: "QA", pri: "med", status: "review", due: 1, who: ["ss"], prog: 0.9, notes: 5 },
-  { id: "t7", title: "Onboarding email sequence", tag: "Marketing", pri: "low", status: "todo", due: 12, who: ["lr", "nb"], prog: 0, notes: 0 },
-  { id: "t8", title: "Monorepo cleanup", tag: "Backend", pri: "low", status: "done", due: -2, who: ["ad"], prog: 1, notes: 2 },
-  { id: "t9", title: "Brand illustration set", tag: "Design", pri: "med", status: "review", due: 2, who: ["mk", "tm"], prog: 0.85, notes: 6 },
-  { id: "t10", title: "Cut LCP under 2 seconds", tag: "Frontend", pri: "high", status: "todo", due: 5, who: ["do"], prog: 0, notes: 3 },
-  { id: "t11", title: "Q4 launch announcement", tag: "Marketing", pri: "med", status: "progress", due: 8, who: ["nb"], prog: 0.3, notes: 1 },
-  { id: "t12", title: "Dashboard analytics widgets", tag: "Frontend", pri: "high", status: "done", due: -1, who: ["io", "ad"], prog: 1, notes: 9 },
-  { id: "t13", title: "Kickoff with Halcyon Labs", tag: "Marketing", pri: "med", status: "done", due: -3, who: ["tm", "lr"], prog: 1, notes: 4 },
+  { id: "t1", title: "Collect salary certificate & 6-month bank statements", tag: "Advisory", pri: "high", status: "progress", due: 2, who: ["do", "ss"], prog: 0.6, notes: 4 },
+  { id: "t2", title: "Submit ENBD pre-approval file", tag: "Credit", pri: "high", status: "progress", due: 3, who: ["ea", "tm"], prog: 0.45, notes: 7 },
+  { id: "t3", title: "AECB credit report check", tag: "Credit", pri: "med", status: "todo", due: 6, who: ["io"], prog: 0, notes: 2 },
+  { id: "t4", title: "Book bank valuation for Dubai Hills villa", tag: "Operations", pri: "med", status: "progress", due: 4, who: ["io", "nb"], prog: 0.7, notes: 3 },
+  { id: "t5", title: "Request developer NOC from Emaar", tag: "Operations", pri: "low", status: "todo", due: 9, who: ["io"], prog: 0, notes: 1 },
+  { id: "t6", title: "KFS & client mandate signed (CBUAE)", tag: "Compliance", pri: "med", status: "review", due: 1, who: ["ss"], prog: 0.9, notes: 5 },
+  { id: "t7", title: "Ramadan mortgage rates campaign", tag: "Marketing", pri: "low", status: "todo", due: 12, who: ["lr"], prog: 0, notes: 0 },
+  { id: "t8", title: "Form F filed for JVC apartment", tag: "Advisory", pri: "low", status: "done", due: -2, who: ["do"], prog: 1, notes: 2 },
+  { id: "t9", title: "FOL signing with ADCB", tag: "Credit", pri: "med", status: "review", due: 2, who: ["ea", "tm"], prog: 0.85, notes: 6 },
+  { id: "t10", title: "DLD transfer & manager's cheque", tag: "Operations", pri: "high", status: "todo", due: 5, who: ["io"], prog: 0, notes: 3 },
+  { id: "t11", title: "PDPL consent records audit", tag: "Compliance", pri: "med", status: "progress", due: 8, who: ["nb", "mk"], prog: 0.3, notes: 1 },
+  { id: "t12", title: "Disbursal confirmed: Mashreq buyout", tag: "Credit", pri: "high", status: "done", due: -1, who: ["ea", "ad"], prog: 1, notes: 9 },
+  { id: "t13", title: "Bank DSA invoice sent to FAB", tag: "Operations", pri: "med", status: "done", due: -3, who: ["nb", "tm"], prog: 1, notes: 4 },
 ];
 
 const SEED_PROJECTS: Project[] = [
-  { id: "p1", name: "Payments API v2", due: 8, pico: "api" },
-  { id: "p2", name: "Mobile Onboarding", due: 12, pico: "flow" },
-  { id: "p3", name: "Design System Audit", due: 15, pico: "dash" },
-  { id: "p4", name: "Search Revamp", due: 20, pico: "speed" },
-  { id: "p5", name: "Q4 Launch Site", due: 22, pico: "qa" },
+  { id: "p1", name: "Al Mansoori · Dubai Hills villa", due: 8, pico: "api" },
+  { id: "p2", name: "Khan · JVC apartment resale", due: 12, pico: "flow" },
+  { id: "p3", name: "Pereira · Emaar off-plan handover", due: 15, pico: "dash" },
+  { id: "p4", name: "Singh · Mashreq buyout", due: 20, pico: "speed" },
+  { id: "p5", name: "Haddad · equity release", due: 22, pico: "qa" },
 ];
 
 const SEED_TEAM: Member[] = [
-  { id: "m1", name: "Priya Raman", tint: "#f6c6c2", task: "Design System Tokens", state: "done" },
-  { id: "m2", name: "Mateo Silva", tint: "#cdeccf", task: "Passkey Sign-in", state: "prog" },
-  { id: "m3", name: "Hana Kobayashi", tint: "#cfd6f7", task: "Saved Filters for Projects", state: "pend" },
-  { id: "m4", name: "Owen Mercer", tint: "#f5dfb5", task: "Marketing Site Refresh", state: "prog" },
+  { id: "m1", name: "Daniel Xavier", tint: "#cdeccf", task: "ENBD pre-approval files", state: "done" },
+  { id: "m2", name: "Asif Khan", tint: "#f5dfb5", task: "Client document collection", state: "prog" },
+  { id: "m3", name: "Elton Frank", tint: "#cfd6f7", task: "Valuations & developer NOCs", state: "pend" },
+  { id: "m4", name: "Reshma", tint: "#e5d3f5", task: "KFS & mandate signing", state: "prog" },
 ];
 
 const EVENTS: CalEvent[] = [
-  { d: 0, from: "10:00", to: "10:30", title: "Daily stand-up", kind: "team", who: ["ea", "io", "do"] },
-  { d: 0, from: "14:00", to: "16:00", title: "Check-in with Halcyon Labs", kind: "meeting", who: ["tm", "lr"] },
-  { d: 1, from: "11:00", to: "12:00", title: "Design review: auth flow", kind: "review", who: ["ad", "mk", "tm"] },
-  { d: 1, from: "17:00", to: "17:30", title: "Regression sign-off", kind: "deadline", who: ["ss"] },
-  { d: 2, from: "09:30", to: "10:30", title: "Sprint planning", kind: "team", who: ["tm", "ea", "do", "io"] },
-  { d: 3, from: "15:00", to: "16:00", title: "Passkey demo", kind: "review", who: ["ea", "tm"] },
-  { d: 5, from: "13:00", to: "14:00", title: "Lunch & learn: Web Vitals", kind: "social", who: ["do", "io", "ss"] },
-  { d: 6, from: "10:00", to: "11:00", title: "Search feature handoff", kind: "review", who: ["io", "ad"] },
-  { d: 8, from: "16:00", to: "17:00", title: "Launch announcement due", kind: "deadline", who: ["nb", "lr"] },
-  { d: 9, from: "11:00", to: "12:00", title: "Investor update", kind: "meeting", who: ["tm"] },
-  { d: 12, from: "14:00", to: "15:00", title: "Retro + team lunch", kind: "social", who: ["tm", "ad", "ea", "io", "do"] },
-  { d: -2, from: "10:00", to: "11:00", title: "Monorepo cleanup review", kind: "review", who: ["ad", "ea"] },
-  { d: -3, from: "15:00", to: "16:00", title: "Halcyon Labs kickoff", kind: "meeting", who: ["tm", "lr"] },
-  { d: -6, from: "09:00", to: "17:00", title: "Design sprint", kind: "team", who: ["ad", "mk"] },
-  { d: 15, from: "10:00", to: "12:00", title: "Quarterly planning", kind: "meeting", who: ["tm", "lr", "ea"] },
-  { d: 19, from: "12:00", to: "13:00", title: "Regression pass due", kind: "deadline", who: ["ss"] },
+  { d: 0, from: "10:00", to: "10:30", title: "Daily case huddle", kind: "team", who: ["ea", "io", "do"] },
+  { d: 0, from: "14:00", to: "16:00", title: "ENBD RM meeting: pre-approvals", kind: "meeting", who: ["tm", "ea"] },
+  { d: 1, from: "11:00", to: "12:00", title: "Valuation visit: Dubai Hills villa", kind: "review", who: ["io", "do"] },
+  { d: 1, from: "17:00", to: "17:30", title: "Pre-approval expiry: Khan file", kind: "deadline", who: ["do"] },
+  { d: 2, from: "09:30", to: "10:30", title: "Weekly pipeline review", kind: "team", who: ["tm", "ad", "ea", "io"] },
+  { d: 3, from: "15:00", to: "16:00", title: "FOL signing at ADCB", kind: "review", who: ["ea", "ss"] },
+  { d: 5, from: "13:00", to: "14:00", title: "CBUAE rules training", kind: "social", who: ["do", "ss", "mk"] },
+  { d: 6, from: "10:00", to: "11:00", title: "DLD trustee appointment", kind: "review", who: ["io", "nb"] },
+  { d: 8, from: "16:00", to: "17:00", title: "Form F deadline: Pereira", kind: "deadline", who: ["do", "lr"] },
+  { d: 9, from: "11:00", to: "12:00", title: "FAB rate review", kind: "meeting", who: ["tm"] },
+  { d: 12, from: "14:00", to: "15:00", title: "Month-end disbursal review", kind: "social", who: ["tm", "ad", "ea", "io"] },
+  { d: -2, from: "10:00", to: "11:00", title: "Bank DSA reconciliation", kind: "review", who: ["nb", "ad"] },
+  { d: -3, from: "15:00", to: "16:00", title: "Client meeting: Singh buyout", kind: "meeting", who: ["tm", "do"] },
+  { d: -6, from: "09:00", to: "17:00", title: "Mortgage expo stand", kind: "team", who: ["lr", "ss"] },
+  { d: 15, from: "10:00", to: "12:00", title: "Quarterly bank partner review", kind: "meeting", who: ["tm", "ad", "ea"] },
+  { d: 19, from: "12:00", to: "13:00", title: "Fixed-rate expiry calls", kind: "deadline", who: ["ss"] },
 ];
 
 const NOTICES: Notice[] = [
-  { id: "n1", who: "ea", verb: "moved", what: "Passkey sign-in", tail: "to In progress", ago: "5m", unread: true, view: "tasks" },
-  { id: "n2", who: "ss", verb: "commented on", what: "Safari & Firefox regression pass", tail: "", ago: "32m", unread: true, view: "tasks" },
-  { id: "n3", who: "ad", verb: "booked", what: "Design review: auth flow", tail: "for tomorrow", ago: "1h", unread: true, view: "calendar" },
+  { id: "n1", who: "ea", verb: "moved", what: "Submit ENBD pre-approval file", tail: "to In progress", ago: "5m", unread: true, view: "tasks" },
+  { id: "n2", who: "ss", verb: "commented on", what: "KFS & client mandate signed", tail: "", ago: "32m", unread: true, view: "tasks" },
+  { id: "n3", who: "io", verb: "booked", what: "Valuation visit: Dubai Hills villa", tail: "for tomorrow", ago: "1h", unread: true, view: "calendar" },
 ];
 
 const STATUSES: { id: Status; label: string; dot: string }[] = [
@@ -235,7 +235,7 @@ const STATUSES: { id: Status; label: string; dot: string }[] = [
 
 const KINDS: Record<Kind, string> = { meeting: "Meeting", team: "Team", review: "Review", deadline: "Deadline", social: "Social" };
 const PRI_LABEL: Record<Pri, string> = { high: "High", med: "Medium", low: "Low" };
-const TAGS: Tag[] = ["Design", "Backend", "Frontend", "QA", "Marketing"];
+const TAGS: Tag[] = ["Advisory", "Credit", "Operations", "Compliance", "Marketing"];
 const TINTS = ["#f6c6c2", "#cdeccf", "#cfd6f7", "#f5dfb5", "#e5d3f5", "#c9ebf0"];
 
 const BARS: { d: string; full: string; v: number; kind: "plan" | "mid" | "light" | "dark" }[] = [
@@ -284,31 +284,31 @@ const NAV: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 const FULL: Record<FullView, { title: string; sub: string; points: string[] }> = {
   analytics: {
     title: "Analytics",
-    sub: "How the team is shipping, and where the time goes.",
+    sub: "Disbursals, pre-approvals and bank turnaround across the team.",
     points: [
-      "KPI cards with sparklines: tasks completed, hours tracked, on-time delivery, average cycle time",
-      "Throughput chart against the previous period, with a 7D, 30D and 90D range",
-      "Time-by-project donut and a 20-week activity heatmap",
-      "Top contributors list and CSV export",
+      "Cases by stage across the 12-step mortgage pipeline, from enquiry to disbursal",
+      "Disbursed loan value and bank DSA commission by month",
+      "Bank turnaround: submission to pre-approval and FOL, per bank",
+      "Top advisors by cases and disbursals, with Excel export (Business dashboard)",
     ],
   },
   team: {
     title: "Team",
-    sub: "Everyone on the workspace, what they're carrying and who's around.",
+    sub: "Advisors, operations and support staff, and who is in the office today.",
     points: [
-      "A card per teammate with role, department, status and a workload meter",
-      "Department filters and a live count of who is online",
-      "Profile side panel with location, open tasks and assigned work",
-      "Invite member dialog",
+      "Team directory with role, department and extension (Team)",
+      "Office QR check-in and attendance log",
+      "Leave requests, visas and Emirates ID expiry",
+      "Top advisors ranked by cases and disbursals",
     ],
   },
   help: {
     title: "Help center",
-    sub: "Answers, shortcuts, and a human when you need one.",
+    sub: "CBUAE rules, bank requirements and how to use Betterway OS.",
     points: [
-      "Topic filters that narrow a searchable FAQ accordion",
-      "Keyboard shortcuts reference for search and navigation",
-      "A contact card for chat and email support",
+      "CBUAE LTV and DBR limits for residents, non-residents and UAE nationals",
+      "Document checklists by employment type and bank",
+      "Ctrl K searches every client, case and bank screen",
     ],
   },
 };
@@ -448,11 +448,11 @@ const STYLE = `
 .fy-pico-speed{border-radius:50%;background:conic-gradient(from 200deg,#f59f00 0 50%,#fd7e14 0 75%,transparent 0)}
 .fy-pico-qa{background:radial-gradient(circle at 50% 30%,#e8590c 0 6px,transparent 6.5px),radial-gradient(circle at 28% 70%,#6741d9 0 6px,transparent 6.5px),radial-gradient(circle at 72% 70%,#364fc7 0 6px,transparent 6.5px)}
 .fy-pico-new{border-radius:50%;background:radial-gradient(circle,var(--fy-400) 0 5px,transparent 5.5px),var(--fy-soft)}
-.fy-tag-design{color:#a6457a;background:#fbe9f2}.fy-tag-backend{color:#2f55c9;background:#e8eefd}
-.fy-tag-frontend{color:var(--fy-text);background:var(--fy-soft)}.fy-tag-qa{color:#7a4bc9;background:#f0e9fc}
+.fy-tag-advisory{color:#a6457a;background:#fbe9f2}.fy-tag-credit{color:#2f55c9;background:#e8eefd}
+.fy-tag-operations{color:var(--fy-text);background:var(--fy-soft)}.fy-tag-compliance{color:#7a4bc9;background:#f0e9fc}
 .fy-tag-marketing{color:#a5620a;background:#fdf3e2}
-.fy-dark .fy-tag-design{color:#f39cc8;background:rgb(243 156 200/.13)}.fy-dark .fy-tag-backend{color:#9db3ff;background:rgb(157 179 255/.13)}
-.fy-dark .fy-tag-qa{color:#c7a9ff;background:rgb(199 169 255/.13)}.fy-dark .fy-tag-marketing{color:#f0b45a;background:rgb(240 180 90/.13)}
+.fy-dark .fy-tag-advisory{color:#f39cc8;background:rgb(243 156 200/.13)}.fy-dark .fy-tag-credit{color:#9db3ff;background:rgb(157 179 255/.13)}
+.fy-dark .fy-tag-compliance{color:#c7a9ff;background:rgb(199 169 255/.13)}.fy-dark .fy-tag-marketing{color:#f0b45a;background:rgb(240 180 90/.13)}
 .fy-k-meeting{--c:var(--fy-600)}.fy-k-team{--c:#3b5bdb}.fy-k-review{--c:#b06d0a}.fy-k-deadline{--c:#c23b3b}.fy-k-social{--c:#7a4bc9}
 .fy-dark .fy-k-meeting{--c:var(--fy-400)}.fy-dark .fy-k-team{--c:#9db3ff}.fy-dark .fy-k-review{--c:#f0b45a}.fy-dark .fy-k-deadline{--c:#f39191}.fy-dark .fy-k-social{--c:#c7a9ff}
 .fy-evt{color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
@@ -789,7 +789,7 @@ function BarsCard() {
       aria-labelledby={`${id}-h`}
       className="relative flex min-w-0 flex-col rounded-[20px] bg-card p-[18px] shadow-[var(--fy-shadow)] sm:p-5"
     >
-      <CardTitle id={`${id}-h`}>Project Analytics</CardTitle>
+      <CardTitle id={`${id}-h`}>Weekly case activity</CardTitle>
       <p className="sr-only">Daily goal completion this week. Hatched bars are planned days with nothing logged yet.</p>
       <ol className="mt-5 grid min-h-[170px] flex-1 grid-cols-7 gap-2 sm:gap-3 xl:min-h-[150px]">
         {BARS.map((bar, i) => (
@@ -892,7 +892,7 @@ function Gauge({ stats }: { stats: Stats }) {
       </svg>
       <p className="absolute inset-x-0 bottom-0 grid justify-items-center">
         <span className="text-[44px] font-semibold leading-none tracking-[-0.05em] xl:text-[48px]">{Math.round(pct)}%</span>
-        <span className="mt-1 text-[13px] text-muted-foreground">Project Ended</span>
+        <span className="mt-1 text-[13px] text-muted-foreground">Cases disbursed</span>
       </p>
     </div>
   );
@@ -922,10 +922,10 @@ function DashboardView({ q, stats, projects, team, today, elapsed, running, meet
   const pillTxt = { done: "Completed", prog: "In Progress", pend: "Pending" };
   return (
     <>
-      <ViewHead title="Dashboard" sub="Everything your team is shipping, in one calm place." id="fy-h-dashboard">
+      <ViewHead title="Dashboard" sub="Every mortgage case your team is working on, in one place." id="fy-h-dashboard">
         <Magnetic className="fy-primary" onClick={() => onDialog("project")}>
           <Plus className="h-5 w-5" />
-          Add Project
+          Add Case
         </Magnetic>
         <Magnetic className="fy-ghost" onClick={() => onDialog("member")}>
           <UserPlus className="h-5 w-5" />
@@ -934,16 +934,16 @@ function DashboardView({ q, stats, projects, team, today, elapsed, running, meet
       </ViewHead>
 
       <div className="fy-grid">
-        <StatCard area="s1" hero title="Total Projects" value={stats.total} trend={5} note="Increased from last month" onOpen={() => onGo("tasks")} />
-        <StatCard area="s2" title="Ended Projects" value={stats.ended} trend={6} note="Increased from last month" onOpen={() => onGo("tasks")} />
-        <StatCard area="s3" title="Running Projects" value={stats.running} trend={2} note="Increased from last month" onOpen={() => onGo("tasks")} />
-        <StatCard area="s4" title="Pending Projects" value={stats.pending} note="Awaiting review" onOpen={() => onGo("tasks")} />
+        <StatCard area="s1" hero title="Total cases" value={stats.total} trend={5} note="Increased from last month" onOpen={() => onGo("tasks")} />
+        <StatCard area="s2" title="Disbursed" value={stats.ended} trend={6} note="Increased from last month" onOpen={() => onGo("tasks")} />
+        <StatCard area="s3" title="In progress" value={stats.running} trend={2} note="Increased from last month" onOpen={() => onGo("tasks")} />
+        <StatCard area="s4" title="Awaiting bank" value={stats.pending} note="Waiting for bank decision" onOpen={() => onGo("tasks")} />
 
         <BarsCard />
 
         <Card area="re" className="flex flex-col" label="Reminders">
           <CardTitle>Reminders</CardTitle>
-          <p className="mt-5 text-[21px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--fy-text)] xl:text-[22px]">Check-in with Halcyon Labs</p>
+          <p className="mt-5 text-[21px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--fy-text)] xl:text-[22px]">ENBD RM meeting: pre-approvals</p>
           <p className="mb-5 mt-2 text-[14px] text-muted-foreground">
             Time : <time dateTime="14:00">02.00 pm</time> - <time dateTime="16:00">04.00 pm</time>
           </p>
@@ -970,9 +970,9 @@ function DashboardView({ q, stats, projects, team, today, elapsed, running, meet
         </Card>
 
         <div className="fy-side">
-          <Card area="pr" className="fy-grow flex flex-col" label="Projects">
+          <Card area="pr" className="fy-grow flex flex-col" label="Mortgage cases">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle>Projects</CardTitle>
+              <CardTitle>Mortgage cases</CardTitle>
               <Chip icon={Plus} onClick={() => onDialog("project")}>
                 New
               </Chip>
@@ -1001,7 +1001,7 @@ function DashboardView({ q, stats, projects, team, today, elapsed, running, meet
                 ))}
               </AnimatePresence>
             </ul>
-            {plist.length === 0 ? <p className="mt-3 text-[13.5px] text-[var(--fy-faint)]">No projects match your search.</p> : null}
+            {plist.length === 0 ? <p className="mt-3 text-[13.5px] text-[var(--fy-faint)]">No cases match your search.</p> : null}
           </Card>
 
           <motion.section variants={cardV} style={{ gridArea: "tr" }} aria-label="Time tracker" className="fy-swirl flex min-h-[200px] flex-col rounded-[20px] p-[18px] shadow-[var(--fy-shadow)] sm:p-5">
@@ -1073,8 +1073,8 @@ function DashboardView({ q, stats, projects, team, today, elapsed, running, meet
           {tlist.length === 0 ? <p className="mt-3 text-[13.5px] text-[var(--fy-faint)]">No teammates match your search.</p> : null}
         </Card>
 
-        <Card area="pg" className="flex flex-col" label="Project progress">
-          <CardTitle>Project Progress</CardTitle>
+        <Card area="pg" className="flex flex-col" label="Case progress">
+          <CardTitle>Case progress</CardTitle>
           <Gauge stats={stats} />
           <ul className="mt-5 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
             <li className="inline-flex items-center gap-2">
@@ -1927,14 +1927,14 @@ const ACCENTS: { id: string; label: string; hex: string }[] = [
   { id: "#b1491d", label: "Ember", hex: "#b1491d" },
 ];
 
-const TZS = ["GMT+7 · Jakarta", "GMT+0 · London", "GMT+1 · Lagos", "GMT−5 · New York"];
+const TZS = ["GMT+4 · Dubai", "GMT+4 · Abu Dhabi", "GMT+5:30 · India", "GMT+0 · London"];
 
 const SWITCHES: { t: string; d: string }[] = [
   { t: "Task assigned to me", d: "When someone hands you a task or adds you to one." },
   { t: "Mentions & comments", d: "Replies and @mentions on tasks you follow." },
   { t: "Meeting reminders", d: "Ten minutes before anything on your calendar." },
-  { t: "Weekly digest", d: "A Monday summary of what shipped and what slipped." },
-  { t: "Product updates", d: "New features in Fernly, at most once a month." },
+  { t: "Weekly digest", d: "A Monday summary of disbursals, pre-approvals and expiring offers." },
+  { t: "Bank rate changes", d: "When a partner bank changes rates or fees." },
 ];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -2109,7 +2109,7 @@ function SettingsView({ theme, onTheme, accent, onAccent, weekStart, onWeekStart
 
   return (
     <>
-      <ViewHead title="Settings" sub="Your profile, notifications and how Fernly looks." id="fy-h-settings" />
+      <ViewHead title="Settings" sub="Your profile, notifications and how the workboard looks." id="fy-h-settings" />
       <div className="fy-set">
         <Card className="!p-2 sm:!p-2.5 md:self-start" label="Settings sections">
           <div role="tablist" aria-label="Settings sections" onKeyDown={onTabKey} className="grid grid-cols-3 gap-1 md:flex md:flex-col">
@@ -2431,14 +2431,14 @@ function LockedView({ id }: { id: FullView }) {
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[12.5px] font-semibold tracking-[0.01em]">
                 <Lock className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-                Included in the full Fernly template
+                Full screen available in Betterway OS
               </span>
             </div>
             <h2 className="relative z-[1] mt-4 text-[26px] leading-[1.15] font-semibold tracking-[-0.03em] sm:text-[30px]">
               What this page holds in the full template
             </h2>
             <p className="relative z-[1] mt-2 text-[15px] leading-[1.45] text-white/80">
-              {name} is one of the pages in the complete Fernly app. Here is what it does:
+              {name} has its own full screen in Betterway OS. Here is what it covers:
             </p>
           </div>
           <ul className="mt-5 grid gap-3.5">
@@ -2526,7 +2526,7 @@ function Sidebar({ view, onGo, workspaceName, openCount, sprintPct }: { view: Vi
                       {n.full ? (
                         <>
                           <Lock aria-hidden="true" className="ml-auto h-3.5 w-3.5 flex-none text-[var(--fy-faint)] opacity-70" strokeWidth={2} />
-                          <span className="sr-only">, full template page</span>
+                          <span className="sr-only">, full screen in Betterway OS</span>
                         </>
                       ) : null}
                     </button>
@@ -2541,9 +2541,9 @@ function Sidebar({ view, onGo, workspaceName, openCount, sprintPct }: { view: Vi
         <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-[#eef6f1] text-[#071a10]">
           <Flag className="h-[14px] w-[14px]" strokeWidth={2} />
         </span>
-        <p className="mt-3 max-w-[9em] text-[19px] leading-[1.15] tracking-[-0.02em]">Sprint 14 wraps Friday</p>
+        <p className="mt-3 max-w-[9em] text-[19px] leading-[1.15] tracking-[-0.02em]">Month-end disbursal target</p>
         <p className="mt-1.5 text-xs text-[#b9d4c3]">
-          {openCount} open tasks · {sprintPct}% shipped
+          {openCount} open tasks · {sprintPct}% done
         </p>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[rgb(238_246_241/0.18)]">
           <motion.div className="h-full origin-left rounded-full bg-[#eef6f1]" initial={{ scaleX: 0 }} animate={{ scaleX: sprintPct / 100 }} transition={{ duration: 1, ease: E_OUT, delay: 0.6 }} />
@@ -2674,7 +2674,7 @@ function TabBar({ view, onGo, openCount }: { view: View; onGo: (v: View) => void
                           {n.full ? (
                             <>
                               <Lock aria-hidden="true" className="ml-auto h-3.5 w-3.5 flex-none text-[var(--fy-faint)] opacity-70" strokeWidth={2} />
-                              <span className="sr-only">, full template page</span>
+                              <span className="sr-only">, full screen in Betterway OS</span>
                             </>
                           ) : null}
                         </button>
@@ -2813,7 +2813,7 @@ export default function FernlyDashboard({
   const [theme, setTheme] = useState<Theme>(themeProp);
   const [accent, setAccent] = useState(accentProp);
   const [weekStart, setWeekStart] = useState<0 | 1>(1);
-  const [profile, setProfile] = useState<Profile>(() => ({ name: userName, email: mailFor(userName, workspaceName), role: "Project Lead", tz: TZS[0], bio: "Shipping calm software with a kind team." }));
+  const [profile, setProfile] = useState<Profile>(() => ({ name: userName, email: mailFor(userName, workspaceName), role: "Mortgage Advisor", tz: TZS[0], bio: "Helping UAE home buyers find the right mortgage." }));
   const seen = useRef({ themeProp, accentProp, userName, workspaceName });
   useEffect(() => {
     const p = seen.current;
@@ -2915,10 +2915,10 @@ export default function FernlyDashboard({
 
   const dialogs: Record<DialogKind, { title: string; submit: string; fields: Field[] }> = {
     project: {
-      title: "New project",
-      submit: "Add project",
+      title: "New mortgage case",
+      submit: "Add case",
       fields: [
-        { name: "name", label: "Project name", type: "text", value: "" },
+        { name: "name", label: "Client & property", type: "text", value: "" },
         { name: "due", label: "Due date", type: "date", value: iso(dayOffset(today, 14)), min: iso(today) },
       ],
     },
@@ -2935,7 +2935,7 @@ export default function FernlyDashboard({
       submit: "Add task",
       fields: [
         { name: "title", label: "Task title", type: "text", value: "" },
-        { name: "tag", label: "Team", type: "select", value: "Frontend", options: TAGS },
+        { name: "tag", label: "Team", type: "select", value: "Advisory", options: TAGS },
         { name: "pri", label: "Priority", type: "select", value: "Medium", options: ["High", "Medium", "Low"] },
       ],
     },
@@ -2948,7 +2948,7 @@ export default function FernlyDashboard({
       const due = Math.max(0, daysBetween(today, parseIso(v.due || iso(dayOffset(today, 14)))));
       setProjects((p) => [...p, { id: `p${Date.now()}`, name, due, pico: "new" }]);
       setStats((s) => ({ ...s, total: s.total + 1, pending: s.pending + 1 }));
-      say(`“${name}” added to projects`);
+      say(`“${name}” added to cases`);
     } else if (kind === "member") {
       const name = v.name.trim().slice(0, 40);
       setTeam((t) => [...t, { id: `m${Date.now()}`, name, tint: TINTS[t.length % TINTS.length], task: v.task.trim() || "Onboarding", state: "pend" }]);
@@ -2987,7 +2987,7 @@ export default function FernlyDashboard({
               </span>
               <form role="search" className="relative min-w-0 flex-1 sm:max-w-[380px]" onSubmit={(e) => e.preventDefault()}>
                 <label htmlFor="fy-search" className="sr-only">
-                  Search projects, tasks and people
+                  Search cases, tasks and people
                 </label>
                 <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-foreground" aria-hidden="true" />
                 <input
@@ -3000,7 +3000,7 @@ export default function FernlyDashboard({
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setQuery("");
                   }}
-                  placeholder={view === "tasks" ? "Search tasks" : view === "calendar" ? "Search events" : view === "dashboard" ? "Search projects" : "Search"}
+                  placeholder={view === "tasks" ? "Search tasks" : view === "calendar" ? "Search events" : view === "dashboard" ? "Search cases" : "Search"}
                   className="h-11 w-full rounded-full border-0 bg-card pl-11 pr-4 text-[15px] text-foreground outline-none placeholder:text-[var(--fy-faint)] focus-visible:shadow-[0_0_0_3px_var(--muted),0_0_0_5px_var(--fy-600)] sm:h-12 sm:pl-12 [&::-webkit-search-cancel-button]:hidden"
                 />
               </form>

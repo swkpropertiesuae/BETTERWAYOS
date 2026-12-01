@@ -207,6 +207,7 @@ export function ProposalStudioTab() {
   const docPayload = (): ExportDocumentPayload => {
     const valid = results.map((r, i) => ({ r, i })).filter((x): x is { r: BankOptionResult; i: number } => Boolean(x.r));
     const aliasMap = buildBankAliasMap();
+    const mask = (t: string) => (hideBankNames ? maskBankNamesInText(t, aliasMap) : t);
     return {
       filename: `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}`,
       badge: 'UAE MORTGAGE PROPOSAL',
@@ -230,7 +231,7 @@ export function ProposalStudioTab() {
       ],
       sections: [
         ...valid.map(({ r, i }) => ({
-          heading: `Option ${i + 1}: ${r.bank.name} (${LOAN_PROFILE_LABELS[r.input.loanProfile]})`,
+          heading: mask(`Option ${i + 1}: ${r.bank.name} (${LOAN_PROFILE_LABELS[r.input.loanProfile]})`),
           rows: [
             { label: 'Loan amount', value: `${fmtAed(r.loanAmountAed)} (${r.input.financePct}% of value, ${r.input.tenureMonths} months)` },
             { label: 'Monthly payment', value: `${aed2(r.first.total)} (EMI ${aed2(r.first.emi)} + life ${aed2(r.first.lifeInsurance)} + property ${aed2(r.first.propertyInsurance)})` },
@@ -245,7 +246,7 @@ export function ProposalStudioTab() {
             { label: 'Partial payment', value: r.bank.partialPaymentText },
             ...r.costLines.map((l) => ({ label: l.label, value: aed2(l.amountAed) })),
             { label: 'Total paid by customer', value: aed2(r.customerPaysAed) },
-          ],
+          ].map((row) => ({ label: mask(row.label), value: mask(row.value) })),
         })),
         { heading: `Documents required (${employment})`, text: docs.map((d, n) => `${n + 1}. ${d}`).join('\n') },
         {

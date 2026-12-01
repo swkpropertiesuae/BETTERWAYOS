@@ -118,3 +118,21 @@ describe('owner-hidden menu entries', () => {
     expect(owner.map((a) => a.key)).toContain('phone');
   });
 });
+
+describe('documents: hide bank names and hidden parts', () => {
+  it('masks every bank name to Bank A / B / C consistently and leaves places alone', async () => {
+    const { createBankNameMasker } = await import('@/lib/domain/banks');
+    const m = createBankNameMasker();
+    expect(m('Option 1: Emirates NBD (3Y fixed)')).toBe('Option 1: Bank A (3Y fixed)');
+    expect(m('ENBD valuation fee AED 2,625')).toBe('Bank A valuation fee AED 2,625');
+    expect(m('Option 2: First Abu Dhabi Bank, then FAB again')).toBe('Option 2: Bank B, then Bank B again');
+    expect(m('Property in Ajman and Abu Dhabi')).toBe('Property in Ajman and Abu Dhabi');
+    expect(createBankNameMasker()('Mashreq')).toBe('Bank A');
+  });
+
+  it('masks bank names in exported document text using the chosen aliases', async () => {
+    const { maskBankNamesInText } = await import('@/lib/workspace/exporters');
+    const out = maskBankNamesInText('Option 1: ADCB, option 2: Mashreq', { ADCB: 'Bank A', Mashreq: 'Bank B' });
+    expect(out).toBe('Option 1: Bank A, option 2: Bank B');
+  });
+});

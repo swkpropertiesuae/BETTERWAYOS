@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { useTheme } from '@/lib/theme';
+import { fontFor, useTheme } from '@/lib/theme';
 
 export default function AppLayout() {
   const t = useTheme();
@@ -10,7 +10,7 @@ export default function AppLayout() {
       screenOptions={{
         headerTintColor: t.primary,
         headerStyle: { backgroundColor: t.bg },
-        headerTitleStyle: { color: t.text, fontWeight: '700' },
+        headerTitleStyle: { color: t.text, fontFamily: fontFor(700) },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: t.bg },
@@ -40,6 +40,15 @@ export default function AppLayout() {
       <Stack.Screen name="field-duty" options={{ title: 'Field duty' }} />
       <Stack.Screen name="field-report" options={{ title: 'Field report' }} />
       <Stack.Screen name="reports" options={{ title: 'Excel reports' }} />
+      <Stack.Screen name="office/board" options={{ title: 'Home board' }} />
+      <Stack.Screen name="office/notes" options={{ title: 'Notes & alarms' }} />
+      <Stack.Screen name="office/new-note" options={sheet} />
+      <Stack.Screen name="office/invoices" options={{ title: 'Invoices' }} />
+      <Stack.Screen name="office/invoice" options={{ title: 'Invoice' }} />
+      <Stack.Screen name="office/commissions" options={{ title: 'Agent commissions' }} />
+      <Stack.Screen name="office/commission" options={{ title: 'Commission' }} />
+      <Stack.Screen name="office/warnings" options={{ title: 'Warnings' }} />
+      <Stack.Screen name="office/warning" options={{ title: 'Warning' }} />
     </Stack>
   );
 }

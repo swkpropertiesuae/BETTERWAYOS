@@ -151,7 +151,7 @@ export default function WorkboardPage() {
       return {
         id: t.id,
         title: `${t.title}`,
-        tag: t.priority === 'Critical' ? 'QA' : t.case_id ? 'Backend' : 'Marketing',
+        tag: t.priority === 'Critical' ? 'Compliance' : t.case_id ? 'Credit' : 'Operations',
         pri,
         status,
         due: daysFromToday(t.dueDate),

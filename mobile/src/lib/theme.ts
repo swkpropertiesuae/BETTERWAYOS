@@ -26,7 +26,7 @@ const light = {
   textFaint: '#829c94',
   primary: Brand.teal,
   primaryText: '#ffffff',
-  accent: Brand.goldDeep,
+  accent: '#b0842c',
   gold: Brand.gold,
   success: '#1b9474',
   warning: '#a4640e',
@@ -85,3 +85,21 @@ export function useTheme(): Theme {
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 export const radius = { sm: 10, md: 14, lg: 20, xl: 24, pill: 999 } as const;
+
+/** Plus Jakarta Sans, the web OS font, one family per weight (React Native needs a family name per weight). */
+export const FONT_FILES = {
+  PlusJakartaSans_400Regular: require('@/../assets/fonts/PlusJakartaSans_400Regular.ttf'),
+  PlusJakartaSans_500Medium: require('@/../assets/fonts/PlusJakartaSans_500Medium.ttf'),
+  PlusJakartaSans_600SemiBold: require('@/../assets/fonts/PlusJakartaSans_600SemiBold.ttf'),
+  PlusJakartaSans_700Bold: require('@/../assets/fonts/PlusJakartaSans_700Bold.ttf'),
+  PlusJakartaSans_800ExtraBold: require('@/../assets/fonts/PlusJakartaSans_800ExtraBold.ttf'),
+};
+
+export function fontFor(weight: string | number | undefined): string {
+  const w = Number(weight ?? 400) || 400;
+  if (w >= 800) return 'PlusJakartaSans_800ExtraBold';
+  if (w >= 700) return 'PlusJakartaSans_700Bold';
+  if (w >= 600) return 'PlusJakartaSans_600SemiBold';
+  if (w >= 500) return 'PlusJakartaSans_500Medium';
+  return 'PlusJakartaSans_400Regular';
+}

@@ -21,6 +21,7 @@ import {
   TrendingUp,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { printBrandedDocument } from '@/lib/workspace/exporters';
 import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
 import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
