@@ -80,9 +80,21 @@ export function useOfficeDistance() {
     let alive = true;
     (async () => {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return alive && setDenied(true);
-      sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, (p) => alive && setPos(p.coords));
-    })().catch(() => setDenied(true));
+      if (!perm.granted) {
+        if (alive) setDenied(true);
+        return;
+      }
+      const nextSub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, (p) => {
+        if (alive) setPos(p.coords);
+      });
+      if (!alive) {
+        nextSub.remove();
+        return;
+      }
+      sub = nextSub;
+    })().catch(() => {
+      if (alive) setDenied(true);
+    });
     return () => {
       alive = false;
       sub?.remove();

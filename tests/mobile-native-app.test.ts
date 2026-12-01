@@ -38,6 +38,10 @@ describe('mobile calculators stay identical to the web OS', () => {
     expect(read(`mobile/src/lib/shared/${f}`)).toBe(read(`src/lib/domain/${f}`));
   });
 
+  it('attachment types used by the shared office types are a byte-for-byte copy', () => {
+    expect(read('mobile/src/lib/workspace/attachments-types.ts')).toBe(read('src/lib/workspace/attachments-types.ts'));
+  });
+
   it('office types (invoices, notes, alarms, home board) are a byte-for-byte copy', () => {
     expect(read('mobile/src/lib/shared/office.ts')).toBe(read('src/lib/office/types.ts'));
   });

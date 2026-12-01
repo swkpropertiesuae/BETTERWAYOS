@@ -26,6 +26,7 @@ import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
 import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
+import { openDocumentPreviewStudio } from '@/lib/workspace/exporters';
 import {
   AED_FX_RATES,
   calcAdvisorTools,
@@ -311,23 +312,39 @@ export function AllMortgageCalculatorsSuite() {
               <button
                 type="button"
                 onClick={() =>
-                  printBrandedDocument({
-                    filename: 'Betterway_Mortgage_Estimate',
-                    badge: 'Mortgage estimate',
-                    title: 'Home finance estimate',
+                  openDocumentPreviewStudio({
+                    filename: `Betterway_UAE_Mortgage_Estimate_${Math.round(emiIn.propertyPriceAed / 1000)}k`,
+                    title: 'UAE Mortgage EMI & Cost Estimate',
+                    subtitle: `${emiIn.ltvPct}% LTV · ${emiIn.fixedRatePct}% Fixed (${emiIn.fixedYears}Y) · ${emiIn.tenureYears}Y Tenure`,
+                    badge: 'MORTGAGE ESTIMATE',
                     metaPairs: [
-                      { label: 'Property price', value: fmtAed(emiIn.propertyPriceAed) },
-                      { label: `Loan (${emiIn.ltvPct}% LTV)`, value: fmtAed(emiOut.loanAed) },
-                      { label: `Fixed EMI (${emiIn.fixedRatePct}% for ${emiIn.fixedYears} years)`, value: `${fmtAed(emiOut.fixedEmiAed)} / month` },
-                      { label: 'Total monthly incl. life & property insurance', value: `${fmtAed(emiOut.totalMonthlyWithInsAed)} / month` },
-                      { label: 'Estimated EMI after the fixed period', value: `${fmtAed(emiOut.postFixedEmiAed)} / month` },
+                      { label: 'Property Price', value: fmtAed(emiIn.propertyPriceAed) },
+                      { label: 'Down Payment', value: `${fmtAed(emiOut.downPaymentAed)} (${100 - emiIn.ltvPct}%)` },
+                      { label: 'Loan Amount', value: `${fmtAed(emiOut.loanAed)} (${emiIn.ltvPct}% LTV)` },
+                      { label: 'Fixed Monthly EMI', value: `${fmtAed(emiOut.fixedEmiAed)} / mo (${emiIn.fixedRatePct}% for ${emiIn.fixedYears}Y)` },
+                      { label: 'Total Monthly incl. Insurance', value: `${fmtAed(emiOut.totalMonthlyWithInsAed)} / mo` },
+                      { label: 'Post-Fixed Reversion EMI', value: `${fmtAed(emiOut.postFixedEmiAed)} / mo @ ${emiIn.reversionRatePct}%` },
+                      { label: 'Estimated Total Interest', value: fmtAed(emiOut.totalInterestAed) },
+                      { label: 'Client Broker Fee', value: 'AED 0 (Bank DSA Paid)' },
                     ],
-                    sections: [{ heading: 'Notes', text: 'Indicative estimate only. Final terms depend on bank approval, valuation and CBUAE lending rules. No broker fee is charged to the client.' }],
+                    sections: [
+                      {
+                        heading: 'Indicative UAE Mortgage Breakdown',
+                        rows: [
+                          { label: 'Property Purchase Value', value: fmtAed(emiIn.propertyPriceAed) },
+                          { label: 'Financing Facility', value: `${fmtAed(emiOut.loanAed)} (${emiIn.ltvPct}% LTV)` },
+                          { label: 'Fixed Period Monthly Payment', value: fmtAed(emiOut.fixedEmiAed) },
+                          { label: 'Insurance-Inclusive Monthly Outflow', value: fmtAed(emiOut.totalMonthlyWithInsAed) },
+                          { label: 'Post-Fixed Indicative Monthly Payment', value: fmtAed(emiOut.postFixedEmiAed) },
+                        ],
+                      },
+                    ],
+                    branding: { hideBankNames: false },
                   })
                 }
                 className="bw-btn bw-btn-outline text-xs"
               >
-                <Printer size={13} /> Print
+                <Printer size={13} /> Preview & Export
               </button>
             </div>
           </div>

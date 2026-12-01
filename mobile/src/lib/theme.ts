@@ -1,69 +1,90 @@
+import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-// Betterway brand palette, matched to the web OS (Fernly design: forest green, gold, calm grey-green canvas).
+import { useOwnerConfig } from './owner-config';
+
+// Unified Corbel MortgageUAE — lighter Betterway logo emerald teal & champagne gold palette.
 export const Brand = {
-  navy: '#0d3520',
-  navySurface: '#16492e',
-  teal: '#1d7347',
-  emerald: '#3a8a60',
-  mint: '#86c7a2',
-  gold: '#d4ae52',
-  goldGleam: '#efd9a6',
-  goldDeep: '#7a5a1a',
+  navy: '#165a48',
+  navySurface: '#0f3f32',
+  teal: '#1b9474',
+  emerald: '#3aa889',
+  mint: '#8adbc4',
+  gold: '#c69f42',
+  goldGleam: '#e9d7a3',
+  goldDeep: '#8a681c',
 };
 
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  bg: '#e9ebe9',
-  surface: '#fdfdfc',
-  surfaceAlt: '#f5f6f5',
-  border: '#e3e7e4',
-  text: '#131a15',
-  textMuted: '#646d67',
-  textFaint: '#8d9a92',
+  bg: '#edf5f2',
+  surface: '#ffffff',
+  surfaceAlt: '#f3f9f7',
+  border: '#dce9e4',
+  text: '#10261f',
+  textMuted: '#56736a',
+  textFaint: '#829c94',
   primary: Brand.teal,
   primaryText: '#ffffff',
   accent: '#b0842c',
   gold: Brand.gold,
-  success: '#1d7347',
-  warning: '#b06d0a',
-  danger: '#c23b3b',
-  info: '#1f5fa8',
+  success: '#1b9474',
+  warning: '#a4640e',
+  danger: '#b83227',
+  info: '#226b80',
   hero: Brand.navy,
-  heroText: '#f1f8f3',
-  heroMuted: '#b9e6cb',
+  heroText: '#f4fbf8',
+  heroMuted: '#cbe2d9',
+  cardRadius: 22,
 };
 
 const dark: typeof light = {
   scheme: 'dark',
-  bg: '#0a0e0b',
-  surface: '#172019',
-  surfaceAlt: '#111712',
-  border: '#243029',
-  text: '#e7eee9',
-  textMuted: '#9ba69f',
-  textFaint: '#6c756f',
-  primary: Brand.mint,
-  primaryText: '#0a0e0b',
-  accent: Brand.gold,
-  gold: Brand.gold,
-  success: Brand.mint,
-  warning: '#f0b45a',
-  danger: '#f39191',
-  info: '#9db3ff',
-  hero: '#0d2b1c',
-  heroText: '#f1f8f3',
-  heroMuted: '#b9e6cb',
+  bg: '#0b1512',
+  surface: '#14241f',
+  surfaceAlt: '#101d19',
+  border: '#213730',
+  text: '#eaf5f1',
+  textMuted: '#8ea9a0',
+  textFaint: '#627c73',
+  primary: '#34a889',
+  primaryText: '#ffffff',
+  accent: Brand.goldGleam,
+  gold: Brand.goldGleam,
+  success: '#8adbc4',
+  warning: '#f0b254',
+  danger: '#f27874',
+  info: '#85c5d4',
+  hero: '#123e32',
+  heroText: '#f4fbf8',
+  heroMuted: '#a9c7bd',
+  cardRadius: 22,
 };
 
 export type Theme = typeof light;
 
+/**
+ * Returns the active Fernly theme dynamically synchronized with the Owner's published
+ * company-wide colors and corner radius from `/api/v1/office/ui-config`.
+ */
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const scheme = useColorScheme();
+  const { config } = useOwnerConfig();
+
+  return useMemo(() => {
+    const base = scheme === 'dark' ? dark : light;
+    return {
+      ...base,
+      primary: scheme === 'dark' ? base.primary : config.highlightColor || base.primary,
+      hero: scheme === 'dark' ? base.hero : config.heroBgColor || base.hero,
+      gold: config.goldColor || base.gold,
+      cardRadius: config.cardRadiusPx || base.cardRadius,
+    };
+  }, [scheme, config]);
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
-export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 } as const;
+export const radius = { sm: 10, md: 14, lg: 20, xl: 24, pill: 999 } as const;
 
 /** Plus Jakarta Sans, the web OS font, one family per weight (React Native needs a family name per weight). */
 export const FONT_FILES = {

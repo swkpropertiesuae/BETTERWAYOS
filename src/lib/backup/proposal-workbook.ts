@@ -7,7 +7,6 @@ import {
   type ProposalInput,
 } from '@/lib/domain/proposal-sheet';
 import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
-import { createBankNameMasker } from '@/lib/domain/banks';
 
 const MONEY = '#,##0.00';
 const BOLD = { bold: true };
@@ -20,37 +19,71 @@ function addRow(ws: ExcelJS.Worksheet, cells: unknown[], opts: { bold?: boolean;
   return row;
 }
 
+const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function maskTextWithAliases(raw: string, hideBankNames: boolean, bankAliases: Record<string, string>): string {
+  if (!hideBankNames || !raw) return raw;
+  let out = raw;
+  for (const [k, v] of Object.entries(bankAliases).sort((a, b) => b[0].length - a[0].length)) {
+    if (!k.trim() || !v.trim()) continue;
+    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\b${esc}\\b`, 'gi'), v);
+  }
+  return out;
+}
+
 /**
- * Plain proposal workbook: a comparison sheet laid out like the original Proposal sheet, one full
- * monthly schedule per bank, and the document list. Figures are recalculated here from the inputs.
+ * Corporate proposal workbook: Betterway Mortgages LLC header, comparison sheet laid out like
+ * the original Proposal sheet, one full monthly schedule per option, and the document list.
+ * Supports hiding bank names ("Blind Proposal Mode") across labels, terms, and worksheet tabs.
  */
 export async function buildProposalWorkbook(
-  meta: { clientName: string; advisorName: string; emirate: string; mortgageType: string },
+  meta: {
+    clientName: string;
+    advisorName: string;
+    emirate: string;
+    mortgageType: string;
+    hideBankNames?: boolean;
+    bankAliases?: Record<string, string>;
+  },
   input: ProposalInput,
-  opts: { hideBankNames?: boolean } = {},
 ) {
   const result = calculateProposal(input);
   if (!result.ready) throw new Error(result.problems.join(' '));
   const options = result.outcomes.map((o) => (o?.ok ? o.result : null)).filter((r): r is BankOptionResult => Boolean(r));
+  const hideBanks = Boolean(meta.hideBankNames);
+
+  const aliasMap: Record<string, string> = { ...(meta.bankAliases ?? {}) };
+  options.forEach((r, i) => {
+    const fallbackAlias = `UAE Partner Bank ${OPTION_LETTERS[i] ?? i + 1}`;
+    if (!aliasMap[r.bank.name]) aliasMap[r.bank.name] = fallbackAlias;
+    if (!aliasMap[r.bank.code]) aliasMap[r.bank.code] = `Bank ${OPTION_LETTERS[i] ?? i + 1}`;
+  });
+  const displayBank = (r: BankOptionResult, i: number) =>
+    hideBanks ? aliasMap[r.bank.name] || `UAE Partner Bank ${OPTION_LETTERS[i] ?? i + 1}` : r.bank.name;
+  const scrub = (s: string) => maskTextWithAliases(s, hideBanks, aliasMap);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Betterway Mortgages';
+  wb.creator = 'Betterway Mortgages LLC';
   wb.created = new Date();
 
   const ws = wb.addWorksheet('Proposal');
   ws.columns = [{ width: 34 }, ...options.map(() => ({ width: 40 }))];
-  addRow(ws, ['Betterway Mortgage Broker'], { bold: true });
+  addRow(ws, ['BETTERWAY MORTGAGES LLC — UAE MORTGAGE PROPOSAL'], { bold: true });
+  addRow(ws, ['Office', 'Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates · betterwaymortgages.com']);
   addRow(ws, ['Client', meta.clientName]);
   addRow(ws, ['Date', new Date().toLocaleDateString('en-GB')]);
   addRow(ws, ['Advisor', meta.advisorName]);
   addRow(ws, ['Property value', input.propertyValueAed], { money: true });
   addRow(ws, ['Employment / residency', `${input.employment} · ${input.residency}`]);
   addRow(ws, ['Transaction / location', `${input.transactionType} · ${meta.emirate} · ${meta.mortgageType}`]);
+  if (hideBanks) addRow(ws, ['Confidentiality', 'Partner bank names hidden prior to mandate confirmation']);
   addRow(ws, []);
 
-  const line = (label: string, fn: (r: BankOptionResult) => unknown, o: { bold?: boolean; money?: boolean } = {}) =>
-    addRow(ws, [label, ...options.map(fn)], o);
-  line('Bank', (r) => r.bank.name, { bold: true });
+  const line = (label: string, fn: (r: BankOptionResult, i: number) => unknown, o: { bold?: boolean; money?: boolean } = {}) =>
+    addRow(ws, [label, ...options.map((r, i) => fn(r, i))], o);
+
+  line('Lender / Option', (r, i) => displayBank(r, i), { bold: true });
   line('Loan profile', (r) => LOAN_PROFILE_LABELS[r.input.loanProfile]);
   line('Finance %', (r) => `${r.input.financePct}%`);
   line('Loan amount', (r) => r.loanAmountAed, { money: true });
@@ -72,24 +105,43 @@ export async function buildProposalWorkbook(
   line('Total paid by customer', (r) => r.customerPaysAed, { bold: true, money: true });
   line('Paid by bank (loan)', (r) => r.bankPaysAed, { money: true });
   addRow(ws, []);
-  addRow(ws, ['Bank terms as quoted'], { bold: true });
-  line('Rate terms', (r) => r.terms.rateTermsText);
-  line('Follow-on rate', (r) => r.terms.followOnText);
-  line('Processing fee', (r) => r.terms.processingText);
-  line('Valuation fee', (r) => r.bank.valuationText);
-  line('Life insurance', (r) => r.bank.lifeInsuranceText);
-  line('Property insurance', (r) => r.bank.propertyInsuranceText);
-  line('Early settlement', (r) => r.bank.earlySettlementText);
-  line('Partial payment', (r) => r.bank.partialPaymentText);
+  addRow(ws, ['Lender terms as quoted'], { bold: true });
+  line('Rate terms', (r) => scrub(r.terms.rateTermsText));
+  line('Follow-on rate', (r) => scrub(r.terms.followOnText));
+  line('Processing fee', (r) => scrub(r.terms.processingText));
+  line('Valuation fee', (r) => scrub(r.bank.valuationText));
+  line('Life insurance', (r) => scrub(r.bank.lifeInsuranceText));
+  line('Property insurance', (r) => scrub(r.bank.propertyInsuranceText));
+  line('Early settlement', (r) => scrub(r.bank.earlySettlementText));
+  line('Partial payment', (r) => scrub(r.bank.partialPaymentText));
   addRow(ws, []);
-  addRow(ws, ['Note: this proposal is approximate and subject to each lender’s terms. Processing and valuation fees depend on the lender finally chosen.']);
+  addRow(ws, [
+    'Betterway Mortgages LLC · AED 0 Client Broker Fee · Figures are indicative and subject to final lender approval & CBUAE regulations.',
+  ]);
 
   options.forEach((r, i) => {
-    const s = wb.addWorksheet(`Option ${i + 1} - ${r.bank.code}`.slice(0, 31));
+    const tabCode = hideBanks ? `Bank ${OPTION_LETTERS[i] ?? i + 1}` : r.bank.code;
+    const s = wb.addWorksheet(`Option ${i + 1} - ${tabCode}`.slice(0, 31));
     s.columns = [10, 9, 16, 16, 16, 16, 14, 14, 14, 16, 18].map((width) => ({ width }));
-    addRow(s, ['Month', 'Rate %', 'Opening balance', 'EMI', 'Interest', 'Principal', 'Part payment', 'Life ins.', 'Property ins.', 'Total monthly', 'Closing balance'], { bold: true });
+    addRow(
+      s,
+      ['Month', 'Rate %', 'Opening balance', 'EMI', 'Interest', 'Principal', 'Part payment', 'Life ins.', 'Property ins.', 'Total monthly', 'Closing balance'],
+      { bold: true },
+    );
     for (const m of r.schedule) {
-      const row = addRow(s, [m.month, m.ratePct, m.openingBalance, m.emi, m.interest, m.principal, m.partPayment, m.lifeInsurance, m.propertyInsurance, m.totalMonthly, m.closingBalance]);
+      const row = addRow(s, [
+        m.month,
+        m.ratePct,
+        m.openingBalance,
+        m.emi,
+        m.interest,
+        m.principal,
+        m.partPayment,
+        m.lifeInsurance,
+        m.propertyInsurance,
+        m.totalMonthly,
+        m.closingBalance,
+      ]);
       for (let c = 3; c <= 11; c++) row.getCell(c).numFmt = MONEY;
     }
     s.views = [{ state: 'frozen', ySplit: 1 }];
@@ -100,15 +152,5 @@ export async function buildProposalWorkbook(
   addRow(ds, [`Documents required (${input.employment})`], { bold: true });
   PROPOSAL_DOCUMENTS[input.employment].forEach((d, n) => addRow(ds, [`${n + 1}. ${d}`]));
 
-  if (opts.hideBankNames) {
-    const mask = createBankNameMasker();
-    wb.eachSheet((ws) =>
-      ws.eachRow((row) =>
-        row.eachCell((cell) => {
-          if (typeof cell.value === 'string') cell.value = mask(cell.value);
-        }),
-      ),
-    );
-  }
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

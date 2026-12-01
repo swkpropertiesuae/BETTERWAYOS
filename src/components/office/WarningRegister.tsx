@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Edit3, Eye, Plus, Printer, Save, ShieldAlert, Trash2 } from '@/components/ui/icons';
+import { CheckCircle2, Edit3, Eye, Plus, Save, ShieldAlert, Trash2 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { useInstantApi } from '@/lib/client-cache';
-import { printElement, useFormLayout, useOffice } from '@/lib/office/client';
+import { useFormLayout, useOffice } from '@/lib/office/client';
+import { CorporateLetterheadShell } from './CorporateLetterheadShell';
 import { WARNING_CATEGORIES, WARNING_LEVELS, dubaiToday, newId, type BoardPayload, type WarningRecord } from '@/lib/office/types';
 import { FormCustomiser } from './FormCustomiser';
-import { DocFooter, DocLetterhead, DocWatermark } from './LetterheadParts';
 import { Area, Btn, CustomFieldInputs, Empty, Field, Modal, Pick, Pill, Section, Text, inputCls } from './ui';
 
 const LEVEL_TONE = (l: string): 'amber' | 'red' | 'slate' => (/final|suspension|termination/i.test(l) ? 'red' : /written/i.test(l) ? 'amber' : 'slate');
@@ -250,53 +250,61 @@ function WarningLetter({ r, canAck, onAck, onClose }: { r: WarningRecord; canAck
   const row = (label: string, value: string) =>
     value ? (
       <div>
-        <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#1d7347]">{label}</div>
+        <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#167D62]">{label}</div>
         <p className="m-0 mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed">{value}</p>
       </div>
     ) : null;
   return (
     <Modal title={`Warning ${r.refNo}`} onClose={onClose} wide>
-      <div className="mb-3">
-        <Btn tone="primary" onClick={() => printElement('bw-warning-letter')}>
-          <Printer size={14} /> Print / Save as PDF
-        </Btn>
-      </div>
-      <div id="bw-warning-letter" className="relative mx-auto grid max-w-[820px] gap-4 overflow-hidden bg-white p-8 text-[#131a15]">
-        <DocWatermark />
-        <DocLetterhead />
-        <div className="relative flex justify-between gap-4">
-          <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#b0842c]">Disciplinary notice · Confidential</div>
-          <div className="text-right text-[12px]">
-            <div className="text-[18px] font-extrabold uppercase text-[#c23b3b]">{r.level}</div>
-            <div>Ref: <b className="font-mono">{r.refNo}</b></div>
-            <div>Date: <b>{r.issuedDate}</b></div>
+      <CorporateLetterheadShell
+        printId="bw-warning-letter"
+        docLabel={r.level.toUpperCase()}
+        refNo={r.refNo}
+        dateLabel={r.issuedDate}
+        toggles={[
+          { key: 'previousWarnings', label: 'Previous History' },
+          { key: 'consequence', label: 'Consequence' },
+          { key: 'reviewDate', label: 'Review Date' },
+          { key: 'signatures', label: 'Signatures' },
+        ]}
+      >
+        {({ visible }) => (
+          <div className="grid gap-4 text-[#12221d]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d6e7e1] pb-3">
+              <div className="text-[18px] font-extrabold uppercase text-[#b83227]">{r.level}</div>
+              <div className="text-right text-[12px] text-[#445952]">
+                <span>Ref: <b className="font-mono text-[#12221d]">{r.refNo}</b></span>
+                <span className="ms-3">Issued: <b className="text-[#12221d]">{r.issuedDate}</b></span>
+              </div>
+            </div>
+            <div className="grid gap-1 text-[13px] sm:grid-cols-2">
+              <div>To: <b>{r.employeeName}</b></div>
+              <div>Designation: <b>{r.employeeDesignation || '—'}</b></div>
+              <div>Department: <b>{r.department || '—'}</b></div>
+              <div>Incident date: <b>{r.incidentDate}</b></div>
+              <div>Category: <b>{r.category}</b></div>
+              <div>Status: <b>{r.status}</b></div>
+            </div>
+            <div className="text-[14px] font-bold">Subject: {r.subject}</div>
+            {row('Details of the incident', r.details)}
+            {!isHidden('previousWarnings') && visible('previousWarnings') && row('Previous warnings', r.previousWarnings)}
+            {row('Improvement / action required', r.actionRequired)}
+            {!isHidden('consequence') && visible('consequence') && row('Consequence if repeated', r.consequence)}
+            {!isHidden('reviewDate') && visible('reviewDate') && r.reviewDate && row('Review date', r.reviewDate)}
+            {layout.fields.filter((f) => r.extra?.[f.key]).map((f) => row(f.label, r.extra[f.key]))}
+            {r.employeeResponse && row('Employee response', r.employeeResponse)}
+            {visible('signatures') && (
+              <div className="mt-6 grid grid-cols-1 gap-8 text-[11.5px] text-[#5b6d66] sm:grid-cols-3">
+                <div className="border-t border-[#12221d] pt-1">Issued by: {r.issuedByName}</div>
+                {!isHidden('witness') && <div className="border-t border-[#12221d] pt-1">Witness: {r.witness || ''}</div>}
+                <div className="border-t border-[#12221d] pt-1">
+                  Employee acknowledgement: {r.acknowledged ? `acknowledged ${r.acknowledgedAt.slice(0, 16).replace('T', ' ')}` : ''}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-        <div className="grid gap-1 text-[13px] sm:grid-cols-2">
-          <div>To: <b>{r.employeeName}</b></div>
-          <div>Designation: <b>{r.employeeDesignation || '—'}</b></div>
-          <div>Department: <b>{r.department || '—'}</b></div>
-          <div>Incident date: <b>{r.incidentDate}</b></div>
-          <div>Category: <b>{r.category}</b></div>
-          <div>Status: <b>{r.status}</b></div>
-        </div>
-        <div className="text-[14px] font-bold">Subject: {r.subject}</div>
-        {row('Details of the incident', r.details)}
-        {!isHidden('previousWarnings') && row('Previous warnings', r.previousWarnings)}
-        {row('Improvement / action required', r.actionRequired)}
-        {!isHidden('consequence') && row('Consequence if repeated', r.consequence)}
-        {!isHidden('reviewDate') && r.reviewDate && row('Review date', r.reviewDate)}
-        {layout.fields.filter((f) => r.extra?.[f.key]).map((f) => row(f.label, r.extra[f.key]))}
-        {r.employeeResponse && row('Employee response', r.employeeResponse)}
-        <div className="mt-6 grid grid-cols-1 gap-8 text-[11.5px] text-[#646d67] sm:grid-cols-3">
-          <div className="border-t border-[#131a15] pt-1">Issued by: {r.issuedByName}</div>
-          {!isHidden('witness') && <div className="border-t border-[#131a15] pt-1">Witness: {r.witness || ''}</div>}
-          <div className="border-t border-[#131a15] pt-1">
-            Employee acknowledgement: {r.acknowledged ? `acknowledged ${r.acknowledgedAt.slice(0, 16).replace('T', ' ')}` : ''}
-          </div>
-        </div>
-        <DocFooter note="Confidential. Issued in line with UAE Labour Law (Federal Decree-Law No. 33 of 2021) and company policy." />
-      </div>
+        )}
+      </CorporateLetterheadShell>
       {canAck && (
         <Section title="Acknowledge this warning">
           <p className="m-0 mb-2 text-[12.5px] text-[var(--bw-muted)]">Acknowledging confirms you received this letter. It does not mean you agree. Add your response if you want it on record.</p>

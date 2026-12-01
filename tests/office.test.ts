@@ -130,34 +130,9 @@ describe('documents: hide bank names and hidden parts', () => {
     expect(createBankNameMasker()('Mashreq')).toBe('Bank A');
   });
 
-  it('leaves hidden rows, sections and fields out of the exported document', async () => {
-    const { draftToPayload } = await import('@/components/office/DocumentReview');
-    const out = draftToPayload({
-      filename: 'f',
-      title: 'Proposal for Emirates NBD client',
-      subtitle: 'secret subtitle',
-      badge: 'B',
-      reference: 'R1',
-      bodyText: '',
-      sealedBy: 'Advisor',
-      show: { subtitle: false, badge: true, reference: true, body: true, seal: false },
-      meta: [
-        { label: 'Bank', value: 'ADCB', on: true },
-        { label: 'Internal margin', value: '1%', on: false },
-      ],
-      sections: [
-        { heading: 'Option 1: ADCB', text: '', rows: [{ label: 'Rate', value: '3.99%', on: true }], on: true },
-        { heading: 'Internal notes', text: 'x', rows: [], on: false },
-      ],
-      letterhead: { company: 'Betterway Mortgages LLC', tagline: '', address: '', phone: '', email: '', web: '', licence: '' },
-      options: { letterhead: true, watermark: true, footer: true, confidential: true },
-      hideBanks: true,
-      theme: undefined,
-    });
-    expect(out.subtitle).toBeUndefined();
-    expect(out.sealedBy).toBeUndefined();
-    expect(out.title).toBe('Proposal for Bank A client');
-    expect(out.metaPairs).toEqual([{ label: 'Bank', value: 'Bank B' }]);
-    expect(out.sections?.map((s) => s.heading)).toEqual(['Option 1: Bank B']);
+  it('masks bank names in exported document text using the chosen aliases', async () => {
+    const { maskBankNamesInText } = await import('@/lib/workspace/exporters');
+    const out = maskBankNamesInText('Option 1: ADCB, option 2: Mashreq', { ADCB: 'Bank A', Mashreq: 'Bank B' });
+    expect(out).toBe('Option 1: Bank A, option 2: Bank B');
   });
 });

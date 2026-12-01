@@ -57,15 +57,24 @@ export async function POST(req: Request) {
     };
 
     const clientName = clampString(body.clientName || 'Client', 120);
+    const hideBankNames = Boolean(body.hideBankNames);
+    const rawAliases = body.bankAliases && typeof body.bankAliases === 'object' ? (body.bankAliases as Record<string, unknown>) : {};
+    const bankAliases: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawAliases).slice(0, 12)) {
+      const ck = clampString(k, 80);
+      const cv = clampString(v, 80);
+      if (ck && cv) bankAliases[ck] = cv;
+    }
     const buffer = await buildProposalWorkbook(
       {
         clientName,
         advisorName: clampString(auth.user.name, 120),
         emirate: clampString(body.emirate || 'Dubai', 40),
         mortgageType: body.mortgageType === 'Islamic' ? 'Islamic' : 'Conventional',
+        hideBankNames,
+        bankAliases,
       },
       input,
-      { hideBankNames: body.hideBankNames === true },
     );
 
     const safeName = sanitizeHeaderFileName(clientName.replace(/[^A-Za-z0-9]+/g, '_'), 'Client');

@@ -837,7 +837,6 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                     filename: `Betterway_Invoice_${String(printInvoice.invoice_no)}`,
                     badge: 'Tax invoice · فاتورة ضريبية',
                     title: `Tax invoice ${String(printInvoice.invoice_no)}`,
-                    reference: String(printInvoice.invoice_no),
                     metaPairs: [
                       { label: 'Bill to', value: String(printInvoice.bill_to_name ?? '') },
                       { label: 'Description', value: String(printInvoice.description ?? '') },

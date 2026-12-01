@@ -91,10 +91,11 @@ export default function Home() {
 }
 
 function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: string; caption: string; chips: [string, string][] }) {
+  const t = useTheme();
   return (
-    <LinearGradient colors={[Brand.navy, '#16492e', Brand.teal]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+    <LinearGradient colors={[t.hero, '#176e57', t.primary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       <Image source={require('@/../assets/brand/mark.png')} style={styles.heroMark} contentFit="contain" />
-      <Txt variant="label" style={{ color: Brand.gold }}>
+      <Txt variant="label" style={{ color: Brand.goldGleam }}>
         {eyebrow}
       </Txt>
       <Txt style={styles.heroValue}>{value}</Txt>

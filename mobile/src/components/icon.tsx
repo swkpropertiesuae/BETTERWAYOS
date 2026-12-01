@@ -40,6 +40,9 @@ const ICONS = {
   lock: ['lock.fill', 'lock'],
   mail: ['envelope.fill', 'mail'],
   globe: ['globe', 'public'],
+  paperclip: ['paperclip', 'attach_file'],
+  eye: ['eye.fill', 'visibility'],
+  eyeOff: ['eye.slash.fill', 'visibility_off'],
 } satisfies Record<string, [SFSymbol, AndroidSymbol]>;
 
 export type IconName = keyof typeof ICONS;

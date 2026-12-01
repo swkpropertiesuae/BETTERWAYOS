@@ -89,21 +89,21 @@ export const DEFAULT_APP_ORDER: string[] = [
 ];
 
 export const DEFAULT_UI_CONFIG: UiCustomConfig = {
-  presetId: 'fernly',
-  bgColor: '#e9ebe9',
+  presetId: 'corbel-betterway',
+  bgColor: '#edf5f2',
   useCustomBgSolid: false,
-  cardBgColor: '#fdfdfc',
-  heroBgColor: '#0d3520',
-  textColor: '#131a15',
-  mutedColor: '#646d67',
-  highlightColor: '#1d7347',
-  goldColor: '#b0842c',
-  borderColor: '#e3e7e4',
+  cardBgColor: '#ffffff',
+  heroBgColor: '#165a48',
+  textColor: '#10261f',
+  mutedColor: '#56736a',
+  highlightColor: '#1b9474',
+  goldColor: '#c69f42',
+  borderColor: '#dce9e4',
   fontFamily: 'jakarta',
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 20,
+  cardRadiusPx: 22,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',
@@ -129,8 +129,18 @@ export interface UiPreset {
 
 export const UI_PRESETS: UiPreset[] = [
   {
+    id: 'corbel-betterway',
+    name: 'Betterway Logo Light (default)',
+    swatch: ['#edf5f2', '#165a48', '#1b9474'],
+    patch: {
+      bgColor: '#edf5f2', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#165a48',
+      textColor: '#10261f', mutedColor: '#56736a', highlightColor: '#1b9474', goldColor: '#c69f42', borderColor: '#dce9e4',
+      cardRadiusPx: 22, fontFamily: 'jakarta',
+    },
+  },
+  {
     id: 'fernly',
-    name: 'Fernly (default)',
+    name: 'Fernly Forest',
     swatch: ['#e9ebe9', '#0d3520', '#1d7347'],
     patch: {
       bgColor: '#e9ebe9', useCustomBgSolid: false, cardBgColor: '#fdfdfc', heroBgColor: '#0d3520',
@@ -213,7 +223,7 @@ function sanitizeShortcuts(raw: unknown): PinnedShortcutItem[] {
   return clean.length > 0 ? clean : DEFAULT_UI_CONFIG.pinnedShortcuts;
 }
 
-function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
+export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
   const fontSize = Number(raw.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
   const radius = Number(raw.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
   return {
@@ -228,8 +238,8 @@ function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
     goldColor: safeHex(raw.goldColor, DEFAULT_UI_CONFIG.goldColor),
     borderColor: safeHex(raw.borderColor, DEFAULT_UI_CONFIG.borderColor),
     fontSizePct: Number.isFinite(fontSize) ? Math.min(125, Math.max(88, Math.round(fontSize))) : DEFAULT_UI_CONFIG.fontSizePct,
-    cardRadiusPx: Number.isFinite(radius) ? Math.min(20, Math.max(4, Math.round(radius))) : DEFAULT_UI_CONFIG.cardRadiusPx,
-    pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 16) : DEFAULT_UI_CONFIG.pinnedAppKeys,
+    cardRadiusPx: Number.isFinite(radius) ? Math.min(28, Math.max(6, Math.round(radius))) : DEFAULT_UI_CONFIG.cardRadiusPx,
+    pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 24) : DEFAULT_UI_CONFIG.pinnedAppKeys,
     appOrder: Array.isArray(raw.appOrder) && raw.appOrder.length > 0 ? raw.appOrder.filter((k) => typeof k === 'string') : DEFAULT_UI_CONFIG.appOrder,
     pinnedShortcuts: sanitizeShortcuts(raw.pinnedShortcuts),
     hiddenNav: Array.isArray(raw.hiddenNav) ? raw.hiddenNav.filter((k) => typeof k === 'string').slice(0, 300) : [],
@@ -312,8 +322,6 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
   const root = document.documentElement;
   const stack = FONT_STACKS[cfg.fontFamily] || FONT_STACKS.jakarta;
 
-  // Colour overrides only when the user picked a non-default palette; otherwise the stylesheet tokens
-  // (including their dark-mode values) stay in charge instead of being pinned by inline light colours.
   const colourVars: Array<[string, string]> = [
     ['--bw-bg', cfg.bgColor],
     ['--bw-card', cfg.cardBgColor],
@@ -323,6 +331,7 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
     ['--bw-body', cfg.textColor],
     ['--bw-muted', cfg.mutedColor],
     ['--bw-primary', cfg.highlightColor],
+    ['--fy-a', cfg.highlightColor],
     ['--bw-gold', cfg.goldColor],
     ['--bw-line', cfg.borderColor],
   ];

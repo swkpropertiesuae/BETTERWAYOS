@@ -4,6 +4,8 @@
  * Client-safe (no server imports). Stored as JSON in `app_settings` by src/lib/office/store.ts.
  */
 
+import type { AttachmentItem, TaskFollowUpEntry, TaskFollowUpStage } from '@/lib/workspace/attachments-types';
+
 export const OFFICE_COLLECTIONS = ['invoices', 'commissions', 'warnings', 'notes'] as const;
 export type OfficeCollection = (typeof OFFICE_COLLECTIONS)[number];
 
@@ -39,12 +41,15 @@ export const EMPTY_LAYOUT: FormLayout = { fields: [], hidden: [] };
  * Owner-customisable screens on existing pages (CRM, pipeline, HR, accounts) and who may read / write the
  * values of their extra fields. Values live in app_settings `office:extras:<scope>`.
  */
+const PIPELINE_ROLES = ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR'];
+const PIPELINE_FULL_ROLES = ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'];
+
 export const PAGE_SCOPES: Record<string, { label: string; roles: string[] | 'all'; ownRows?: { table: string; column: string; fullRoles: string[] } }> = {
-  'page:crm_leads': { label: 'CRM · daily enquiries', roles: 'all' },
-  'page:crm_contacts': { label: 'CRM · contacts & clients', roles: 'all' },
-  'page:crm_vault': { label: 'CRM · client vault', roles: 'all' },
-  'page:crm_followups': { label: 'CRM · follow-ups & calls', roles: 'all' },
-  'page:pipeline_cases': { label: 'Deals board · mortgage cases', roles: 'all' },
+  'page:crm_leads': { label: 'CRM · daily enquiries', roles: PIPELINE_ROLES, ownRows: { table: 'leads', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
+  'page:crm_contacts': { label: 'CRM · contacts & clients', roles: PIPELINE_ROLES, ownRows: { table: 'contacts', column: 'assigned_advisor_id', fullRoles: PIPELINE_FULL_ROLES } },
+  'page:crm_vault': { label: 'CRM · client vault', roles: PIPELINE_ROLES, ownRows: { table: 'vault_leads', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
+  'page:crm_followups': { label: 'CRM · follow-ups & calls', roles: PIPELINE_ROLES, ownRows: { table: 'tasks', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
+  'page:pipeline_cases': { label: 'Deals board · mortgage cases', roles: PIPELINE_ROLES, ownRows: { table: 'mortgage_cases', column: 'advisor_id', fullRoles: PIPELINE_FULL_ROLES } },
   'page:hr_staff': { label: 'HR · staff records', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
   // staff fill extra fields on their own leave requests; HR sees and edits all of them
   'page:hr_leaves': { label: 'HR · leave requests', roles: 'all', ownRows: { table: 'hr_leave_requests', column: 'user_id', fullRoles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] } },
@@ -331,14 +336,31 @@ export interface OfficeNote {
 export interface BoardTask {
   id: string;
   title: string;
+  description?: string;
   priority: string;
   status: string;
   dueDate: string;
+  due_date?: string;
   fromId: string;
   fromName: string;
   toId: string;
   toName: string;
+  assigned_to?: string;
+  created_by?: string;
+  case_id?: string | null;
   completedAt: string | null;
+  completed_at?: string | null;
+  followUpStage?: TaskFollowUpStage;
+  nextFollowUpDate?: string | null;
+  nextFollowUpTime?: string | null;
+  lastFollowUpAt?: string | null;
+  contactName?: string;
+  contactPhone?: string;
+  bankName?: string;
+  attachments?: AttachmentItem[];
+  followUps?: TaskFollowUpEntry[];
+  attachmentCount?: number;
+  followUpCount?: number;
 }
 
 export interface BoardStaff {

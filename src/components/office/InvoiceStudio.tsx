@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Copy, Edit3, Eye, Plus, Printer, Save, Trash2 } from '@/components/ui/icons';
+import { Copy, Edit3, Eye, Plus, Save, Trash2 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
-import { fmtMoney, printElement, useFormLayout, useOffice } from '@/lib/office/client';
+import { fmtMoney, useFormLayout, useOffice } from '@/lib/office/client';
+import { CorporateLetterheadShell } from './CorporateLetterheadShell';
 import {
   UAE_VAT_PCT,
   dubaiToday,
@@ -25,7 +26,6 @@ import {
   type InvoiceStatus,
 } from '@/lib/office/types';
 import { FormCustomiser } from './FormCustomiser';
-import { DocFooter, DocLetterhead, DocWatermark } from './LetterheadParts';
 import { Btn, CustomFieldInputs, Empty, Field, Modal, Pick, Pill, Section, Text, Area } from './ui';
 
 const CURRENCIES = ['AED', 'USD', 'EUR', 'GBP', 'INR', 'SAR', 'QAR', 'OMR', 'KWD', 'BHD'];
@@ -249,15 +249,39 @@ export function InvoiceStudio() {
       {edit && <InvoiceEditor initial={edit} onClose={() => setEdit(null)} onSave={save} />}
       {preview && (
         <Modal title={`${preview.kind} ${preview.number}`} onClose={() => setPreview(null)} wide>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Btn tone="primary" onClick={() => printElement('bw-invoice-sheet')}>
-              <Printer size={14} /> Print / Save as PDF
-            </Btn>
-            <Btn onClick={() => { setEdit(preview); setPreview(null); }}>
-              <Edit3 size={14} /> Edit
-            </Btn>
-          </div>
-          <InvoiceSheet inv={preview} hidden={layout.hidden} fields={layout.fields} />
+          <CorporateLetterheadShell
+            printId="bw-invoice-sheet"
+            docLabel={preview.kind.toUpperCase()}
+            refNo={preview.number}
+            dateLabel={preview.issueDate}
+            toggles={[
+              { key: 'vatSummary', label: 'VAT Summary' },
+              { key: 'words', label: 'Amount in Words' },
+              { key: 'payTo', label: 'Bank Details' },
+              { key: 'notes', label: 'Notes & Terms' },
+              { key: 'stamp', label: 'Signature & Stamp' },
+            ]}
+            actions={
+              <Btn small onClick={() => { setEdit(preview); setPreview(null); }}>
+                <Edit3 size={13} /> Full Edit
+              </Btn>
+            }
+          >
+            {({ visible }) => (
+              <InvoiceSheet
+                inv={preview}
+                hidden={[
+                  ...layout.hidden,
+                  ...(!visible('vatSummary') ? ['vatSummary'] : []),
+                  ...(!visible('words') ? ['words'] : []),
+                  ...(!visible('payTo') ? ['payTo', 'clientBank'] : []),
+                  ...(!visible('notes') ? ['notes', 'terms'] : []),
+                  ...(!visible('stamp') ? ['stamp'] : []),
+                ]}
+                fields={layout.fields}
+              />
+            )}
+          </CorporateLetterheadShell>
         </Modal>
       )}
     </div>
@@ -487,26 +511,24 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
     </div>
   );
   return (
-    <div id="bw-invoice-sheet" className="relative mx-auto w-full max-w-[820px] overflow-hidden bg-white p-8 text-[#131a15] shadow-[0_1px_2px_rgb(0_0_0/.06),0_20px_40px_-20px_rgb(0_0_0/.25)]" style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
-      <DocWatermark />
-      <DocLetterhead right={<span />} />
-      <div className="relative mt-5 flex flex-wrap items-start justify-between gap-6 pb-5">
+    <div className="w-full text-[#12221d]">
+      <div className="flex flex-wrap items-start justify-between gap-6 border-b border-[#d6e7e1] pb-4">
         <div className="max-w-[55%]">
-          <div className="text-[18px] font-extrabold tracking-[-0.02em] text-[#0d3520]">{inv.seller.company || inv.seller.name}</div>
-          {inv.seller.address && <div className="whitespace-pre-wrap text-[12px] text-[#3c453f]">{inv.seller.address}</div>}
-          <div className="text-[12px] text-[#3c453f]">{[inv.seller.phone, inv.seller.email].filter(Boolean).join(' · ')}</div>
+          <div className="text-[16px] font-extrabold tracking-[-0.02em] text-[#0f3d30]">{inv.seller.company || inv.seller.name}</div>
+          {inv.seller.address && <div className="whitespace-pre-wrap text-[12px] text-[#445952]">{inv.seller.address}</div>}
+          <div className="text-[12px] text-[#445952]">{[inv.seller.phone, inv.seller.email].filter(Boolean).join(' · ')}</div>
           {inv.seller.trn && <div className="mt-1 text-[12px] font-semibold">TRN: {inv.seller.trn}</div>}
         </div>
         <div className="text-right">
-          <div className="text-[26px] font-extrabold uppercase tracking-[-0.02em] text-[#1d7347]">{inv.kind}</div>
+          <div className="text-[24px] font-extrabold uppercase tracking-[-0.02em] text-[#167D62]">{inv.kind}</div>
           <div className="text-[15px] font-semibold" dir="rtl">{KIND_AR[inv.kind]}</div>
           <table className="ms-auto mt-2 text-[12px]">
             <tbody>
-              <tr><td className="pe-3 text-[#646d67]">Invoice no.</td><td className="font-mono font-bold">{inv.number}</td></tr>
-              <tr><td className="pe-3 text-[#646d67]">Invoice date</td><td className="font-mono">{inv.issueDate}</td></tr>
-              {!h('supplyDate') && inv.supplyDate && <tr><td className="pe-3 text-[#646d67]">Date of supply</td><td className="font-mono">{inv.supplyDate}</td></tr>}
-              <tr><td className="pe-3 text-[#646d67]">Due date</td><td className="font-mono">{inv.dueDate}</td></tr>
-              {inv.status !== 'Draft' && <tr><td className="pe-3 text-[#646d67]">Status</td><td className="font-semibold">{inv.status}</td></tr>}
+              <tr><td className="pe-3 text-[#5b6d66]">Invoice no.</td><td className="font-mono font-bold">{inv.number}</td></tr>
+              <tr><td className="pe-3 text-[#5b6d66]">Invoice date</td><td className="font-mono">{inv.issueDate}</td></tr>
+              {!h('supplyDate') && inv.supplyDate && <tr><td className="pe-3 text-[#5b6d66]">Date of supply</td><td className="font-mono">{inv.supplyDate}</td></tr>}
+              <tr><td className="pe-3 text-[#5b6d66]">Due date</td><td className="font-mono">{inv.dueDate}</td></tr>
+              {inv.status !== 'Draft' && <tr><td className="pe-3 text-[#5b6d66]">Status</td><td className="font-semibold">{inv.status}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -516,7 +538,7 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
 
       <table className="mt-6 w-full border-collapse text-[12px]">
         <thead>
-          <tr className="bg-[#0d3520] text-white">
+          <tr className="bg-[#167D62] text-white">
             <th className="px-2 py-2 text-left font-semibold">#</th>
             <th className="px-2 py-2 text-left font-semibold">Description</th>
             <th className="px-2 py-2 text-right font-semibold">Qty</th>
@@ -532,7 +554,7 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
             const a = lineAmount(l);
             const v = Math.round(a * l.vatPct) / 100;
             return (
-              <tr key={l.id} className="border-b border-[#e3e7e4]">
+              <tr key={l.id} className="border-b border-[#e1ece8]">
                 <td className="px-2 py-2 align-top">{i + 1}</td>
                 <td className="px-2 py-2 align-top">{l.description || '—'}</td>
                 <td className="px-2 py-2 text-right align-top font-mono">{l.qty}</td>
@@ -549,56 +571,65 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
         <div className="max-w-[55%] text-[11.5px]">
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">VAT summary</div>
-          <table>
-            <tbody>
-              {t.byRate.map((r) => (
-                <tr key={r.rate}>
-                  <td className="pe-3">{r.rate === 0 ? 'Zero-rated (0%)' : `Standard rated (${r.rate}%)`}</td>
-                  <td className="pe-3 font-mono">{fmtMoney(r.taxable, inv.currency)}</td>
-                  <td className="font-mono">VAT {fmtMoney(r.vat, inv.currency)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="mt-3 italic text-[#3c453f]">{amountInWords(t.total, inv.currency)}</div>
+          {!h('vatSummary') && (
+            <>
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#167D62]">VAT summary</div>
+              <table>
+                <tbody>
+                  {t.byRate.map((r) => (
+                    <tr key={r.rate}>
+                      <td className="pe-3">{r.rate === 0 ? 'Zero-rated (0%)' : `Standard rated (${r.rate}%)`}</td>
+                      <td className="pe-3 font-mono">{fmtMoney(r.taxable, inv.currency)}</td>
+                      <td className="font-mono">VAT {fmtMoney(r.vat, inv.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+          {!h('words') && <div className="mt-3 italic text-[#445952]">{amountInWords(t.total, inv.currency)}</div>}
         </div>
         <table className="ms-auto min-w-[260px] text-[13px]">
           <tbody>
             <tr><td className="py-1 pe-4">Total excl. VAT</td><td className="py-1 text-right font-mono">{fmtMoney(t.subtotal, inv.currency)}</td></tr>
             <tr><td className="py-1 pe-4">VAT amount</td><td className="py-1 text-right font-mono">{fmtMoney(t.vat, inv.currency)}</td></tr>
-            <tr className="bg-[#e3efe7] text-[15px] font-extrabold text-[#0d3520]"><td className="px-2 py-2">Total payable</td><td className="px-2 py-2 text-right font-mono">{fmtMoney(t.total, inv.currency)}</td></tr>
+            <tr className="bg-[#e6f4ef] text-[15px] font-extrabold text-[#0f3d30]"><td className="px-2 py-2">Total payable</td><td className="px-2 py-2 text-right font-mono">{fmtMoney(t.total, inv.currency)}</td></tr>
           </tbody>
         </table>
       </div>
 
-      <div className="mt-6 grid gap-6 border-t border-[#e3e7e4] pt-4 sm:grid-cols-2">
-        <BankBlock title="Please pay to" b={h('payTo.ifsc') ? { ...inv.payTo, ifsc: '' } : inv.payTo} />
-        {!h('clientBank') && <BankBlock title="Client / party account" b={inv.clientBank} />}
-      </div>
+      {!h('payTo') && (
+        <div className="mt-6 grid gap-6 border-t border-[#e1ece8] pt-4 sm:grid-cols-2">
+          <BankBlock title="Please pay to" b={h('payTo.ifsc') ? { ...inv.payTo, ifsc: '' } : inv.payTo} />
+          {!h('clientBank') && <BankBlock title="Client / party account" b={inv.clientBank} />}
+        </div>
+      )}
 
       {fields.some((f) => inv.extra?.[f.key]) && (
         <div className="mt-4 grid gap-1 text-[12px] sm:grid-cols-2">
           {fields.filter((f) => inv.extra?.[f.key]).map((f) => (
-            <div key={f.key}><span className="text-[#646d67]">{f.label}: </span><b>{inv.extra[f.key]}</b></div>
+            <div key={f.key}><span className="text-[#5b6d66]">{f.label}: </span><b>{inv.extra[f.key]}</b></div>
           ))}
         </div>
       )}
 
-      {(inv.notes || (!h('terms') && inv.terms)) && (
-        <div className="mt-4 grid gap-2 text-[11.5px] text-[#3c453f]">
-          {inv.notes && <div className="whitespace-pre-wrap"><b className="text-[#131a15]">Notes: </b>{inv.notes}</div>}
-          {!h('terms') && inv.terms && <div className="whitespace-pre-wrap"><b className="text-[#131a15]">Terms: </b>{inv.terms}</div>}
+      {((!h('notes') && inv.notes) || (!h('terms') && inv.terms)) && (
+        <div className="mt-4 grid gap-2 text-[11.5px] text-[#445952]">
+          {!h('notes') && inv.notes && <div className="whitespace-pre-wrap"><b className="text-[#12221d]">Notes: </b>{inv.notes}</div>}
+          {!h('terms') && inv.terms && <div className="whitespace-pre-wrap"><b className="text-[#12221d]">Terms: </b>{inv.terms}</div>}
         </div>
       )}
 
       {!h('stamp') && (
-        <div className="mt-8 grid grid-cols-2 gap-10 text-[11px] text-[#646d67]">
-          <div className="border-t border-[#131a15] pt-1">Authorised signatory &amp; company stamp</div>
-          <div className="border-t border-[#131a15] pt-1">Received by (name, signature, date)</div>
+        <div className="mt-8 grid grid-cols-2 gap-10 text-[11px] text-[#5b6d66]">
+          <div className="border-t border-[#12221d] pt-1">Authorised signatory &amp; company stamp</div>
+          <div className="border-t border-[#12221d] pt-1">Received by (name, signature, date)</div>
         </div>
       )}
-      <DocFooter note={`${inv.kind === 'Tax Invoice' ? 'Tax invoice issued under UAE Federal Decree-Law No. 8 of 2017 on Value Added Tax. ' : ''}Amounts in ${inv.currency}.`} />
+      <p className="m-0 mt-5 text-center text-[10px] text-[#5b6d66]">
+        {inv.kind === 'Tax Invoice' ? 'This is a tax invoice issued under UAE Federal Decree-Law No. 8 of 2017 on Value Added Tax. ' : ''}
+        Amounts in {inv.currency}.
+      </p>
     </div>
   );
 }

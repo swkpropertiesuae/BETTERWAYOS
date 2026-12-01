@@ -2,11 +2,27 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BellRing, Check, CheckCircle2, Plus, Trash2, Trophy } from '@/components/ui/icons';
+import {
+  ArrowRight,
+  BellRing,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  MessageSquarePlus,
+  Paperclip,
+  Plus,
+  Trash2,
+  Trophy,
+} from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
-import { useInstantApi } from '@/lib/client-cache';
+import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
+import { TaskFollowUpDrawer, type FollowUpTaskItem } from '@/components/os/TaskFollowUpDrawer';
+import { invalidateApiCache, useInstantApi } from '@/lib/client-cache';
 import { fmtMoney, useFormLayout, useOffice } from '@/lib/office/client';
-import { SUPERVISOR_ROLES, dubaiToday, type BoardPayload, type BoardTask, type OfficeNote } from '@/lib/office/types';
+import { dubaiToday, type BoardPayload, type BoardTask, type OfficeNote } from '@/lib/office/types';
+import { canAssignTaskToOthers } from '@/lib/tasks/unified';
+import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
+import { ExtraTd, ExtraTh, useCustomRecords } from './CustomColumns';
 import { FormCustomiser } from './FormCustomiser';
 import { NOTE_BG, NoteComposer } from './NoteComposer';
 import { Btn, Empty, Field, Modal, Text, inputCls } from './ui';
@@ -22,35 +38,106 @@ const BOARD_COLUMNS = [
   { key: 'closingsMonthAmount', label: 'Closed amount (month)' },
 ] as const;
 
-type TaskFilter = 'all' | 'to-me' | 'by-me' | 'open';
+type TaskFilter = 'open' | 'to-me' | 'by-me' | 'all' | 'done';
+
+function invalidateTaskViews() {
+  invalidateApiCache('/api/v1/office/board');
+  invalidateApiCache('/api/v1/tasks');
+  invalidateApiCache('/api/v1/dashboard/overview');
+}
+
+function toFollowUpTask(t: BoardTask): FollowUpTaskItem {
+  return {
+    id: t.id,
+    title: t.title,
+    description: t.description ?? null,
+    priority: t.priority,
+    status: t.status,
+    due_date: t.dueDate,
+    assigned_to: t.toId,
+    followUpStage: t.followUpStage,
+    nextFollowUpDate: t.nextFollowUpDate ?? null,
+    nextFollowUpTime: t.nextFollowUpTime ?? null,
+    lastFollowUpAt: t.lastFollowUpAt ?? null,
+    contactName: t.contactName,
+    contactPhone: t.contactPhone,
+    bankName: t.bankName,
+    attachments: t.attachments ?? [],
+    followUps: t.followUps ?? [],
+    followUpCount: t.followUpCount ?? 0,
+    attachmentCount: t.attachmentCount ?? 0,
+  };
+}
 
 /**
  * Home screen board: a sticky note per department (daily tasks, completed tasks and closings for every staff member),
- * tasks shown as "from → to", and the team's sticky notes, alerts and alarms.
+ * unified tasks shown as "from → to" with live toggle, follow-up drawer & all-format attachments,
+ * and the team's sticky notes, alerts and alarms.
  */
 export function HomeStickyBoard() {
   const { user, toast } = useOs();
   const { data: board, reload: refresh } = useInstantApi<BoardPayload>('/api/v1/office/board');
   const notes = useOffice<OfficeNote>('notes', 60_000);
-  const { layout: boardLayout, isHidden } = useFormLayout('board');
+  const { isHidden } = useFormLayout('board');
+  const boardExtras = useCustomRecords('board');
   const [filter, setFilter] = useState<TaskFilter>('open');
   const [composer, setComposer] = useState(false);
   const [assign, setAssign] = useState(false);
+  const [activeTask, setActiveTask] = useState<BoardTask | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
-  const staff = useMemo(() => (board?.departments ?? []).flatMap((d) => d.staff.map((s) => ({ id: s.id, name: s.name }))), [board]);
-  const cols = BOARD_COLUMNS.filter((c) => !isHidden(c.key) && (c.key !== 'closingsMonthAmount' || user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN'));
-
-  const tasks = (board?.tasks ?? []).filter((t) =>
-    filter === 'to-me' ? t.toId === user?.id : filter === 'by-me' ? t.fromId === user?.id : filter === 'open' ? t.status !== 'Done' : true,
+  const staff = useMemo(
+    () => (board?.departments ?? []).flatMap((d) => d.staff.map((s) => ({ id: s.id, name: s.name }))),
+    [board],
   );
-  const live = notes.rows.filter((n) => !n.done).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
+  const cols = BOARD_COLUMNS.filter(
+    (c) => !isHidden(c.key) && (c.key !== 'closingsMonthAmount' || user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN'),
+  );
+
+  const tasks = (board?.tasks ?? []).filter((t) => {
+    if (filter === 'to-me') return t.toId === user?.id;
+    if (filter === 'by-me') return t.fromId === user?.id;
+    if (filter === 'open') return t.status !== 'Done';
+    if (filter === 'done') return t.status === 'Done';
+    return true;
+  });
+
+  const live = notes.rows
+    .filter((n) => !n.done)
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.createdAt.localeCompare(a.createdAt));
+
+  const toggleTaskDone = async (t: BoardTask) => {
+    if (togglingId === t.id) return;
+    setTogglingId(t.id);
+    const nextStatus = t.status === 'Done' ? 'Todo' : 'Done';
+    try {
+      const res = await fetch(`/api/v1/tasks/${encodeURIComponent(t.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(d.error || 'Could not update task');
+      invalidateTaskViews();
+      await refresh();
+      toast(nextStatus === 'Done' ? 'Task completed' : 'Task reopened');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not update task', 'err');
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   return (
     <section aria-label="Today's board" className="grid gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--bw-muted)]">Home board · {board?.date ?? dubaiToday()}</div>
-          <h2 className="m-0 mt-0.5 text-[20px] font-semibold tracking-[-0.03em] text-[var(--bw-ink)]">Daily tasks, completed &amp; total closings</h2>
+          <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--bw-muted)]">
+            Home board · {board?.date ?? dubaiToday()}
+          </div>
+          <h2 className="m-0 mt-0.5 text-[20px] font-semibold tracking-[-0.03em] text-[var(--bw-ink)]">
+            Daily tasks, completed &amp; total closings
+          </h2>
         </div>
         <div className="flex flex-wrap gap-2">
           <FormCustomiser form="board" builtIns={BOARD_COLUMNS.map((c) => ({ key: c.key, label: c.label }))} />
@@ -68,8 +155,8 @@ export function HomeStickyBoard() {
         {(board?.departments ?? []).map((d, i) => (
           <article
             key={d.key}
-            className="relative rounded-[18px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)]"
-            style={{ background: DEPT_BG[i % DEPT_BG.length], transform: `rotate(${[-0.6, 0.4, -0.3][i % 3]}deg)` }}
+            className="relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)]"
+            style={{ background: DEPT_BG[i % DEPT_BG.length], transform: `rotate(${[-0.5, 0.35, -0.25][i % 3]}deg)` }}
           >
             <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-16 -translate-x-1/2 rounded-sm bg-white/60 shadow-sm" />
             <h3 className="m-0 text-[15px] font-bold tracking-[-0.01em]">{d.label}</h3>
@@ -79,7 +166,7 @@ export function HomeStickyBoard() {
                 { l: 'Done', v: d.totals.completedToday },
                 { l: 'Closings', v: `${d.totals.closingsToday}/${d.totals.closingsMonth}` },
               ].map((x) => (
-                <div key={x.l} className="rounded-xl bg-white/55 px-2 py-1.5">
+                <div key={x.l} className="rounded-2xl bg-white/60 px-2 py-1.5">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.06em] opacity-70">{x.l}</div>
                   <div className="font-mono text-[18px] font-bold leading-tight">{x.v}</div>
                 </div>
@@ -95,9 +182,7 @@ export function HomeStickyBoard() {
                         {c.label.replace(' (month)', ' mo.')}
                       </th>
                     ))}
-                    {boardLayout.fields.map((f) => (
-                      <th key={f.key} className="px-1 py-1 text-right font-semibold">{f.label}</th>
-                    ))}
+                    <ExtraTh c={boardExtras} className="px-1 py-1 text-right font-semibold whitespace-nowrap" />
                   </tr>
                 </thead>
                 <tbody>
@@ -108,18 +193,25 @@ export function HomeStickyBoard() {
                         <span className="block text-[10.5px] opacity-70">{s.designation}</span>
                       </td>
                       {cols.map((c) => (
-                        <td key={c.key} className={`px-1 py-1.5 text-right font-mono ${c.key === 'openOverdue' && s.openOverdue ? 'font-bold text-[#a3261e]' : ''}`}>
-                          {c.key === 'closingsMonthAmount' ? (s.closingsMonthAmount ? fmtMoney(s.closingsMonthAmount).replace('.00', '') : '—') : s[c.key]}
+                        <td
+                          key={c.key}
+                          className={`px-1 py-1.5 text-right font-mono ${c.key === 'openOverdue' && s.openOverdue ? 'font-bold text-[#a3261e]' : ''}`}
+                        >
+                          {c.key === 'closingsMonthAmount'
+                            ? s.closingsMonthAmount
+                              ? fmtMoney(s.closingsMonthAmount).replace('.00', '')
+                              : '—'
+                            : s[c.key]}
                         </td>
                       ))}
-                      {boardLayout.fields.map((f) => (
-                        <td key={f.key} className="px-1 py-1.5 text-right opacity-60">—</td>
-                      ))}
+                      <ExtraTd c={boardExtras} id={s.id} className="px-1 py-1.5 text-right font-mono" />
                     </tr>
                   ))}
                   {d.staff.length === 0 && (
                     <tr>
-                      <td colSpan={cols.length + 1} className="py-2 opacity-70">No staff in this department.</td>
+                      <td colSpan={cols.length + 1 + boardExtras.layout.fields.length} className="py-2 opacity-70">
+                        No staff in this department.
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -127,20 +219,26 @@ export function HomeStickyBoard() {
             </div>
           </article>
         ))}
-        {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-[18px]" style={{ background: DEPT_BG[i] }} />)}
+        {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-[20px]" style={{ background: DEPT_BG[i] }} />)}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-5">
-        {/* Tasks from -> to */}
-        <div className="xl:col-span-3 rounded-[var(--bw-card-radius)] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 shadow-[var(--bw-shadow-raised)]">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="m-0 text-[15px] font-semibold text-[var(--bw-ink)]">Tasks · assigned from → to</h3>
+        {/* Unified Tasks from -> to */}
+        <div className="xl:col-span-3 rounded-[var(--bw-card-radius)] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-raised)]">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="m-0 text-[15px] font-semibold text-[var(--bw-ink)]">Tasks · assigned from → to</h3>
+              <p className="m-0 mt-0.5 text-[11px] text-[var(--bw-muted)]">
+                Synced across Home, Dashboard, Workboard &amp; Mobile. Click check to complete or open Follow Up &amp; Files.
+              </p>
+            </div>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Filter tasks">
               {(
                 [
                   ['open', 'Open'],
                   ['to-me', 'To me'],
                   ['by-me', 'By me'],
+                  ['done', 'Done'],
                   ['all', 'All'],
                 ] as Array<[TaskFilter, string]>
               ).map(([k, l]) => (
@@ -149,16 +247,26 @@ export function HomeStickyBoard() {
                   type="button"
                   aria-pressed={filter === k}
                   onClick={() => setFilter(k)}
-                  className={`rounded-full border-0 px-3 py-1 text-[12px] font-semibold ${filter === k ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}
+                  className={`rounded-full border-0 px-3 py-1 text-[12px] font-semibold cursor-pointer transition ${
+                    filter === k
+                      ? 'bg-[var(--bw-primary)] text-white shadow-xs'
+                      : 'bg-[var(--bw-soft)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
+                  }`}
                 >
                   {l}
                 </button>
               ))}
             </div>
           </div>
-          <ul className="m-0 grid max-h-[420px] list-none gap-2 overflow-y-auto p-0 pe-1">
+          <ul className="m-0 grid max-h-[460px] list-none gap-2.5 overflow-y-auto p-0 pe-1">
             {tasks.map((t) => (
-              <TaskRow key={t.id} t={t} />
+              <TaskRow
+                key={t.id}
+                t={t}
+                busy={togglingId === t.id}
+                onToggle={() => void toggleTaskDone(t)}
+                onOpenFollowUp={() => setActiveTask(t)}
+              />
             ))}
             {board && tasks.length === 0 && (
               <li>
@@ -169,14 +277,14 @@ export function HomeStickyBoard() {
         </div>
 
         {/* Sticky notes, alerts, alarms */}
-        <div className="xl:col-span-2 rounded-[var(--bw-card-radius)] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 shadow-[var(--bw-shadow-raised)]">
-          <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="xl:col-span-2 rounded-[var(--bw-card-radius)] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-raised)]">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
             <h3 className="m-0 text-[15px] font-semibold text-[var(--bw-ink)]">Sticky notes, alerts &amp; alarms</h3>
-            <Link href="/os/office" className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--bw-primary)] no-underline">
+            <Link href="/os/office" className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--bw-primary)] no-underline hover:underline">
               All <ArrowRight size={13} />
             </Link>
           </div>
-          <div className="grid max-h-[420px] gap-2.5 overflow-y-auto pe-1 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div className="grid max-h-[460px] gap-2.5 overflow-y-auto pe-1 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {live.slice(0, 12).map((n) => (
               <StickyNote
                 key={n.id}
@@ -208,52 +316,165 @@ export function HomeStickyBoard() {
           onClose={() => setAssign(false)}
           onDone={() => {
             setAssign(false);
+            invalidateTaskViews();
             void refresh();
           }}
         />
       )}
+      <TaskFollowUpDrawer
+        task={activeTask ? toFollowUpTask(activeTask) : null}
+        assigneeName={activeTask?.toName}
+        onClose={() => setActiveTask(null)}
+        onUpdated={async () => {
+          invalidateTaskViews();
+          await refresh();
+        }}
+      />
     </section>
   );
 }
 
-function TaskRow({ t }: { t: BoardTask }) {
+function TaskRow({
+  t,
+  busy,
+  onToggle,
+  onOpenFollowUp,
+}: {
+  t: BoardTask;
+  busy: boolean;
+  onToggle: () => void;
+  onOpenFollowUp: () => void;
+}) {
   const done = t.status === 'Done';
   const late = !done && t.dueDate < dubaiToday();
+  const attCount = t.attachmentCount ?? t.attachments?.length ?? 0;
+  const fuCount = t.followUpCount ?? t.followUps?.length ?? 0;
+
   return (
-    <li className={`flex items-center gap-3 rounded-[14px] px-3 py-2 shadow-[inset_0_0_0_1px_var(--bw-line)] ${done ? 'opacity-70' : ''}`}>
-      <span className={`grid size-7 shrink-0 place-items-center rounded-full ${done ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}>
-        {done ? <Check size={14} /> : <span className="size-2 rounded-full bg-current" />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <b className={`block truncate text-[13px] text-[var(--bw-ink)] ${done ? 'line-through' : ''}`}>{t.title}</b>
-        <span className="block truncate text-[11.5px] text-[var(--bw-muted)]">
-          <b className="font-semibold text-[var(--bw-body)]">{t.fromName}</b> → <b className="font-semibold text-[var(--bw-body)]">{t.toName}</b> · due {t.dueDate}
-        </span>
-      </span>
-      <span
-        className={`shrink-0 rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${
-          late ? 'bg-[var(--bw-danger-tint)] text-[var(--bw-danger)]' : t.priority === 'Critical' || t.priority === 'High' ? 'bg-[var(--bw-warning-tint)] text-[var(--bw-warning)]' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'
-        }`}
-      >
-        {late ? 'Overdue' : done ? 'Done' : t.priority}
-      </span>
+    <li
+      className={`rounded-[16px] px-3.5 py-2.5 bg-[var(--bw-soft)]/50 shadow-[inset_0_0_0_1px_var(--bw-line)] transition hover:bg-[var(--bw-hover)] space-y-2 ${
+        done ? 'opacity-75' : ''
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onToggle}
+          aria-label={done ? `Reopen ${t.title}` : `Mark ${t.title} done`}
+          className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border-0 cursor-pointer transition ${
+            done
+              ? 'bg-[var(--bw-primary)] text-white'
+              : 'bg-[var(--bw-card)] text-[var(--bw-muted)] shadow-[inset_0_0_0_1.5px_var(--bw-line-strong)] hover:text-[var(--bw-primary)] hover:shadow-[inset_0_0_0_1.5px_var(--bw-primary)]'
+          }`}
+        >
+          {done ? <Check size={14} /> : <span className="size-2 rounded-full bg-current" />}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className={`text-[13px] font-semibold text-[var(--bw-ink)] leading-snug ${done ? 'line-through text-[var(--bw-muted)]' : ''}`}>
+            {t.title}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--bw-muted)]">
+            <span>
+              <b className="font-semibold text-[var(--bw-body)]">{t.fromName}</b> →{' '}
+              <b className="font-semibold text-[var(--bw-body)]">{t.toName}</b>
+            </span>
+            <span>·</span>
+            <span className="font-mono-num">due {t.dueDate}</span>
+            {t.followUpStage && t.followUpStage !== 'New' && (
+              <span className="rounded-full bg-[var(--bw-primary-tint)] px-2 py-0.5 text-[10px] font-bold text-[var(--bw-primary-ink)]">
+                {t.followUpStage}
+              </span>
+            )}
+            {t.nextFollowUpDate && !done && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-gold-tint)] px-2 py-0.5 text-[10px] font-bold font-mono-num text-[var(--bw-gold-deep)]">
+                <CalendarClock size={10} /> {t.nextFollowUpDate}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold ${
+              late
+                ? 'bg-[var(--bw-danger-tint)] text-[var(--bw-danger)]'
+                : t.priority === 'Critical' || t.priority === 'High'
+                  ? 'bg-[var(--bw-warning-tint)] text-[var(--bw-warning)]'
+                  : 'bg-[var(--bw-card)] text-[var(--bw-muted)] border border-[var(--bw-line)]'
+            }`}
+          >
+            {late ? 'Overdue' : done ? 'Done' : t.priority}
+          </span>
+
+          <button
+            type="button"
+            onClick={onOpenFollowUp}
+            className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:bg-[var(--bw-panel)] hover:text-white hover:border-[var(--bw-panel)] px-2.5 py-1 text-[11px] font-semibold text-[var(--bw-ink)] cursor-pointer transition"
+          >
+            <MessageSquarePlus size={12} />
+            <span className="hidden sm:inline">Follow Up</span>
+            {fuCount > 0 && <span className="font-mono-num">({fuCount})</span>}
+            {attCount > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-[var(--bw-primary)]">
+                <Paperclip size={10} />
+                {attCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {Array.isArray(t.attachments) && t.attachments.length > 0 && (
+        <div className="ps-10">
+          <AttachmentChips attachments={t.attachments} compact />
+        </div>
+      )}
     </li>
   );
 }
 
-export function StickyNote({ n, onDone, onDelete, canDelete }: { n: OfficeNote; onDone: () => void; onDelete: () => void; canDelete: boolean }) {
+export function StickyNote({
+  n,
+  onDone,
+  onDelete,
+  canDelete,
+}: {
+  n: OfficeNote;
+  onDone: () => void;
+  onDelete: () => void;
+  canDelete: boolean;
+}) {
   return (
-    <article className="relative rounded-[14px] p-3 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_18px_-12px_rgb(0_0_0/.3)]" style={{ background: NOTE_BG[n.color] ?? NOTE_BG.yellow }}>
+    <article
+      className="relative rounded-[16px] p-3 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_18px_-12px_rgb(0_0_0/.3)]"
+      style={{ background: NOTE_BG[n.color] ?? NOTE_BG.yellow }}
+    >
       <div className="flex items-start gap-2">
         {n.kind !== 'note' && (
-          <span className="mt-0.5 rounded bg-black/10 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.06em]">{n.kind === 'alarm' ? `⏰ ${n.alarmAt.replace('T', ' ')}${n.repeatDaily ? ' daily' : ''}` : 'Alert'}</span>
+          <span className="mt-0.5 rounded-full bg-black/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.06em]">
+            {n.kind === 'alarm' ? `⏰ ${n.alarmAt.replace('T', ' ')}${n.repeatDaily ? ' daily' : ''}` : 'Alert'}
+          </span>
         )}
         <span className="ms-auto flex gap-1">
-          <button type="button" onClick={onDone} title="Mark done" aria-label="Mark done" className="grid size-6 place-items-center rounded-full border-0 bg-white/60 text-[#2b2414]">
+          <button
+            type="button"
+            onClick={onDone}
+            title="Mark done"
+            aria-label="Mark done"
+            className="grid size-6 place-items-center rounded-full border-0 bg-white/60 text-[#2b2414] cursor-pointer"
+          >
             <CheckCircle2 size={13} />
           </button>
           {canDelete && (
-            <button type="button" onClick={onDelete} title="Delete" aria-label="Delete" className="grid size-6 place-items-center rounded-full border-0 bg-white/60 text-[#2b2414]">
+            <button
+              type="button"
+              onClick={onDelete}
+              title="Delete"
+              aria-label="Delete"
+              className="grid size-6 place-items-center rounded-full border-0 bg-white/60 text-[#2b2414] cursor-pointer"
+            >
               <Trash2 size={12} />
             </button>
           )}
@@ -268,20 +489,43 @@ export function StickyNote({ n, onDone, onDelete, canDelete }: { n: OfficeNote; 
   );
 }
 
-function AssignTask({ staff, onClose, onDone }: { staff: Array<{ id: string; name: string }>; onClose: () => void; onDone: () => void }) {
+function AssignTask({
+  staff,
+  onClose,
+  onDone,
+}: {
+  staff: Array<{ id: string; name: string }>;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const { user, toast } = useOs();
-  const supervisor = Boolean(user && SUPERVISOR_ROLES.has(user.role));
-  const [f, setF] = useState({ title: '', assignedTo: user?.id ?? '', dueDate: dubaiToday(), priority: 'Normal', description: '' });
+  const supervisor = canAssignTaskToOthers(user?.role);
+  const [f, setF] = useState({
+    title: '',
+    assignedTo: user?.id ?? '',
+    dueDate: dubaiToday(),
+    priority: 'Normal',
+    description: '',
+  });
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.title.trim()) return toast('Add a task title', 'err');
     setBusy(true);
     try {
-      const res = await fetch('/api/v1/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      const res = await fetch('/api/v1/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(f),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string; task?: { id: string } };
       if (!res.ok) throw new Error(d.error || 'Could not create task');
-      toast('Task assigned');
+      if (files.length > 0 && d.task?.id) {
+        await uploadFilesToScope(files, 'task', d.task.id);
+      }
+      toast(files.length > 0 ? `Task assigned with ${files.length} file(s)` : 'Task assigned');
       onDone();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not create task', 'err');
@@ -289,6 +533,7 @@ function AssignTask({ staff, onClose, onDone }: { staff: Array<{ id: string; nam
       setBusy(false);
     }
   };
+
   return (
     <Modal title="Assign a task" onClose={onClose}>
       <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
@@ -296,7 +541,12 @@ function AssignTask({ staff, onClose, onDone }: { staff: Array<{ id: string; nam
           <Text value={f.title} onChange={(v) => setF({ ...f, title: v })} maxLength={200} />
         </Field>
         <Field label="Assign to">
-          <select value={f.assignedTo} disabled={!supervisor} onChange={(e) => setF({ ...f, assignedTo: e.target.value })} className={inputCls}>
+          <select
+            value={f.assignedTo}
+            disabled={!supervisor}
+            onChange={(e) => setF({ ...f, assignedTo: e.target.value })}
+            className={inputCls}
+          >
             {(supervisor ? staff : staff.filter((s) => s.id === user?.id)).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -316,8 +566,16 @@ function AssignTask({ staff, onClose, onDone }: { staff: Array<{ id: string; nam
           </select>
         </Field>
         <Field label="Details" className="sm:col-span-2">
-          <textarea rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} className={`${inputCls} h-auto py-2`} />
+          <textarea
+            rows={2}
+            value={f.description}
+            onChange={(e) => setF({ ...f, description: e.target.value })}
+            className={`${inputCls} h-auto py-2`}
+          />
         </Field>
+        <div className="sm:col-span-2">
+          <AttachmentPicker files={files} onChange={setFiles} label="Attach files (any format)" compact />
+        </div>
         <p className="m-0 text-[11.5px] text-[var(--bw-muted)] sm:col-span-2">
           From <b>{user?.name}</b> → to <b>{staff.find((s) => s.id === f.assignedTo)?.name ?? '—'}</b>
           {!supervisor ? ' (only managers can assign to others)' : ''}
