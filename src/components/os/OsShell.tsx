@@ -338,7 +338,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
 }
 
 export function OsShell({ children }: { children: React.ReactNode }) {
-  const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen } = useOs();
+  const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen, canCustomise } = useOs();
   const pathname = usePathname() || START;
   const sp = useSearchParams();
   const router = useRouter();
@@ -449,10 +449,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <span className="swk-hide-sm">Search clients, cases, banks…</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise UI — colours, fonts and pinned shortcuts">
+{canCustomise && (
+          <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise the OS for everyone (Owner only) — colours, fonts and pinned shortcuts">
             <Palette size={16} />
             <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
           </button>
+          )}
           <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
             <MessagesSquare size={17} />
           </Link>
@@ -486,9 +488,11 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 <button type="button" className="item" onClick={() => { setUserMenu(false); toggleDark(); }}>
                   <span className="ic">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>{dark ? 'Light mode' : 'Dark mode'}
                 </button>
+{canCustomise && (
                 <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>
                   <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Pins)
                 </button>
+                )}
                 <Link href={START} onClick={() => setUserMenu(false)}>
                   <span className="ic"><LayoutGrid size={16} /></span>All apps
                 </Link>

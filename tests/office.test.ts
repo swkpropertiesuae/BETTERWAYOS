@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import {
+  alarmIsDue,
+  commissionFigures,
+  deriveCommissionStatus,
+  invoiceTotals,
+  isValidIban,
+  isValidIfsc,
+  isValidSwift,
+  isValidTrn,
+  nextInvoiceNumber,
+  type AgentCommission,
+  type OfficeNote,
+} from '@/lib/office/types';
+import { amountInWords } from '@/components/office/InvoiceStudio';
+
+describe('office: invoices', () => {
+  it('computes UAE VAT per line, rounded to fils', () => {
+    const t = invoiceTotals([
+      { id: 'a', description: 'Advisory', qty: 1, rate: 10_000, vatPct: 5 },
+      { id: 'b', description: 'Zero-rated', qty: 3, rate: 33.333, vatPct: 0 },
+      { id: 'c', description: 'Odd', qty: 1, rate: 0.3, vatPct: 5 },
+    ]);
+    expect(t.subtotal).toBe(10_100.3);
+    expect(t.vat).toBe(500.02);
+    expect(t.total).toBe(10_600.32);
+    expect(t.byRate.find((r) => r.rate === 0)?.taxable).toBe(100);
+  });
+
+  it('validates IBAN, SWIFT, IFSC and TRN', () => {
+    expect(isValidIban('AE07 0331 2345 6789 0123 456')).toBe(true);
+    expect(isValidIban('AE07 0331 2345 6789 0123 457')).toBe(false);
+    expect(isValidIban('AE0703312345678901234')).toBe(false); // UAE IBAN must be 23 characters
+    expect(isValidIban('GB82 WEST 1234 5698 7654 32')).toBe(true);
+    expect(isValidSwift('EBILAEAD')).toBe(true);
+    expect(isValidSwift('EBILAEADXXX')).toBe(true);
+    expect(isValidSwift('EBIL')).toBe(false);
+    expect(isValidIfsc('HDFC0001234')).toBe(true);
+    expect(isValidIfsc('HDFC1001234')).toBe(false);
+    expect(isValidTrn('100123456700003')).toBe(true);
+    expect(isValidTrn('12345')).toBe(false);
+  });
+
+  it('numbers invoices per year and spells the amount', () => {
+    expect(nextInvoiceNumber([{ number: 'BW-INV-2026-0009' }, { number: 'BW-INV-2025-0044' }], 'BW-INV', 2026)).toBe('BW-INV-2026-0010');
+    expect(nextInvoiceNumber([], 'BW-INV', 2027)).toBe('BW-INV-2027-0001');
+    expect(amountInWords(10_600.32, 'AED')).toBe('AED Ten Thousand Six Hundred Only'.replace(' Only', ' and Thirty-Two Fils Only'));
+    expect(amountInWords(0, 'USD')).toBe('USD Zero Only');
+  });
+});
+
+describe('office: agent commissions', () => {
+  const base = { loanAmount: 2_000_000, commissionPct: 0.25, commissionAmount: 0, vatPct: 5, payments: [] } as unknown as AgentCommission;
+  it('derives commission, VAT, paid and balance', () => {
+    const f = commissionFigures({ ...base, payments: [{ id: 'p', date: '2026-12-01', amount: 2_000, method: 'Cash', reference: '', note: '' }] });
+    expect(f).toEqual({ base: 5_000, vat: 250, gross: 5_250, paid: 2_000, balance: 3_250 });
+    expect(commissionFigures({ ...base, commissionAmount: 1_000 }).gross).toBe(1_050);
+  });
+  it('sets Paid / Partly paid from the payment records', () => {
+    expect(deriveCommissionStatus({ ...base, status: 'Pending' })).toBe('Pending');
+    expect(deriveCommissionStatus({ ...base, status: 'Pending', payments: [{ amount: 5_250 }] } as unknown as AgentCommission)).toBe('Paid');
+    expect(deriveCommissionStatus({ ...base, status: 'Pending', payments: [{ amount: 10 }] } as unknown as AgentCommission)).toBe('Partly paid');
+    expect(deriveCommissionStatus({ ...base, status: 'On hold', payments: [{ amount: 10 }] } as unknown as AgentCommission)).toBe('On hold');
+  });
+});
+
+describe('office: alarms', () => {
+  const alarm = { kind: 'alarm', done: false, alarmAt: '2026-12-01T09:30', repeatDaily: false, dismissedBy: [] } as unknown as OfficeNote;
+  it('rings once at the time until dismissed', () => {
+    expect(alarmIsDue(alarm, 'u1', '2026-12-01T09:29')).toBe(false);
+    expect(alarmIsDue(alarm, 'u1', '2026-12-01T09:30')).toBe(true);
+    expect(alarmIsDue({ ...alarm, dismissedBy: ['u1'] }, 'u1', '2026-12-02T10:00')).toBe(false);
+  });
+  it('rings every day for daily alarms, once per day', () => {
+    const daily = { ...alarm, repeatDaily: true };
+    expect(alarmIsDue(daily, 'u1', '2026-12-03T09:31')).toBe(true);
+    expect(alarmIsDue({ ...daily, dismissedBy: ['u1@2026-12-03'] }, 'u1', '2026-12-03T10:00')).toBe(false);
+    expect(alarmIsDue({ ...daily, dismissedBy: ['u1@2026-12-03'] }, 'u1', '2026-12-04T09:30')).toBe(true);
+    expect(alarmIsDue(daily, 'u1', '2026-11-30T09:31')).toBe(false);
+  });
+});

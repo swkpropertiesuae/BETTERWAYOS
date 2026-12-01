@@ -1,0 +1,38 @@
+import { NextResponse } from 'next/server';
+import { requireSession } from '@/lib/auth/session';
+import { readSetting, writeSetting } from '@/lib/office/store';
+import { CUSTOMISABLE_FORMS, type CustomField, type FormLayouts } from '@/lib/office/types';
+
+const KEY = 'office:form_layouts';
+const TYPES = new Set(['text', 'number', 'date', 'textarea', 'select']);
+
+export async function GET() {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  return NextResponse.json({ layouts: await readSetting<FormLayouts>(KEY, {}) });
+}
+
+/** Owner only: replace one form's layout `{ form, layout: { fields, hidden } }`. */
+export async function PUT(req: Request) {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  if (auth.user.role !== 'OWNER') return NextResponse.json({ error: 'Only the Owner can customise forms' }, { status: 403 });
+  const body = (await req.json()) as { form?: string; layout?: { fields?: CustomField[]; hidden?: string[] } };
+  const form = String(body.form ?? '');
+  if (!(form in CUSTOMISABLE_FORMS) && !/^master:[a-z_]{2,40}$/.test(form)) return NextResponse.json({ error: 'Unknown form' }, { status: 400 });
+  const fields = (Array.isArray(body.layout?.fields) ? body.layout!.fields : [])
+    .filter((f) => f && typeof f.key === 'string' && typeof f.label === 'string' && TYPES.has(f.type))
+    .slice(0, 60)
+    .map((f) => ({
+      key: f.key.replace(/[^a-z0-9_]/gi, '_').slice(0, 40),
+      label: f.label.slice(0, 80),
+      type: f.type,
+      section: String(f.section || 'Additional details').slice(0, 60),
+      options: Array.isArray(f.options) ? f.options.map((o) => String(o).slice(0, 60)).slice(0, 30) : undefined,
+    }));
+  const hidden = (Array.isArray(body.layout?.hidden) ? body.layout!.hidden : []).map((h) => String(h).slice(0, 40)).slice(0, 80);
+  const all = await readSetting<FormLayouts>(KEY, {});
+  all[form] = { fields, hidden };
+  await writeSetting(KEY, all, auth.user.id);
+  return NextResponse.json({ ok: true, layouts: all });
+}

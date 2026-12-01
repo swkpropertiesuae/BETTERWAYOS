@@ -87,21 +87,21 @@ export const DEFAULT_APP_ORDER: string[] = [
 ];
 
 export const DEFAULT_UI_CONFIG: UiCustomConfig = {
-  presetId: 'betterway-standard',
-  bgColor: '#f1f2f4',
+  presetId: 'fernly',
+  bgColor: '#e9ebe9',
   useCustomBgSolid: false,
-  cardBgColor: '#ffffff',
-  heroBgColor: '#0a3a2e',
-  textColor: '#1a1e23',
-  mutedColor: '#68717b',
-  highlightColor: '#0b6b53',
+  cardBgColor: '#fdfdfc',
+  heroBgColor: '#0d3520',
+  textColor: '#131a15',
+  mutedColor: '#646d67',
+  highlightColor: '#1d7347',
   goldColor: '#b0842c',
-  borderColor: '#dfe2e6',
+  borderColor: '#e3e7e4',
   fontFamily: 'jakarta',
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 8,
+  cardRadiusPx: 20,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',
@@ -109,7 +109,7 @@ export const DEFAULT_UI_CONFIG: UiCustomConfig = {
   appOrder: DEFAULT_APP_ORDER,
   pinnedShortcuts: [
     ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-proposal')!,
-    ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-matrix')!,
+    ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-pipeline')!,
     ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-coord')!,
     ALL_QUICK_SHORTCUTS.find((s) => s.id === 'sc-excel')!,
   ],
@@ -125,6 +125,16 @@ export interface UiPreset {
 }
 
 export const UI_PRESETS: UiPreset[] = [
+  {
+    id: 'fernly',
+    name: 'Fernly (default)',
+    swatch: ['#e9ebe9', '#0d3520', '#1d7347'],
+    patch: {
+      bgColor: '#e9ebe9', useCustomBgSolid: false, cardBgColor: '#fdfdfc', heroBgColor: '#0d3520',
+      textColor: '#131a15', mutedColor: '#646d67', highlightColor: '#1d7347', goldColor: '#b0842c', borderColor: '#e3e7e4',
+      cardRadiusPx: 20, fontFamily: 'jakarta',
+    },
+  },
   {
     id: 'betterway-standard',
     name: 'Betterway Standard',
@@ -172,9 +182,9 @@ export const UI_PRESETS: UiPreset[] = [
   },
 ];
 
-// v5: palette redesign — colours reset, pinned layout migrates from v4.
-const STORAGE_KEY = 'bw_customise_ui_v5';
-const LEGACY_STORAGE_KEY = 'bw_customise_ui_v4';
+// v6: Fernly redesign — colours and radius reset, fonts and pinned layout migrate from v5.
+const STORAGE_KEY = 'bw_customise_ui_v6';
+const LEGACY_STORAGE_KEY = 'bw_customise_ui_v5';
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -267,8 +277,9 @@ export function saveUiCustomConfig(cfg: UiCustomConfig): void {
 }
 
 const PLEX = "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif";
+const JAKARTA = "'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_STACKS: Record<FontFamilyChoice, { sans: string; display: string }> = {
-  jakarta: { sans: PLEX, display: PLEX }, // id kept for saved configs; now IBM Plex
+  jakarta: { sans: JAKARTA, display: JAKARTA },
   system: {
     sans: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
     display: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",

@@ -589,10 +589,11 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     // Sovereign Private-Banking Corporate Palette guard — zero neon mint/cyan, loud yellow, or generic SaaS rainbow hexes
     const { DEFAULT_UI_CONFIG } = await import('@/lib/ui-customizer');
-    expect(DEFAULT_UI_CONFIG.presetId).toBe('betterway-standard');
-    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#f1f2f4');
-    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#0a3a2e');
-    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#0b6b53');
+    // Fernly redesign (Dec 2026): forest-green accent on a calm grey-green canvas
+    expect(DEFAULT_UI_CONFIG.presetId).toBe('fernly');
+    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#e9ebe9');
+    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#0d3520');
+    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#1d7347');
     expect(DEFAULT_UI_CONFIG.goldColor).toBe('#b0842c');
 
     const paletteGuardFiles = [

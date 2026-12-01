@@ -5,6 +5,9 @@ import { Lock, Plus, RefreshCw, Save, X } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
 import type { MasterRegistryDef } from '@/lib/domain/masters';
+import { useFormLayout } from '@/lib/office/client';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
+import { CustomFieldInputs } from '@/components/office/ui';
 
 export default function MasterRegistryDetailPage({ params }: { params: Promise<{ registry: string }> }) {
   const { registry } = use(params);
@@ -17,6 +20,10 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
   const [form, setForm] = useState<Record<string, string | number | boolean>>({});
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  // Owner-defined layout for this registry: hidden fields / columns and extra fields (values kept in app_settings).
+  const { layout, isHidden } = useFormLayout(`master:${registry}`);
+  const [extras, setExtras] = useState<Record<string, Record<string, string>>>({});
+  const [extra, setExtra] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/v1/masters/${encodeURIComponent(registry)}`);
@@ -25,6 +32,8 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
       setDef(d.registry);
       setRows(d.rows ?? []);
     }
+    const x = await fetch(`/api/v1/office/extras?scope=${encodeURIComponent(`master:${registry}`)}`).catch(() => null);
+    if (x?.ok) setExtras(((await x.json()) as { values?: Record<string, Record<string, string>> }).values ?? {});
   }, [registry]);
 
   useEffect(() => {
@@ -34,6 +43,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
   const openCreate = () => {
     setEditId(null);
     setForm({});
+    setExtra({});
     setReason('');
     setModalOpen(true);
   };
@@ -47,6 +57,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
       if (v !== undefined && v !== null) next[f.key] = v as string | number | boolean;
     }
     setForm(next);
+    setExtra(extras[String(row.id)] ?? {});
     setReason('');
     setModalOpen(true);
   };
@@ -68,6 +79,14 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
       if (!res.ok) {
         toast(data.error || 'Action blocked', 'err');
         return;
+      }
+      const recId = editId ?? (data.record?.id ? String(data.record.id) : null);
+      if (recId && layout.fields.length > 0) {
+        await fetch('/api/v1/office/extras', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scope: `master:${registry}`, id: recId, values: extra }),
+        }).catch(() => undefined);
       }
       if (data.mode === 'QUEUED_FOR_OWNER_APPROVAL') {
         toast('Proposal queued for Warda / Shabib Owner approval!', 'info');
@@ -100,6 +119,15 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
         backHref="/os/master-log"
         actions={
           <>
+            {def && (
+              <FormCustomiser
+                form={`master:${registry}`}
+                builtIns={[
+                  ...def.fields.filter((f) => !f.required).map((f) => ({ key: f.key, label: f.label })),
+                  ...def.displayColumns.filter((c) => !def.fields.some((f) => f.key === c)).map((c) => ({ key: c, label: c.replace(/_/g, ' ') })),
+                ]}
+              />
+            )}
             <button
               type="button"
               onClick={() => void load()}
@@ -150,10 +178,13 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
           <table className="w-full text-xs text-start border-collapse">
             <thead>
               <tr className="border-b border-[var(--bw-line)] text-[10.5px] uppercase tracking-wider text-[var(--bw-muted)]">
-                {(def?.displayColumns ?? []).map((col) => (
+                {(def?.displayColumns ?? []).filter((c) => !isHidden(c)).map((col) => (
                   <th key={col} className="py-2.5 px-3 text-start font-bold">
                     {col.replace(/_/g, ' ')}
                   </th>
+                ))}
+                {layout.fields.map((f) => (
+                  <th key={f.key} className="py-2.5 px-3 text-start font-bold">{f.label}</th>
                 ))}
                 {canSubmit && <th className="py-2.5 px-3 text-end font-bold">Action</th>}
               </tr>
@@ -161,14 +192,14 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
             <tbody className="divide-y divide-[var(--bw-line)]">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={(def?.displayColumns.length ?? 4) + 1} className="py-10 text-center text-[var(--bw-muted)]">
+                  <td colSpan={(def?.displayColumns.length ?? 4) + layout.fields.length + 1} className="py-10 text-center text-[var(--bw-muted)]">
                     No records yet in this registry.
                   </td>
                 </tr>
               ) : (
                 filtered.map((row) => (
                   <tr key={String(row.id)} className="hover:bg-[var(--bw-soft)]/50">
-                    {(def?.displayColumns ?? []).map((col) => (
+                    {(def?.displayColumns ?? []).filter((c) => !isHidden(c)).map((col) => (
                       <td key={col} className="py-2.5 px-3 max-w-xs truncate">
                         {typeof row[col] === 'boolean'
                           ? row[col]
@@ -176,6 +207,9 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
                             : 'No'
                           : String(row[col] ?? '—')}
                       </td>
+                    ))}
+                    {layout.fields.map((f) => (
+                      <td key={f.key} className="py-2.5 px-3 max-w-xs truncate">{extras[String(row.id)]?.[f.key] || '—'}</td>
                     ))}
                     {canSubmit && (
                       <td className="py-2.5 px-3 text-end">
@@ -217,7 +251,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
-              {def.fields.map((f) => {
+              {def.fields.filter((f) => f.required || !isHidden(f.key)).map((f) => {
                 const blockedField = !user?.isOwner && f.ownerOnlyField;
                 return (
                   <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2 space-y-1' : 'space-y-1'}>
@@ -266,6 +300,8 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
                 );
               })}
             </div>
+
+            <CustomFieldInputs fields={layout.fields} values={extra} onChange={setExtra} />
 
             {!user?.isOwner && (
               <div className="space-y-1">
