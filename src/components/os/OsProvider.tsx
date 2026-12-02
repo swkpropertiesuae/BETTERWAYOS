@@ -15,6 +15,7 @@ import {
 import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
 import { DocumentPreviewStudio } from './DocumentPreviewStudio';
 import { SipSoftphoneDock } from './SipSoftphoneDock';
+import { ScreenLockGate } from './ScreenLockGate';
 import { AlarmWatcher } from '@/components/office/AlarmWatcher';
 import { clearSipSessionData } from '@/lib/sip-store';
 
@@ -266,6 +267,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       <SipSoftphoneDock user={user} />
+      <ScreenLockGate user={user} />
       {user && <AlarmWatcher userId={user.id} />}
       <FloatingPinnedDock
         config={uiConfig}

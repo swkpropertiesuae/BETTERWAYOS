@@ -788,3 +788,76 @@ html[data-bw-highlight='high-contrast'] .bw-app-card {
 @media (min-width: 1024px) {
   .bw-fernly-host .fy-root > div { height: calc(100dvh - 150px) !important; min-height: 520px !important; }
 }
+
+/* ------- Floating Logo-Icon Ambient Background (#1b9474, #119c78, #095e4a, #c69f42, #e9d7a3) ------- */
+html[data-bw-custom-bg='solid'] .bw-logo-ambient {
+  opacity: 0.25;
+}
+.dark .bw-logo-ambient .bw-float-orb {
+  opacity: 0.55;
+  mix-blend-mode: screen;
+}
+.bw-float-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(42px);
+  will-change: transform;
+}
+.bw-float-mote {
+  position: absolute;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  will-change: transform, opacity;
+  opacity: 0.72;
+}
+.dark .bw-float-mote {
+  opacity: 0.35;
+}
+@keyframes bwFloatOrb1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(5vw, 4vh, 0) scale(1.08); }
+  66% { transform: translate3d(-2vw, 7vh, 0) scale(0.95); }
+}
+@keyframes bwFloatOrb2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  35% { transform: translate3d(-5vw, 5vh, 0) scale(1.06); }
+  70% { transform: translate3d(3vw, 9vh, 0) scale(0.94); }
+}
+@keyframes bwFloatOrb3 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-4vw, -6vh, 0) scale(1.1); }
+}
+@keyframes bwFloatOrb4 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  45% { transform: translate3d(-6vw, -4vh, 0) scale(1.07); }
+  80% { transform: translate3d(2vw, -7vh, 0) scale(0.96); }
+}
+@keyframes bwFloatMote {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(16px, -24px, 0) rotate(16deg); }
+}
+.bw-float-orb-1 { animation: bwFloatOrb1 22s ease-in-out infinite; }
+.bw-float-orb-2 { animation: bwFloatOrb2 26s ease-in-out infinite; }
+.bw-float-orb-3 { animation: bwFloatOrb3 24s ease-in-out infinite; }
+.bw-float-orb-4 { animation: bwFloatOrb4 20s ease-in-out infinite; }
+.bw-float-mote-a { animation: bwFloatMote 17s ease-in-out infinite; }
+.bw-float-mote-b { animation: bwFloatMote 21s ease-in-out infinite reverse; }
+.bw-float-mote-c { animation: bwFloatMote 15s ease-in-out infinite 2s; }
+.bw-float-mote-d { animation: bwFloatMote 19s ease-in-out infinite 4s reverse; }
+
+/* QR Code Scan Laser Animation */
+@keyframes bwQrScanLine {
+  0% { top: 8%; opacity: 0.4; }
+  50% { top: 88%; opacity: 1; }
+  100% { top: 8%; opacity: 0.4; }
+}
+.bw-qr-scan-beam {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #1b9474 25%, #e9d7a3 50%, #1b9474 75%, transparent 100%);
+  box-shadow: 0 0 12px rgba(27, 148, 116, 0.72), 0 0 22px rgba(198, 159, 66, 0.42);
+  animation: bwQrScanLine 2.4s ease-in-out infinite;
+}

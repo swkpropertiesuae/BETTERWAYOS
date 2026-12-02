@@ -432,15 +432,122 @@ export function alarmIsDue(n: OfficeNote, userId: string, nowLocal = dubaiNowLoc
   return nowLocal >= n.alarmAt && !n.dismissedBy.includes(userId);
 }
 
-/* ------------------------------------------------------------------ page sections */
+/* ------------------------------------------------------------------ page sections & ultimate UI customizer */
 
-/** A section the Owner added to a page (shown above or below the page's own sections). */
+export type CustomBlockKind = 'spreadsheet' | 'table' | 'dashboard' | 'template' | 'sticky_note';
+
+export interface SpreadsheetBlockData {
+  columns: string[];
+  rows: string[][];
+}
+
+export interface CustomTableColumn {
+  id: string;
+  label: string;
+  type: 'text' | 'number' | 'currency' | 'date' | 'status' | 'check' | 'link';
+}
+
+export interface CustomTableRow {
+  id: string;
+  cells: Record<string, string>;
+}
+
+export interface TableBlockData {
+  columns: CustomTableColumn[];
+  rows: CustomTableRow[];
+}
+
+export interface DashboardCardItem {
+  id: string;
+  label: string;
+  value: string;
+  subtext?: string;
+  accent: 'emerald' | 'gold' | 'navy' | 'rose';
+  progressPct?: number;
+}
+
+export interface DashboardBlockData {
+  summary?: string;
+  cards: DashboardCardItem[];
+  links?: Array<{ id: string; label: string; url: string }>;
+}
+
+export interface TemplateFieldItem {
+  id: string;
+  kind: 'field' | 'checklist' | 'note';
+  label: string;
+  value: string;
+  checked?: boolean;
+}
+
+export interface TemplateBlockData {
+  subtitle?: string;
+  items: TemplateFieldItem[];
+}
+
+export interface StickyNoteBlockData {
+  color: (typeof NOTE_COLORS)[number];
+  title: string;
+  body: string;
+  checklist?: Array<{ id: string; text: string; done: boolean }>;
+  pinnedToStickyBoard?: boolean;
+}
+
+export interface CustomBlock {
+  id: string;
+  kind: CustomBlockKind;
+  title: string;
+  spreadsheet?: SpreadsheetBlockData;
+  table?: TableBlockData;
+  dashboard?: DashboardBlockData;
+  template?: TemplateBlockData;
+  stickyNote?: StickyNoteBlockData;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CustomSubSection {
+  id: string;
+  title: string;
+  blocks: CustomBlock[];
+}
+
+export interface CustomSubPage {
+  id: string;
+  title: string;
+  description?: string;
+  blocks: CustomBlock[];
+  subSections?: CustomSubSection[];
+}
+
+/** A sticky note moved/pinned directly onto the Home 3-sticky-note board (persisted lifelong until deleted). */
+export interface PinnedStickyBoardItem {
+  id: string;
+  sourcePage: string;
+  sourceSectionId?: string;
+  sourceBlockId?: string;
+  sourceOfficeNoteId?: string;
+  title: string;
+  body: string;
+  color: (typeof NOTE_COLORS)[number];
+  checklist?: Array<{ id: string; text: string; done: boolean }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A section the Owner added to a page (supports nested sub-pages, sub-sections, Excel sheets, tables, dashboards, templates & sticky notes). */
 export interface AddedSection {
   id: string;
   title: string;
   body: string;
-  position: 'top' | 'bottom';
+  position: 'top' | 'bottom' | 'sticky-board';
   tone: 'plain' | 'green' | 'gold' | 'note';
+  stickyColor?: (typeof NOTE_COLORS)[number];
+  pinnedToStickyBoard?: boolean;
+  pages?: CustomSubPage[];
+  blocks?: CustomBlock[];
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /** Owner's layout for one page (pathname + ?tab): built-in section keys to hide, and added sections. */
@@ -452,4 +559,76 @@ export interface PageLayout {
 /** Stable key for a built-in section: its heading with numbers blanked (so counts like "(12)" don't change it). */
 export function sectionKeyFromHeading(heading: string): string {
   return heading.replace(/\d[\d,.]*/g, '#').replace(/\s+/g, ' ').trim().slice(0, 80);
+}
+
+/** Pure client-side Excel formula evaluator (no backend business logic). Supports =SUM(A1:A5), =AVG(...), =COUNT(...), =MIN(...), =MAX(...), and basic cell math. */
+export function evaluateSpreadsheetCell(raw: string, rows: string[][]): string {
+  const s = String(raw ?? '').trim();
+  if (!s.startsWith('=')) return s;
+  const expr = s.slice(1).trim();
+
+  const colIndex = (letters: string): number => {
+    let idx = 0;
+    for (const ch of letters.toUpperCase()) {
+      idx = idx * 26 + (ch.charCodeAt(0) - 64);
+    }
+    return idx - 1;
+  };
+
+  const readNum = (r: number, c: number): number => {
+    const val = String(rows[r]?.[c] ?? '').trim();
+    if (!val || val.startsWith('=')) return 0;
+    const cleaned = val.replace(/[^0-9.-]/g, '');
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const rangeValues = (startRef: string, endRef: string): number[] => {
+    const m1 = /^([A-Z]+)(\d+)$/i.exec(startRef.trim());
+    const m2 = /^([A-Z]+)(\d+)$/i.exec(endRef.trim());
+    if (!m1 || !m2) return [];
+    const c1 = colIndex(m1[1]);
+    const r1 = Number(m1[2]) - 1;
+    const c2 = colIndex(m2[1]);
+    const r2 = Number(m2[2]) - 1;
+    const out: number[] = [];
+    for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
+      for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
+        out.push(readNum(r, c));
+      }
+    }
+    return out;
+  };
+
+  const fnMatch = /^(SUM|AVG|AVERAGE|COUNT|MIN|MAX)\(([^)]+)\)$/i.exec(expr);
+  if (fnMatch) {
+    const fn = fnMatch[1].toUpperCase();
+    const arg = fnMatch[2].trim();
+    const nums = arg.includes(':')
+      ? rangeValues(arg.split(':')[0], arg.split(':')[1])
+      : arg.split(',').map((tok) => {
+          const cm = /^([A-Z]+)(\d+)$/i.exec(tok.trim());
+          return cm ? readNum(Number(cm[2]) - 1, colIndex(cm[1])) : Number(tok.trim()) || 0;
+        });
+    if (nums.length === 0) return '0';
+    let ans = 0;
+    if (fn === 'SUM') ans = nums.reduce((a, b) => a + b, 0);
+    else if (fn === 'AVG' || fn === 'AVERAGE') ans = nums.reduce((a, b) => a + b, 0) / nums.length;
+    else if (fn === 'COUNT') ans = nums.filter((n) => n !== 0).length;
+    else if (fn === 'MIN') ans = Math.min(...nums);
+    else if (fn === 'MAX') ans = Math.max(...nums);
+    return Number.isInteger(ans) ? ans.toLocaleString() : ans.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  // Simple cell arithmetic (e.g. =A1+B1 or =B2*C2)
+  const arithMatch = /^([A-Z]+)(\d+)\s*([+\-*/])\s*([A-Z]+)(\d+)$/i.exec(expr);
+  if (arithMatch) {
+    const a = readNum(Number(arithMatch[2]) - 1, colIndex(arithMatch[1]));
+    const b = readNum(Number(arithMatch[5]) - 1, colIndex(arithMatch[4]));
+    const op = arithMatch[3];
+    const ans = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : b !== 0 ? a / b : 0;
+    return Number.isInteger(ans) ? ans.toLocaleString() : ans.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  return s;
 }

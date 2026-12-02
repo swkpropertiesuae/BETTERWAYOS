@@ -92,6 +92,21 @@ export default function EmployeesPage() {
   const [tab, setTab] = useUrlTab<EmployeesSubTab>(EMPLOYEES_SUB_TABS.map((t) => t.id), 'directory');
   const [hr, setHr] = useState<HrPayload | null>(null);
   const [qr, setQr] = useState<QrTerminalPayload | null>(null);
+  const [screenTime, setScreenTime] = useState<{
+    dateDubai: string;
+    canViewTeam: boolean;
+    teamToday: Array<{
+      userId: string;
+      userName: string;
+      designation: string;
+      activeSeconds: number;
+      unlockCount: number;
+      qrScanCount: number;
+      currentlyLocked: boolean;
+      checkInAt: string | null;
+      lastSeenAt: string;
+    }>;
+  } | null>(null);
   const [countdown, setCountdown] = useState(20);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -121,6 +136,11 @@ export default function EmployeesPage() {
     if (r.ok) setHr(await r.json());
   }, []);
 
+  const loadScreenTime = useCallback(async () => {
+    const r = await fetch('/api/v1/attendance/screen-time', { cache: 'no-store' }).catch(() => null);
+    if (r?.ok) setScreenTime(await r.json());
+  }, []);
+
   const loadQr = useCallback(async () => {
     try {
       const r = await fetch('/api/v1/attendance/qr-terminal', { cache: 'no-store' });
@@ -139,7 +159,8 @@ export default function EmployeesPage() {
   useEffect(() => {
     void loadHr();
     void loadQr();
-  }, [loadHr, loadQr]);
+    void loadScreenTime();
+  }, [loadHr, loadQr, loadScreenTime]);
 
   useEffect(() => {
     const t = setInterval(() => setCountdown((prev) => (prev <= 1 ? 0 : prev - 1)), 1000);
@@ -524,7 +545,70 @@ export default function EmployeesPage() {
 
       {/* 04 ATTENDANCE LOG */}
       {tab === 'attendance_log' && (
-        <div className="grid lg:grid-cols-12 gap-5">
+        <div className="space-y-5">
+          {/* OS Screen Time & QR Unlock Usage Analytics */}
+          <div className="bw-card p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="m-0 text-sm font-extrabold flex items-center gap-1.5">
+                  <Clock size={15} className="text-[var(--bw-primary)]" /> OS Screen Time &amp; QR Unlock Usage ({screenTime?.dateDubai || qr?.todayDubai})
+                </h3>
+                <p className="m-0 text-[11px] text-[var(--bw-muted)]">
+                  Automatically tracked from QR Check-In, every OS unlock, and active foreground workspace time.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadScreenTime()}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
+              >
+                <RefreshCw size={11} /> Refresh
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="text-left text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
+                    <th className="py-2 pr-3">Staff</th>
+                    <th className="py-2 pr-3">Active Screen Time</th>
+                    <th className="py-2 pr-3">Unlocks</th>
+                    <th className="py-2 pr-3">QR Scans</th>
+                    <th className="py-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(screenTime?.teamToday ?? []).map((row) => {
+                    const hrs = Math.floor(row.activeSeconds / 3600);
+                    const mins = Math.floor((row.activeSeconds % 3600) / 60);
+                    const dur = hrs > 0 ? `${hrs}h ${String(mins).padStart(2, '0')}m` : `${mins}m ${row.activeSeconds % 60}s`;
+                    return (
+                      <tr key={row.userId} className="border-b border-[var(--bw-line)]/60">
+                        <td className="py-2 pr-3">
+                          <div className="font-bold">{row.userName}</div>
+                          <div className="text-[10.5px] text-[var(--bw-muted)]">{row.designation}</div>
+                        </td>
+                        <td className="py-2 pr-3 font-mono-num font-extrabold text-[var(--bw-primary)]">{dur}</td>
+                        <td className="py-2 pr-3 font-mono-num">{row.unlockCount}</td>
+                        <td className="py-2 pr-3 font-mono-num">{row.qrScanCount}</td>
+                        <td className="py-2">
+                          <StatusPill label={row.currentlyLocked ? 'Locked' : 'Active'} tone={row.currentlyLocked ? 'gold' : 'emerald'} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {(screenTime?.teamToday.length ?? 0) === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-4 text-center text-[var(--bw-muted)]">
+                        Screen-time sessions will appear here after check-in or unlock.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-5">
           <div className="lg:col-span-7 bw-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold">Today&apos;s Live Attendance Feed ({qr?.todayDubai})</h3>
@@ -570,6 +654,7 @@ export default function EmployeesPage() {
             <AttachmentPicker files={dailyCloseFiles} onChange={setDailyCloseFiles} label="Attach EOD Report Proof / Call Sheet" compact />
             <button disabled={busy} className="bw-btn bw-btn-obsidian w-full text-xs">Submit Daily Close &amp; Unlock Check-Out</button>
           </form>
+        </div>
         </div>
       )}
 

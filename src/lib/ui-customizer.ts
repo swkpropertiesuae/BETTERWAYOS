@@ -46,6 +46,8 @@ export interface UiCustomConfig {
   dockPos: { x: number; y: number }; // percentage (0..85) or px offset from left/top
   /** Menu items (`to` links) and whole apps (`app:<key>`) the Owner hid from everyone else. */
   hiddenNav: string[];
+  /** Floating Betterway logo-color background animation (enabled by default). */
+  ambientMotion?: boolean;
 }
 
 export const ALL_QUICK_SHORTCUTS: PinnedShortcutItem[] = [
@@ -59,6 +61,7 @@ export const ALL_QUICK_SHORTCUTS: PinnedShortcutItem[] = [
   { id: 'sc-qr', label: 'Oud Metha QR Check-In', href: '/os/employees', accent: 'navy' },
   { id: 'sc-inside', label: 'Betterway Inside', href: '/os/inside', accent: 'emerald' },
   { id: 'sc-sip', label: 'SIP Call Desk', href: '/os/sip-calls', accent: 'gold' },
+  { id: 'sc-meet', label: 'Video & Team Meetings', href: '/os/meetings', accent: 'emerald' },
   { id: 'sc-gps', label: 'Field GPS + SOS', href: '/os/field-gps', accent: 'emerald' },
   { id: 'sc-crm', label: 'Daily Leads (CRM)', href: '/os/crm', accent: 'navy' },
 ];

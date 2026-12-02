@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
   ArrowRight,
   BellRing,
   CalendarClock,
@@ -10,6 +11,8 @@ import {
   CheckCircle2,
   MessageSquarePlus,
   Paperclip,
+  Pin,
+  PinOff,
   Plus,
   Trash2,
   Trophy,
@@ -19,12 +22,13 @@ import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPic
 import { TaskFollowUpDrawer, type FollowUpTaskItem } from '@/components/os/TaskFollowUpDrawer';
 import { invalidateApiCache, useInstantApi } from '@/lib/client-cache';
 import { fmtMoney, useFormLayout, useOffice } from '@/lib/office/client';
-import { dubaiToday, type BoardPayload, type BoardTask, type OfficeNote } from '@/lib/office/types';
+import { dubaiToday, type BoardPayload, type BoardTask, type OfficeNote, type PinnedStickyBoardItem } from '@/lib/office/types';
 import { canAssignTaskToOthers } from '@/lib/tasks/unified';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { ExtraTd, ExtraTh, useCustomRecords } from './CustomColumns';
 import { FormCustomiser } from './FormCustomiser';
 import { NOTE_BG, NoteComposer } from './NoteComposer';
+import { STICKY_BOARD_UPDATED } from './PageSections';
 import { Btn, Empty, Field, Modal, Text, inputCls } from './ui';
 
 const DEPT_BG = ['#fdf3c4', '#d9f0de', '#dbe7fb'];
@@ -85,6 +89,77 @@ export function HomeStickyBoard() {
   const [assign, setAssign] = useState(false);
   const [activeTask, setActiveTask] = useState<BoardTask | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [pinnedBoard, setPinnedBoard] = useState<PinnedStickyBoardItem[]>([]);
+
+  const loadPinnedBoard = useCallback(async () => {
+    try {
+      const r = await fetch('/api/v1/office/sticky-board', { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = (await r.json()) as { items?: PinnedStickyBoardItem[] };
+      setPinnedBoard(Array.isArray(d.items) ? d.items : []);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPinnedBoard();
+    const onUpd = () => void loadPinnedBoard();
+    window.addEventListener(STICKY_BOARD_UPDATED, onUpd);
+    return () => window.removeEventListener(STICKY_BOARD_UPDATED, onUpd);
+  }, [loadPinnedBoard]);
+
+  const moveOfficeNoteToBoard = async (n: OfficeNote) => {
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'upsert',
+        item: {
+          id: `pin_office_${n.id}`,
+          sourcePage: '/os',
+          sourceOfficeNoteId: n.id,
+          title: n.title,
+          body: n.body,
+          color: n.color,
+        },
+      }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[] };
+      if (d.items) setPinnedBoard(d.items);
+      toast('Moved sticky note into the 3-sticky-note board!');
+    } else {
+      toast('Could not move sticky note', 'err');
+    }
+  };
+
+  const removePinnedFromBoard = async (id: string) => {
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'remove', id }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[] };
+      if (d.items) setPinnedBoard(d.items);
+      toast('Removed sticky note from board');
+    }
+  };
+
+  const reorderPinnedBoard = async (id: string, dir: -1 | 1) => {
+    const idx = pinnedBoard.findIndex((x) => x.id === id);
+    const nextIdx = idx + dir;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= pinnedBoard.length) return;
+    const copy = [...pinnedBoard];
+    [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+    setPinnedBoard(copy);
+    await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reorder', orderIds: copy.map((x) => x.id) }),
+    }).catch(() => undefined);
+  };
 
   const staff = useMemo(
     () => (board?.departments ?? []).flatMap((d) => d.staff.map((s) => ({ id: s.id, name: s.name }))),
@@ -219,6 +294,73 @@ export function HomeStickyBoard() {
             </div>
           </article>
         ))}
+        {/* Custom & moved sticky notes placed right alongside the 3 department sticky notes */}
+        {pinnedBoard.map((p, idx) => (
+          <article
+            key={p.id}
+            className="relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] flex flex-col justify-between gap-2"
+            style={{
+              background: NOTE_BG[p.color] ?? NOTE_BG.yellow,
+              transform: `rotate(${[0.4, -0.35, 0.25][idx % 3]}deg)`,
+            }}
+          >
+            <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-16 -translate-x-1/2 rounded-sm bg-white/60 shadow-sm" />
+            <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="inline-block rounded-full bg-black/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.06em]">
+                    Pinned Sticky Note
+                  </span>
+                  <h3 className="m-0 mt-1 text-[15px] font-bold tracking-[-0.01em] leading-snug">{p.title}</h3>
+                </div>
+                <div className="flex items-center gap-1 shrink-0 no-print">
+                  <button
+                    type="button"
+                    onClick={() => void reorderPinnedBoard(p.id, -1)}
+                    title="Move left"
+                    aria-label="Move sticky note left"
+                    className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#2b2414] cursor-pointer"
+                  >
+                    <ArrowLeft size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void reorderPinnedBoard(p.id, 1)}
+                    title="Move right"
+                    aria-label="Move sticky note right"
+                    className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#2b2414] cursor-pointer"
+                  >
+                    <ArrowRight size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void removePinnedFromBoard(p.id)}
+                    title="Unpin from sticky board"
+                    aria-label="Unpin from sticky board"
+                    className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#2b2414] cursor-pointer"
+                  >
+                    <PinOff size={11} />
+                  </button>
+                </div>
+              </div>
+              {p.body && <p className="m-0 mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed opacity-90">{p.body}</p>}
+              {(p.checklist ?? []).length > 0 && (
+                <ul className="m-0 mt-2.5 list-none p-0 space-y-1 text-[12px]">
+                  {(p.checklist ?? []).map((item) => (
+                    <li key={item.id} className="flex items-center gap-1.5">
+                      <span className={`inline-block size-2 rounded-full ${item.done ? 'bg-[#119C78]' : 'bg-black/30'}`} />
+                      <span className={item.done ? 'line-through opacity-60' : ''}>{item.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="pt-2 border-t border-black/10 text-[10.5px] opacity-65 flex items-center justify-between">
+              <span>From {p.sourcePage}</span>
+              <span>Saved lifelong in DB</span>
+            </div>
+          </article>
+        ))}
         {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-[20px]" style={{ background: DEPT_BG[i] }} />)}
       </div>
 
@@ -290,6 +432,7 @@ export function HomeStickyBoard() {
                 key={n.id}
                 n={n}
                 canDelete={n.createdBy === user?.id || user?.role === 'OWNER'}
+                onMoveToBoard={() => void moveOfficeNoteToBoard(n)}
                 onDone={() => notes.act(n.id, 'done').catch((e: Error) => toast(e.message, 'err'))}
                 onDelete={() => notes.remove(n.id).catch((e: Error) => toast(e.message, 'err'))}
               />
@@ -439,11 +582,13 @@ export function StickyNote({
   n,
   onDone,
   onDelete,
+  onMoveToBoard,
   canDelete,
 }: {
   n: OfficeNote;
   onDone: () => void;
   onDelete: () => void;
+  onMoveToBoard?: () => void;
   canDelete: boolean;
 }) {
   return (
@@ -458,6 +603,17 @@ export function StickyNote({
           </span>
         )}
         <span className="ms-auto flex gap-1">
+          {onMoveToBoard && (
+            <button
+              type="button"
+              onClick={onMoveToBoard}
+              title="Move to 3-sticky-note board"
+              aria-label="Move to 3-sticky-note board"
+              className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#095E4A] cursor-pointer"
+            >
+              <Pin size={12} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onDone}

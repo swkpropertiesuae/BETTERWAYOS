@@ -261,6 +261,32 @@ export function CustomiseUiDrawer({
                 </div>
               </div>
 
+              <div className="rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/45 p-3 space-y-2.5">
+                <label className="flex items-center justify-between gap-2 cursor-pointer">
+                  <div>
+                    <div className="font-bold text-[var(--bw-ink)]">Floating Logo-Color Background</div>
+                    <div className="text-[10.5px] text-[var(--bw-muted)]">
+                      Emerald teal (#1b9474, #119c78) &amp; champagne gold (#c69f42, #e9d7a3) ambient motion
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={config.ambientMotion !== false}
+                    onChange={(e) => update({ ambientMotion: e.target.checked })}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    window.dispatchEvent(new Event('bw:toggle-page-edit'));
+                  }}
+                  className="w-full rounded-xl bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white py-2 px-3 text-[11.5px] font-bold cursor-pointer border-0"
+                >
+                  Open Ultimate Page Builder (Add Sections, Sub-Pages, Excel Sheets, Tables, Dashboards &amp; Sticky Notes)
+                </button>
+              </div>
+
               <div className="space-y-3 pt-2 border-t border-[var(--bw-line)]">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   Fine-Tune Every Surface Color
