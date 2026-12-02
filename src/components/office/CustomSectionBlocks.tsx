@@ -167,16 +167,16 @@ export function CustomBlockRenderer({
   const [editingTitle, setEditingTitle] = useState(false);
 
   const iconMap: Record<CustomBlockKind, React.ReactNode> = {
-    spreadsheet: <FileSpreadsheet size={14} className="text-[#119C78]" />,
-    table: <Table size={14} className="text-[#165a48]" />,
-    dashboard: <BarChart3 size={14} className="text-[#c69f42]" />,
-    template: <LayoutTemplate size={14} className="text-[#226b80]" />,
-    sticky_note: <StickyNoteIcon size={14} className="text-[#a07a30]" />,
-    files: <Paperclip size={14} className="text-[#119C78]" />,
+    spreadsheet: <FileSpreadsheet size={14} className="text-[var(--bw-primary)]" />,
+    table: <Table size={14} className="text-[var(--bw-ink)]" />,
+    dashboard: <BarChart3 size={14} className="text-[var(--bw-gold)]" />,
+    template: <LayoutTemplate size={14} className="text-[var(--bw-info)]" />,
+    sticky_note: <StickyNoteIcon size={14} className="text-[var(--bw-gold)]" />,
+    files: <Paperclip size={14} className="text-[var(--bw-primary)]" />,
   };
 
   return (
-    <div className="rounded-[18px] border border-[var(--bw-line)] bg-[var(--bw-card)]/95 p-3.5 sm:p-4 shadow-xs space-y-3">
+    <div className="rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)]/95 p-3.5 sm:p-4 shadow-xs space-y-3">
       {/* Block Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--bw-line)]">
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -216,8 +216,8 @@ export function CustomBlockRenderer({
                 onClick={() => onMoveStickyToBoard(block, !block.stickyNote?.pinnedToStickyBoard)}
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold cursor-pointer border transition ${
                   block.stickyNote?.pinnedToStickyBoard
-                    ? 'bg-[#119C78] text-white border-[#119C78]'
-                    : 'bg-[#fdf3c4] text-[#2b2414] border-[#d4ae52]/60 hover:brightness-95'
+                    ? 'bg-[var(--bw-primary)] text-white border-[var(--bw-primary)]'
+                    : 'bg-[#fdf3c4] text-[#2b2414] border-[var(--bw-gold)]/60'
                 }`}
                 title="Move this sticky note to the 3-sticky-note board on Home"
               >
@@ -316,7 +316,7 @@ function SpreadsheetEditor({
               {colLetter(selected.c)}
               {selected.r + 1}
             </span>
-            <span className="font-mono text-[10px] text-[var(--bw-muted)]">fx</span>
+            <span className="font-mono-num text-[10px] text-[var(--bw-muted)]">fx</span>
             <input
               value={activeRaw}
               onChange={(e) => setCell(selected.r, selected.c, e.target.value)}
@@ -502,7 +502,7 @@ function TableEditor({
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter table rows…"
-          className="h-8 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 text-xs outline-none min-w-[160px]"
+          className="h-8 rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 text-xs outline-none min-w-[160px]"
         />
         {canEdit && (
           <div className="flex flex-wrap items-center gap-1.5 ms-auto">
@@ -627,10 +627,10 @@ function TableEditor({
 /* ------------------------------------------------------------------ 3. OWNER DASHBOARD */
 
 const KPI_ACCENT: Record<DashboardCardItem['accent'], string> = {
-  emerald: 'border-t-[3px] border-t-[#119C78] bg-[#e9f7f2]/65 dark:bg-[#119C78]/15',
-  gold: 'border-t-[3px] border-t-[#D4AE52] bg-[#faf4e4]/75 dark:bg-[#D4AE52]/15',
-  navy: 'border-t-[3px] border-t-[#12233D] bg-[#edf2f8]/75 dark:bg-[#12233D]/35',
-  rose: 'border-t-[3px] border-t-[#c23b3b] bg-[#fdeeee]/75 dark:bg-[#c23b3b]/15',
+  emerald: 'border-t-[3px] border-t-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/65 dark:bg-[var(--bw-primary)]/15',
+  gold: 'border-t-[3px] border-t-[var(--bw-gold)] bg-[var(--bw-gold-tint)]/75 dark:bg-[var(--bw-gold)]/15',
+  navy: 'border-t-[3px] border-t-[var(--bw-panel)] bg-[var(--bw-info-tint)]/75 dark:bg-[var(--bw-card)]/35',
+  rose: 'border-t-[3px] border-t-[var(--bw-danger)] bg-[var(--bw-danger-tint)]/75 dark:bg-[var(--bw-danger)]/15',
 };
 
 function DashboardEditor({
@@ -722,7 +722,7 @@ function DashboardEditor({
                         cards: dash.cards.map((c) => (c.id === card.id ? { ...c, progressPct: Number(e.target.value) } : c)),
                       })
                     }
-                    className="flex-1 accent-[#119C78]"
+                    className="flex-1 accent-[var(--bw-primary)]"
                   />
                   <span className="font-mono-num text-[10px] font-bold">{card.progressPct ?? 0}%</span>
                 </div>
@@ -735,7 +735,7 @@ function DashboardEditor({
                 {typeof card.progressPct === 'number' && card.progressPct > 0 && (
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/10">
                     <div
-                      className="h-full rounded-full bg-[#119C78]"
+                      className="h-full rounded-full bg-[var(--bw-primary)]"
                       style={{ width: `${Math.min(100, Math.max(0, card.progressPct))}%` }}
                     />
                   </div>
@@ -803,7 +803,7 @@ function TemplateEditor({
                 updateTpl(tpl.items.map((x) => (x.id === item.id ? { ...x, checked: !x.checked } : x)))
               }
               className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded border cursor-pointer ${
-                item.checked ? 'bg-[#119C78] border-[#119C78] text-white' : 'bg-[var(--bw-card)] border-[var(--bw-line-strong)]'
+                item.checked ? 'bg-[var(--bw-primary)] border-[var(--bw-primary)] text-white' : 'bg-[var(--bw-card)] border-[var(--bw-line-strong)]'
               }`}
             >
               {item.checked && <Check size={12} />}
@@ -853,21 +853,21 @@ function TemplateEditor({
           <button
             type="button"
             onClick={() => addItem('field')}
-            className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
+            className="rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
           >
             + Key-Value Field
           </button>
           <button
             type="button"
             onClick={() => addItem('checklist')}
-            className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
+            className="rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
           >
             + Checklist Item
           </button>
           <button
             type="button"
             onClick={() => addItem('note')}
-            className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
+            className="rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
           >
             + Reference Note
           </button>
@@ -894,7 +894,7 @@ function StickyNoteEditor({
 
   return (
     <div
-      className="relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_12px_22px_-14px_rgb(0_0_0/.25)] space-y-2.5"
+      className="relative rounded-lg p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_12px_22px_-14px_rgb(0_0_0/.25)] space-y-2.5"
       style={{ background: NOTE_BG[sn.color] ?? NOTE_BG.yellow }}
     >
       <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rounded-sm bg-white/60 shadow-xs" />
@@ -911,13 +911,13 @@ function StickyNoteEditor({
                 className="size-5 rounded-full border-0 cursor-pointer"
                 style={{
                   background: NOTE_BG[c],
-                  boxShadow: sn.color === c ? '0 0 0 2px #095E4A' : 'inset 0 0 0 1px rgba(0,0,0,0.18)',
+                  boxShadow: sn.color === c ? '0 0 0 2px var(--bw-primary-hover)' : 'inset 0 0 0 1px rgba(0,0,0,0.18)',
                 }}
               />
             ))}
           </div>
           {sn.pinnedToStickyBoard && (
-            <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[10px] font-bold text-[#095E4A]">
+            <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[10px] font-bold text-[var(--bw-primary-hover)]">
               Pinned on Home 3-Sticky Board
             </span>
           )}
@@ -977,7 +977,7 @@ function StickyNoteEditor({
                 <button
                   type="button"
                   onClick={() => updateSn({ checklist: (sn.checklist ?? []).filter((x) => x.id !== item.id) })}
-                  className="bg-transparent border-0 text-black/45 hover:text-red-700 cursor-pointer"
+                  className="bg-transparent border-0 text-black/45 hover:text-[var(--bw-danger)] cursor-pointer"
                 >
                   ×
                 </button>

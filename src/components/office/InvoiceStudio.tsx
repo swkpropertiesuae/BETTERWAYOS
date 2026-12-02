@@ -161,9 +161,9 @@ export function InvoiceStudio() {
           { l: 'Paid', v: fmtMoney(totals.paid) },
           { l: 'Output VAT (5%)', v: fmtMoney(totals.vat) },
         ].map((k, i) => (
-          <div key={k.l} className={`rounded-[var(--bw-card-radius)] p-4 shadow-[var(--bw-shadow-raised)] ${i === 0 ? 'bg-[linear-gradient(135deg,var(--bw-panel-raised),var(--bw-panel-deep))] text-white' : 'bg-[var(--bw-card)]'}`}>
+          <div key={k.l} className={`rounded-[var(--bw-card-radius)] p-4 shadow-[var(--bw-shadow-raised)] ${i === 0 ? 'bg-[var(--bw-panel-raised)] text-white' : 'bg-[var(--bw-card)]'}`}>
             <div className={`text-[12px] font-semibold ${i === 0 ? 'text-white/75' : 'text-[var(--bw-muted)]'}`}>{k.l}</div>
-            <div className="mt-2 font-mono text-[20px] font-bold tracking-[-0.02em]">{k.v}</div>
+            <div className="mt-2 font-mono-num text-[20px] font-bold tracking-[-0.02em]">{k.v}</div>
           </div>
         ))}
       </div>
@@ -179,7 +179,7 @@ export function InvoiceStudio() {
           </div>
         }
       >
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search number or client…" aria-label="Search invoices" className="mb-3 h-9 w-full max-w-xs rounded-full border-0 bg-[var(--bw-soft)] px-4 text-[13px] outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search number or client…" aria-label="Search invoices" className="mb-3 h-9 w-full max-w-xs rounded-md border-0 bg-[var(--bw-soft)] px-4 text-[13px] outline-none" />
         {shown.length === 0 ? (
           <Empty>{inv.loading ? 'Loading…' : 'No invoices yet. Create the first one.'}</Empty>
         ) : (
@@ -210,7 +210,7 @@ export function InvoiceStudio() {
                   };
                   return (
                     <tr key={r.id} className="border-t border-[var(--bw-line)]">
-                      <td className="px-2 py-2 font-mono font-semibold">
+                      <td className="px-2 py-2 font-mono-num font-semibold">
                         {r.number}
                         <span className="block font-sans text-[10.5px] font-medium text-[var(--bw-muted)]">{r.kind}</span>
                       </td>
@@ -411,7 +411,7 @@ function InvoiceEditor({ initial, onClose, onSave }: { initial: Invoice; onClose
                       <option value="0">0% (zero-rated / exempt)</option>
                     </select>
                   </Field>
-                  <div className="col-span-9 pb-2 text-right font-mono text-[13px] font-semibold sm:col-span-2">{fmtMoney(lineAmount(l), i.currency)}</div>
+                  <div className="col-span-9 pb-2 text-right font-mono-num text-[13px] font-semibold sm:col-span-2">{fmtMoney(lineAmount(l), i.currency)}</div>
                   <div className="col-span-3 pb-1 text-right sm:col-span-1">
                     <Btn small tone="danger" onClick={() => set('lines', i.lines.filter((x) => x.id !== l.id))} title="Remove row">
                       <Trash2 size={13} />
@@ -421,9 +421,9 @@ function InvoiceEditor({ initial, onClose, onSave }: { initial: Invoice; onClose
               ))}
             </div>
             <div className="mt-3 ms-auto grid max-w-xs gap-1 text-[13px]">
-              <div className="flex justify-between"><span>Subtotal (excl. VAT)</span><b className="font-mono">{fmtMoney(t.subtotal, i.currency)}</b></div>
-              <div className="flex justify-between"><span>VAT</span><b className="font-mono">{fmtMoney(t.vat, i.currency)}</b></div>
-              <div className="flex justify-between border-t border-[var(--bw-line)] pt-1 text-[15px]"><span>Total</span><b className="font-mono">{fmtMoney(t.total, i.currency)}</b></div>
+              <div className="flex justify-between"><span>Subtotal (excl. VAT)</span><b className="font-mono-num">{fmtMoney(t.subtotal, i.currency)}</b></div>
+              <div className="flex justify-between"><span>VAT</span><b className="font-mono-num">{fmtMoney(t.vat, i.currency)}</b></div>
+              <div className="flex justify-between border-t border-[var(--bw-line)] pt-1 text-[15px]"><span>Total</span><b className="font-mono-num">{fmtMoney(t.total, i.currency)}</b></div>
             </div>
           </Section>
 
@@ -481,13 +481,13 @@ function BankBlock({ title, b }: { title: string; b: BankDetails }) {
   if (!filled.length) return null;
   return (
     <div>
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">{title}</div>
+      <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#085943]">{title}</div>
       <table className="w-full text-[11.5px]">
         <tbody>
           {filled.map(([k, v]) => (
             <tr key={k}>
-              <td className="py-0.5 pe-3 text-[#646d67] whitespace-nowrap">{k}</td>
-              <td className="py-0.5 font-mono font-semibold">{v}</td>
+              <td className="py-0.5 pe-3 text-[#68717b] whitespace-nowrap">{k}</td>
+              <td className="py-0.5 font-mono-num font-semibold">{v}</td>
             </tr>
           ))}
         </tbody>
@@ -501,34 +501,34 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
   const h = (k: string) => hidden.includes(k);
   const party = (p: InvoiceParty, label: string, prefix: string) => (
     <div>
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#1d7347]">{label}</div>
+      <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#085943]">{label}</div>
       <div className="text-[14px] font-bold">{p.company || p.name || '—'}</div>
       {p.company && p.name && p.name !== p.company && <div className="text-[12px]">{p.name}</div>}
-      {p.address && <div className="whitespace-pre-wrap text-[12px] text-[#3c453f]">{p.address}</div>}
+      {p.address && <div className="whitespace-pre-wrap text-[12px] text-[#394049]">{p.address}</div>}
       {!h(`${prefix}.contactPerson`) && p.contactPerson && <div className="text-[12px]">Attn: {p.contactPerson}</div>}
-      <div className="text-[12px] text-[#3c453f]">{[p.phone, p.email].filter(Boolean).join(' · ')}</div>
+      <div className="text-[12px] text-[#394049]">{[p.phone, p.email].filter(Boolean).join(' · ')}</div>
       {!h(`${prefix}.trn`) && p.trn && <div className="mt-0.5 text-[12px] font-semibold">TRN: {p.trn}</div>}
     </div>
   );
   return (
-    <div className="w-full text-[#12221d]">
-      <div className="flex flex-wrap items-start justify-between gap-6 border-b border-[#d6e7e1] pb-4">
+    <div className="w-full text-[#1a1e23]">
+      <div className="flex flex-wrap items-start justify-between gap-6 border-b border-[#dfe2e6] pb-4">
         <div className="max-w-[55%]">
-          <div className="text-[16px] font-extrabold tracking-[-0.02em] text-[#0f3d30]">{inv.seller.company || inv.seller.name}</div>
-          {inv.seller.address && <div className="whitespace-pre-wrap text-[12px] text-[#445952]">{inv.seller.address}</div>}
-          <div className="text-[12px] text-[#445952]">{[inv.seller.phone, inv.seller.email].filter(Boolean).join(' · ')}</div>
+          <div className="text-[16px] font-extrabold tracking-[-0.02em] text-[#0a3a2e]">{inv.seller.company || inv.seller.name}</div>
+          {inv.seller.address && <div className="whitespace-pre-wrap text-[12px] text-[#68717b]">{inv.seller.address}</div>}
+          <div className="text-[12px] text-[#68717b]">{[inv.seller.phone, inv.seller.email].filter(Boolean).join(' · ')}</div>
           {inv.seller.trn && <div className="mt-1 text-[12px] font-semibold">TRN: {inv.seller.trn}</div>}
         </div>
         <div className="text-right">
-          <div className="text-[24px] font-extrabold uppercase tracking-[-0.02em] text-[#167D62]">{inv.kind}</div>
+          <div className="text-[24px] font-extrabold uppercase tracking-[-0.02em] text-[#0b6b53]">{inv.kind}</div>
           <div className="text-[15px] font-semibold" dir="rtl">{KIND_AR[inv.kind]}</div>
           <table className="ms-auto mt-2 text-[12px]">
             <tbody>
-              <tr><td className="pe-3 text-[#5b6d66]">Invoice no.</td><td className="font-mono font-bold">{inv.number}</td></tr>
-              <tr><td className="pe-3 text-[#5b6d66]">Invoice date</td><td className="font-mono">{inv.issueDate}</td></tr>
-              {!h('supplyDate') && inv.supplyDate && <tr><td className="pe-3 text-[#5b6d66]">Date of supply</td><td className="font-mono">{inv.supplyDate}</td></tr>}
-              <tr><td className="pe-3 text-[#5b6d66]">Due date</td><td className="font-mono">{inv.dueDate}</td></tr>
-              {inv.status !== 'Draft' && <tr><td className="pe-3 text-[#5b6d66]">Status</td><td className="font-semibold">{inv.status}</td></tr>}
+              <tr><td className="pe-3 text-[#68717b]">Invoice no.</td><td className="font-mono-num font-bold">{inv.number}</td></tr>
+              <tr><td className="pe-3 text-[#68717b]">Invoice date</td><td className="font-mono-num">{inv.issueDate}</td></tr>
+              {!h('supplyDate') && inv.supplyDate && <tr><td className="pe-3 text-[#68717b]">Date of supply</td><td className="font-mono-num">{inv.supplyDate}</td></tr>}
+              <tr><td className="pe-3 text-[#68717b]">Due date</td><td className="font-mono-num">{inv.dueDate}</td></tr>
+              {inv.status !== 'Draft' && <tr><td className="pe-3 text-[#68717b]">Status</td><td className="font-semibold">{inv.status}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -538,7 +538,7 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
 
       <table className="mt-6 w-full border-collapse text-[12px]">
         <thead>
-          <tr className="bg-[#167D62] text-white">
+          <tr className="bg-[#0b6b53] text-white">
             <th className="px-2 py-2 text-left font-semibold">#</th>
             <th className="px-2 py-2 text-left font-semibold">Description</th>
             <th className="px-2 py-2 text-right font-semibold">Qty</th>
@@ -554,15 +554,15 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
             const a = lineAmount(l);
             const v = Math.round(a * l.vatPct) / 100;
             return (
-              <tr key={l.id} className="border-b border-[#e1ece8]">
+              <tr key={l.id} className="border-b border-[#dfe2e6]">
                 <td className="px-2 py-2 align-top">{i + 1}</td>
                 <td className="px-2 py-2 align-top">{l.description || '—'}</td>
-                <td className="px-2 py-2 text-right align-top font-mono">{l.qty}</td>
-                <td className="px-2 py-2 text-right align-top font-mono">{l.rate.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                <td className="px-2 py-2 text-right align-top font-mono">{a.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                <td className="px-2 py-2 text-right align-top font-mono">{l.vatPct}%</td>
-                <td className="px-2 py-2 text-right align-top font-mono">{v.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
-                <td className="px-2 py-2 text-right align-top font-mono font-semibold">{(a + v).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                <td className="px-2 py-2 text-right align-top font-mono-num">{l.qty}</td>
+                <td className="px-2 py-2 text-right align-top font-mono-num">{l.rate.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                <td className="px-2 py-2 text-right align-top font-mono-num">{a.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                <td className="px-2 py-2 text-right align-top font-mono-num">{l.vatPct}%</td>
+                <td className="px-2 py-2 text-right align-top font-mono-num">{v.toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
+                <td className="px-2 py-2 text-right align-top font-mono-num font-semibold">{(a + v).toLocaleString('en-US', { minimumFractionDigits: 2 })}</td>
               </tr>
             );
           })}
@@ -573,33 +573,33 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
         <div className="max-w-[55%] text-[11.5px]">
           {!h('vatSummary') && (
             <>
-              <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#167D62]">VAT summary</div>
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#0b6b53]">VAT summary</div>
               <table>
                 <tbody>
                   {t.byRate.map((r) => (
                     <tr key={r.rate}>
                       <td className="pe-3">{r.rate === 0 ? 'Zero-rated (0%)' : `Standard rated (${r.rate}%)`}</td>
-                      <td className="pe-3 font-mono">{fmtMoney(r.taxable, inv.currency)}</td>
-                      <td className="font-mono">VAT {fmtMoney(r.vat, inv.currency)}</td>
+                      <td className="pe-3 font-mono-num">{fmtMoney(r.taxable, inv.currency)}</td>
+                      <td className="font-mono-num">VAT {fmtMoney(r.vat, inv.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </>
           )}
-          {!h('words') && <div className="mt-3 italic text-[#445952]">{amountInWords(t.total, inv.currency)}</div>}
+          {!h('words') && <div className="mt-3 italic text-[#68717b]">{amountInWords(t.total, inv.currency)}</div>}
         </div>
         <table className="ms-auto min-w-[260px] text-[13px]">
           <tbody>
-            <tr><td className="py-1 pe-4">Total excl. VAT</td><td className="py-1 text-right font-mono">{fmtMoney(t.subtotal, inv.currency)}</td></tr>
-            <tr><td className="py-1 pe-4">VAT amount</td><td className="py-1 text-right font-mono">{fmtMoney(t.vat, inv.currency)}</td></tr>
-            <tr className="bg-[#e6f4ef] text-[15px] font-extrabold text-[#0f3d30]"><td className="px-2 py-2">Total payable</td><td className="px-2 py-2 text-right font-mono">{fmtMoney(t.total, inv.currency)}</td></tr>
+            <tr><td className="py-1 pe-4">Total excl. VAT</td><td className="py-1 text-right font-mono-num">{fmtMoney(t.subtotal, inv.currency)}</td></tr>
+            <tr><td className="py-1 pe-4">VAT amount</td><td className="py-1 text-right font-mono-num">{fmtMoney(t.vat, inv.currency)}</td></tr>
+            <tr className="bg-[#e8f3ef] text-[15px] font-extrabold text-[#0a3a2e]"><td className="px-2 py-2">Total payable</td><td className="px-2 py-2 text-right font-mono-num">{fmtMoney(t.total, inv.currency)}</td></tr>
           </tbody>
         </table>
       </div>
 
       {!h('payTo') && (
-        <div className="mt-6 grid gap-6 border-t border-[#e1ece8] pt-4 sm:grid-cols-2">
+        <div className="mt-6 grid gap-6 border-t border-[#dfe2e6] pt-4 sm:grid-cols-2">
           <BankBlock title="Please pay to" b={h('payTo.ifsc') ? { ...inv.payTo, ifsc: '' } : inv.payTo} />
           {!h('clientBank') && <BankBlock title="Client / party account" b={inv.clientBank} />}
         </div>
@@ -608,25 +608,25 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
       {fields.some((f) => inv.extra?.[f.key]) && (
         <div className="mt-4 grid gap-1 text-[12px] sm:grid-cols-2">
           {fields.filter((f) => inv.extra?.[f.key]).map((f) => (
-            <div key={f.key}><span className="text-[#5b6d66]">{f.label}: </span><b>{inv.extra[f.key]}</b></div>
+            <div key={f.key}><span className="text-[#68717b]">{f.label}: </span><b>{inv.extra[f.key]}</b></div>
           ))}
         </div>
       )}
 
       {((!h('notes') && inv.notes) || (!h('terms') && inv.terms)) && (
-        <div className="mt-4 grid gap-2 text-[11.5px] text-[#445952]">
-          {!h('notes') && inv.notes && <div className="whitespace-pre-wrap"><b className="text-[#12221d]">Notes: </b>{inv.notes}</div>}
-          {!h('terms') && inv.terms && <div className="whitespace-pre-wrap"><b className="text-[#12221d]">Terms: </b>{inv.terms}</div>}
+        <div className="mt-4 grid gap-2 text-[11.5px] text-[#68717b]">
+          {!h('notes') && inv.notes && <div className="whitespace-pre-wrap"><b className="text-[#1a1e23]">Notes: </b>{inv.notes}</div>}
+          {!h('terms') && inv.terms && <div className="whitespace-pre-wrap"><b className="text-[#1a1e23]">Terms: </b>{inv.terms}</div>}
         </div>
       )}
 
       {!h('stamp') && (
-        <div className="mt-8 grid grid-cols-2 gap-10 text-[11px] text-[#5b6d66]">
-          <div className="border-t border-[#12221d] pt-1">Authorised signatory &amp; company stamp</div>
-          <div className="border-t border-[#12221d] pt-1">Received by (name, signature, date)</div>
+        <div className="mt-8 grid grid-cols-2 gap-10 text-[11px] text-[#68717b]">
+          <div className="border-t border-[#1a1e23] pt-1">Authorised signatory &amp; company stamp</div>
+          <div className="border-t border-[#1a1e23] pt-1">Received by (name, signature, date)</div>
         </div>
       )}
-      <p className="m-0 mt-5 text-center text-[10px] text-[#5b6d66]">
+      <p className="m-0 mt-5 text-center text-[10px] text-[#68717b]">
         {inv.kind === 'Tax Invoice' ? 'This is a tax invoice issued under UAE Federal Decree-Law No. 8 of 2017 on Value Added Tax. ' : ''}
         Amounts in {inv.currency}.
       </p>

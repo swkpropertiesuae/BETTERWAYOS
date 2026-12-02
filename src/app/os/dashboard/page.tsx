@@ -284,7 +284,7 @@ export default function DashboardPage() {
                   <Link
                     key={s.href}
                     href={s.href}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] text-[var(--bw-ink)] hover:text-[var(--bw-primary-bright)] border border-[var(--bw-line)] hover:border-[var(--bw-primary-mid)]/50 text-xs font-bold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] text-[var(--bw-ink)] hover:text-[var(--bw-primary-bright)] border border-[var(--bw-line)] hover:border-[var(--bw-primary-mid)]/50 text-xs font-bold transition"
                   >
                     <Icon size={13} /> {s.label}
                   </Link>

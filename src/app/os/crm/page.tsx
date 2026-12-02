@@ -381,14 +381,14 @@ export default function CrmPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
+                      <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-3 py-1.5 rounded-md bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                         <PhoneCall size={12} /> SIP Call
                       </button>
-                      <button type="button" onClick={() => void outreach('lead', l.id, 'WhatsApp', l.contact_name)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                      <button type="button" onClick={() => void outreach('lead', l.id, 'WhatsApp', l.contact_name)} className="px-3 py-1.5 rounded-md bg-[var(--bw-primary)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                         <MessageCircle size={12} /> WhatsApp
                       </button>
                       {l.status !== 'Converted' && (
-                        <button type="button" onClick={() => void convertToPipeline(l)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                        <button type="button" onClick={() => void convertToPipeline(l)} className="px-3 py-1.5 rounded-md bg-[var(--bw-primary)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                           Start 12-Step <ArrowRight size={12} />
                         </button>
                       )}
@@ -431,10 +431,10 @@ export default function CrmPage() {
                 {contactsC.show('phone') && <div className="font-mono-num text-[11px] text-[var(--bw-primary)]">{c.contact_phone_masked}</div>}
                 <ExtraChips c={contactsC} id={String(c.id)} />
                 <div className="flex gap-1.5 pt-1">
-                  <button type="button" onClick={() => void outreach('lead', c.id, 'Call', c.contact_name)} className="px-3 py-1 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <button type="button" onClick={() => void outreach('lead', c.id, 'Call', c.contact_name)} className="px-3 py-1 rounded-md bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                     <PhoneCall size={11} /> SIP Dial
                   </button>
-                  <button type="button" onClick={() => void outreach('lead', c.id, 'WhatsApp', c.contact_name)} className="px-3 py-1 rounded-full border border-[var(--bw-line)] bg-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <button type="button" onClick={() => void outreach('lead', c.id, 'WhatsApp', c.contact_name)} className="px-3 py-1 rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] font-bold inline-flex items-center gap-1 cursor-pointer">
                     <MessageCircle size={11} className="text-[var(--bw-primary-ink)]" /> WhatsApp
                   </button>
                 </div>
@@ -528,7 +528,7 @@ export default function CrmPage() {
                       void navigator.clipboard?.writeText(tpl.text);
                       toast(`Copied "${tpl.title}" for WhatsApp!`);
                     }}
-                    className="px-3 py-1 rounded-full bg-[var(--bw-primary)] text-white font-bold cursor-pointer"
+                    className="px-3 py-1 rounded-md bg-[var(--bw-primary)] text-white font-bold cursor-pointer"
                   >
                     Copy Template
                   </button>
@@ -676,10 +676,10 @@ export default function CrmPage() {
                     <div className="text-[11px] text-[var(--bw-muted)]">{l.community || 'Dubai'} · SLA 5-min callback · {l.contact_phone_masked}</div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={() => void scheduleLeadFollowUp(l)} className="px-3 py-1.5 rounded-full border border-[var(--bw-line-strong)] bg-white font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary)]">
+                    <button type="button" onClick={() => void scheduleLeadFollowUp(l)} className="px-3 py-1.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card)] font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary)]">
                       <MessageSquarePlus size={12} className="text-[var(--bw-primary)]" /> Follow Up
                     </button>
-                    <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-3 py-1.5 rounded-md bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                       <PhoneCall size={12} /> SIP Call
                     </button>
                   </div>
@@ -706,11 +706,11 @@ export default function CrmPage() {
                     <StatusPill label={l.source_channel} tone="blue" />
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-1 font-mono-num">
-                    <div className="p-2 rounded-xl bg-white border border-[var(--bw-line)]">
+                    <div className="p-2 rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)]">
                       <div className="text-[9.5px] text-[var(--bw-muted)]">Est. Loan (80%)</div>
                       <div className="font-extrabold">{fmtAed(estLoan, true)}</div>
                     </div>
-                    <div className="p-2 rounded-xl bg-white border border-[var(--bw-line)]">
+                    <div className="p-2 rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)]">
                       <div className="text-[9.5px] text-[var(--bw-muted)]">Est. Bank DSA</div>
                       <div className="font-extrabold text-[var(--bw-primary)]">{fmtAed(estDsa, true)}</div>
                     </div>
@@ -745,7 +745,7 @@ export default function CrmPage() {
                     setRoutingRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, active: !r.active } : r)));
                     toast(`Updated routing rule ${rule.id}`);
                   }}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${rule.active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]' : 'bg-slate-200 text-slate-600'}`}
+                  className={`px-3.5 py-1.5 rounded-md font-extrabold cursor-pointer ${rule.active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]' : 'bg-slate-200 text-slate-600'}`}
                 >
                   {rule.active ? 'Active' : 'Paused'}
                 </button>

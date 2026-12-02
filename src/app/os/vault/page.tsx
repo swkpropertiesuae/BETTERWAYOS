@@ -158,7 +158,7 @@ export default function ClientDocumentVaultPage() {
                     label={d.status}
                     tone={d.status === 'Verified' ? 'emerald' : d.status === 'Uploaded' ? 'blue' : 'gold'}
                   />
-                  <label className="px-3 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                  <label className="px-3 py-1.5 rounded-md bg-[var(--bw-primary-hover)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                     <Upload size={12} /> Upload
                     <input
                       type="file"

@@ -589,12 +589,12 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     // Sovereign Private-Banking Corporate Palette guard — zero neon mint/cyan, loud yellow, or generic SaaS rainbow hexes
     const { DEFAULT_UI_CONFIG } = await import('@/lib/ui-customizer');
-    // Corbel Betterway lighter logo-color redesign: lighter emerald-teal & champagne gold on airy glass canvas
-    expect(DEFAULT_UI_CONFIG.presetId).toBe('corbel-betterway');
-    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#edf5f2');
-    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#165a48');
-    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#1b9474');
-    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#c69f42');
+    // Betterway Standard: logo greens and sparing gold on neutral solid sheets
+    expect(DEFAULT_UI_CONFIG.presetId).toBe('betterway-standard');
+    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#f1f2f4');
+    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#0a3a2e');
+    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#0b6b53');
+    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#b0842c');
 
     const paletteGuardFiles = [
       'src/app/globals.css',

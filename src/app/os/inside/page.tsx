@@ -467,7 +467,7 @@ function BetterwayInsideInner() {
       <div className="grid lg:grid-cols-12 gap-4 items-stretch">
         {/* LEFT RAIL: Search, Tabs, Channels & Direct Messages */}
         <aside className="lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex flex-col gap-3 min-h-[600px] max-h-[720px]">
-          <label className="flex items-center gap-2 px-3 h-9 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] focus-within:border-[var(--bw-primary)]">
+          <label className="flex items-center gap-2 px-3 h-9 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] focus-within:border-[var(--bw-primary)]">
             <Search size={13} className="text-[var(--bw-muted)] shrink-0" />
             <input
               value={searchQ}
@@ -648,14 +648,14 @@ function BetterwayInsideInner() {
                     });
                     toast(`Dialing ${activeDmPeer.name} on SIP Ext ${activePeerExt.ext}`);
                   }}
-                  className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+                  className="px-3 py-1.5 rounded-md bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
                 >
                   <Phone size={12} /> Call Ext {activePeerExt.ext}
                 </button>
               ) : (
                 <Link
                   href="/os/sip-calls"
-                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/18 text-[var(--bw-primary-bright)] text-[11px] font-bold inline-flex items-center gap-1.5 transition"
+                  className="px-3 py-1.5 rounded-md bg-white/10 hover:bg-white/18 text-[var(--bw-primary-bright)] text-[11px] font-bold inline-flex items-center gap-1.5 transition"
                 >
                   <PhoneCall size={12} /> SIP Desk
                 </Link>
@@ -714,7 +714,7 @@ function BetterwayInsideInner() {
               groupedMessages.map((grp) => (
                 <div key={grp.day} className="space-y-3">
                   <div className="flex items-center justify-center">
-                    <span className="px-3 py-0.5 rounded-full bg-white dark:bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[10px] font-extrabold text-[var(--bw-muted)] shadow-xs">
+                    <span className="px-3 py-0.5 rounded-full bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[10px] font-extrabold text-[var(--bw-muted)] shadow-xs">
                       {grp.day}
                     </span>
                   </div>
@@ -742,7 +742,7 @@ function BetterwayInsideInner() {
                                     ? 'bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-gold-tint)] border-[var(--bw-gold)]'
                                     : isMine
                                       ? 'bg-[var(--bw-panel)] text-white border-[var(--bw-primary-mid)]/35'
-                                      : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-[var(--bw-ink)]'
+                                      : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-[var(--bw-ink)]'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-3 mb-1">
@@ -821,7 +821,7 @@ function BetterwayInsideInner() {
                                   className={`px-2 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer transition ${
                                     reacted
                                       ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]/50'
-                                      : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                                      : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                                   }`}
                                 >
                                   {emoji} {users.length}
@@ -886,19 +886,19 @@ function BetterwayInsideInner() {
                   value={caseDraft.caseCode}
                   onChange={(e) => setCaseDraft({ ...caseDraft, caseCode: e.target.value })}
                   placeholder="Case Ref"
-                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)] font-mono-num font-bold"
+                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-card)] font-mono-num font-bold"
                 />
                 <input
                   value={caseDraft.bankName}
                   onChange={(e) => setCaseDraft({ ...caseDraft, bankName: e.target.value })}
                   placeholder="UAE Bank"
-                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)]"
+                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-card)]"
                 />
                 <input
                   value={caseDraft.loanAmount}
                   onChange={(e) => setCaseDraft({ ...caseDraft, loanAmount: e.target.value })}
                   placeholder="Loan Amount"
-                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)] font-mono-num"
+                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-card)] font-mono-num"
                 />
               </div>
               <div className="flex gap-2">
@@ -906,7 +906,7 @@ function BetterwayInsideInner() {
                   value={caseDraft.note}
                   onChange={(e) => setCaseDraft({ ...caseDraft, note: e.target.value })}
                   placeholder="Status milestone note..."
-                  className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)]"
+                  className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-card)]"
                 />
                 <button type="submit" className="px-4 h-8 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-extrabold cursor-pointer">
                   Post Card
@@ -929,7 +929,7 @@ function BetterwayInsideInner() {
 
           {/* Emoji Picker Strip */}
           {showEmojiBar && (
-            <div className="px-4 py-2 bg-white dark:bg-[var(--bw-card)] border-t border-[var(--bw-line)] flex flex-wrap gap-1.5">
+            <div className="px-4 py-2 bg-[var(--bw-card)] dark:bg-[var(--bw-card)] border-t border-[var(--bw-line)] flex flex-wrap gap-1.5">
               {COMPOSER_EMOJIS.map((em) => (
                 <button
                   key={em}
@@ -944,7 +944,7 @@ function BetterwayInsideInner() {
           )}
 
           {/* Composer Bar */}
-          <form onSubmit={handleSendText} className="p-3.5 bg-white dark:bg-[var(--bw-card)] border-t border-[var(--bw-line)] space-y-2">
+          <form onSubmit={handleSendText} className="p-3.5 bg-[var(--bw-card)] dark:bg-[var(--bw-card)] border-t border-[var(--bw-line)] space-y-2">
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <button
                 type="button"

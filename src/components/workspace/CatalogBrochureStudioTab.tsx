@@ -304,7 +304,7 @@ export function CatalogBrochureStudioTab() {
 
           <AttachmentPicker files={catalogFiles} onChange={setCatalogFiles} label="Attach Floor Plan / Developer Fact Sheet / APL PDF" compact />
 
-          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] hover:bg-[var(--bw-primary-hover)] text-white font-extrabold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-md bg-[var(--bw-primary-hover)] hover:bg-[var(--bw-primary-hover)] text-white font-extrabold cursor-pointer">
             Save {entity === 'property' ? 'Project' : entity.toUpperCase()} &amp; Brochure Theme to Master Catalog
           </button>
         </form>
@@ -315,7 +315,7 @@ export function CatalogBrochureStudioTab() {
             <h3 className="text-sm font-extrabold flex items-center gap-1.5">
               <Palette size={15} className="text-[var(--bw-gold)]" /> Custom Brochure Colors &amp; Template Designer
             </h3>
-            <button type="button" onClick={() => void saveCompanyDefaultTheme()} className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary-hover)]">
+            <button type="button" onClick={() => void saveCompanyDefaultTheme()} className="px-3 py-1.5 rounded-md border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary-hover)]">
               <Save size={12} /> Set Company Default
             </button>
           </div>
@@ -400,21 +400,21 @@ export function CatalogBrochureStudioTab() {
             <button
               type="button"
               onClick={() => void downloadJpegDocument(buildBrochurePayload(currentTitle, `${form.emirate} · ${form.completionStatus}`, previewMeta, form.description))}
-              className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-md bg-[var(--bw-primary-hover)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <ImageIcon size={13} /> Export Brochure (.JPEG)
             </button>
             <button
               type="button"
               onClick={() => downloadWordDocument(buildBrochurePayload(currentTitle, `${form.emirate} · ${form.completionStatus}`, previewMeta, form.description))}
-              className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <FileText size={13} /> Export Word (.DOC)
             </button>
             <button
               type="button"
               onClick={() => printBrandedDocument(buildBrochurePayload(currentTitle, `${form.emirate} · ${form.completionStatus}`, previewMeta, form.description))}
-              className="px-4 py-2 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-md border border-[var(--bw-line)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Printer size={13} /> Print / PDF
             </button>

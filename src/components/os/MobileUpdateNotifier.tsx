@@ -125,7 +125,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 start-4 z-[85] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[var(--bw-primary)]/50 bg-[var(--bw-panel)]/95 text-white shadow-2xl backdrop-blur-md p-4 no-print"
+      className="fixed bottom-4 start-4 z-[85] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[var(--bw-primary)]/50 bg-[var(--bw-panel)]/95 text-white shadow-2xl p-4 no-print"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
@@ -162,7 +162,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={dismiss}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-mid)] text-white px-3 py-1.5 text-[11px] font-bold transition"
+            className="inline-flex items-center gap-1.5 rounded-md bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-mid)] text-white px-3 py-1.5 text-[11px] font-bold transition"
           >
             <Download size={12} /> Download APK
           </a>
@@ -170,7 +170,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
         <Link
           href="/os/utilities?tab=mobile"
           onClick={dismiss}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] px-3 py-1.5 text-[11px] font-bold hover:opacity-95 transition"
+          className="inline-flex items-center gap-1.5 rounded-md bg-[var(--bw-gold)] text-[var(--bw-panel)] px-3 py-1.5 text-[11px] font-bold hover:opacity-95 transition"
         >
           <Smartphone size={12} /> Open Mobile Downloads
         </Link>

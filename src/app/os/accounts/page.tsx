@@ -583,7 +583,7 @@ export default function AccountsPage() {
                           setMatchedIds((p) => ({ ...p, [id]: !p[id] }));
                           toast(ok ? 'Unmatched bank entry' : `Matched ${String(inv.invoice_no)} to bank feed!`);
                         }}
-                        className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${ok ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]'}`}
+                        className={`px-3.5 py-1.5 rounded-md font-extrabold cursor-pointer ${ok ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]'}`}
                       >
                         {ok ? '✓ Matched to Bank' : 'Match Bank Credit'}
                       </button>

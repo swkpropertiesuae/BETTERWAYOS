@@ -76,7 +76,7 @@ export function NoteComposer({
             type="button"
             aria-pressed={n.kind === k}
             onClick={() => setN((x) => ({ ...x, kind: k, color: k === 'alert' ? 'pink' : k === 'alarm' ? 'orange' : x.color }))}
-            className={`rounded-full border-0 px-3 py-1.5 text-[12px] font-semibold ${n.kind === k ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}
+            className={`rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${n.kind === k ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}
           >
             {k === 'alarm' ? <BellRing size={12} className="me-1 inline" /> : k === 'note' ? <Pin size={12} className="me-1 inline" /> : null}
             {KIND_LABEL[k]}

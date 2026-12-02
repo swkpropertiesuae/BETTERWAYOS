@@ -227,7 +227,7 @@ export function PinToPinClosingsTab() {
         <button
           type="button"
           onClick={() => setShowNew((v) => !v)}
-          className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-md bg-[var(--bw-primary-hover)] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus size={14} /> {showNew ? 'Hide New Dossier' : 'New Mortgage Closing Dossier'}
         </button>
@@ -334,7 +334,7 @@ export function PinToPinClosingsTab() {
 
           <AttachmentPicker files={dossierFiles} onChange={setDossierFiles} label="Attach Signed FOL / Oqood / Title Deed / NOC Pack" compact />
 
-          <button type="submit" className="px-6 py-2 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
+          <button type="submit" className="px-6 py-2 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
             Create Pin-to-Pin Mortgage Dossier
           </button>
         </form>

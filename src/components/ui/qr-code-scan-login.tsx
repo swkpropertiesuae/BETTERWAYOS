@@ -43,7 +43,7 @@ export interface QrCodeScanLoginProps {
 /**
  * QR Code Scan Login Form with Password Fallback (inspired by 21st.dev/r/dhxwhy/qr-code-scan-login)
  * tailored for Betterway Mortgages OS:
- * - Animated QR scan laser & corner brackets in Betterway logo emerald (#22E2AD/#119C78) & gold (#D4AE52)
+ * - Animated QR scan laser & corner brackets in Betterway logo emerald (var(--bw-primary-bright)/#119C78) & gold (var(--bw-gold))
  * - Real expiring QR challenge with live countdown, refresh, scanned/confirmed states
  * - Smooth sliding transition to Email + Password fallback
  * - Logs OS check-in & unlock screen-time sessions automatically
@@ -204,7 +204,7 @@ export function QrCodeScanLogin({
             setView((v) => (v === 'qr' ? 'password' : 'qr'));
             setPwError('');
           }}
-          className="shrink-0 inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] hover:bg-[var(--bw-hover)] px-3 py-1.5 text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer transition"
+          className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] hover:bg-[var(--bw-hover)] px-3 py-1.5 text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer transition"
         >
           {view === 'qr' ? (
             <>
@@ -235,7 +235,7 @@ export function QrCodeScanLogin({
       {(externalError || pwError || qrError) && (
         <div
           role="alert"
-          className="px-3.5 py-2.5 rounded-2xl bg-[#fdeeee] border border-[#f5c2c2] text-[#a52828] text-xs font-semibold"
+          className="px-3.5 py-2.5 rounded-2xl bg-[var(--bw-danger-tint)] border border-[var(--bw-danger-line)] text-[var(--bw-danger)] text-xs font-semibold"
         >
           {externalError || pwError || qrError}
         </div>
@@ -246,17 +246,17 @@ export function QrCodeScanLogin({
         {view === 'qr' ? (
           <div className="space-y-4">
             {/* QR Scanner Frame */}
-            <div className="relative mx-auto flex flex-col items-center justify-center rounded-[24px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/80 p-5">
-              <div className="relative grid size-[218px] place-items-center rounded-[20px] bg-white p-3 shadow-[0_14px_32px_-16px_rgba(9,94,74,0.28)] border border-[#119C78]/18">
+            <div className="relative mx-auto flex flex-col items-center justify-center rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)]/80 p-5">
+              <div className="relative grid size-[218px] place-items-center rounded-lg bg-white p-3 shadow-[0_14px_32px_-16px_rgba(9,94,74,0.28)] border border-[var(--bw-primary)]/18">
                 {/* 4 Logo-Colored Scanner Corner Brackets */}
-                <span aria-hidden className="pointer-events-none absolute -top-1 -left-1 size-5 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#119C78]" />
-                <span aria-hidden className="pointer-events-none absolute -top-1 -right-1 size-5 rounded-tr-xl border-t-[3px] border-r-[3px] border-[#D4AE52]" />
-                <span aria-hidden className="pointer-events-none absolute -bottom-1 -left-1 size-5 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#D4AE52]" />
-                <span aria-hidden className="pointer-events-none absolute -bottom-1 -right-1 size-5 rounded-br-xl border-b-[3px] border-r-[3px] border-[#119C78]" />
+                <span aria-hidden className="pointer-events-none absolute -top-1 -left-1 size-5 rounded-tl-xl border-t-[3px] border-l-[3px] border-[var(--bw-primary)]" />
+                <span aria-hidden className="pointer-events-none absolute -top-1 -right-1 size-5 rounded-tr-xl border-t-[3px] border-r-[3px] border-[var(--bw-gold)]" />
+                <span aria-hidden className="pointer-events-none absolute -bottom-1 -left-1 size-5 rounded-bl-xl border-b-[3px] border-l-[3px] border-[var(--bw-gold)]" />
+                <span aria-hidden className="pointer-events-none absolute -bottom-1 -right-1 size-5 rounded-br-xl border-b-[3px] border-r-[3px] border-[var(--bw-primary)]" />
 
                 {status === 'loading' && (
                   <div className="flex flex-col items-center gap-2 text-xs text-[var(--bw-muted)]">
-                    <RefreshCw size={22} className="animate-spin text-[#119C78]" />
+                    <RefreshCw size={22} className="animate-spin text-[var(--bw-primary)]" />
                     <span>Generating secure QR…</span>
                   </div>
                 )}
@@ -276,17 +276,17 @@ export function QrCodeScanLogin({
 
                 {/* Center Brand Emblem */}
                 {status === 'pending' && (
-                  <div className="pointer-events-none absolute grid size-9 place-items-center rounded-xl bg-white shadow-md border border-[#119C78]/20">
+                  <div className="pointer-events-none absolute grid size-9 place-items-center rounded-xl bg-white shadow-md border border-[var(--bw-primary)]/20">
                     <img src="/brand/betterway-icon.svg" alt="" className="size-6 object-contain" />
                   </div>
                 )}
 
                 {/* Scanned Overlay */}
                 {status === 'scanned' && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center rounded-[20px] bg-white/85 backdrop-blur-xs p-3 text-center">
-                    <Smartphone size={28} className="text-[#119C78] animate-bounce" />
-                    <div className="mt-1.5 text-xs font-extrabold text-[#0f2921]">QR Scanned!</div>
-                    <div className="text-[11px] text-[#45635a]">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg bg-white/85 p-3 text-center">
+                    <Smartphone size={28} className="text-[var(--bw-primary)] animate-bounce" />
+                    <div className="mt-1.5 text-xs font-extrabold text-[var(--bw-ink)]">QR Scanned!</div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">
                       Confirm on {scannedByName ? `${scannedByName}'s` : 'your'} phone to continue
                     </div>
                   </div>
@@ -294,12 +294,12 @@ export function QrCodeScanLogin({
 
                 {/* Confirmed Overlay */}
                 {status === 'confirmed' && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center rounded-[20px] bg-[#e6f7f1]/95 p-4 text-center">
-                    <CheckCircle2 size={36} className="text-[#119C78]" />
-                    <div className="mt-2 text-sm font-extrabold text-[#095E4A]">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg bg-[var(--bw-primary-tint)]/95 p-4 text-center">
+                    <CheckCircle2 size={36} className="text-[var(--bw-primary)]" />
+                    <div className="mt-2 text-sm font-extrabold text-[var(--bw-primary-hover)]">
                       {mode === 'unlock' ? 'OS Unlocked!' : 'Checked In!'}
                     </div>
-                    <div className="text-[11px] text-[#165a48]">
+                    <div className="text-[11px] text-[var(--bw-ink)]">
                       {scannedByName ? `Welcome, ${scannedByName}` : 'Opening Betterway OS…'}
                     </div>
                   </div>
@@ -307,12 +307,12 @@ export function QrCodeScanLogin({
 
                 {/* Expired Overlay */}
                 {status === 'expired' && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center rounded-[20px] bg-white/85 backdrop-blur-xs p-4 text-center gap-2">
-                    <div className="text-xs font-bold text-[#112a22]">QR Code Expired</div>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center rounded-lg bg-white/85 p-4 text-center gap-2">
+                    <div className="text-xs font-bold text-[var(--bw-ink)]">QR Code Expired</div>
                     <button
                       type="button"
                       onClick={() => void createChallenge()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#119C78] text-white px-4 py-1.5 text-xs font-bold cursor-pointer shadow-sm"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[var(--bw-primary)] text-white px-4 py-1.5 text-xs font-bold cursor-pointer shadow-sm"
                     >
                       <RefreshCw size={13} /> Refresh QR
                     </button>
@@ -324,7 +324,7 @@ export function QrCodeScanLogin({
               <div className="mt-4 w-full max-w-[260px] space-y-1.5">
                 <div className="flex items-center justify-between text-[11px] text-[var(--bw-muted)]">
                   <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <ScanLine size={12} className="text-[#119C78]" />
+                    <ScanLine size={12} className="text-[var(--bw-primary)]" />
                     {status === 'pending'
                       ? 'Waiting for scan…'
                       : status === 'scanned'
@@ -342,7 +342,7 @@ export function QrCodeScanLogin({
                     className="h-full rounded-full transition-all duration-1000"
                     style={{
                       width: `${progressPct}%`,
-                      background: 'linear-gradient(90deg, #119C78 0%, #22E2AD 55%, #D4AE52 100%)',
+                      background: 'var(--bw-primary)',
                     }}
                   />
                 </div>
@@ -351,15 +351,15 @@ export function QrCodeScanLogin({
               {/* Phone -> Desktop Guide Steps */}
               <div className="mt-3.5 grid w-full grid-cols-3 gap-1.5 text-center text-[10.5px] text-[var(--bw-muted)]">
                 <div className="rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)] px-2 py-1.5">
-                  <Smartphone size={13} className="mx-auto mb-0.5 text-[#119C78]" />
+                  <Smartphone size={13} className="mx-auto mb-0.5 text-[var(--bw-primary)]" />
                   1. Open Phone
                 </div>
                 <div className="rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)] px-2 py-1.5">
-                  <QrCode size={13} className="mx-auto mb-0.5 text-[#D4AE52]" />
+                  <QrCode size={13} className="mx-auto mb-0.5 text-[var(--bw-gold)]" />
                   2. Scan QR
                 </div>
                 <div className="rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)] px-2 py-1.5">
-                  <Laptop size={13} className="mx-auto mb-0.5 text-[#119C78]" />
+                  <Laptop size={13} className="mx-auto mb-0.5 text-[var(--bw-primary)]" />
                   3. Track Time
                 </div>
               </div>
@@ -370,7 +370,7 @@ export function QrCodeScanLogin({
               <button
                 type="button"
                 onClick={() => void createChallenge()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:bg-[var(--bw-hover)] px-3.5 py-2 text-xs font-bold text-[var(--bw-ink)] cursor-pointer transition"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] hover:bg-[var(--bw-hover)] px-3.5 py-2 text-xs font-bold text-[var(--bw-ink)] cursor-pointer transition"
               >
                 <RefreshCw size={13} /> Refresh QR
               </button>
@@ -379,9 +379,9 @@ export function QrCodeScanLogin({
                 <button
                   type="button"
                   onClick={() => void onQuickSelfUnlock()}
-                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-bold text-white cursor-pointer transition"
                   style={{
-                    background: 'linear-gradient(135deg, #119C78 0%, #095E4A 100%)',
+                    background: 'var(--bw-primary)',
                     boxShadow: '0 10px 22px -10px rgba(17,156,120,0.65)',
                   }}
                 >
@@ -391,7 +391,7 @@ export function QrCodeScanLogin({
                 <button
                   type="button"
                   onClick={() => setView('password')}
-                  className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[var(--bw-primary-ink)] bg-[var(--bw-primary-tint)] hover:brightness-95 cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 rounded-md px-4 py-2 text-xs font-bold text-[var(--bw-primary-ink)] bg-[var(--bw-primary-tint)] cursor-pointer transition"
                 >
                   Use Email &amp; Password <ArrowRight size={13} />
                 </button>
@@ -425,7 +425,7 @@ export function QrCodeScanLogin({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@betterwaymortgages.com"
-                  className="w-full h-11 ps-10 pe-3.5 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none transition focus:border-[#119C78]"
+                  className="w-full h-11 ps-10 pe-3.5 rounded-md bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none transition focus:border-[var(--bw-primary)]"
                 />
               </div>
             </div>
@@ -448,13 +448,13 @@ export function QrCodeScanLogin({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
-                  className="w-full h-11 ps-10 pe-11 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none transition focus:border-[#119C78]"
+                  className="w-full h-11 ps-10 pe-11 rounded-md bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-sm text-[var(--bw-ink)] outline-none transition focus:border-[var(--bw-primary)]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPw((s) => !s)}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 size-8 rounded-full hover:bg-[#119C78]/10 text-[var(--bw-muted)] flex items-center justify-center cursor-pointer transition"
+                  className="absolute end-2 top-1/2 -translate-y-1/2 size-8 rounded-full hover:bg-[var(--bw-primary)]/10 text-[var(--bw-muted)] flex items-center justify-center cursor-pointer transition"
                 >
                   {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
@@ -466,7 +466,7 @@ export function QrCodeScanLogin({
               disabled={busy}
               className="w-full min-h-[46px] rounded-full text-[13.5px] font-bold tracking-[-0.01em] text-white inline-flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.99] disabled:opacity-60"
               style={{
-                background: 'linear-gradient(135deg, #21a683 0%, #167c61 100%)',
+                background: 'var(--bw-primary)',
                 boxShadow: '0 14px 28px -12px rgba(27,148,116,0.65), inset 0 1px 0 rgba(255,255,255,0.35)',
               }}
             >
@@ -480,14 +480,14 @@ export function QrCodeScanLogin({
               onClick={() => setView('qr')}
               className="w-full py-2 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-xs font-bold text-[var(--bw-ink)] inline-flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[var(--bw-hover)]"
             >
-              <QrCode size={14} className="text-[#119C78]" /> Back to QR Code Scan
+              <QrCode size={14} className="text-[var(--bw-primary)]" /> Back to QR Code Scan
             </button>
           </form>
         )}
       </div>
 
       <div className="flex items-center justify-center gap-1.5 text-[10.5px] text-[var(--bw-muted)]">
-        <ShieldCheck size={12} className="text-[#119C78]" />
+        <ShieldCheck size={12} className="text-[var(--bw-primary)]" />
         <span>Every check-in &amp; unlock logs verified OS screen-time usage</span>
       </div>
     </div>

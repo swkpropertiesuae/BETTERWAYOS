@@ -130,7 +130,7 @@ export default function CustomModulePage() {
                 <button
                   type="button"
                   onClick={() => void deleteModule()}
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-danger-line)] bg-[var(--bw-danger-tint)] px-3 py-2 text-xs font-bold text-[var(--bw-danger)] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--bw-danger-line)] bg-[var(--bw-danger-tint)] px-3 py-2 text-xs font-bold text-[var(--bw-danger)] cursor-pointer"
                 >
                   <Trash2 size={13} /> Delete
                 </button>
