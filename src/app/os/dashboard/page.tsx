@@ -236,7 +236,7 @@ export default function DashboardPage() {
               <h2 className="font-display text-sm font-extrabold text-[var(--bw-ink)]">12-Step Mortgage Pipeline</h2>
               <p className="text-[11px] text-[var(--bw-muted)]">From 01 Enquiry to 12 Client Care</p>
             </div>
-            <Link href="/os/pipeline" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline inline-flex items-center gap-1">
+            <Link href="/os/cases" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline inline-flex items-center gap-1">
               Open <ArrowRight size={13} />
             </Link>
           </div>
@@ -244,7 +244,7 @@ export default function DashboardPage() {
             {(data.stageCounts ?? []).map((s: any) => (
               <Link
                 key={s.code}
-                href="/os/pipeline"
+                href="/os/cases"
                 className="p-3 rounded-xl bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-white border border-[var(--bw-line)] hover:border-[var(--bw-primary-mid)]/50 transition group"
               >
                 <div className="flex items-center justify-between text-[11px]">
@@ -284,7 +284,7 @@ export default function DashboardPage() {
                   <Link
                     key={s.href}
                     href={s.href}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] text-[var(--bw-ink)] hover:text-[var(--bw-primary-bright)] border border-[var(--bw-line)] hover:border-[var(--bw-primary-mid)]/50 text-xs font-bold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] text-[var(--bw-ink)] hover:text-[var(--bw-primary-bright)] border border-[var(--bw-line)] hover:border-[var(--bw-primary-mid)]/50 text-xs font-bold transition"
                   >
                     <Icon size={13} /> {s.label}
                   </Link>

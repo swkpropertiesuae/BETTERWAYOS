@@ -141,7 +141,7 @@ export function FormCustomiser({ form, builtIns }: { form: string; builtIns: Arr
                         type="button"
                         aria-pressed={!off}
                         onClick={() => setHidden((h) => (off ? h.filter((x) => x !== b.key) : [...h, b.key]))}
-                        className={`rounded-full border-0 px-3 py-1.5 text-[12px] font-semibold ${off ? 'bg-[var(--bw-soft)] text-[var(--bw-muted)] line-through' : 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'}`}
+                        className={`rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${off ? 'bg-[var(--bw-soft)] text-[var(--bw-muted)] line-through' : 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'}`}
                       >
                         {b.label}
                       </button>

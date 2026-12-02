@@ -170,17 +170,17 @@ export function CommissionsExpensesTab() {
                 ]),
               )
             }
-            className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 rounded-md border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <Download size={12} /> CSV
           </button>
-          <button type="button" onClick={() => downloadWordDocument(exportStatementPayload)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => downloadWordDocument(exportStatementPayload)} className="px-3 py-1.5 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
             <FileText size={12} /> .DOC
           </button>
-          <button type="button" onClick={() => void downloadJpegDocument(exportStatementPayload)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => void downloadJpegDocument(exportStatementPayload)} className="px-3 py-1.5 rounded-md bg-[var(--bw-primary-hover)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
             <ImageIcon size={12} /> .JPEG
           </button>
-          <button type="button" onClick={() => printBrandedDocument(exportStatementPayload)} className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => printBrandedDocument(exportStatementPayload)} className="px-3 py-1.5 rounded-md border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer">
             <Printer size={12} /> PDF
           </button>
         </div>
@@ -288,7 +288,7 @@ export function CommissionsExpensesTab() {
 
           <AttachmentPicker files={entryFiles} onChange={setEntryFiles} label="Attach Bank Transfer Slip / Botim Receipt / Invoice" compact />
 
-          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
             Save Entry to Mortgage Settlement Ledger
           </button>
         </form>

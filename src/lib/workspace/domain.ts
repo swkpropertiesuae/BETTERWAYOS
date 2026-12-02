@@ -37,7 +37,7 @@ export const BROCHURE_THEME_PRESETS: Record<
   emerald_heritage: {
     preset: 'emerald_heritage',
     primaryHex: '#0A4A3E',
-    accentHex: '#0E5A49',
+    accentHex: 'var(--bw-primary)',
     surfaceHex: '#F4FBF8',
     inkHex: '#071F1A',
     coverLayout: 'editorial_split',
@@ -52,8 +52,8 @@ export const BROCHURE_THEME_PRESETS: Record<
   },
   obsidian_private: {
     preset: 'obsidian_private',
-    primaryHex: '#070E1A',
-    accentHex: '#DFC285',
+    primaryHex: 'var(--bw-panel-deep)',
+    accentHex: 'var(--bw-gold-soft)',
     surfaceHex: '#111A2E',
     inkHex: '#F8FAFC',
     coverLayout: 'executive_band',

@@ -369,12 +369,12 @@ export default function EmployeesPage() {
                               dialViaSip({ number: `Ext ${ext.ext}`, name: m.name, category: 'Internal Ext', direction: 'INTERNAL' });
                               toast(`Calling ${m.name} on Ext ${ext.ext}`);
                             }}
-                            className="px-3 py-1 rounded-full bg-[var(--bw-primary)] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1 rounded-md bg-[var(--bw-primary)] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                           >
                             <PhoneCall size={11} /> Call Ext {ext.ext}
                           </button>
                         )}
-                        <Link href={`/os/inside?dm=${encodeURIComponent(m.id)}`} className="px-3 py-1 rounded-full bg-white/12 text-[var(--bw-gold-soft)] text-[11px] font-bold inline-flex items-center gap-1">
+                        <Link href={`/os/inside?dm=${encodeURIComponent(m.id)}`} className="px-3 py-1 rounded-md bg-white/12 text-[var(--bw-gold-soft)] text-[11px] font-bold inline-flex items-center gap-1">
                           <MessagesSquare size={11} /> Message
                         </Link>
                       </div>
@@ -396,7 +396,7 @@ export default function EmployeesPage() {
                   <div key={m.id} className="bw-card overflow-hidden flex flex-col">
                     <div className="relative h-60 bg-slate-900 overflow-hidden">
                       <img src={m.portrait_url || m.avatar_url} alt={m.name} className="w-full h-full object-cover object-top" />
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4 text-white">
+                      <div className="absolute inset-x-0 bottom-0 bg-black/85 via-black/40 p-4 text-white">
                         <div className="text-base font-extrabold">{m.name}</div>
                         <div className="text-xs text-[var(--bw-gold-soft)] font-semibold">{m.designation}</div>
                       </div>
@@ -517,7 +517,7 @@ export default function EmployeesPage() {
                 Rotates in {countdown}s
               </span>
             </div>
-            <div className="bg-white rounded-2xl p-4 flex items-center justify-center">
+            <div className="bg-[var(--bw-card)] rounded-2xl p-4 flex items-center justify-center">
               {qr?.qrDataUrl ? <img src={qr.qrDataUrl} alt="Oud Metha Office Rotating QR" className="w-52 h-52" /> : <div className="w-52 h-52 flex items-center justify-center text-slate-400 text-xs">Loading QR…</div>}
             </div>
             <div className="text-[11px] text-slate-300 space-y-1">
@@ -560,7 +560,7 @@ export default function EmployeesPage() {
               <button
                 type="button"
                 onClick={() => void loadScreenTime()}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-1 text-[11px] font-bold cursor-pointer"
               >
                 <RefreshCw size={11} /> Refresh
               </button>
@@ -612,7 +612,7 @@ export default function EmployeesPage() {
           <div className="lg:col-span-7 bw-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold">Today&apos;s Live Attendance Feed ({qr?.todayDubai})</h3>
-              <button type="button" disabled={busy} onClick={doCheckOut} className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-warning-line)]/40 bg-[var(--bw-warning)]/10 text-[var(--bw-warning)] px-3 py-1.5 text-xs font-bold cursor-pointer">
+              <button type="button" disabled={busy} onClick={doCheckOut} className="inline-flex items-center gap-1.5 rounded-md border border-[var(--bw-warning-line)]/40 bg-[var(--bw-warning)]/10 text-[var(--bw-warning)] px-3 py-1.5 text-xs font-bold cursor-pointer">
                 <LogOut size={13} /> Shift Check-Out
               </button>
             </div>

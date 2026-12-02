@@ -169,7 +169,7 @@ export default function FieldGpsPage() {
             Current GPS Anchor: {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)} (±{coords.accuracyM}m)
           </div>
           <AttachmentPicker files={visitFiles} onChange={setVisitFiles} label="Attach Visit Photo / Trustee Receipt / NOC" compact />
-          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] text-white font-bold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-md bg-[var(--bw-primary-hover)] text-white font-bold cursor-pointer">
             Check-In &amp; Share Live GPS
           </button>
         </form>
@@ -210,13 +210,13 @@ export default function FieldGpsPage() {
                   </a>
                   {v.status === 'ACTIVE' && (
                     <div className="flex flex-wrap gap-1.5">
-                      <button type="button" onClick={() => void pingWaypoint(v.id)} className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] font-bold cursor-pointer">
+                      <button type="button" onClick={() => void pingWaypoint(v.id)} className="px-3 py-1.5 rounded-md border border-[var(--bw-line)] font-bold cursor-pointer">
                         Ping GPS
                       </button>
-                      <button type="button" onClick={() => void endVisit(v.id)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
+                      <button type="button" onClick={() => void endVisit(v.id)} className="px-3 py-1.5 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
                         <CheckCircle2 size={12} /> End Visit
                       </button>
-                      <button type="button" onClick={() => void sendSos(v.id)} className="px-3 py-1.5 rounded-full bg-[var(--bw-danger)] text-white font-extrabold inline-flex items-center gap-1 cursor-pointer">
+                      <button type="button" onClick={() => void sendSos(v.id)} className="px-3 py-1.5 rounded-md bg-[var(--bw-danger)] text-white font-extrabold inline-flex items-center gap-1 cursor-pointer">
                         <AlertOctagon size={12} /> 1-Tap SOS
                       </button>
                     </div>

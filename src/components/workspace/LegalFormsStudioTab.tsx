@@ -118,28 +118,28 @@ export function LegalFormsStudioTab() {
           <button
             type="button"
             onClick={() => downloadWordDocument(exportPayload)}
-            className="px-3.5 py-2 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileText size={13} /> Download Word (.DOC)
           </button>
           <button
             type="button"
             onClick={() => void downloadPngDocument(exportPayload)}
-            className="px-3.5 py-2 rounded-full bg-[var(--bw-primary)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[var(--bw-primary)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ImageIcon size={13} /> Download .PNG
           </button>
           <button
             type="button"
             onClick={() => void downloadJpegDocument(exportPayload)}
-            className="px-3.5 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-md bg-[var(--bw-primary-hover)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ImageIcon size={13} /> Download .JPEG
           </button>
           <button
             type="button"
             onClick={() => printBrandedDocument(exportPayload)}
-            className="px-3.5 py-2 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-md border border-[var(--bw-line)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Printer size={13} /> Print / PDF
           </button>
@@ -239,7 +239,7 @@ export function LegalFormsStudioTab() {
             type="button"
             disabled={saving}
             onClick={() => void saveAndSeal()}
-            className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="w-full h-10 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <Stamp size={14} /> {saving ? 'Saving...' : user?.isOwner ? 'Save & Apply Owner Corporate Seal' : 'Save & Request Corporate Seal'}
           </button>
@@ -247,7 +247,7 @@ export function LegalFormsStudioTab() {
 
         {/* Right: Live Betterway Letterhead Document Preview */}
         <div className="lg:col-span-7 bw-card p-6 space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white text-[var(--bw-ink)] overflow-hidden shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-[var(--bw-card)] text-[var(--bw-ink)] overflow-hidden shadow-sm">
             <div className="bg-[var(--bw-primary-hover)] text-white px-6 py-4 border-b-4 border-[var(--bw-gold)] flex items-center justify-between gap-3">
               <div>
                 <img src="/brand/logo-horizontal-dark.png" alt="Betterway Mortgages" className="h-7 mb-1.5" />

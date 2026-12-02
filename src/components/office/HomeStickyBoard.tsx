@@ -34,6 +34,7 @@ import { NOTE_BG, NoteComposer } from './NoteComposer';
 import { STICKY_BOARD_UPDATED } from './PageSections';
 import { Btn, Empty, Field, Modal, Text, inputCls } from './ui';
 
+// Sticky notes are coloured paper: fixed in light and dark themes.
 const DEPT_BG = ['#fdf3c4', '#d9f0de', '#dbe7fb'];
 
 const BOARD_COLUMNS = [
@@ -81,8 +82,9 @@ function toFollowUpTask(t: BoardTask): FollowUpTaskItem {
  * unified tasks shown as "from → to" with live toggle, follow-up drawer & all-format attachments,
  * and the team's sticky notes, alerts and alarms.
  */
-export function HomeStickyBoard() {
+export function HomeStickyBoard({ showBoard: initialShowBoard = false }: { showBoard?: boolean } = {}) {
   const { user, toast } = useOs();
+  const [showBoard, setShowBoard] = useState(initialShowBoard);
   const { data: board, reload: refresh } = useInstantApi<BoardPayload>('/api/v1/office/board');
   const notes = useOffice<OfficeNote>('notes', 60_000);
   const { isHidden } = useFormLayout('board');
@@ -291,11 +293,14 @@ export function HomeStickyBoard() {
             Home board · {board?.date ?? dubaiToday()}
           </div>
           <h2 className="m-0 mt-0.5 text-[20px] font-semibold tracking-[-0.03em] text-[var(--bw-ink)]">
-            Daily tasks, completed &amp; total closings
+            {showBoard ? 'Daily tasks, completed & total closings' : 'Tasks, notes & alarms'}
           </h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          <FormCustomiser form="board" builtIns={BOARD_COLUMNS.map((c) => ({ key: c.key, label: c.label }))} />
+          <Btn small onClick={() => setShowBoard((v) => !v)}>
+            {showBoard ? 'Hide dept stickies' : 'Dept stickies'}
+          </Btn>
+          {showBoard && <FormCustomiser form="board" builtIns={BOARD_COLUMNS.map((c) => ({ key: c.key, label: c.label }))} />}
           <Btn small onClick={() => setAssign(true)}>
             <Plus size={14} /> Assign task
           </Btn>
@@ -305,6 +310,8 @@ export function HomeStickyBoard() {
         </div>
       </div>
 
+      {showBoard && (
+        <>
       {/* Unified Drag-and-Drop Sticky Notes Board (drag any sticky to reorder, swap, or paste from notes below!) */}
       {hiddenDepts.length > 0 && user?.role === 'OWNER' && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3.5 py-2 text-xs">
@@ -326,8 +333,8 @@ export function HomeStickyBoard() {
             void moveOfficeNoteToBoard(dragged);
           }
         }}
-        className={`grid gap-4 lg:grid-cols-3 rounded-[24px] transition ${
-          dragOfficeNote ? 'ring-2 ring-dashed ring-[#119C78] p-2 bg-[#119C78]/5' : ''
+        className={`grid gap-4 lg:grid-cols-3 rounded-lg transition ${
+          dragOfficeNote ? 'ring-2 ring-dashed ring-[var(--bw-primary)] p-2 bg-[var(--bw-primary)]/5' : ''
         }`}
       >
         {(() => {
@@ -367,8 +374,8 @@ export function HomeStickyBoard() {
                     e.stopPropagation();
                     handleDropOnSlot(slotId, e.shiftKey);
                   }}
-                  className={`relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] transition ${
-                    dropHoverId === slotId ? 'ring-2 ring-[#119C78] scale-[1.01]' : ''
+                  className={`relative rounded-lg p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] transition ${
+                    dropHoverId === slotId ? 'ring-2 ring-[var(--bw-primary)] scale-[1.01]' : ''
                   }`}
                   style={{ background: DEPT_BG[i % DEPT_BG.length], transform: `rotate(${[-0.5, 0.35, -0.25][visualIdx % 3]}deg)` }}
                 >
@@ -417,7 +424,7 @@ export function HomeStickyBoard() {
                     ].map((x) => (
                       <div key={x.l} className="rounded-2xl bg-white/60 px-2 py-1.5">
                         <div className="text-[10px] font-semibold uppercase tracking-[0.06em] opacity-70">{x.l}</div>
-                        <div className="font-mono text-[18px] font-bold leading-tight">{x.v}</div>
+                        <div className="font-mono-num text-[18px] font-bold leading-tight">{x.v}</div>
                       </div>
                     ))}
                   </div>
@@ -444,7 +451,7 @@ export function HomeStickyBoard() {
                             {cols.map((c) => (
                               <td
                                 key={c.key}
-                                className={`px-1 py-1.5 text-right font-mono ${c.key === 'openOverdue' && s.openOverdue ? 'font-bold text-[#a3261e]' : ''}`}
+                                className={`px-1 py-1.5 text-right font-mono-num ${c.key === 'openOverdue' && s.openOverdue ? 'font-bold text-[var(--bw-danger)]' : ''}`}
                               >
                                 {c.key === 'closingsMonthAmount'
                                   ? s.closingsMonthAmount
@@ -453,7 +460,7 @@ export function HomeStickyBoard() {
                                   : s[c.key]}
                               </td>
                             ))}
-                            <ExtraTd c={boardExtras} id={s.id} className="px-1 py-1.5 text-right font-mono" />
+                            <ExtraTd c={boardExtras} id={s.id} className="px-1 py-1.5 text-right font-mono-num" />
                           </tr>
                         ))}
                         {d.staff.length === 0 && (
@@ -491,8 +498,8 @@ export function HomeStickyBoard() {
                   e.stopPropagation();
                   handleDropOnSlot(p.id, false);
                 }}
-                className={`relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] flex flex-col justify-between gap-2 transition ${
-                  dropHoverId === p.id ? 'ring-2 ring-[#119C78] scale-[1.01]' : ''
+                className={`relative rounded-lg p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] flex flex-col justify-between gap-2 transition ${
+                  dropHoverId === p.id ? 'ring-2 ring-[var(--bw-primary)] scale-[1.01]' : ''
                 }`}
                 style={{
                   background: NOTE_BG[p.color] ?? NOTE_BG.yellow,
@@ -543,7 +550,7 @@ export function HomeStickyBoard() {
                     <ul className="m-0 mt-2.5 list-none p-0 space-y-1 text-[12px]">
                       {(p.checklist ?? []).map((item) => (
                         <li key={item.id} className="flex items-center gap-1.5">
-                          <span className={`inline-block size-2 rounded-full ${item.done ? 'bg-[#119C78]' : 'bg-black/30'}`} />
+                          <span className={`inline-block size-2 rounded-full ${item.done ? 'bg-[var(--bw-primary)]' : 'bg-black/30'}`} />
                           <span className={item.done ? 'line-through opacity-60' : ''}>{item.text}</span>
                         </li>
                       ))}
@@ -558,8 +565,10 @@ export function HomeStickyBoard() {
             );
           });
         })()}
-        {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-[20px]" style={{ background: DEPT_BG[i] }} />)}
+        {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-lg" style={{ background: DEPT_BG[i] }} />)}
       </div>
+        </>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-5">
         {/* Unified Tasks from -> to */}
@@ -703,7 +712,7 @@ function TaskRow({
 
   return (
     <li
-      className={`rounded-[16px] px-3.5 py-2.5 bg-[var(--bw-soft)]/50 shadow-[inset_0_0_0_1px_var(--bw-line)] transition hover:bg-[var(--bw-hover)] space-y-2 ${
+      className={`rounded-lg px-3.5 py-2.5 bg-[var(--bw-soft)]/50 shadow-[inset_0_0_0_1px_var(--bw-line)] transition hover:bg-[var(--bw-hover)] space-y-2 ${
         done ? 'opacity-75' : ''
       }`}
     >
@@ -801,7 +810,7 @@ export function StickyNote({
 }) {
   return (
     <article
-      className="relative rounded-[16px] p-3 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_18px_-12px_rgb(0_0_0/.3)]"
+      className="relative rounded-lg p-3 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_8px_18px_-12px_rgb(0_0_0/.3)]"
       style={{ background: NOTE_BG[n.color] ?? NOTE_BG.yellow }}
     >
       <div className="flex items-start gap-2">
@@ -817,7 +826,7 @@ export function StickyNote({
               onClick={onMoveToBoard}
               title="Move to 3-sticky-note board"
               aria-label="Move to 3-sticky-note board"
-              className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#095E4A] cursor-pointer"
+              className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[var(--bw-primary-hover)] cursor-pointer"
             >
               <Pin size={12} />
             </button>

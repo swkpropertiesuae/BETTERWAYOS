@@ -131,7 +131,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
             <button
               type="button"
               onClick={() => void load()}
-              className="h-9 px-3.5 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw size={13} /> Refresh
             </button>
@@ -139,7 +139,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
               <button
                 type="button"
                 onClick={openCreate}
-                className="h-9 px-4 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-md bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus size={14} /> {user?.isOwner ? 'Add Master Record' : 'Propose Addition (Owner Approval)'}
               </button>
@@ -216,7 +216,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
                         <button
                           type="button"
                           onClick={() => openEdit(row)}
-                          className="px-3 py-1 rounded-full border border-[var(--bw-line)] hover:border-[var(--bw-primary-hover)] font-bold text-[11px] cursor-pointer"
+                          className="px-3 py-1 rounded-md border border-[var(--bw-line)] hover:border-[var(--bw-primary-hover)] font-bold text-[11px] cursor-pointer"
                         >
                           {user?.isOwner ? 'Edit' : 'Propose Edit'}
                         </button>
@@ -232,7 +232,7 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
 
       {/* Add / Edit / Propose Modal */}
       {modalOpen && def && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <form onSubmit={handleSave} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-3">
               <div>
@@ -320,14 +320,14 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="px-4 py-2 rounded-full border border-[var(--bw-line)] text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-md border border-[var(--bw-line)] text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 rounded-md bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save size={13} /> {saving ? 'Saving...' : user?.isOwner ? 'Save to Master Log' : 'Submit for Owner Approval'}
               </button>

@@ -45,7 +45,7 @@ export function AttachmentChips({
         return (
           <span
             key={att.id}
-            className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full border border-[var(--bw-line-strong)] bg-white dark:bg-[var(--bw-card)] text-[11px] font-semibold text-[var(--bw-ink)] shadow-2xs"
+            className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] dark:bg-[var(--bw-card)] text-[11px] font-semibold text-[var(--bw-ink)] shadow-2xs"
           >
             <FileKindIcon name={att.name} mimeType={att.mimeType} />
             <a
@@ -140,7 +140,7 @@ export function AttachmentPicker({
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] hover:bg-[var(--bw-primary-tint)] text-[11.5px] font-semibold text-[var(--bw-ink)] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-md border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] hover:bg-[var(--bw-primary-tint)] text-[11.5px] font-semibold text-[var(--bw-ink)] transition cursor-pointer"
           >
             <Paperclip size={12} className="text-[var(--bw-primary)]" />
             <span>{label}</span>
@@ -220,7 +220,7 @@ export function AttachmentPicker({
             </div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-[11px] font-semibold text-[var(--bw-primary)] shrink-0">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[var(--bw-card)] border border-[var(--bw-line-strong)] text-[11px] font-semibold text-[var(--bw-primary)] shrink-0">
           <Upload size={12} /> Browse
         </span>
       </div>
@@ -230,7 +230,7 @@ export function AttachmentPicker({
           {files.map((f, idx) => (
             <span
               key={`${f.name}-${f.size}-${idx}`}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[var(--bw-card)] border border-[var(--bw-primary)]/30 text-[11px] font-semibold text-[var(--bw-ink)]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bw-card)] dark:bg-[var(--bw-card)] border border-[var(--bw-primary)]/30 text-[11px] font-semibold text-[var(--bw-ink)]"
             >
               <FileKindIcon name={f.name} mimeType={f.type} />
               <span className="max-w-[170px] truncate">{f.name}</span>

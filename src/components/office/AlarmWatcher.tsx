@@ -127,8 +127,8 @@ export function AlarmWatcher({ userId }: { userId: string }) {
   const canDone = active.createdBy === userId || active.audience === userId;
   return (
     <div className="fixed inset-0 z-[200] grid place-items-center p-4 no-print" role="alertdialog" aria-modal="true" aria-label={active.title}>
-      <div className="absolute inset-0 bg-[rgb(13_24_17/0.5)] backdrop-blur-[3px]" />
-      <div className="relative w-full max-w-md rounded-[24px] p-5 text-[#2b2414] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.55)]" style={{ background: NOTE_BG[active.color] ?? NOTE_BG.orange }}>
+      <div className="absolute inset-0 bg-black/40" />
+      <div className="relative w-full max-w-md rounded-lg p-5 text-[#2b2414] shadow-[0_30px_80px_-20px_rgb(0_0_0/0.55)]" style={{ background: NOTE_BG[active.color] ?? NOTE_BG.orange }}>
         <div className="flex items-center gap-3">
           <span className={`grid size-12 place-items-center rounded-full bg-white/70 ${active.kind === 'alarm' ? 'bw-alarm-ring' : ''}`}>
             <BellRing size={24} />
@@ -144,21 +144,21 @@ export function AlarmWatcher({ userId }: { userId: string }) {
         {active.body && <p className="m-0 mt-3 whitespace-pre-wrap text-[14px] leading-relaxed">{active.body}</p>}
         <p className="m-0 mt-3 text-[12px] opacity-70">From {active.createdByName}</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" onClick={() => void close('dismiss')} className="h-10 rounded-full border-0 bg-[#2b2414] px-4 text-[13px] font-semibold text-white">
+          <button type="button" onClick={() => void close('dismiss')} className="h-10 rounded-md border-0 bg-[var(--bw-gold-tint)] px-4 text-[13px] font-semibold text-white">
             Dismiss
           </button>
           {active.kind === 'alarm' && (
-            <button type="button" onClick={() => void close('snooze')} className="inline-flex h-10 items-center gap-1.5 rounded-full border-0 bg-white/70 px-4 text-[13px] font-semibold">
+            <button type="button" onClick={() => void close('snooze')} className="inline-flex h-10 items-center gap-1.5 rounded-md border-0 bg-white/70 px-4 text-[13px] font-semibold">
               <Clock size={14} /> Snooze 10 min
             </button>
           )}
           {canDone && (
-            <button type="button" onClick={() => void close('done')} className="inline-flex h-10 items-center gap-1.5 rounded-full border-0 bg-white/70 px-4 text-[13px] font-semibold">
+            <button type="button" onClick={() => void close('done')} className="inline-flex h-10 items-center gap-1.5 rounded-md border-0 bg-white/70 px-4 text-[13px] font-semibold">
               <CheckCircle2 size={14} /> Mark done
             </button>
           )}
           {typeof Notification !== 'undefined' && Notification.permission === 'default' && (
-            <button type="button" onClick={() => void Notification.requestPermission()} className="h-10 rounded-full border-0 bg-white/40 px-3 text-[12px] font-semibold">
+            <button type="button" onClick={() => void Notification.requestPermission()} className="h-10 rounded-md border-0 bg-white/40 px-3 text-[12px] font-semibold">
               Enable desktop alerts
             </button>
           )}

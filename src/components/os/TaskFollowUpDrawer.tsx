@@ -260,9 +260,9 @@ export function TaskFollowUpDrawer({
 
   return (
     <div className="fixed inset-0 z-[92] flex justify-end no-print" role="dialog" aria-modal="true" aria-label="Task Follow-Up">
-      <div className="flex-1 bg-[var(--bw-panel-deep)]/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="flex-1 bg-[var(--bw-panel-deep)]/50" onClick={onClose} />
 
-      <aside className="w-full max-w-[560px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden">
+      <aside className="w-full max-w-[560px] h-full bg-[var(--bw-card)] dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden">
         <div className="px-5 py-4 bg-[var(--bw-panel)] text-white border-b border-[var(--bw-gold)]/30 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
@@ -299,7 +299,7 @@ export function TaskFollowUpDrawer({
             type="button"
             onClick={() => setTab('followup')}
             className={`py-2 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === 'followup' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
+              tab === 'followup' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-[var(--bw-card)] dark:hover:bg-white/10'
             }`}
           >
             <History size={13} /> Follow-Up &amp; Timeline ({followUps.length})
@@ -308,7 +308,7 @@ export function TaskFollowUpDrawer({
             type="button"
             onClick={() => setTab('files')}
             className={`py-2 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === 'files' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
+              tab === 'files' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-[var(--bw-card)] dark:hover:bg-white/10'
             }`}
           >
             <Paperclip size={13} /> Attachments ({taskAttachments.length})
@@ -558,7 +558,7 @@ export function TaskFollowUpDrawer({
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-extrabold text-[var(--bw-ink)]">{f.authorName}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[var(--bw-card)] border border-[var(--bw-line)] text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-[var(--bw-card)] dark:bg-[var(--bw-card)] border border-[var(--bw-line)] text-[10px] font-bold">
                               {f.channel}
                             </span>
                             <StatusPill label={f.nextStage} tone={stageTone(f.nextStage)} />
