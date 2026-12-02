@@ -432,9 +432,19 @@ export function alarmIsDue(n: OfficeNote, userId: string, nowLocal = dubaiNowLoc
   return nowLocal >= n.alarmAt && !n.dismissedBy.includes(userId);
 }
 
-/* ------------------------------------------------------------------ page sections & ultimate UI customizer */
+/* ------------------------------------------------------------------ page sections & god-level UI customizer */
 
-export type CustomBlockKind = 'spreadsheet' | 'table' | 'dashboard' | 'template' | 'sticky_note';
+export type CustomBlockKind = 'spreadsheet' | 'table' | 'dashboard' | 'template' | 'sticky_note' | 'files';
+
+export interface CustomStorageFile {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  downloadUrl: string;
+  uploadedByName: string;
+  uploadedAt: string;
+}
 
 export interface SpreadsheetBlockData {
   columns: string[];
@@ -502,6 +512,7 @@ export interface CustomBlock {
   dashboard?: DashboardBlockData;
   template?: TemplateBlockData;
   stickyNote?: StickyNoteBlockData;
+  files?: CustomStorageFile[];
   createdAt?: string;
   updatedAt?: string;
 }
@@ -520,6 +531,55 @@ export interface CustomSubPage {
   subSections?: CustomSubSection[];
 }
 
+/** A sticky note dragged & pasted freely anywhere on any OS page. */
+export interface FreeStickyNote {
+  id: string;
+  title: string;
+  body: string;
+  color: (typeof NOTE_COLORS)[number];
+  /** Horizontal anchor percentage (0..82) relative to the page content container. */
+  xPct: number;
+  /** Vertical offset in pixels from top of the page content container. */
+  yPx: number;
+  checklist?: Array<{ id: string; text: string; done: boolean }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Built-in section heading overrides created by the Owner on any page. */
+export type SectionRenameMap = Record<string, { title?: string }>;
+
+/** Custom module added inside "All sections" on the Home launcher (renders at /os/custom/<slug>). */
+export type CustomModuleTone = 'navy' | 'champ' | 'oasis' | 'ocean' | 'dune' | 'plum';
+
+export interface CustomModuleDef {
+  key: string;
+  slug: string;
+  label: string;
+  blurb: string;
+  tone: CustomModuleTone;
+  iconName: string;
+  ownerOnly?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Owner override for any built-in module in "All sections" (rename, edit blurb, recolor, hide). */
+export interface ModuleOverride {
+  label?: string;
+  blurb?: string;
+  tone?: CustomModuleTone;
+  hidden?: boolean;
+}
+
+export interface CustomModulesStore {
+  eyebrow?: string;
+  heading?: string;
+  modules: CustomModuleDef[];
+  overrides: Record<string, ModuleOverride>;
+  order: string[];
+}
+
 /** A sticky note moved/pinned directly onto the Home 3-sticky-note board (persisted lifelong until deleted). */
 export interface PinnedStickyBoardItem {
   id: string;
@@ -535,7 +595,16 @@ export interface PinnedStickyBoardItem {
   updatedAt: string;
 }
 
-/** A section the Owner added to a page (supports nested sub-pages, sub-sections, Excel sheets, tables, dashboards, templates & sticky notes). */
+/** Full layout state of the Home 3-sticky-note board (supports drag-and-drop reorder, swap & replace). */
+export interface StickyBoardState {
+  items: PinnedStickyBoardItem[];
+  /** Unified drag order of slot IDs: 'dept:sales', 'dept:operations', 'dept:support', and custom item IDs. */
+  slotOrder: string[];
+  /** Department keys hidden or replaced by the Owner (restorable anytime). */
+  hiddenDepts: string[];
+}
+
+/** A section the Owner added to a page (supports nested sub-pages, sub-sections, Excel sheets, tables, dashboards, templates, file storage & sticky notes). */
 export interface AddedSection {
   id: string;
   title: string;
@@ -550,10 +619,12 @@ export interface AddedSection {
   updatedAt?: string;
 }
 
-/** Owner's layout for one page (pathname + ?tab): built-in section keys to hide, and added sections. */
+/** Owner's layout for one page (pathname + ?tab): built-in section keys to hide, renamed headings, added sections & free-dragged sticky notes. */
 export interface PageLayout {
   hidden: string[];
   added: AddedSection[];
+  renamed?: SectionRenameMap;
+  freeStickies?: FreeStickyNote[];
 }
 
 /** Stable key for a built-in section: its heading with numbers blanked (so counts like "(12)" don't change it). */

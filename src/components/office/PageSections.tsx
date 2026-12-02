@@ -12,8 +12,11 @@ import {
   FilePlus,
   FileSpreadsheet,
   FolderPlus,
+  GripVertical,
   Layers,
   LayoutTemplate,
+  Move,
+  Paperclip,
   Pin,
   PinOff,
   Plus,
@@ -32,25 +35,26 @@ import {
   type CustomBlock,
   type CustomBlockKind,
   type CustomSubPage,
+  type FreeStickyNote,
   type PageLayout,
 } from '@/lib/office/types';
 import { CustomBlockRenderer, createStarterBlock } from './CustomSectionBlocks';
 import { Area, Btn, Field, Modal, Pick, Text } from './ui';
 
 /**
- * Ultimate UI Customizer applied consistently to EVERY OS page:
- * - Hide / show any built-in section on any page
- * - Add custom sections (Top, Bottom, or directly onto the Home 3-Sticky-Note Board!)
- * - Inside every added section: add unlimited nested Sub-Pages and Sub-Sections
- * - Inside every section / sub-page / sub-section: create Excel-sheet templates, custom Data Tables,
- *   KPI Dashboards, Reference Templates, and Movable Sticky Notes
- * - Saved permanently in DB across all devices for life until explicitly deleted (zero backend business logic).
+ * God-Level Ultimate UI Customizer applied consistently to EVERY OS page:
+ * - Hide / show OR rename ANY built-in section heading on any page
+ * - Add custom sections (Top, Bottom, or Home 3-Sticky-Note Board) with drag-and-drop reorder
+ * - Inside every added section: nest unlimited Sub-Pages & Sub-Sections containing Excel Sheets,
+ *   Data Tables, KPI Dashboards, SOP Templates, Cloud File Storage Vaults, and Movable Sticky Notes
+ * - Drag-and-paste Free-Floating Sticky Notes ANYWHERE on ANY page (persisted permanently in DB across all devices)
+ * - Zero backend business logic or forced backup hooks imposed on Owner-created data.
  */
 const SECTION_SEL = '[data-bw-section], .bw-card, .swk-tint-panel, .swk-tint-card, .bw-glossy-black, section';
 export const TOGGLE_PAGE_EDIT = 'bw:toggle-page-edit';
 export const STICKY_BOARD_UPDATED = 'bw:sticky-board-updated';
 
-const EMPTY: PageLayout = { hidden: [], added: [] };
+const EMPTY: PageLayout = { hidden: [], added: [], renamed: {}, freeStickies: [] };
 const cache = new Map<string, PageLayout>();
 
 interface Found {
@@ -63,15 +67,20 @@ function scan(root: HTMLElement): Found[] {
   const seen = new Map<string, number>();
   const out: Found[] = [];
   const els = Array.from(root.querySelectorAll<HTMLElement>(SECTION_SEL)).filter(
-    (el) => !el.closest('.fixed, [role="dialog"], [data-bw-page-added]'),
+    (el) => !el.closest('.fixed, [role="dialog"], [data-bw-page-added], [data-bw-free-sticky]'),
   );
   els.forEach((el, i) => {
     const fixed = el.dataset.bwSection;
-    const heading = el.querySelector('h1, h2, h3, h4')?.textContent ?? '';
-    const base = fixed ? `k:${fixed}` : heading.trim() ? `h:${sectionKeyFromHeading(heading)}` : `i:${el.tagName.toLowerCase()}:${i}`;
+    const hEl = el.querySelector<HTMLElement>('h1, h2, h3, h4');
+    const origText = hEl?.dataset.bwOrigHeading ?? hEl?.textContent ?? '';
+    const base = fixed ? `k:${fixed}` : origText.trim() ? `h:${sectionKeyFromHeading(origText)}` : `i:${el.tagName.toLowerCase()}:${i}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
-    out.push({ el, key: n > 1 ? `${base}~${n}` : base, label: fixed || heading.trim().slice(0, 60) || `Untitled section ${i + 1}` });
+    out.push({
+      el,
+      key: n > 1 ? `${base}~${n}` : base,
+      label: fixed || origText.trim().slice(0, 60) || `Untitled section ${i + 1}`,
+    });
   });
   return out;
 }
@@ -90,7 +99,9 @@ export function PageSections({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/os';
   const tab = useSearchParams()?.get('tab');
   const page = tab ? `${pathname}?tab=${tab}` : pathname;
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+
   const [layout, setLayout] = useState<PageLayout>(cache.get(page) ?? EMPTY);
   const [editing, setEditing] = useState(false);
   const [found, setFound] = useState<Found[]>([]);
@@ -99,6 +110,14 @@ export function PageSections({ children }: { children: React.ReactNode }) {
   const [draftStarter, setDraftStarter] = useState<StarterPreset>('blank');
   const [activeSubPage, setActiveSubPage] = useState<Record<string, string>>({});
   const [savingState, setSavingState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [dragSecId, setDragSecId] = useState<string | null>(null);
+  const [draggingSticky, setDraggingSticky] = useState<{
+    id: string;
+    startX: number;
+    startY: number;
+    origXPct: number;
+    origYPx: number;
+  } | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load this page's lifelong DB layout
@@ -109,8 +128,14 @@ export function PageSections({ children }: { children: React.ReactNode }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { layout?: PageLayout } | null) => {
         if (!alive || !d?.layout) return;
-        cache.set(page, d.layout);
-        setLayout(d.layout);
+        const normalized: PageLayout = {
+          hidden: d.layout.hidden ?? [],
+          added: d.layout.added ?? [],
+          renamed: d.layout.renamed ?? {},
+          freeStickies: d.layout.freeStickies ?? [],
+        };
+        cache.set(page, normalized);
+        setLayout(normalized);
       })
       .catch(() => undefined);
     return () => {
@@ -125,11 +150,12 @@ export function PageSections({ children }: { children: React.ReactNode }) {
   }, [canCustomise]);
   useEffect(() => setEditing(false), [page]);
 
-  // Find built-in sections and apply hiding whenever the page's DOM changes
+  // Apply section hiding & custom renamed headings whenever the page DOM changes
   const apply = useCallback(() => {
     const root = rootRef.current;
     if (!root) return;
     const list = scan(root);
+    const renamedMap = layout.renamed ?? {};
     for (const f of list) {
       const off = layout.hidden.includes(f.key);
       if (off && !editing) {
@@ -140,6 +166,18 @@ export function PageSections({ children }: { children: React.ReactNode }) {
         delete f.el.dataset.bwHiddenByOwner;
       }
       f.el.style.opacity = off && editing ? '0.4' : '';
+
+      // Apply Owner's custom heading rename if configured
+      const hEl = f.el.querySelector<HTMLElement>('h1, h2, h3, h4');
+      if (hEl) {
+        if (!hEl.dataset.bwOrigHeading) hEl.dataset.bwOrigHeading = hEl.textContent ?? '';
+        const customTitle = renamedMap[f.key]?.title;
+        if (customTitle && hEl.textContent !== customTitle) {
+          hEl.textContent = customTitle;
+        } else if (!customTitle && hEl.dataset.bwOrigHeading && hEl.textContent !== hEl.dataset.bwOrigHeading) {
+          hEl.textContent = hEl.dataset.bwOrigHeading;
+        }
+      }
     }
     setFound(list);
   }, [layout, editing]);
@@ -210,6 +248,39 @@ export function PageSections({ children }: { children: React.ReactNode }) {
     [page, persistNow],
   );
 
+  // Smooth pointer drag for free-positioned sticky notes anywhere on the page
+  useEffect(() => {
+    if (!draggingSticky) return;
+    const onMove = (e: PointerEvent) => {
+      const box = containerRef.current?.getBoundingClientRect();
+      if (!box || box.width < 100) return;
+      const dxPct = ((e.clientX - draggingSticky.startX) / box.width) * 100;
+      const dyPx = e.clientY - draggingSticky.startY;
+      const nextXPct = Math.min(82, Math.max(0, Math.round(draggingSticky.origXPct + dxPct)));
+      const nextYPx = Math.min(6000, Math.max(0, Math.round(draggingSticky.origYPx + dyPx)));
+      setLayout((prev) => ({
+        ...prev,
+        freeStickies: (prev.freeStickies ?? []).map((s) =>
+          s.id === draggingSticky.id ? { ...s, xPct: nextXPct, yPx: nextYPx } : s,
+        ),
+      }));
+    };
+    const onUp = () => {
+      setDraggingSticky(null);
+      setLayout((latest) => {
+        cache.set(page, latest);
+        void persistNow(latest);
+        return latest;
+      });
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [draggingSticky, page, persistNow]);
+
   const updateSection = (secId: string, updater: (s: AddedSection) => AddedSection, immediate = false) => {
     save({ ...layout, added: layout.added.map((s) => (s.id === secId ? updater(s) : s)) }, immediate);
   };
@@ -220,6 +291,17 @@ export function PageSections({ children }: { children: React.ReactNode }) {
       true,
     );
 
+  const renameBuiltIn = (f: Found) => {
+    const cur = layout.renamed?.[f.key]?.title || f.label;
+    const next = window.prompt('Rename this section heading (leave empty to restore default):', cur);
+    if (next === null) return;
+    const renamed = { ...(layout.renamed ?? {}) };
+    if (next.trim()) renamed[f.key] = { title: next.trim().slice(0, 140) };
+    else delete renamed[f.key];
+    save({ ...layout, renamed }, true);
+    toast(next.trim() ? `Renamed section to "${next.trim()}"` : 'Restored original section name');
+  };
+
   const move = (id: string, dir: -1 | 1) => {
     const a = [...layout.added];
     const i = a.findIndex((x) => x.id === id);
@@ -227,6 +309,59 @@ export function PageSections({ children }: { children: React.ReactNode }) {
     if (i < 0 || j < 0 || j >= a.length) return;
     [a[i], a[j]] = [a[j], a[i]];
     save({ ...layout, added: a }, true);
+  };
+
+  const dropSectionOn = (targetId: string) => {
+    if (!dragSecId || dragSecId === targetId) return;
+    const list = [...layout.added];
+    const from = list.findIndex((x) => x.id === dragSecId);
+    const to = list.findIndex((x) => x.id === targetId);
+    if (from < 0 || to < 0) return;
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    setDragSecId(null);
+    save({ ...layout, added: list }, true);
+  };
+
+  const pasteFreeStickyAnywhere = () => {
+    const now = new Date().toISOString();
+    const count = (layout.freeStickies ?? []).length;
+    const fresh: FreeStickyNote = {
+      id: newId('fstk'),
+      title: 'Pasted Sticky Note',
+      body: 'Drag the handle to move me anywhere on this page — saved permanently in DB across all devices!',
+      color: NOTE_COLORS[count % NOTE_COLORS.length],
+      xPct: Math.min(70, 8 + (count % 3) * 26),
+      yPx: 30 + Math.floor(count / 3) * 180,
+      createdAt: now,
+      updatedAt: now,
+    };
+    save({ ...layout, freeStickies: [...(layout.freeStickies ?? []), fresh] }, true);
+    toast('Sticky note pasted! Drag its handle to place it anywhere on the page.');
+  };
+
+  const sendFreeStickyToHomeBoard = async (s: FreeStickyNote) => {
+    const r = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'upsert',
+        item: {
+          id: `pin_free_${s.id}`,
+          sourcePage: page,
+          title: s.title || 'Sticky Note',
+          body: s.body,
+          color: s.color,
+          checklist: s.checklist,
+        },
+      }),
+    }).catch(() => null);
+    if (r?.ok) {
+      window.dispatchEvent(new Event(STICKY_BOARD_UPDATED));
+      toast('Sticky note moved to the Home 3-Sticky-Note Board!');
+    } else {
+      toast('Could not move sticky note', 'err');
+    }
   };
 
   const added = (pos: 'top' | 'bottom') => layout.added.filter((a) => a.position === pos);
@@ -274,7 +409,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
 
     const deleteSubPage = (pgId: string) => {
       if (pages.length <= 1) return toast('Keep at least one page inside a section (or remove the whole section).', 'info');
-      if (!window.confirm('Delete this sub-page and all its tables/sheets permanently?')) return;
+      if (!window.confirm('Delete this sub-page and all its tables/sheets/files permanently?')) return;
       const next = pages.filter((p) => p.id !== pgId);
       patchPages(next, true);
       setActiveSubPage((prev) => ({ ...prev, [a.id]: next[0].id }));
@@ -391,12 +526,23 @@ export function PageSections({ children }: { children: React.ReactNode }) {
       <div
         key={a.id}
         data-bw-page-added
+        draggable={editing && canCustomise}
+        onDragStart={() => setDragSecId(a.id)}
+        onDragOver={(e) => {
+          if (editing && canCustomise) e.preventDefault();
+        }}
+        onDrop={() => editing && canCustomise && dropSectionOn(a.id)}
         className={`relative mb-5 rounded-[var(--bw-card-radius)] border border-[var(--bw-line-strong)] p-4 sm:p-5 shadow-[var(--bw-shadow-raised)] space-y-4 ${TONE_CLS[a.tone]}`}
       >
         {/* Section Header */}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
+              {editing && canCustomise && (
+                <span className="cursor-grab text-[var(--bw-muted)]" title="Drag to reorder custom sections">
+                  <GripVertical size={14} />
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--bw-primary-ink)]">
                 <Layers size={10} /> Custom Section
               </span>
@@ -495,7 +641,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Quick Block Creator Bar for the Owner (Excel Sheet, Data Table, Dashboard, Template, Sticky Note, Sub-Section) */}
+        {/* Quick Block Creator Bar for the Owner */}
         {allowInlineEdit && (
           <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 p-2 text-[11px] no-print">
             <span className="px-2 font-bold text-[var(--bw-muted)]">Add inside &ldquo;{currentPage.title}&rdquo;:</span>
@@ -526,6 +672,13 @@ export function PageSections({ children }: { children: React.ReactNode }) {
               className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#226b80] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
             >
               <LayoutTemplate size={12} className="text-[#226b80]" /> Template
+            </button>
+            <button
+              type="button"
+              onClick={() => addBlockToPage('files')}
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#119C78] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
+            >
+              <Paperclip size={12} className="text-[#119C78]" /> Cloud Files
             </button>
             <button
               type="button"
@@ -575,6 +728,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                           ['table', 'Table'],
                           ['dashboard', 'Dashboard'],
                           ['template', 'Template'],
+                          ['files', 'Files'],
                           ['sticky_note', 'Sticky'],
                         ] as const
                       ).map(([kind, lbl]) => (
@@ -621,7 +775,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                   ))}
                   {ss.blocks.length === 0 && (
                     <div className="text-xs text-[var(--bw-muted)] py-2">
-                      Empty sub-section — add an Excel Sheet, Table, Dashboard, Template, or Sticky Note above.
+                      Empty sub-section — add an Excel Sheet, Table, Dashboard, Template, Cloud Files, or Sticky Note above.
                     </div>
                   )}
                 </div>
@@ -642,19 +796,134 @@ export function PageSections({ children }: { children: React.ReactNode }) {
         <Btn small tone="primary" onClick={() => openNewSectionModal(position)}>
           <Plus size={13} /> Add custom section {position === 'top' ? 'at top' : 'at bottom'}
         </Btn>
-        <span className="text-[11px] text-[var(--bw-muted)]">
-          Includes nested sub-pages, Excel sheets, tables, dashboards, templates &amp; sticky notes
-        </span>
+        <Btn small onClick={pasteFreeStickyAnywhere}>
+          <StickyNoteIcon size={13} /> Paste Draggable Sticky Anywhere
+        </Btn>
       </div>
     ) : null;
 
   return (
-    <>
+    <div ref={containerRef} className="relative">
       {addBar('top')}
       {added('top').map(renderSection)}
       <div ref={rootRef}>{children}</div>
       {added('bottom').map(renderSection)}
       {addBar('bottom')}
+
+      {/* Free-Dragged Sticky Notes Pasted Anywhere on This Page (Consistent Across Every Page!) */}
+      {(layout.freeStickies ?? []).map((fs) => (
+        <article
+          key={fs.id}
+          data-bw-free-sticky
+          className="absolute z-[45] w-[260px] max-w-[85vw] rounded-[18px] p-3.5 text-[#2b2414] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.35)] border border-black/10 space-y-2"
+          style={{
+            left: `${fs.xPct}%`,
+            top: `${fs.yPx}px`,
+            background: NOTE_BG[fs.color] ?? NOTE_BG.yellow,
+          }}
+        >
+          <span aria-hidden className="absolute -top-2 left-1/2 h-3.5 w-12 -translate-x-1/2 rounded-sm bg-white/65 shadow-xs" />
+          <div className="flex items-center justify-between gap-1">
+            {canCustomise ? (
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  setDraggingSticky({
+                    id: fs.id,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origXPct: fs.xPct,
+                    origYPx: fs.yPx,
+                  });
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-white/65 hover:bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#2b2414] cursor-grab active:cursor-grabbing border-0"
+                title="Drag to move anywhere on this page"
+              >
+                <Move size={11} /> Drag
+              </button>
+            ) : (
+              <span className="rounded-full bg-black/10 px-2 py-0.5 text-[9.5px] font-bold uppercase">Sticky</span>
+            )}
+            {canCustomise && (
+              <div className="flex items-center gap-1">
+                {NOTE_COLORS.slice(0, 4).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() =>
+                      save(
+                        {
+                          ...layout,
+                          freeStickies: (layout.freeStickies ?? []).map((x) => (x.id === fs.id ? { ...x, color: c } : x)),
+                        },
+                        true,
+                      )
+                    }
+                    className="size-3.5 rounded-full border-0 cursor-pointer"
+                    style={{
+                      background: NOTE_BG[c],
+                      boxShadow: fs.color === c ? '0 0 0 1.5px #095E4A' : 'inset 0 0 0 1px rgba(0,0,0,0.2)',
+                    }}
+                    aria-label={`Color ${c}`}
+                  />
+                ))}
+                <button
+                  type="button"
+                  onClick={() => void sendFreeStickyToHomeBoard(fs)}
+                  title="Move to Home 3-Sticky-Note Board"
+                  className="grid size-6 place-items-center rounded-full border-0 bg-white/65 hover:bg-white/95 text-[#095E4A] cursor-pointer"
+                >
+                  <Pin size={11} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.confirm('Delete this pasted sticky note permanently?') &&
+                    save({ ...layout, freeStickies: (layout.freeStickies ?? []).filter((x) => x.id !== fs.id) }, true)
+                  }
+                  title="Delete sticky note"
+                  className="grid size-6 place-items-center rounded-full border-0 bg-white/65 hover:bg-white/95 text-red-700 cursor-pointer"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            )}
+          </div>
+          {canCustomise ? (
+            <>
+              <input
+                value={fs.title}
+                onChange={(e) =>
+                  save({
+                    ...layout,
+                    freeStickies: (layout.freeStickies ?? []).map((x) => (x.id === fs.id ? { ...x, title: e.target.value } : x)),
+                  })
+                }
+                placeholder="Sticky title…"
+                className="w-full bg-transparent border-0 outline-none font-bold text-xs text-[#2b2414]"
+              />
+              <textarea
+                rows={3}
+                value={fs.body}
+                onChange={(e) =>
+                  save({
+                    ...layout,
+                    freeStickies: (layout.freeStickies ?? []).map((x) => (x.id === fs.id ? { ...x, body: e.target.value } : x)),
+                  })
+                }
+                placeholder="Write note…"
+                className="w-full rounded-lg bg-white/45 border border-black/10 p-1.5 text-[11.5px] text-[#2b2414] outline-none"
+              />
+            </>
+          ) : (
+            <>
+              <div className="font-bold text-xs">{fs.title}</div>
+              {fs.body && <p className="m-0 whitespace-pre-wrap text-[11.5px] leading-snug opacity-90">{fs.body}</p>}
+            </>
+          )}
+        </article>
+      ))}
 
       {editing && (
         <>
@@ -663,35 +932,53 @@ export function PageSections({ children }: { children: React.ReactNode }) {
               const r = rects[f.key];
               if (!r || r.width < 40 || r.height < 24 || r.bottom < 0 || r.top > window.innerHeight) return null;
               const off = layout.hidden.includes(f.key);
+              const renamedTitle = layout.renamed?.[f.key]?.title;
               return (
                 <div
                   key={f.key}
                   className="absolute rounded-[12px] border-2 border-dashed"
                   style={{ left: r.left, top: r.top, width: r.width, height: r.height, borderColor: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggle(f.key)}
-                    className="pointer-events-auto absolute end-1 top-1 inline-flex max-w-[260px] items-center gap-1 truncate rounded-full border-0 px-2.5 py-1 text-[11px] font-semibold text-white shadow cursor-pointer"
-                    style={{ background: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
-                    title={off ? 'Hidden for everyone — click to show' : 'Click to hide for everyone'}
-                  >
-                    {off ? <EyeOff size={12} /> : <Eye size={12} />} {off ? 'Show' : 'Hide'} · {f.label}
-                  </button>
+                  <div className="pointer-events-auto absolute end-1 top-1 flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => renameBuiltIn(f)}
+                      className="inline-flex items-center gap-1 rounded-full border-0 bg-[var(--bw-panel)] px-2.5 py-1 text-[11px] font-semibold text-white shadow cursor-pointer"
+                      title="Rename this section heading permanently"
+                    >
+                      <Edit3 size={11} /> Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggle(f.key)}
+                      className="inline-flex max-w-[200px] items-center gap-1 truncate rounded-full border-0 px-2.5 py-1 text-[11px] font-semibold text-white shadow cursor-pointer"
+                      style={{ background: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
+                      title={off ? 'Hidden for everyone — click to show' : 'Click to hide for everyone'}
+                    >
+                      {off ? <EyeOff size={12} /> : <Eye size={12} />} {off ? 'Show' : 'Hide'} · {renamedTitle || f.label}
+                    </button>
+                  </div>
                 </div>
               );
             })}
           </div>
           <div className="fixed bottom-5 left-1/2 z-[85] flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-full bg-[var(--bw-panel)] px-4 py-2 text-[12px] font-semibold text-white shadow-xl no-print">
             <span>
-              Ultimate UI Customizer ({page}) · {layout.hidden.length} hidden · {layout.added.length} custom sections
+              God-Level Customizer ({page}) · {layout.hidden.length} hidden · {layout.added.length} sections · {(layout.freeStickies ?? []).length} stickies
             </span>
             <button
               type="button"
               onClick={() => openNewSectionModal('top')}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#22E2AD] px-3 py-1 text-[#053B2E] font-bold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#1b9474] px-3 py-1 text-white font-bold cursor-pointer"
             >
               <Plus size={12} /> Add Section
+            </button>
+            <button
+              type="button"
+              onClick={pasteFreeStickyAnywhere}
+              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#e9d7a3] px-3 py-1 text-[#0f2921] font-bold cursor-pointer"
+            >
+              <StickyNoteIcon size={12} /> Paste Sticky
             </button>
             <button
               type="button"
@@ -706,7 +993,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
 
       {draft && (
         <Modal
-          title={layout.added.some((a) => a.id === draft.id) ? 'Edit custom section' : 'Create custom section (Ultimate UI Customizer)'}
+          title={layout.added.some((a) => a.id === draft.id) ? 'Edit custom section' : 'Create custom section (God-Level Customizer)'}
           onClose={() => setDraft(null)}
         >
           <div className="grid gap-3">
@@ -715,7 +1002,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                 value={draft.title}
                 onChange={(v) => setDraft({ ...draft, title: v })}
                 maxLength={140}
-                placeholder="e.g. Owner Reference Vault, Commission Tracker, Deal Sheet…"
+                placeholder="e.g. UAE Reference Vault, Commission Tracker, Deal Sheet…"
               />
             </Field>
             <Field label="Intro / Notes (optional)">
@@ -729,7 +1016,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
 
             {!layout.added.some((a) => a.id === draft.id) && (
               <Field label="Starter Content Inside Section">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {(
                     [
                       ['blank', 'Multi-Page Blank'],
@@ -737,6 +1024,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                       ['table', 'Data Table'],
                       ['dashboard', 'KPI Dashboard'],
                       ['template', 'Ref Template'],
+                      ['files', 'Cloud Files'],
                       ['sticky_note', 'Sticky Note'],
                     ] as const
                   ).map(([k, lbl]) => (
@@ -797,7 +1085,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
             )}
 
             <p className="m-0 text-[11px] text-[var(--bw-muted)]">
-              Saved permanently in database across all your devices until deleted. No backend business logic is applied to your custom sheets, tables, or dashboards.
+              Saved permanently in database &amp; cloud storage across all your devices until deleted. Zero backend business logic or forced backup hooks are applied.
             </p>
 
             <div className="flex justify-end gap-2">
@@ -840,6 +1128,6 @@ export function PageSections({ children }: { children: React.ReactNode }) {
           </div>
         </Modal>
       )}
-    </>
+    </div>
   );
 }

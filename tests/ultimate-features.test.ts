@@ -91,10 +91,54 @@ describe('Ultimate Features Contract Suite', () => {
     const dash = createStarterBlock('dashboard');
     const tpl = createStarterBlock('template');
     const sticky = createStarterBlock('sticky_note');
+    const files = createStarterBlock('files');
     expect(sheet.spreadsheet?.columns.length).toBeGreaterThanOrEqual(3);
     expect(table.table?.columns.length).toBeGreaterThanOrEqual(3);
     expect(dash.dashboard?.cards.length).toBeGreaterThanOrEqual(2);
     expect(tpl.template?.items.length).toBeGreaterThanOrEqual(2);
     expect(sticky.stickyNote?.color).toBe('yellow');
+    expect(Array.isArray(files.files)).toBe(true);
+  });
+
+  it('6. God-Level Module Customiser, Lifelong Cloud Storage & Drag-and-Paste Sticky Notes', () => {
+    const root = process.cwd();
+    expect(fs.existsSync(path.join(root, 'src/app/api/v1/office/custom-modules/route.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'src/app/api/v1/office/custom-storage/route.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'src/app/os/custom/[slug]/page.tsx'))).toBe(true);
+
+    const stickyApi = fs.readFileSync(path.join(root, 'src/app/api/v1/office/sticky-board/route.ts'), 'utf8');
+    expect(stickyApi).toContain('reorder_slots');
+    expect(stickyApi).toContain('replace_dept');
+    expect(stickyApi).toContain('restore_depts');
+
+    const pageSections = fs.readFileSync(path.join(root, 'src/components/office/PageSections.tsx'), 'utf8');
+    expect(pageSections).toContain('freeStickies');
+    expect(pageSections).toContain('bwOrigHeading');
+
+    // Byte-for-byte sync between web and mobile office types
+    const webTypes = fs.readFileSync(path.join(root, 'src/lib/office/types.ts'), 'utf8');
+    const mobileTypes = fs.readFileSync(path.join(root, 'mobile/src/lib/shared/office.ts'), 'utf8');
+    expect(mobileTypes).toBe(webTypes);
+  });
+
+  it('7. Auto-Updating Android APK / iOS IPA workflow on green-tick merge & In-OS Update Notifier', () => {
+    const root = process.cwd();
+    expect(fs.existsSync(path.join(root, 'src/app/api/v1/public/mobile-release/route.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'src/components/os/MobileUpdateNotifier.tsx'))).toBe(true);
+
+    const provider = fs.readFileSync(path.join(root, 'src/components/os/OsProvider.tsx'), 'utf8');
+    expect(provider).toContain('MobileUpdateNotifier');
+
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/mobile-android-ios.yml'), 'utf8');
+    expect(workflow).toContain("APP_VERSION: '4.0.0'");
+    expect(workflow).toContain('workflow_run:');
+    expect(workflow).toContain('Betterway OS v3 CI');
+    expect(workflow).toContain("needs.build-android.result == 'success' || needs.build-ios.result == 'success'");
+    expect(workflow).toContain('/api/v1/public/mobile-release');
+
+    const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile/app.json'), 'utf8'));
+    expect(appJson.expo.version).toBe('4.0.0');
+    expect(appJson.expo.android.versionCode).toBe(41);
+    expect(appJson.expo.ios.buildNumber).toBe('41');
   });
 });

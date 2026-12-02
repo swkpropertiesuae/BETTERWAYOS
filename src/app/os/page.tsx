@@ -1,29 +1,51 @@
 'use client';
 
 /**
- * All apps (`/os`) — Fernly-unified Betterway OS launcher:
- * Hero greeting + search panel, Today's live snapshot, HomeStickyBoard (unified tasks & sticky notes),
- * and Owner-ordered/pinned module cards from src/lib/os-nav.ts.
+ * All apps (`/os`) — Fernly-unified Betterway OS launcher with God-Level Module Customisation:
+ * - Add unlimited new custom modules inside "All sections" (/os/custom/<slug>)
+ * - Rename, edit blurb, recolor tone, pin, hide/show, drag-and-drop reorder, or delete modules
+ * - Rename the "All sections" heading itself — saved lifelong in DB across all devices
  */
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
+  Briefcase,
+  Building2,
+  Crown,
+  Edit3,
+  Eye,
+  EyeOff,
+  FileSpreadsheet,
+  Globe,
+  GripVertical,
   KanbanSquare,
+  Landmark,
+  Layers,
   LayoutDashboard,
   MessagesSquare,
   Palette,
   Pin,
+  Plus,
   QrCode,
   Search,
+  StickyNoteIcon,
+  Table,
+  Target,
+  Trash2,
   X,
+  type LucideIcon,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { useInstantApi } from '@/lib/client-cache';
-import { launcherApps, type AppTone } from '@/lib/os-nav';
+import { launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
 import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
+import { TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
+import { Btn, Field, Modal, Text } from '@/components/office/ui';
+import type { CustomModuleDef, CustomModulesStore, CustomModuleTone } from '@/lib/office/types';
 
 const TONE: Record<AppTone, string> = {
   navy: 'navy',
@@ -34,6 +56,37 @@ const TONE: Record<AppTone, string> = {
   plum: 'violet',
 };
 
+const CUSTOM_ICON_MAP: Record<string, LucideIcon> = {
+  Layers,
+  Crown,
+  FileSpreadsheet,
+  Table,
+  BarChart3,
+  Globe,
+  Building2,
+  Briefcase,
+  KanbanSquare,
+  Target,
+  Landmark,
+  StickyNote: StickyNoteIcon,
+};
+
+const TONE_OPTIONS: Array<{ value: CustomModuleTone; label: string }> = [
+  { value: 'oasis', label: 'Emerald (Oasis)' },
+  { value: 'champ', label: 'Gold (Champagne)' },
+  { value: 'navy', label: 'Navy (Institutional)' },
+  { value: 'ocean', label: 'Ocean Slate' },
+  { value: 'dune', label: 'Warm Rose / Dune' },
+  { value: 'plum', label: 'Violet / Plum' },
+];
+
+type DisplayApp = LauncherApp & {
+  isCustom?: boolean;
+  isHidden?: boolean;
+  ownerOnly?: boolean;
+  customDef?: CustomModuleDef;
+};
+
 function greeting() {
   const h = Number(
     new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', hour12: false }).format(new Date()),
@@ -42,7 +95,7 @@ function greeting() {
 }
 
 export default function OsApplicationsLauncherPage() {
-  const { user, setCustomizerOpen, canCustomise, uiConfig } = useOs();
+  const { user, setCustomizerOpen, canCustomise, uiConfig, setUiConfig, toast } = useOs();
   const router = useRouter();
   const [q, setQ] = useState('');
   const { data: overview } = useInstantApi<{
@@ -50,12 +103,102 @@ export default function OsApplicationsLauncherPage() {
   }>('/api/v1/dashboard/overview');
   const k = overview?.kpis;
 
-  // Enforce Owner hiddenNav + apply Owner's pinnedAppKeys and appOrder consistently
-  const apps = useMemo(() => {
-    const visible = launcherApps(user, uiConfig.hiddenNav);
+  // God-Level Module Customizer state (loaded from DB across all devices)
+  const [modStore, setModStore] = useState<CustomModulesStore>({
+    eyebrow: 'Sections',
+    heading: 'All sections',
+    modules: [],
+    overrides: {},
+    order: [],
+  });
+  const [editModules, setEditModules] = useState(false);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editingMod, setEditingMod] = useState<DisplayApp | null>(null);
+
+  // Draft form for adding or editing a module
+  const [draftLabel, setDraftLabel] = useState('');
+  const [draftBlurb, setDraftBlurb] = useState('');
+  const [draftTone, setDraftTone] = useState<CustomModuleTone>('oasis');
+  const [draftIcon, setDraftIcon] = useState('Layers');
+  const [draftOwnerOnly, setDraftOwnerOnly] = useState(false);
+
+  const loadModules = useCallback(async () => {
+    try {
+      const r = await fetch('/api/v1/office/custom-modules', { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = (await r.json()) as { store?: CustomModulesStore };
+      if (d.store) setModStore(d.store);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadModules();
+  }, [loadModules]);
+
+  // Also toggle module editing whenever top-bar "Edit page" is toggled
+  useEffect(() => {
+    const h = () => canCustomise && setEditModules((v) => !v);
+    window.addEventListener(TOGGLE_PAGE_EDIT, h);
+    return () => window.removeEventListener(TOGGLE_PAGE_EDIT, h);
+  }, [canCustomise]);
+
+  const mutateModules = async (payload: Record<string, unknown>, okMsg?: string) => {
+    const r = await fetch('/api/v1/office/custom-modules', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = (await r.json().catch(() => ({}))) as { error?: string; store?: CustomModulesStore };
+    if (!r.ok) {
+      toast(d.error || 'Could not update modules', 'err');
+      return false;
+    }
+    if (d.store) setModStore(d.store);
+    if (okMsg) toast(okMsg);
+    return true;
+  };
+
+  // Merge built-in 19 modules (with Owner overrides) + Owner-created Custom Modules
+  const apps = useMemo<DisplayApp[]>(() => {
+    const builtIns: DisplayApp[] = launcherApps(user, uiConfig.hiddenNav).map((a) => {
+      const ov = modStore.overrides[a.key];
+      const isHidden = Boolean(ov?.hidden) || uiConfig.hiddenNav.includes(`app:${a.key}`);
+      return {
+        ...a,
+        label: ov?.label || a.label,
+        blurb: ov?.blurb || a.blurb,
+        tone: ov?.tone || a.tone,
+        isHidden,
+      };
+    });
+
+    const customs: DisplayApp[] = (modStore.modules ?? []).map((m) => {
+      const ov = modStore.overrides[m.key];
+      const Icon = CUSTOM_ICON_MAP[m.iconName] ?? Layers;
+      return {
+        key: m.key,
+        label: ov?.label || m.label,
+        blurb: ov?.blurb || m.blurb,
+        icon: Icon,
+        tone: ov?.tone || m.tone,
+        items: [{ label: m.label, to: `/os/custom/${m.slug}`, icon: Icon, desc: m.blurb }],
+        landing: `/os/custom/${m.slug}`,
+        isCustom: true,
+        isHidden: Boolean(ov?.hidden),
+        ownerOnly: m.ownerOnly,
+        customDef: m,
+      };
+    });
+
+    const combined = [...builtIns, ...customs].filter((a) => canCustomise || !a.isHidden);
     const pinnedSet = new Set(uiConfig.pinnedAppKeys ?? []);
-    const orderIdx = new Map<string, number>((uiConfig.appOrder ?? []).map((key, idx) => [key, idx]));
-    return [...visible].sort((a, b) => {
+    const customOrder = modStore.order.length > 0 ? modStore.order : (uiConfig.appOrder ?? []);
+    const orderIdx = new Map<string, number>(customOrder.map((key, idx) => [key, idx]));
+
+    return combined.sort((a, b) => {
       const ap = pinnedSet.has(a.key) ? 0 : 1;
       const bp = pinnedSet.has(b.key) ? 0 : 1;
       if (ap !== bp) return ap - bp;
@@ -63,7 +206,7 @@ export default function OsApplicationsLauncherPage() {
       const bo = orderIdx.get(b.key) ?? 999;
       return ao - bo;
     });
-  }, [user, uiConfig.hiddenNav, uiConfig.pinnedAppKeys, uiConfig.appOrder]);
+  }, [user, canCustomise, uiConfig.hiddenNav, uiConfig.pinnedAppKeys, uiConfig.appOrder, modStore]);
 
   const pinnedSet = useMemo(() => new Set(uiConfig.pinnedAppKeys ?? []), [uiConfig.pinnedAppKeys]);
 
@@ -81,6 +224,65 @@ export default function OsApplicationsLauncherPage() {
         .slice(0, 8)
     : [];
   const first = features[0]?.to ?? shown[0]?.landing;
+
+  const openAddModule = () => {
+    setDraftLabel('');
+    setDraftBlurb('');
+    setDraftTone('oasis');
+    setDraftIcon('Layers');
+    setDraftOwnerOnly(false);
+    setAddModalOpen(true);
+  };
+
+  const openEditModule = (a: DisplayApp) => {
+    setEditingMod(a);
+    setDraftLabel(a.label);
+    setDraftBlurb(a.blurb);
+    setDraftTone(a.tone);
+    setDraftIcon(a.customDef?.iconName ?? 'Layers');
+    setDraftOwnerOnly(Boolean(a.ownerOnly));
+  };
+
+  const handleDropModule = (targetKey: string) => {
+    if (!dragKey || dragKey === targetKey) return;
+    const keys = apps.map((a) => a.key);
+    const from = keys.indexOf(dragKey);
+    const to = keys.indexOf(targetKey);
+    if (from < 0 || to < 0) return;
+    const [moved] = keys.splice(from, 1);
+    keys.splice(to, 0, moved);
+    setDragKey(null);
+    void mutateModules({ action: 'reorder', order: keys }, 'Module order saved across all devices');
+  };
+
+  const toggleHideModule = async (a: DisplayApp) => {
+    const nextHidden = !a.isHidden;
+    await mutateModules(
+      { action: 'override_module', key: a.key, hidden: nextHidden },
+      nextHidden ? `Hidden "${a.label}" from staff` : `Restored "${a.label}"`,
+    );
+    if (!a.isCustom) {
+      const navKey = `app:${a.key}`;
+      const nextNav = nextHidden
+        ? Array.from(new Set([...uiConfig.hiddenNav, navKey]))
+        : uiConfig.hiddenNav.filter((x) => x !== navKey);
+      setUiConfig({ ...uiConfig, hiddenNav: nextNav });
+    }
+  };
+
+  const togglePinModule = (key: string) => {
+    const exists = pinnedSet.has(key);
+    const next = exists ? uiConfig.pinnedAppKeys.filter((k) => k !== key) : [key, ...uiConfig.pinnedAppKeys];
+    setUiConfig({ ...uiConfig, pinnedAppKeys: next });
+    toast(exists ? 'Unpinned module' : 'Pinned module to top');
+  };
+
+  const renameAllSectionsHeader = () => {
+    const nextHeading = window.prompt('Custom heading for the modules grid:', modStore.heading || 'All sections');
+    if (!nextHeading?.trim()) return;
+    const nextEyebrow = window.prompt('Custom eyebrow label:', modStore.eyebrow || 'Sections') ?? modStore.eyebrow;
+    void mutateModules({ action: 'rename_header', heading: nextHeading.trim(), eyebrow: nextEyebrow?.trim() }, 'Section title saved');
+  };
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-6 pb-10">
@@ -223,32 +425,78 @@ export default function OsApplicationsLauncherPage() {
 
       {!needle && <HomeStickyBoard />}
 
-      {shown.length > 0 ? (
+      {shown.length > 0 || editModules ? (
         <div>
-          <div className="mb-3.5 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--bw-muted)]">Sections</div>
-              <h2 className="m-0 mt-0.5 text-[18px] font-semibold tracking-[-0.025em] text-[var(--bw-ink)]">
-                {needle ? 'Matching sections' : 'All sections'}
-              </h2>
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div>
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--bw-muted)]">
+                  {modStore.eyebrow || 'Sections'}
+                </div>
+                <h2 className="m-0 mt-0.5 text-[18px] font-semibold tracking-[-0.025em] text-[var(--bw-ink)]">
+                  {needle ? 'Matching sections' : (modStore.heading || 'All sections')}
+                </h2>
+              </div>
+              {canCustomise && editModules && (
+                <button
+                  type="button"
+                  onClick={renameAllSectionsHeader}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-2.5 py-1 text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer hover:border-[var(--bw-primary)]"
+                >
+                  <Edit3 size={11} /> Rename heading
+                </button>
+              )}
             </div>
-            <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--bw-muted)]">
-              {shown.length} {shown.length === 1 ? 'module' : 'modules'}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {canCustomise && (
+                <>
+                  <button
+                    type="button"
+                    onClick={openAddModule}
+                    className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 text-[11.5px] font-bold cursor-pointer border-0"
+                  >
+                    <Plus size={13} /> Add Module
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditModules((v) => !v)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11.5px] font-bold cursor-pointer transition ${
+                      editModules
+                        ? 'bg-[var(--bw-panel)] text-white border-[var(--bw-panel)]'
+                        : 'bg-[var(--bw-card)] text-[var(--bw-ink)] border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
+                    }`}
+                  >
+                    <Edit3 size={12} /> {editModules ? 'Done Editing Modules' : 'Edit Modules'}
+                  </button>
+                </>
+              )}
+              <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--bw-muted)]">
+                {shown.length} {shown.length === 1 ? 'module' : 'modules'}
+              </span>
+            </div>
           </div>
+
+          {editModules && canCustomise && (
+            <div className="mb-3 rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/55 px-4 py-2.5 text-xs text-[var(--bw-primary-ink)] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <b>God-Level Module Customiser:</b> Drag any module card onto another to reorder, click <b>Pencil</b> to rename/recolor, <b>Eye</b> to hide/show, <b>Pin</b> to lock at top, or <b>+ Add Module</b> to create your own persistent workspace with cloud storage.
+              </span>
+            </div>
+          )}
+
           <section
             aria-label="Apps"
             className="swk-apps-grid grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
           >
             {shown.map((a) => {
               const isPinned = pinnedSet.has(a.key);
-              return (
-                <Link
-                  key={a.key}
-                  href={a.landing}
-                  data-tone={TONE[a.tone]}
-                  className="swk-tone swk-tint-card swk-app-card flex h-full items-center gap-3.5 p-4 no-underline"
-                >
+              const cardBody = (
+                <>
+                  {editModules && canCustomise && (
+                    <span className="relative z-10 text-[var(--bw-muted)] cursor-grab" title="Drag to reorder">
+                      <GripVertical size={15} />
+                    </span>
+                  )}
                   <div className="swk-tone-icon relative z-10 flex size-[44px] shrink-0 items-center justify-center rounded-full">
                     <a.icon size={19} strokeWidth={1.8} />
                   </div>
@@ -260,6 +508,16 @@ export default function OsApplicationsLauncherPage() {
                       {a.key === 'shabib_corner' && (
                         <span className="rounded-full bg-[var(--bw-gold)] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-panel)]">
                           Owner
+                        </span>
+                      )}
+                      {a.isCustom && (
+                        <span className="rounded-full bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.08em] text-[var(--bw-primary-ink)]">
+                          Custom
+                        </span>
+                      )}
+                      {a.isHidden && (
+                        <span className="rounded-full bg-[var(--bw-danger-tint)] px-2 py-0.5 text-[9px] font-bold uppercase text-[var(--bw-danger)]">
+                          Hidden
                         </span>
                       )}
                       {isPinned && (
@@ -274,13 +532,249 @@ export default function OsApplicationsLauncherPage() {
                       </span>
                     )}
                   </span>
-                </Link>
+                </>
+              );
+
+              return (
+                <div
+                  key={a.key}
+                  draggable={editModules && canCustomise}
+                  onDragStart={() => setDragKey(a.key)}
+                  onDragOver={(e) => {
+                    if (editModules && canCustomise) e.preventDefault();
+                  }}
+                  onDrop={() => editModules && canCustomise && handleDropModule(a.key)}
+                  className={`relative group ${a.isHidden ? 'opacity-55' : ''}`}
+                >
+                  <Link
+                    href={a.landing}
+                    data-tone={TONE[a.tone]}
+                    className="swk-tone swk-tint-card swk-app-card flex h-full items-center gap-3.5 p-4 no-underline"
+                  >
+                    {cardBody}
+                  </Link>
+
+                  {editModules && canCustomise && (
+                    <div className="absolute end-2 top-2 z-20 flex items-center gap-1 rounded-full bg-[var(--bw-card)]/95 border border-[var(--bw-line-strong)] p-1 shadow-md">
+                      <button
+                        type="button"
+                        onClick={() => openEditModule(a)}
+                        title="Rename / edit module"
+                        className="grid size-6 place-items-center rounded-full border-0 bg-transparent hover:bg-[var(--bw-hover)] text-[var(--bw-ink)] cursor-pointer"
+                      >
+                        <Edit3 size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => togglePinModule(a.key)}
+                        title={isPinned ? 'Unpin' : 'Pin to top'}
+                        className={`grid size-6 place-items-center rounded-full border-0 bg-transparent hover:bg-[var(--bw-hover)] cursor-pointer ${
+                          isPinned ? 'text-[var(--bw-primary)]' : 'text-[var(--bw-muted)]'
+                        }`}
+                      >
+                        <Pin size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void toggleHideModule(a)}
+                        title={a.isHidden ? 'Show module' : 'Hide module'}
+                        className="grid size-6 place-items-center rounded-full border-0 bg-transparent hover:bg-[var(--bw-hover)] text-[var(--bw-ink)] cursor-pointer"
+                      >
+                        {a.isHidden ? <EyeOff size={11} className="text-[var(--bw-danger)]" /> : <Eye size={11} />}
+                      </button>
+                      {a.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            window.confirm(`Delete custom module "${a.label}" permanently?`) &&
+                            void mutateModules({ action: 'delete_module', key: a.key }, `Deleted "${a.label}"`)
+                          }
+                          title="Delete custom module permanently"
+                          className="grid size-6 place-items-center rounded-full border-0 bg-transparent hover:bg-[var(--bw-danger-tint)] text-[var(--bw-danger)] cursor-pointer"
+                        >
+                          <Trash2 size={11} />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
+
+            {editModules && canCustomise && (
+              <button
+                type="button"
+                onClick={openAddModule}
+                className="flex min-h-[82px] items-center justify-center gap-2 rounded-[var(--bw-card-radius)] border-2 border-dashed border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/35 hover:bg-[var(--bw-primary-tint)]/60 p-4 text-xs font-bold text-[var(--bw-primary-ink)] cursor-pointer transition"
+              >
+                <Plus size={16} /> Add New Custom Module
+              </button>
+            )}
           </section>
         </div>
       ) : (
         <div className="bw-card p-8 text-center text-sm text-[var(--bw-muted)]">No app or screen matches “{q}”.</div>
+      )}
+
+      {/* Add Custom Module Modal */}
+      {addModalOpen && (
+        <Modal title="Add a New Module to All Sections" onClose={() => setAddModalOpen(false)}>
+          <div className="grid gap-3">
+            <Field label="Module Name">
+              <Text value={draftLabel} onChange={setDraftLabel} maxLength={80} placeholder="e.g. UAE Reference Hub, Private Tracker, Bank Rates Vault…" />
+            </Field>
+            <Field label="Short Description">
+              <Text value={draftBlurb} onChange={setDraftBlurb} maxLength={180} placeholder="What this module stores (sub-pages, Excel sheets, files, dashboards…)" />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Card Color Tone">
+                <select
+                  value={draftTone}
+                  onChange={(e) => setDraftTone(e.target.value as CustomModuleTone)}
+                  className="h-10 w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3 text-xs font-semibold"
+                >
+                  {TONE_OPTIONS.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Icon">
+                <select
+                  value={draftIcon}
+                  onChange={(e) => setDraftIcon(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3 text-xs font-semibold"
+                >
+                  {Object.keys(CUSTOM_ICON_MAP).map((ic) => (
+                    <option key={ic} value={ic}>{ic}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={draftOwnerOnly} onChange={(e) => setDraftOwnerOnly(e.target.checked)} />
+              Owner-only private module (hidden from non-Owner staff)
+            </label>
+            <p className="m-0 text-[11px] text-[var(--bw-muted)]">
+              Creates a full custom page with nested Sub-Pages, Sub-Sections, Excel Sheets, Tables, Dashboards, Templates, Cloud File Storage &amp; Sticky Notes — saved permanently in DB across all devices until deleted.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Btn onClick={() => setAddModalOpen(false)}>Cancel</Btn>
+              <Btn
+                tone="primary"
+                onClick={async () => {
+                  if (!draftLabel.trim()) return toast('Enter a module name', 'err');
+                  const ok = await mutateModules(
+                    {
+                      action: 'add_module',
+                      label: draftLabel.trim(),
+                      blurb: draftBlurb.trim(),
+                      tone: draftTone,
+                      iconName: draftIcon,
+                      ownerOnly: draftOwnerOnly,
+                    },
+                    `Module "${draftLabel.trim()}" added to All sections!`,
+                  );
+                  if (ok) setAddModalOpen(false);
+                }}
+              >
+                Create Module
+              </Btn>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Rename / Edit Existing or Custom Module Modal */}
+      {editingMod && (
+        <Modal title={`Customise Module · ${editingMod.label}`} onClose={() => setEditingMod(null)}>
+          <div className="grid gap-3">
+            <Field label="Module Name">
+              <Text value={draftLabel} onChange={setDraftLabel} maxLength={80} />
+            </Field>
+            <Field label="Subtitle / Description">
+              <Text value={draftBlurb} onChange={setDraftBlurb} maxLength={180} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Card Color Tone">
+                <select
+                  value={draftTone}
+                  onChange={(e) => setDraftTone(e.target.value as CustomModuleTone)}
+                  className="h-10 w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3 text-xs font-semibold"
+                >
+                  {TONE_OPTIONS.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
+                </select>
+              </Field>
+              {editingMod.isCustom && (
+                <Field label="Icon">
+                  <select
+                    value={draftIcon}
+                    onChange={(e) => setDraftIcon(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3 text-xs font-semibold"
+                  >
+                    {Object.keys(CUSTOM_ICON_MAP).map((ic) => (
+                      <option key={ic} value={ic}>{ic}</option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+            {editingMod.isCustom && (
+              <label className="flex items-center gap-2 text-xs font-semibold">
+                <input type="checkbox" checked={draftOwnerOnly} onChange={(e) => setDraftOwnerOnly(e.target.checked)} />
+                Owner-only private module
+              </label>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+              {!editingMod.isCustom ? (
+                <Btn
+                  onClick={async () => {
+                    const ok = await mutateModules(
+                      { action: 'override_module', key: editingMod.key, reset: true },
+                      'Restored default module name & style',
+                    );
+                    if (ok) setEditingMod(null);
+                  }}
+                >
+                  Reset to Default
+                </Btn>
+              ) : (
+                <span />
+              )}
+              <div className="flex gap-2">
+                <Btn onClick={() => setEditingMod(null)}>Cancel</Btn>
+                <Btn
+                  tone="primary"
+                  onClick={async () => {
+                    if (!draftLabel.trim()) return toast('Module name cannot be empty', 'err');
+                    const payload = editingMod.isCustom
+                      ? {
+                          action: 'update_module',
+                          key: editingMod.key,
+                          label: draftLabel.trim(),
+                          blurb: draftBlurb.trim(),
+                          tone: draftTone,
+                          iconName: draftIcon,
+                          ownerOnly: draftOwnerOnly,
+                        }
+                      : {
+                          action: 'override_module',
+                          key: editingMod.key,
+                          label: draftLabel.trim(),
+                          blurb: draftBlurb.trim(),
+                          tone: draftTone,
+                        };
+                    const ok = await mutateModules(payload, 'Module updated across all devices');
+                    if (ok) setEditingMod(null);
+                  }}
+                >
+                  Save Changes
+                </Btn>
+              </div>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

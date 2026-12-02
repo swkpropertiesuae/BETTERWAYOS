@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   LayoutTemplate,
+  Paperclip,
   Pin,
   PinOff,
   Plus,
@@ -16,6 +17,7 @@ import {
   StickyNoteIcon,
   Table,
   Trash2,
+  Upload,
 } from '@/components/ui/icons';
 import {
   NOTE_BG,
@@ -24,6 +26,7 @@ import {
   newId,
   type CustomBlock,
   type CustomBlockKind,
+  type CustomStorageFile,
   type CustomTableColumn,
   type DashboardCardItem,
   type TemplateFieldItem,
@@ -32,6 +35,16 @@ import {
 export function createStarterBlock(kind: CustomBlockKind, title?: string): CustomBlock {
   const now = new Date().toISOString();
   const id = newId('blk');
+  if (kind === 'files') {
+    return {
+      id,
+      kind,
+      title: title || 'Cloud Storage & Files Vault',
+      files: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
   if (kind === 'spreadsheet') {
     return {
       id,
@@ -159,6 +172,7 @@ export function CustomBlockRenderer({
     dashboard: <BarChart3 size={14} className="text-[#c69f42]" />,
     template: <LayoutTemplate size={14} className="text-[#226b80]" />,
     sticky_note: <StickyNoteIcon size={14} className="text-[#a07a30]" />,
+    files: <Paperclip size={14} className="text-[#119C78]" />,
   };
 
   return (
@@ -230,6 +244,7 @@ export function CustomBlockRenderer({
       {block.kind === 'dashboard' && <DashboardEditor block={block} canEdit={canEdit} onChange={onChange} />}
       {block.kind === 'template' && <TemplateEditor block={block} canEdit={canEdit} onChange={onChange} />}
       {block.kind === 'sticky_note' && <StickyNoteEditor block={block} canEdit={canEdit} onChange={onChange} />}
+      {block.kind === 'files' && <FileStorageEditor block={block} canEdit={canEdit} onChange={onChange} />}
     </div>
   );
 }
@@ -980,6 +995,134 @@ function StickyNoteEditor({
         >
           + Checklist item
         </button>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ 6. CLOUD FILE STORAGE VAULT */
+
+function fmtFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function FileStorageEditor({
+  block,
+  canEdit,
+  onChange,
+}: {
+  block: CustomBlock;
+  canEdit: boolean;
+  onChange: (b: CustomBlock) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [err, setErr] = useState('');
+  const scopeKey = `blk_${block.id}`;
+  const files: CustomStorageFile[] = Array.isArray(block.files) ? block.files : [];
+
+  const handleUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setUploading(true);
+    setErr('');
+    try {
+      const fd = new FormData();
+      fd.set('scopeKey', scopeKey);
+      Array.from(fileList).forEach((f) => fd.append('files', f));
+      const res = await fetch('/api/v1/office/custom-storage', { method: 'POST', body: fd });
+      const data = (await res.json()) as { error?: string; files?: CustomStorageFile[] };
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      onChange({ ...block, files: data.files ?? files, updatedAt: new Date().toISOString() });
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Unable to upload files');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDelete = async (fileId: string) => {
+    if (!window.confirm('Delete this stored file permanently?')) return;
+    const res = await fetch(
+      `/api/v1/office/custom-storage?scopeKey=${encodeURIComponent(scopeKey)}&id=${encodeURIComponent(fileId)}`,
+      { method: 'DELETE' },
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { files?: CustomStorageFile[] };
+      onChange({ ...block, files: data.files ?? files.filter((f) => f.id !== fileId), updatedAt: new Date().toISOString() });
+    }
+  };
+
+  return (
+    <div className="space-y-3 text-xs">
+      {canEdit && (
+        <label className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/35 p-4 text-center cursor-pointer hover:bg-[var(--bw-primary-tint)]/55 transition">
+          <Upload size={18} className="text-[var(--bw-primary)]" />
+          <span className="font-bold text-[var(--bw-ink)]">
+            {uploading ? 'Uploading to Cloud Storage…' : 'Click or drop files to store permanently (PDF, Excel, Word, Images, Video, ZIP — up to 25 MB)'}
+          </span>
+          <span className="text-[10.5px] text-[var(--bw-muted)]">
+            Saved directly in Supabase Storage &amp; Database — accessible on all your devices until deleted.
+          </span>
+          <input
+            type="file"
+            multiple
+            disabled={uploading}
+            onChange={(e) => {
+              void handleUpload(e.target.files);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+        </label>
+      )}
+
+      {err && (
+        <div className="rounded-xl bg-[var(--bw-danger-tint)] px-3 py-2 text-xs font-semibold text-[var(--bw-danger)]">
+          {err}
+        </div>
+      )}
+
+      {files.length > 0 ? (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {files.map((f) => (
+            <div
+              key={f.id}
+              className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3 py-2"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="font-bold truncate text-[var(--bw-ink)]">{f.name}</div>
+                <div className="text-[10.5px] text-[var(--bw-muted)] font-mono-num">
+                  {fmtFileSize(f.sizeBytes)} · {new Date(f.uploadedAt).toLocaleDateString()}
+                </div>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <a
+                  href={f.downloadUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-primary)] text-white px-2.5 py-1 text-[10.5px] font-bold no-underline"
+                >
+                  <Download size={11} /> Download
+                </a>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(f.id)}
+                    className="grid size-7 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-danger)] cursor-pointer"
+                    title="Delete file"
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="py-3 text-center text-[11.5px] text-[var(--bw-muted)]">
+          No files stored in this vault yet.
+        </div>
       )}
     </div>
   );

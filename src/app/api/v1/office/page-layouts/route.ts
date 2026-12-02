@@ -24,7 +24,7 @@ const keyFor = (page: string) => `office:page_layout:${page}`;
 const STICKY_BOARD_KEY = 'office:sticky_board_pinned';
 const TONES = new Set(['plain', 'green', 'gold', 'note']);
 const VALID_COLORS = new Set<string>(NOTE_COLORS);
-const VALID_BLOCK_KINDS = new Set(['spreadsheet', 'table', 'dashboard', 'template', 'sticky_note']);
+const VALID_BLOCK_KINDS = new Set(['spreadsheet', 'table', 'dashboard', 'template', 'sticky_note', 'files']);
 const MAX_LAYOUT_BYTES = 1_500_000;
 
 function isOwnerOnlyPage(page: string): boolean {
@@ -49,6 +49,7 @@ function sanitizeBlock(raw: unknown): CustomBlock | null {
     ...(b.table ? { table: b.table } : {}),
     ...(b.dashboard ? { dashboard: b.dashboard } : {}),
     ...(b.template ? { template: b.template } : {}),
+    ...(Array.isArray(b.files) ? { files: b.files.slice(0, 100) } : {}),
     ...(b.stickyNote
       ? {
           stickyNote: {
@@ -187,7 +188,32 @@ export async function PUT(req: Request) {
       updatedAt: now,
     }));
 
-  const layout: PageLayout = { hidden, added };
+  const renamedRaw = body.layout?.renamed;
+  const renamed: Record<string, { title?: string }> = {};
+  if (renamedRaw && typeof renamedRaw === 'object' && !Array.isArray(renamedRaw)) {
+    for (const [k, v] of Object.entries(renamedRaw).slice(0, 200)) {
+      if (v && typeof v === 'object' && typeof (v as { title?: unknown }).title === 'string') {
+        const t = (v as { title: string }).title.trim().slice(0, 140);
+        if (t) renamed[String(k).slice(0, 120)] = { title: t };
+      }
+    }
+  }
+
+  const freeStickies = (Array.isArray(body.layout?.freeStickies) ? body.layout!.freeStickies : [])
+    .slice(0, 60)
+    .map((fs) => ({
+      id: cleanId(fs.id, 'fstk'),
+      title: String(fs.title ?? '').slice(0, 140),
+      body: String(fs.body ?? '').slice(0, 4000),
+      color: VALID_COLORS.has(String(fs.color)) ? fs.color : ('yellow' as const),
+      xPct: Number.isFinite(Number(fs.xPct)) ? Math.min(82, Math.max(0, Math.round(Number(fs.xPct)))) : 60,
+      yPx: Number.isFinite(Number(fs.yPx)) ? Math.min(8000, Math.max(0, Math.round(Number(fs.yPx)))) : 40,
+      checklist: Array.isArray(fs.checklist) ? fs.checklist.slice(0, 50) : undefined,
+      createdAt: fs.createdAt || now,
+      updatedAt: now,
+    }));
+
+  const layout: PageLayout = { hidden, added, renamed, freeStickies };
   await writeSetting(keyFor(page), layout, auth.user.id);
 
   // Sync any sticky notes from this page that were pinned to the Home 3-sticky-note board (preserve office-note pins)
