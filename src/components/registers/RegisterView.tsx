@@ -13,6 +13,7 @@ import {
   asNumber,
   cellValue,
   columnTotal,
+  dateAlert,
   formatCell,
   newRow,
   toCsv,
@@ -269,6 +270,7 @@ function Table({
                 const isEditing = editing?.row === r.id && editing.col === col.id;
                 const v = cellValue(col, r, schema.columns);
                 const right = ['number', 'aed', 'percent', 'formula'].includes(col.type);
+                const alert = dateAlert(col, v);
                 return (
                   <td
                     key={col.id}
@@ -279,7 +281,7 @@ function Table({
                       setDraft(r.cells[col.id] ?? null);
                       setEditing({ row: r.id, col: col.id });
                     }}
-                    className={`px-3 py-2 align-top ${right ? 'text-right tabular-nums' : ''} ${col.type === 'formula' ? 'font-bold' : ''} ${readOnly ? '' : 'cursor-text'} ${col.wide || col.type === 'textarea' ? 'min-w-[220px] max-w-[360px] whitespace-pre-wrap' : 'whitespace-nowrap'}`}
+                    className={`px-3 py-2 align-top ${right ? 'text-right tabular-nums' : ''} ${col.type === 'formula' ? 'font-bold' : ''} ${alert === 'overdue' ? 'bg-[var(--bw-danger-tint)] font-bold text-[var(--bw-danger)]' : alert === 'soon' ? 'bg-[var(--bw-warning-tint)] font-bold text-[var(--bw-warning)]' : ''} ${readOnly ? '' : 'cursor-text'} ${col.wide || col.type === 'textarea' ? 'min-w-[220px] max-w-[360px] whitespace-pre-wrap' : 'whitespace-nowrap'}`}
                   >
                     {isEditing ? (
                       <div onBlur={() => commit(r, col)} onKeyDown={(e) => (e.key === 'Enter' && col.type !== 'textarea' ? commit(r, col) : e.key === 'Escape' ? setEditing(null) : null)}>
@@ -629,6 +631,13 @@ export function ColumnManager({ schema, onClose, onSave }: { schema: RegisterSch
                   <button type="button" onClick={() => upd({ ...col, hidden: !col.hidden })} className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent font-bold text-[var(--bw-muted)] hover:text-[var(--bw-ink)]" title={col.hidden ? 'Show column' : 'Hide column'}>
                     {col.hidden ? <EyeOff size={13} /> : <Eye size={13} />} {col.hidden ? 'Hidden' : 'Shown'}
                   </button>
+                  {col.type === 'date' && (
+                    <label className="flex items-center gap-1" title="Highlight when the date is this close or past">
+                      Warn
+                      <input type="number" min={0} value={col.alertDays ?? ''} placeholder="—" onChange={(e) => upd({ ...col, alertDays: Number(e.target.value) || undefined })} className={`${inputCls} !h-7 !w-14 !px-1.5`} />
+                      days
+                    </label>
+                  )}
                   {['number', 'aed', 'percent', 'formula'].includes(col.type) && (
                     <label className="flex items-center gap-1">
                       <input type="checkbox" checked={Boolean(col.total)} onChange={(e) => upd({ ...col, total: e.target.checked })} /> Total

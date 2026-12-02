@@ -16,6 +16,10 @@ export function canDesign(u: SessionUser): boolean {
 /** HR registers are for HR / admin / owner; salary is the most private. */
 export function canUseRegister(u: SessionUser, schema: Pick<RegisterSchema, 'id' | 'group'>): boolean {
   if (schema.id === 'salary') return ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'].includes(u.role);
+  // Suspicious transaction reports: Owner and the MLRO (office admin) only — tipping-off risk.
+  if (schema.id === 'str_reports') return ['OWNER', 'OFFICE_ADMIN'].includes(u.role);
+  if (schema.id === 'statutory_calendar' || schema.id === 'staff_licences')
+    return ['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'].includes(u.role);
   if (schema.group === 'HR & team') return ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'].includes(u.role);
   return true;
 }

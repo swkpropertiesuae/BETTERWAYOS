@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import MATRIX from '@/lib/registers/bank-matrix-seed.json';
 import {
+  dateAlert,
   DEFAULT_REGISTERS,
   cellValue,
   columnTotal,
@@ -185,5 +186,49 @@ describe('new application fields on a case', () => {
     const se = pb.forms.find((f) => f.id === 'info_self_employed')!;
     expect(se.sections.flatMap((s) => s.fields.map((f) => f.label))).toContain('Number of employees in company');
     expect(pb.forms.find((f) => f.id === 'sign_forms')!.sections[0]!.fields.every((f) => f.type === 'checkbox')).toBe(true);
+  });
+});
+
+describe('UAE brokerage registers', () => {
+  it('pre-fills the statutory calendar with the UAE obligations', () => {
+    const items = seedRows(reg('statutory_calendar')).map((r) => String(r.cells.item));
+    for (const i of ['Trade licence — mortgage brokerage', 'Corporate tax registration & annual return', 'VAT registration & returns', 'goAML registration', 'AML/CFT policy, risk assessment & MLRO', 'Ultimate beneficial owner (UBO) register', 'Emiratisation targets'])
+      expect(items).toContain(i);
+    expect(JSON.stringify(reg('statutory_calendar').seedRows)).toContain('Federal Decree-Law 10 of 2025');
+  });
+
+  it('keeps suspicious transaction reports to the Owner and MLRO', () => {
+    const u = (role: SessionUser['role']) => ({ role }) as SessionUser;
+    expect(canUseRegister(u('OWNER'), reg('str_reports'))).toBe(true);
+    expect(canUseRegister(u('OFFICE_ADMIN'), reg('str_reports'))).toBe(true);
+    expect(canUseRegister(u('TEAM_MANAGER'), reg('str_reports'))).toBe(false);
+    expect(canUseRegister(u('ADVISOR'), reg('str_reports'))).toBe(false);
+    expect(canUseRegister(u('ADVISOR'), reg('kyc_cdd'))).toBe(true);
+  });
+
+  it('works out DLD transfer and mortgage registration fees', () => {
+    const t = reg('transfers');
+    const row = newRow(t, '', new Date(), { price: 2_000_000, loan_amount: 1_600_000 });
+    expect(cellValue(t.columns.find((c) => c.id === 'dld_fee')!, row, t.columns)).toBe(80_580);
+    expect(cellValue(t.columns.find((c) => c.id === 'mortgage_reg')!, row, t.columns)).toBe(4_290);
+  });
+
+  it('flags expiries before they are due', () => {
+    const col = reg('staff_licences').columns.find((c) => c.id === 'card_expiry')!;
+    const now = new Date('2026-12-02');
+    expect(dateAlert(col, '2026-11-30', now)).toBe('overdue');
+    expect(dateAlert(col, '2026-12-20', now)).toBe('soon');
+    expect(dateAlert(col, '2027-06-01', now)).toBeNull();
+  });
+
+  it('has today’s bank rates from the Dec 2026 rate sheet and flags old matrix figures', () => {
+    const t = MATRIX.matrix_rates_today;
+    expect(t.banks).toEqual(expect.arrayContaining(['Emirates NBD', 'RAKBANK', 'HSBC', 'Standard Chartered']));
+    const stl = t.rows.find((r) => r.parameter.startsWith('Salaried — salary transfer'))!;
+    expect(stl['Emirates NBD']).toContain('3.89% fixed for 2');
+    const sal = MATRIX.matrix_salaried.rows.find((r) => r.parameter === 'Fixed Rate')!;
+    expect(sal['Emirates NBD']).toContain('3.89%');
+    expect(sal.ADCB).toContain('⚠ 2023 figure');
+    expect(MATRIX.matrix_salaried.rows.find((r) => r.parameter === 'Last Verified')!['Emirates NBD']).toContain('Dec 2026');
   });
 });
