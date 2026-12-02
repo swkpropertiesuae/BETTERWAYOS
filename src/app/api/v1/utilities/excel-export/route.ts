@@ -8,6 +8,11 @@ import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { sanitizeHeaderFileName, sanitizeSpreadsheetRow } from '@/lib/security/guards';
+import {
+  appendExcelCorporateFooter,
+  applyExcelCorporateHeader,
+  styleExcelCorporateTableHeader,
+} from '@/lib/backup/excel-letterhead';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -31,10 +36,23 @@ export async function GET(req: Request) {
   }
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Betterway Mortgages OS v3';
+  wb.creator = 'Betterway Mortgages LLC';
+  wb.created = new Date();
   const ws = wb.addWorksheet(spec.filename.replace('.xlsx', '').slice(0, 30));
-  ws.addRow(spec.columns);
-  ws.getRow(1).font = { bold: true };
+  const colCount = Math.max(2, spec.columns.length);
+  const refCode = `BW-XLS-${spec.num}-${new Date().getFullYear()}`;
+  spec.columns.forEach((col, idx) => {
+    ws.getColumn(idx + 1).width = Math.min(44, Math.max(18, col.length + 6));
+  });
+  applyExcelCorporateHeader(wb, ws, {
+    title: spec.filename.replace('.xlsx', '').replace(/_/g, ' '),
+    subtitle: `Exported by ${auth.user.name}`,
+    referenceCode: refCode,
+    colCount,
+  });
+  const hdrRow = ws.addRow(spec.columns);
+  styleExcelCorporateTableHeader(hdrRow, colCount);
+  ws.views = [{ state: 'frozen', ySplit: hdrRow.number }];
   const addRow = (cells: unknown[]) => ws.addRow(sanitizeSpreadsheetRow(cells));
 
   const db = await getSupabaseAdmin();
@@ -92,6 +110,12 @@ export async function GET(req: Request) {
     addRow([asOf, '3M', EIBOR_SNAPSHOT.latest.threeMonth, 'CBUAE Official']);
     addRow([asOf, '6M', EIBOR_SNAPSHOT.latest.sixMonth, 'CBUAE Official']);
   }
+
+  appendExcelCorporateFooter(ws, {
+    title: spec.filename.replace('.xlsx', '').replace(/_/g, ' '),
+    referenceCode: refCode,
+    colCount,
+  });
 
   await logAudit(auth.user, 'excel_export', spec.num, 'EXCEL_EXPORT_DOWNLOADED', {
     entity: spec.exportEntity || 'template',

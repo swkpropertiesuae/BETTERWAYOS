@@ -105,6 +105,7 @@ export function ProposalStudioTab() {
   const [exporting, setExporting] = useState(false);
   const [hideBankNames, setHideBankNames] = useState(false);
   const [bankAliases, setBankAliases] = useState<string[]>(['UAE Partner Bank A', 'UAE Partner Bank B', 'UAE Partner Bank C']);
+  const [showLongTermSummary, setShowLongTermSummary] = useState(false);
 
   const ltvCap = maxLtvPct({ residency, employment, propertyValueAed, firstProperty });
 
@@ -185,6 +186,7 @@ export function ProposalStudioTab() {
           mortgageType,
           hideBankNames: effectiveHide,
           bankAliases: effectiveAliases,
+          includeLongTermSummary: showLongTermSummary,
           ...proposalInput,
         }),
       });
@@ -235,7 +237,10 @@ export function ProposalStudioTab() {
           rows: [
             { label: 'Loan amount', value: `${fmtAed(r.loanAmountAed)} (${r.input.financePct}% of value, ${r.input.tenureMonths} months)` },
             { label: 'Monthly payment', value: `${aed2(r.first.total)} (EMI ${aed2(r.first.emi)} + life ${aed2(r.first.lifeInsurance)} + property ${aed2(r.first.propertyInsurance)})` },
-            ...(r.afterFixed ? [{ label: `From month ${r.afterFixed.month}`, value: `${aed2(r.afterFixed.total)} at ${r.input.followOnRatePct}%` }] : []),
+            ...(showLongTermSummary && r.afterFixed
+              ? [{ label: `After fixed period (month ${r.afterFixed.month}+)`, value: `${aed2(r.afterFixed.total)} at ${r.input.followOnRatePct}%` }]
+              : []),
+            ...(showLongTermSummary ? [{ label: 'Total interest over tenure', value: fmtAed(r.totals.interest) }] : []),
             { label: 'Rate terms', value: r.terms.rateTermsText || `${r.input.fixedRatePct}% fixed for ${r.input.fixedMonths} months` },
             { label: 'Follow-on rate', value: r.terms.followOnText || `${r.input.followOnRatePct}%` },
             { label: 'Life insurance', value: r.bank.lifeInsuranceText || `${r.input.lifeInsurancePaPct}% p.a.` },
@@ -544,9 +549,7 @@ export function ProposalStudioTab() {
               cells={cells((r) => (r.bank.propertyInsuranceFreeMonths > 0 ? `${aed2(r.first.propertyInsurance)} (free first ${r.bank.propertyInsuranceFreeMonths} months)` : aed2(r.first.propertyInsurance)))}
             />
             <Row label="Total monthly payment" strong cells={cells((r) => aed2(r.first.total))} />
-            <Row label="After fixed period" cells={cells((r) => (r.afterFixed ? `${aed2(r.afterFixed.total)} from month ${r.afterFixed.month}` : 'Fixed for full tenure'))} />
             {otherLoanEmiAed > 0 && <Row label="Incl. other loan EMI" cells={cells((r) => aed2(r.withOtherLoan))} />}
-            <Row label="Total interest over tenure" cells={cells((r) => fmtAed(r.totals.interest))} />
 
             <SectionRow title="Upfront cost" />
             {costKeys.map((k) => (
@@ -583,14 +586,16 @@ export function ProposalStudioTab() {
       </section>
 
       {/* Fees and extras */}
-      <section className="bw-card p-5">
-        <h3 className="text-sm font-bold mb-1">Fees and extras</h3>
-        <p className="text-xs text-[var(--bw-muted)] mb-3">
-          {purchase
-            ? 'Purchase: down payment, DLD transfer and agency fee are included.'
-            : 'Buyout / equity: no down payment, DLD transfer or agency fee.'}{' '}
-          Set a fee to 0 to leave it out.
-        </p>
+      <section className="bw-card p-5 space-y-4">
+        <div>
+          <h3 className="text-sm font-bold mb-1">Fees and extras</h3>
+          <p className="text-xs text-[var(--bw-muted)]">
+            {purchase
+              ? 'Purchase: down payment, DLD transfer and agency fee are included.'
+              : 'Buyout / equity: no down payment, DLD transfer or agency fee.'}{' '}
+            Set a fee to 0 to leave it out.
+          </p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {(
             [
@@ -635,7 +640,60 @@ export function ProposalStudioTab() {
             <input type="number" min={1} max={300} value={showNum(partPaymentMonth)} onChange={(e) => setPartPaymentMonth(num(e.target.value))} className={`${input} font-mono-num`} />
           </Field>
         </div>
-        {partPaymentAed > 0 && <p className="mt-2 text-xs text-[var(--bw-muted)]">A part payment lowers the EMI from the next month. Check each bank&apos;s partial payment fee above.</p>}
+        {partPaymentAed > 0 && <p className="text-xs text-[var(--bw-muted)]">A part payment lowers the EMI from the next month. Check each bank&apos;s partial payment fee above.</p>}
+
+        {/* Optional Long-Term Tenure Breakdown (hidden by default — shown only if needed) */}
+        <div className="pt-3 border-t border-[var(--bw-line)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-[var(--bw-ink)]">Optional tenure figures (only if needed)</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">
+                Post-fixed period payment &amp; total interest over full tenure are hidden by default and only included in exports when enabled.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLongTermSummary((v) => !v)}
+              className={`bw-btn text-xs min-h-[34px] px-3.5 py-1.5 ${showLongTermSummary ? 'bw-btn-primary' : 'bw-btn-outline'}`}
+            >
+              {showLongTermSummary ? <EyeOff size={13} /> : <Eye size={13} />}
+              {showLongTermSummary ? 'Hide After Fixed Period & Total Interest' : 'Show After Fixed Period & Total Interest'}
+            </button>
+          </div>
+
+          {showLongTermSummary && (
+            <div className="overflow-x-auto rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50">
+              <table className="w-full min-w-[680px] border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--bw-line)] text-xs text-[var(--bw-muted)]">
+                    <th className="py-2 px-3 text-start font-semibold w-[22%]">Long-term metric</th>
+                    {options.map((o, i) => {
+                      const r = results[i];
+                      return (
+                        <th key={i} className="py-2 px-3 text-start font-semibold w-[26%]">
+                          Option {i + 1}{r ? `: ${hideBankNames ? bankAliases[i] || `UAE Partner Bank ${String.fromCharCode(65 + i)}` : r.bank.name}` : ''}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  <Row
+                    label="After fixed period"
+                    hint="At follow-on rate"
+                    cells={cells((r) => (r.afterFixed ? `${aed2(r.afterFixed.total)} from month ${r.afterFixed.month}` : 'Fixed for full tenure'))}
+                  />
+                  <Row
+                    label="Total interest over tenure"
+                    hint="Full loan term"
+                    strong
+                    cells={cells((r) => fmtAed(r.totals.interest))}
+                  />
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
 
       <div className="grid gap-5 lg:grid-cols-3">
@@ -703,15 +761,22 @@ export function ProposalStudioTab() {
         </section>
 
         {/* Documents */}
-        <section className="bw-card p-5">
-          <h3 className="text-sm font-bold mb-1">Documents required</h3>
-          <p className="text-xs text-[var(--bw-muted)] mb-3">{employment}</p>
+        <section className="bw-card p-5 space-y-3">
+          <div>
+            <h3 className="text-sm font-bold mb-1">Documents required</h3>
+            <p className="text-xs text-[var(--bw-muted)]">{employment}</p>
+          </div>
           <ol className="list-decimal ps-5 space-y-1 text-[13px] text-[var(--bw-body)]">
             {docs.map((d) => (
               <li key={d}>{d}</li>
             ))}
           </ol>
-          <p className="mt-4 text-[11px] text-[var(--bw-muted)]">
+          <div className="pt-2 border-t border-[var(--bw-line)] flex flex-wrap gap-2">
+            <a href="/os/utilities" className="bw-btn bw-btn-outline text-[11.5px] min-h-[32px] px-3 py-1">
+              Open Salaried / Self-Employed KYC Form
+            </a>
+          </div>
+          <p className="text-[11px] text-[var(--bw-muted)]">
             Figures are approximate and subject to each lender&apos;s terms. Processing and valuation fees depend on the lender finally chosen.
           </p>
         </section>

@@ -860,7 +860,11 @@ html[data-bw-highlight='high-contrast'] .bw-app-card {
 @media print {
   body.bw-printing * { visibility: hidden !important; }
   body.bw-printing .bw-print-area,
-  body.bw-printing .bw-print-area * { visibility: visible !important; }
+  body.bw-printing .bw-print-area * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body.bw-printing .bw-print-area { position: absolute; inset: 0 auto auto 0; width: 100%; margin: 0; box-shadow: none !important; border: 0 !important; }
 }
 @keyframes bw-alarm-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(6deg); } }
