@@ -41,7 +41,7 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { useInstantApi } from '@/lib/client-cache';
-import { launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
+import { LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
 import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
 import { TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { Btn, Field, Modal, Text } from '@/components/office/ui';
@@ -477,18 +477,15 @@ export default function OsApplicationsLauncherPage() {
           </div>
 
           {editModules && canCustomise && (
-            <div className="mb-3 rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/55 px-4 py-2.5 text-xs text-[var(--bw-primary-ink)] flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-4 rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] px-4 py-2.5 text-xs text-[var(--bw-primary-ink)] flex flex-wrap items-center justify-between gap-2">
               <span>
-                <b>God-Level Module Customiser:</b> Drag any module card onto another to reorder, click <b>Pencil</b> to rename/recolor, <b>Eye</b> to hide/show, <b>Pin</b> to lock at top, or <b>+ Add Module</b> to create your own persistent workspace with cloud storage.
+                <b>Module Customiser:</b> Drag any module card onto another to reorder, click <b>Pencil</b> to rename/recolor, <b>Eye</b> to hide/show, <b>Pin</b> to pin first, or <b>+ Add Module</b> to create your own persistent workspace with cloud storage.
               </span>
             </div>
           )}
 
-          <section
-            aria-label="Apps"
-            className="swk-apps-grid grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
-          >
-            {shown.map((a) => {
+          {(() => {
+            const renderModuleCard = (a: DisplayApp) => {
               const isPinned = pinnedSet.has(a.key);
               const cardBody = (
                 <>
@@ -555,7 +552,7 @@ export default function OsApplicationsLauncherPage() {
                   </Link>
 
                   {editModules && canCustomise && (
-                    <div className="absolute end-2 top-2 z-20 flex items-center gap-1 rounded-full bg-[var(--bw-card)]/95 border border-[var(--bw-line-strong)] p-1 shadow-md">
+                    <div className="absolute end-2 top-2 z-20 flex items-center gap-1 rounded-full bg-[var(--bw-card)] border border-[var(--bw-line-strong)] p-1 shadow-md">
                       <button
                         type="button"
                         onClick={() => openEditModule(a)}
@@ -599,18 +596,100 @@ export default function OsApplicationsLauncherPage() {
                   )}
                 </div>
               );
-            })}
+            };
 
-            {editModules && canCustomise && (
-              <button
-                type="button"
-                onClick={openAddModule}
-                className="flex min-h-[82px] items-center justify-center gap-2 rounded-[var(--bw-card-radius)] border-2 border-dashed border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/35 hover:bg-[var(--bw-primary-tint)]/60 p-4 text-xs font-bold text-[var(--bw-primary-ink)] cursor-pointer transition"
-              >
-                <Plus size={16} /> Add New Custom Module
-              </button>
-            )}
-          </section>
+            if (needle) {
+              return (
+                <section
+                  aria-label="Apps"
+                  className="swk-apps-grid grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+                >
+                  {shown.map(renderModuleCard)}
+                </section>
+              );
+            }
+
+            const byKey = new Map(shown.map((a) => [a.key, a]));
+            const assignedKeys = new Set<string>();
+            const customOrder = modStore.order.length > 0 ? modStore.order : (uiConfig.appOrder ?? []);
+            const hasCustomOrder = customOrder.length > 0;
+            const orderIdx = new Map<string, number>(customOrder.map((key, idx) => [key, idx]));
+
+            const categoryBlocks = LAUNCHER_CATEGORIES.map((cat) => {
+              const items = cat.keys
+                .map((key) => byKey.get(key))
+                .filter((x): x is DisplayApp => Boolean(x));
+              items.forEach((x) => assignedKeys.add(x.key));
+              items.sort((a, b) => {
+                const ap = pinnedSet.has(a.key) ? 0 : 1;
+                const bp = pinnedSet.has(b.key) ? 0 : 1;
+                if (ap !== bp) return ap - bp;
+                if (hasCustomOrder) {
+                  return (orderIdx.get(a.key) ?? 999) - (orderIdx.get(b.key) ?? 999);
+                }
+                return cat.keys.indexOf(a.key) - cat.keys.indexOf(b.key);
+              });
+              return { ...cat, items };
+            }).filter((cat) => cat.items.length > 0);
+
+            const customModules = shown.filter((a) => !assignedKeys.has(a.key));
+
+            return (
+              <section aria-label="Apps" className="space-y-6">
+                {categoryBlocks.map((cat) => (
+                  <div
+                    key={cat.id}
+                    className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-xs)]"
+                  >
+                    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bw-line)] pb-3">
+                      <div className="min-w-0">
+                        <h3 className="m-0 font-display text-[15px] font-bold tracking-[-0.015em] text-[var(--bw-ink)]">
+                          {cat.title}
+                        </h3>
+                        <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-muted)]">{cat.subtitle}</p>
+                      </div>
+                      <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--bw-muted)]">
+                        {cat.items.length} {cat.items.length === 1 ? 'module' : 'modules'}
+                      </span>
+                    </div>
+                    <div className="swk-apps-grid grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                      {cat.items.map(renderModuleCard)}
+                    </div>
+                  </div>
+                ))}
+
+                {(customModules.length > 0 || (editModules && canCustomise)) && (
+                  <div className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-xs)]">
+                    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bw-line)] pb-3">
+                      <div className="min-w-0">
+                        <h3 className="m-0 font-display text-[15px] font-bold tracking-[-0.015em] text-[var(--bw-ink)]">
+                          7. Owner Custom Modules
+                        </h3>
+                        <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-muted)]">
+                          Your custom workspaces, Excel sheets and reference pages synced lifelong across all devices
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--bw-muted)]">
+                        {customModules.length} custom
+                      </span>
+                    </div>
+                    <div className="swk-apps-grid grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                      {customModules.map(renderModuleCard)}
+                      {editModules && canCustomise && (
+                        <button
+                          type="button"
+                          onClick={openAddModule}
+                          className="flex min-h-[82px] items-center justify-center gap-2 rounded-[var(--bw-card-radius)] border-2 border-dashed border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] hover:bg-[var(--bw-soft)] p-4 text-xs font-bold text-[var(--bw-primary-ink)] cursor-pointer transition"
+                        >
+                          <Plus size={16} /> Add New Custom Module
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
         </div>
       ) : (
         <div className="bw-card p-8 text-center text-sm text-[var(--bw-muted)]">No app or screen matches “{q}”.</div>

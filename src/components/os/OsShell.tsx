@@ -187,7 +187,7 @@ function QuickCreate({ items }: { items: typeof QUICK_CREATE }) {
   );
 }
 
-/** Collapsible sidebar for the open section, numbered when it is a workflow (3+ steps). */
+/** Collapsible sidebar for the open section, grouped cleanly when items have section groups. */
 function AppSidebar({
   label,
   items,
@@ -205,6 +205,19 @@ function AppSidebar({
   onToggle: () => void;
   onClose: () => void;
 }) {
+  const hasGroups = items.some((i) => Boolean(i.group));
+  const groupedSections: Array<{ groupLabel: string; entries: Array<{ item: NavItem; idx: number }> }> = [];
+  if (hasGroups) {
+    items.forEach((item, idx) => {
+      const g = item.group || label;
+      const existing = groupedSections.find((s) => s.groupLabel === g);
+      if (existing) existing.entries.push({ item, idx });
+      else groupedSections.push({ groupLabel: g, entries: [{ item, idx }] });
+    });
+  } else {
+    groupedSections.push({ groupLabel: label, entries: items.map((item, idx) => ({ item, idx })) });
+  }
+
   return (
     <aside className={cls('swk-app-sidebar no-print', collapsed && 'is-collapsed')}>
       <nav className="swk-sidebar-nav" aria-label={`${label} pages`}>
@@ -220,34 +233,36 @@ function AppSidebar({
         <div className="swk-sidebar-head">
           <Link href={START} onClick={onClose} className="swk-sidebar-back" title="All apps">
             <ArrowLeft size={14} />
-            <span className="swk-sidebar-link-tx">All apps</span>
+            <span className="swk-sidebar-link-tx">All sections</span>
           </Link>
           <button type="button" onClick={onToggle} className="swk-sidebar-collapse-btn swk-hide-md" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             <PanelLeft size={15} />
           </button>
         </div>
-        <div className="swk-sidebar-group">
-          <div className="swk-sidebar-group-label">
-            <span className="swk-sidebar-link-tx">{label}</span>
+        {groupedSections.map((sec) => (
+          <div key={sec.groupLabel} className="swk-sidebar-group">
+            <div className="swk-sidebar-group-label">
+              <span className="swk-sidebar-link-tx">{sec.groupLabel}</span>
+            </div>
+            {sec.entries.map(({ item: i, idx }) => {
+              const active = i.to === activeTo;
+              return (
+                <Link
+                  key={i.to}
+                  href={i.to}
+                  onClick={onClose}
+                  title={i.desc ? `${i.label} — ${i.desc}` : i.label}
+                  className={cls('swk-sidebar-link', active && 'active')}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <i.icon size={16} strokeWidth={1.9} />
+                  <span className="swk-sidebar-link-tx">{i.label}</span>
+                  {numbered && !hasGroups && <span className="swk-sidebar-step-badge">{String(idx + 1).padStart(2, '0')}</span>}
+                </Link>
+              );
+            })}
           </div>
-          {items.map((i, idx) => {
-            const active = i.to === activeTo;
-            return (
-              <Link
-                key={i.to}
-                href={i.to}
-                onClick={onClose}
-                title={i.desc ? `${i.label} — ${i.desc}` : i.label}
-                className={cls('swk-sidebar-link', active && 'active')}
-                aria-current={active ? 'page' : undefined}
-              >
-                <i.icon size={16} strokeWidth={1.9} />
-                <span className="swk-sidebar-link-tx">{i.label}</span>
-                {numbered && <span className="swk-sidebar-step-badge">{String(idx + 1).padStart(2, '0')}</span>}
-              </Link>
-            );
-          })}
-        </div>
+        ))}
       </nav>
     </aside>
   );
@@ -412,9 +427,10 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   }, [user, isHome, here, hiddenNav, pathname, search]);
   const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to)) : []), [here, user, hiddenNav]);
   const showSidebar = !!here && items.length > 1 && !isBlockedByOwner;
-  // Inside is a chat, not a workflow: no step numbers or Prev / Next (as SWKOS does on /chat).
+  // Inside is a chat; Owner uses one single unified sectioned sidebar with zero duplicate top tab bar.
   const isChat = pathname.startsWith('/os/inside');
-  const pageTitle = isHome ? 'All apps' : here?.item.label ?? 'Betterway OS';
+  const isOwnerWorkspace = here?.section.key === 'shabib_corner';
+  const pageTitle = isHome ? 'All sections' : here?.item.label ?? 'Betterway OS';
   const quick = QUICK_CREATE.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to));
   const isOwner = Boolean(user?.isOwner);
   const ownerHome = isOwner ? '/os/place' : '/os/dashboard';
@@ -554,7 +570,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   </button>
                 )}
                 <Link href={START} onClick={() => setUserMenu(false)}>
-                  <span className="ic"><LayoutGrid size={16} /></span>All apps
+                  <span className="ic"><LayoutGrid size={16} /></span>All sections
                 </Link>
                 <div className="sep" />
                 <button type="button" className="item" onClick={() => void logout()}>
@@ -565,13 +581,13 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div className={cls('swk-body', drawer && 'sb-open', showSidebar && 'has-sidebar', showSidebar && collapsed && 'is-collapsed')}>
+        <div className={cls('swk-body', drawer && 'sb-open', showSidebar && 'has-sidebar', showSidebar && isOwnerWorkspace && 'is-owner-sidebar', showSidebar && collapsed && 'is-collapsed')}>
           {drawer && <div className="swk-sb-scrim" onClick={() => setDrawer(false)} />}
           {showSidebar && here && (
-            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} numbered={!isChat && items.length >= 3} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
+            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} numbered={!isChat && !isOwnerWorkspace && items.length >= 3} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
           )}
           <main className="swk-main" id="main">
-            {showSidebar && here && !isChat && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
+            {showSidebar && here && !isChat && !isOwnerWorkspace && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
             <div className="w-full max-w-[1360px] mx-auto">
               {isBlockedByOwner ? (
                 <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">
