@@ -13,12 +13,13 @@ import {
   type Residency as SheetResidency,
   type TransactionType,
 } from '@/lib/domain/proposal-sheet';
-import { maxLtvFor, profileFor, type MortgageCase, type Playbook } from './playbook';
+import { existingEmis, maxLtvFor, maxTenureMonths, profileFor, requestedLoan, type MortgageCase, type Playbook } from './playbook';
 
 const RES: Record<string, SheetResidency> = { expat: 'UAE Resident (Expat)', national: 'UAE National', non_resident: 'Non-Resident' };
 const TX: Record<MortgageCase['transaction'], TransactionType> = {
   resale: 'Resale',
   handover: 'Handover',
+  handover_equity: 'Handover',
   off_plan: 'Handover',
   buyout: 'Buyout',
   equity: 'Equity Release',
@@ -48,15 +49,16 @@ export function proposalForCase(pb: Playbook, c: MortgageCase, bankCodes: string
     firstProperty: c.firstProperty,
   };
   const cap = Math.min(maxLtvFor(rule, c), maxLtvPct(base));
-  const asked = c.loanAmountAed > 0 ? (c.loanAmountAed / c.propertyValueAed) * 100 : cap;
+  const loan = requestedLoan(c);
+  const asked = loan > 0 ? (loan / c.propertyValueAed) * 100 : cap;
   const financePct = Math.floor(Math.min(cap, asked) * 100) / 100;
-  const tenure = Math.min(300, Math.max(12, Math.round(c.tenureMonths || 300)));
+  const tenure = Math.min(maxTenureMonths(c) || 300, 300, Math.max(12, Math.round(c.tenureMonths || 300)));
   const input: ProposalInput = {
     ...base,
     fees: DEFAULT_FEES,
     partPaymentAed: 0,
     partPaymentMonth: 0,
-    otherLoanEmiAed: c.otherEmiAed,
+    otherLoanEmiAed: existingEmis(c),
     options: bankCodes.map((code) => bankOptionDefaults(code, rule.loanProfile, financePct, tenure)),
   };
   return { financePct, input, result: calculateProposal(input) };

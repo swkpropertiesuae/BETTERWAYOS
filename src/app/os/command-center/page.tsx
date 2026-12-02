@@ -194,11 +194,11 @@ export default function CommandCenterPage() {
           <div className="lg:col-span-2 bw-card p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-sm font-extrabold">Live Operational Links &amp; Escalation Controls</h3>
-              <Link href="/os/coordinator" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open 32-Col Coordinator →</Link>
+              <Link href="/os/operations" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open coordinator →</Link>
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               {[
-                { title: 'Coordinator & Logins (32-Col)', desc: 'Track Docs Full/Incomplete, Valuation, FOL, Disbursed & Payouts', href: '/os/coordinator' },
+                { title: 'Coordinator & logins', desc: 'Documents, logins, valuation, FOL, disbursal and payouts', href: '/os/operations' },
                 { title: 'Cases board', desc: 'Every lead and case from first message to commission', href: '/os/cases' },
                 { title: 'Mortgage Desk', desc: '3-bank proposals, eligibility, statements & valuations', href: '/os/mortgage-desk' },
                 { title: 'Daily Master Excel Backup', desc: '15-sheet live OS snapshot & midnight Dubai GST automated archives', href: '/os/utilities' },

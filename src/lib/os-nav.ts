@@ -37,6 +37,8 @@ import {
   Languages,
   LayoutDashboard,
   ListChecks,
+  LayoutGrid,
+  StickyNoteIcon as StickyNote,
   Mail,
   MapPin,
   MessageCircle,
@@ -82,7 +84,7 @@ export const LAUNCHER_CATEGORIES: Array<{ id: string; title: string; subtitle: s
     id: 'work',
     title: 'Daily work',
     subtitle: 'Leads, cases, bank proposals and client documents — the mortgage pipeline from first message to commission',
-    keys: ['cases', 'clients', 'home'],
+    keys: ['daily', 'cases', 'clients', 'operations', 'home'],
   },
   {
     id: 'office',
@@ -114,6 +116,31 @@ export const NAV: NavSection[] = [
       { label: 'Statements, DBR & CTO', to: '/os/mortgage-desk?tab=statement', icon: FileText, access: 'pipeline', desc: 'DBR, credit-card reducer, turnover and average balance' },
       { label: 'Valuations', to: '/os/mortgage-desk?tab=schedule', icon: CalendarClock, access: 'pipeline', desc: 'Valuation schedule and bank deadlines' },
       { label: 'Calculators', to: '/os/calculators', icon: Calculator, access: 'pipeline', desc: 'EMI, DBR, LTV, DLD cash-to-close and buyout' },
+    ],
+  },
+  {
+    key: 'daily',
+    label: 'Daily desk',
+    items: [
+      { label: 'Today', to: '/os/daily', icon: StickyNote, desc: 'Sales activity notes, login notes and proposals of the day' },
+      { label: 'Quick proposal & eligibility', to: '/os/daily?tab=calculator', icon: Calculator, access: 'pipeline', desc: 'Eligibility for every bank and a 2–4 bank proposal' },
+      { label: 'Sales activity', to: '/os/daily?tab=sales_activity', icon: Target, desc: 'Calls, visits, docs received, logins, follow-ups, disbursals' },
+      { label: 'Sales targets', to: '/os/daily?tab=sales_targets', icon: Trophy, desc: 'Daily target per advisor' },
+      { label: 'Logins & pre-approvals', to: '/os/daily?tab=logins', icon: FileCheck2, access: 'pipeline', desc: 'Bank, loan, pre-approved amount, condition, bank requirements' },
+      { label: 'Proposals of the day', to: '/os/daily?tab=proposals_today', icon: FileSpreadsheet, access: 'pipeline', desc: 'Every proposal sent today' },
+      { label: 'Next-day plan', to: '/os/daily?tab=next_day_plan', icon: ListChecks, desc: 'Tomorrow’s calls, visits, tie-ups and social posts' },
+      { label: 'Daily report', to: '/os/daily?tab=daily_report', icon: ClipboardList, desc: 'End-of-day numbers per advisor' },
+    ],
+  },
+  {
+    key: 'operations',
+    label: 'Operations',
+    items: [
+      { label: 'Coordinator', to: '/os/operations', icon: ClipboardCheck, access: 'pipeline', desc: 'Documents, logins, pre-approval, valuation, FOL, disbursal, title deed' },
+      { label: 'Disbursed', to: '/os/operations?tab=disbursed', icon: Banknote, access: 'pipeline', desc: 'Disbursals by month' },
+      { label: 'Bank payouts', to: '/os/operations?tab=payouts', icon: HandCoins, access: 'admin', desc: 'Bank payout, advisor and 3rd-party shares' },
+      { label: 'Bank matrix', to: '/os/banks', icon: Landmark, access: 'pipeline', desc: 'Bank policies side by side: salaried, self-employed, non-resident, commercial' },
+      { label: 'Bank contacts', to: '/os/banks?tab=bank_contacts', icon: Contact, access: 'pipeline', desc: 'RM and escalation contacts' },
     ],
   },
   {
@@ -161,6 +188,7 @@ export const NAV: NavSection[] = [
     label: 'Team',
     items: [
       { label: 'Team directory', to: '/os/employees', icon: Contact, desc: 'Staff, job roles and access' },
+      { label: 'Staff records', to: '/os/hr-records', icon: FileLock2, desc: 'Employees, leave, attendance and salary registers' },
       { label: 'Attendance', to: '/os/employees?tab=attendance_log', icon: Clock, desc: 'Daily check-in and check-out' },
       { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code' },
       { label: 'Leave', to: '/os/employees?tab=leaves', icon: Plane, desc: 'Annual and sick leave' },
@@ -185,6 +213,7 @@ export const NAV: NavSection[] = [
     label: 'Settings',
     items: [
       { label: 'Playbook & templates', to: '/os/playbook', icon: BookOpen, access: 'pipeline', desc: 'Stages, checklists, profile rules, documents, messages, bank payouts' },
+      { label: 'All registers & forms', to: '/os/registers', icon: LayoutGrid, desc: 'Create registers and forms; add, hide or delete any column' },
       { label: 'Company records', to: '/os/master-log', icon: Database, access: 'admin', desc: 'Banks, developers, communities, branches' },
       { label: 'Compliance', to: '/os/compliance', icon: Gavel, access: 'admin', desc: 'KYC, AML and licences' },
       { label: 'Website', to: '/os/website-studio', icon: Globe, access: 'website', desc: 'Rates and offers on betterwaymortgages.com' },
@@ -196,6 +225,8 @@ export const NAV: NavSection[] = [
 ];
 
 export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: AppTone }> = {
+  daily: { blurb: 'Sticky notes, targets, logins, proposals of the day, plans and reports', icon: StickyNote, tone: 'champ' },
+  operations: { blurb: 'Coordinator, disbursals, payouts and the bank matrix', icon: ClipboardCheck, tone: 'navy' },
   cases: { blurb: 'Leads to commission: board, proposals, eligibility and calculators', icon: KanbanSquare, tone: 'oasis' },
   clients: { blurb: 'Enquiries, contacts, WhatsApp, follow-ups and documents', icon: Users, tone: 'ocean' },
   home: { blurb: 'Business numbers and who is doing what today', icon: LayoutDashboard, tone: 'navy' },

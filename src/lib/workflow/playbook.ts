@@ -14,7 +14,7 @@ import { PROPOSAL_BANKS, type LoanProfile } from '@/lib/domain/proposal-rates';
 
 export type Residency = 'expat' | 'national' | 'non_resident';
 export type Employment = 'salaried' | 'self_employed';
-export type Transaction = 'resale' | 'handover' | 'off_plan' | 'buyout' | 'equity' | 'buyout_equity';
+export type Transaction = 'resale' | 'handover' | 'off_plan' | 'buyout' | 'equity' | 'buyout_equity' | 'handover_equity';
 
 /** Conditions a task, document or rule can be limited to. Empty list = applies to every case. */
 export type Condition = Residency | Employment | 'purchase' | 'refinance' | 'off_plan_or_handover' | 'first_property' | 'second_property';
@@ -28,6 +28,7 @@ export const TRANSACTION_LABEL: Record<Transaction, string> = {
   buyout: 'Buyout',
   equity: 'Equity release',
   buyout_equity: 'Buyout + equity',
+  handover_equity: 'Handover + equity',
 };
 export const CONDITION_LABEL: Record<Condition, string> = {
   ...RESIDENCY_LABEL,
@@ -114,6 +115,77 @@ export interface CustomField {
   options: string[];
 }
 
+/** One step of the proposal tracker on a case (pre-approval, valuation, FOL … title deed). */
+export interface Milestone {
+  id: string;
+  label: string;
+  /** Show an amount box for this step. */
+  amount: boolean;
+}
+export type MilestoneStatus = '' | 'Pending' | 'In progress' | 'Done' | 'Repeat' | 'N/A';
+export const MILESTONE_STATUSES: MilestoneStatus[] = ['', 'Pending', 'In progress', 'Done', 'Repeat', 'N/A'];
+export interface MilestoneEntry {
+  status: MilestoneStatus;
+  date: string;
+  amountAed: number;
+  note: string;
+}
+
+export type FormFieldType = 'text' | 'textarea' | 'date' | 'checkbox';
+export interface FormField {
+  id: string;
+  label: string;
+  type: FormFieldType;
+}
+export interface FormSection {
+  id: string;
+  title: string;
+  fields: FormField[];
+}
+/** Printable form filled per case (information sheets, forms to sign). */
+export interface FormDef {
+  id: string;
+  name: string;
+  /** Only offered for this employment type; '' = every case. */
+  employment: Employment | '';
+  sections: FormSection[];
+}
+
+/** Built-in case fields the Owner can rename or hide. */
+export const CASE_FIELD_KEYS = {
+  clientName: 'Main applicant',
+  phone: 'Mobile 1',
+  phone2: 'Mobile 2',
+  email: 'Email 1',
+  email2: 'Email 2',
+  dob: 'Date of birth',
+  nationality: 'Nationality',
+  source: 'Lead source',
+  advisor: 'Advisor',
+  emirate: 'Emirate',
+  community: 'Property location / community',
+  residency: 'Residency',
+  employment: 'Profile (salaried / self-employed)',
+  transaction: 'Transaction',
+  loanType: 'Loan type',
+  firstProperty: 'First / second property',
+  propertyValueAed: 'Property price (AED)',
+  ltvPct: 'LTV wanted (%)',
+  loanAmountAed: 'Loan amount (AED)',
+  tenureMonths: 'Tenure (months)',
+  monthlyIncomeAed: 'Monthly income (AED)',
+  cardLimitAed: 'Total credit card limits (AED)',
+  personalLoanEmiAed: 'Personal loan EMI (AED)',
+  autoLoanEmiAed: 'Auto loan EMI (AED)',
+  mortgageEmiAed: 'Mortgage EMI (AED)',
+  otherEmiAed: 'Other loan EMI (AED)',
+} as const;
+export type CaseFieldKey = keyof typeof CASE_FIELD_KEYS;
+export interface FieldOverride {
+  label?: string;
+  hidden?: boolean;
+}
+
 export interface Company {
   name: string;
   email: string;
@@ -130,6 +202,14 @@ export interface Playbook {
   stages: Stage[];
   banks: PlaybookBank[];
   customFields: CustomField[];
+  /** Proposal tracker steps shown on every case. */
+  milestones: Milestone[];
+  /** Printable forms (information sheets, forms to sign). */
+  forms: FormDef[];
+  /** Dropdown lists the Owner edits. */
+  lists: { loanTypes: string[]; leadSources: string[] };
+  /** Rename or hide built-in case fields. */
+  fieldOverrides: Partial<Record<CaseFieldKey, FieldOverride>>;
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -460,6 +540,130 @@ export const DEFAULT_BANKS: PlaybookBank[] = PROPOSAL_BANKS.map((b) => ({
   notes: '',
 }));
 
+const m = (id: string, label: string, amount = false): Milestone => ({ id, label, amount });
+export const DEFAULT_MILESTONES: Milestone[] = [
+  m('pre_approval', 'Pre-approval', true),
+  m('pre_approval_loan', 'Pre-approval loan amount', true),
+  m('property_documents', 'Property documents'),
+  m('valuation', 'Valuation', true),
+  m('valuation_repeat', 'Valuation repeat', true),
+  m('valuation_report', 'Valuation report'),
+  m('fol', 'FOL (final offer letter)', true),
+  m('mortgage', 'Mortgage registration'),
+  m('disbursement', 'Disbursement', true),
+  m('transfer', 'Transfer'),
+  m('title_deed', 'Title deed'),
+];
+
+const f = (id: string, label: string, type: FormFieldType = 'text'): FormField => ({ id, label, type });
+const PERSONAL: FormSection = {
+  id: 'personal',
+  title: 'Personal details',
+  fields: [
+    f('marital_status', 'Marital status'),
+    f('spouse', 'Spouse name and mobile no'),
+    f('spouse_email', 'Spouse email ID'),
+    f('dependents', 'Number of dependents'),
+    f('qualification', 'Qualification of the applicant'),
+    f('mobile', 'Mobile no'),
+    f('personal_email', 'Personal email address'),
+    f('mother_maiden', 'Mother’s maiden name'),
+    f('uae_address', 'UAE residence address with PO Box', 'textarea'),
+    f('owned_rented', 'Current residence — owned or rented'),
+    f('years_uae', 'How long you are in U.A.E.'),
+    f('stay_current', 'Length of stay at current address'),
+  ],
+};
+const HOME: FormSection = {
+  id: 'home',
+  title: 'Home country details',
+  fields: [f('home_address', 'Home country address', 'textarea'), f('home_mobile', 'Home country mobile no')],
+};
+const REFS: FormSection = {
+  id: 'references',
+  title: 'References',
+  fields: [f('uae_ref_1', 'UAE reference 1 (name & mobile)'), f('uae_ref_2', 'UAE reference 2 (name & mobile)'), f('home_ref_1', 'Home country reference 1 (name & mobile)'), f('home_ref_2', 'Home country reference 2 (name & mobile)')],
+};
+const LIABS: FormSection = {
+  id: 'liabilities',
+  title: 'Liabilities',
+  fields: [f('cards', 'Details of credit cards with bank names and limits', 'textarea'), f('loans', 'Details of personal loan / auto loan / mortgage', 'textarea')],
+};
+export const DEFAULT_FORMS: FormDef[] = [
+  {
+    id: 'info_salaried',
+    name: 'Information sheet — Salaried',
+    employment: 'salaried',
+    sections: [
+      PERSONAL,
+      {
+        id: 'professional',
+        title: 'Professional details',
+        fields: [
+          f('years_occupation', 'Total number of years in occupation in UAE'),
+          f('joining_date', 'Date of joining in current organization'),
+          f('official_email', 'Official email ID'),
+          f('office_tel', 'Office tel no'),
+          f('office_address', 'Office address with P. O. Box', 'textarea'),
+          f('hr_email', 'HR email ID for employee verification (as per salary certificate)'),
+        ],
+      },
+      HOME,
+      REFS,
+      LIABS,
+    ],
+  },
+  {
+    id: 'info_self_employed',
+    name: 'Information sheet — Self-employed',
+    employment: 'self_employed',
+    sections: [
+      { ...PERSONAL, fields: PERSONAL.fields.map((x) => (x.id === 'uae_address' ? { ...x, label: 'UAE residence address' } : x)) },
+      {
+        id: 'professional',
+        title: 'Professional details',
+        fields: [
+          f('years_occupation', 'Total number of years in occupation in UAE'),
+          f('official_email', 'Official email ID'),
+          f('office_tel', 'Office tel no'),
+          f('office_address', 'Office address with P. O. Box', 'textarea'),
+          f('employees', 'Number of employees in company'),
+        ],
+      },
+      HOME,
+      REFS,
+      LIABS,
+    ],
+  },
+  {
+    id: 'sign_forms',
+    name: 'Forms to sign',
+    employment: '',
+    sections: [
+      {
+        id: 'bank',
+        title: 'Bank forms',
+        fields: [
+          f('application_form', 'Bank application form signed', 'checkbox'),
+          f('information_sheet', 'Information sheet signed', 'checkbox'),
+          f('kfs', 'Key facts statement (KFS) signed', 'checkbox'),
+          f('aecb_consent', 'AECB / credit bureau consent signed', 'checkbox'),
+          f('salary_transfer', 'Salary transfer / undertaking letter', 'checkbox'),
+          f('life_insurance', 'Life insurance form', 'checkbox'),
+          f('property_insurance', 'Property insurance form', 'checkbox'),
+        ],
+      },
+      {
+        id: 'broker',
+        title: 'Broker forms',
+        fields: [f('mandate', 'Client mandate / service agreement signed', 'checkbox'), f('signed_on', 'Signed on', 'date'), f('notes', 'Notes', 'textarea')],
+      },
+    ],
+  },
+];
+
+export const DEFAULT_LOAN_TYPES = ['Home loan', 'Commercial', 'Retail', 'Land / plot', 'Construction', 'Project finance', 'Title deed loan'];
+
 export function defaultPlaybook(): Playbook {
   return structuredClone({
     version: 1,
@@ -470,6 +674,10 @@ export function defaultPlaybook(): Playbook {
     stages: DEFAULT_STAGES,
     banks: DEFAULT_BANKS,
     customFields: [],
+    milestones: DEFAULT_MILESTONES,
+    forms: DEFAULT_FORMS,
+    lists: { loanTypes: DEFAULT_LOAN_TYPES, leadSources: [...LEAD_SOURCES] },
+    fieldOverrides: {},
   });
 }
 
@@ -488,6 +696,13 @@ export function normalizePlaybook(raw: unknown): Playbook {
     stages: arr<Stage>(p.stages, base.stages).map((s) => ({ ...s, tasks: arr<StageTask>(s.tasks, []).map((x) => ({ ...x, only: arr(x.only, []) })) })),
     banks: arr(p.banks, base.banks),
     customFields: arr(p.customFields, []),
+    milestones: arr(p.milestones, base.milestones),
+    forms: arr<FormDef>(p.forms, base.forms).map((fd) => ({ ...fd, sections: arr<FormSection>(fd.sections, []).map((sec) => ({ ...sec, fields: arr(sec.fields, []) })) })),
+    lists: {
+      loanTypes: arr(p.lists?.loanTypes, base.lists.loanTypes),
+      leadSources: arr(p.lists?.leadSources, base.lists.leadSources),
+    },
+    fieldOverrides: p.fieldOverrides && typeof p.fieldOverrides === 'object' ? p.fieldOverrides : {},
   };
 }
 
@@ -503,12 +718,29 @@ export interface CaseNote {
   text: string;
 }
 
+export interface CoApplicant {
+  name: string;
+  mobile: string;
+  email: string;
+  relation: string;
+}
+
 export interface MortgageCase {
   id: string;
   ref: string;
+  /** Main applicant. */
   clientName: string;
   phone: string;
+  phone2: string;
   email: string;
+  email2: string;
+  dob: string;
+  coApplicants: CoApplicant[];
+  loanType: string;
+  ltvPct: number;
+  personalLoanEmiAed: number;
+  autoLoanEmiAed: number;
+  mortgageEmiAed: number;
   nationality: string;
   source: string;
   advisor: string;
@@ -537,6 +769,10 @@ export interface MortgageCase {
   bankRef: string;
   preApprovalExpiry: string;
   custom: Record<string, string>;
+  /** Proposal tracker: milestone id → status, date, amount. */
+  milestones: Record<string, MilestoneEntry>;
+  /** Filled forms: form id → field id → value. */
+  forms: Record<string, Record<string, string>>;
   notes: CaseNote[];
   createdAt: string;
   updatedAt: string;
@@ -550,7 +786,19 @@ export function newCase(pb: Playbook, partial: Partial<MortgageCase> = {}, now =
     ref: `BW-${iso.slice(2, 4)}${iso.slice(5, 7)}-${id.slice(-4).toUpperCase()}`,
     clientName: '',
     phone: '',
+    phone2: '',
     email: '',
+    email2: '',
+    dob: '',
+    coApplicants: [
+      { name: '', mobile: '', email: '', relation: '' },
+      { name: '', mobile: '', email: '', relation: '' },
+    ],
+    loanType: 'Home loan',
+    ltvPct: 0,
+    personalLoanEmiAed: 0,
+    autoLoanEmiAed: 0,
+    mortgageEmiAed: 0,
     nationality: '',
     source: 'WhatsApp',
     advisor: '',
@@ -576,6 +824,8 @@ export function newCase(pb: Playbook, partial: Partial<MortgageCase> = {}, now =
     bankRef: '',
     preApprovalExpiry: '',
     custom: {},
+    milestones: {},
+    forms: {},
     notes: [],
     createdAt: iso,
     updatedAt: iso,
@@ -590,7 +840,24 @@ export function profileFor(pb: Playbook, c: Pick<MortgageCase, 'residency' | 'em
 }
 
 export function isPurchase(tx: Transaction): boolean {
-  return tx === 'resale' || tx === 'handover' || tx === 'off_plan';
+  return tx === 'resale' || tx === 'handover' || tx === 'off_plan' || tx === 'handover_equity';
+}
+
+/** Fill fields that older saved cases do not have yet. */
+export function normalizeCase(raw: MortgageCase, pb: Playbook = defaultPlaybook()): MortgageCase {
+  const base = newCase(pb, {}, new Date(raw.createdAt || Date.now()));
+  return {
+    ...base,
+    ...raw,
+    coApplicants: Array.isArray(raw.coApplicants) ? raw.coApplicants : base.coApplicants,
+    milestones: raw.milestones && typeof raw.milestones === 'object' ? raw.milestones : {},
+    forms: raw.forms && typeof raw.forms === 'object' ? raw.forms : {},
+    custom: raw.custom && typeof raw.custom === 'object' ? raw.custom : {},
+    tasksDone: raw.tasksDone ?? {},
+    docsReceived: raw.docsReceived ?? {},
+    proposalBanks: Array.isArray(raw.proposalBanks) ? raw.proposalBanks : [],
+    notes: Array.isArray(raw.notes) ? raw.notes : [],
+  };
 }
 
 /** Does the case meet every condition? Unknown residency/employment never matches a condition on it. */
@@ -609,7 +876,7 @@ export function matches(c: Pick<MortgageCase, 'residency' | 'employment' | 'tran
       case 'refinance':
         return !isPurchase(c.transaction);
       case 'off_plan_or_handover':
-        return c.transaction === 'off_plan' || c.transaction === 'handover';
+        return c.transaction === 'off_plan' || c.transaction === 'handover' || c.transaction === 'handover_equity';
       case 'first_property':
         return c.firstProperty;
       case 'second_property':
@@ -642,6 +909,35 @@ export interface CaseRules {
 }
 
 export const DBR_CAP_PCT = 50;
+
+/** Every monthly instalment the client already pays (personal, auto, mortgage, other). */
+export function existingEmis(c: Partial<Pick<MortgageCase, 'personalLoanEmiAed' | 'autoLoanEmiAed' | 'mortgageEmiAed' | 'otherEmiAed'>>): number {
+  return (c.personalLoanEmiAed || 0) + (c.autoLoanEmiAed || 0) + (c.mortgageEmiAed || 0) + (c.otherEmiAed || 0);
+}
+
+/** Loan the case asks for: typed amount, else property price × wanted LTV, else 0 (= max). */
+export function requestedLoan(c: Pick<MortgageCase, 'loanAmountAed' | 'propertyValueAed' | 'ltvPct'>): number {
+  if (c.loanAmountAed > 0) return c.loanAmountAed;
+  if (c.ltvPct > 0 && c.propertyValueAed > 0) return Math.round((c.propertyValueAed * c.ltvPct) / 100);
+  return 0;
+}
+
+/** Whole years of age today, or null. */
+export function ageFromDob(dob: string, now = new Date()): number | null {
+  const d = new Date(dob);
+  if (!dob || Number.isNaN(d.getTime())) return null;
+  let a = now.getFullYear() - d.getFullYear();
+  if (now.getMonth() < d.getMonth() || (now.getMonth() === d.getMonth() && now.getDate() < d.getDate())) a--;
+  return a;
+}
+
+/** Banks lend to age 65 (salaried) / 70 (self-employed or UAE national) at maturity, and 25 years at most. */
+export function maxTenureMonths(c: Pick<MortgageCase, 'dob' | 'employment' | 'residency'>, now = new Date()): number {
+  const age = ageFromDob(c.dob, now);
+  if (age == null) return 300;
+  const maxAge = c.employment === 'self_employed' || c.residency === 'national' ? 70 : 65;
+  return Math.max(0, Math.min(300, (maxAge - age) * 12));
+}
 export const CARD_LIMIT_FACTOR_PCT = 5;
 
 export function rulesFor(pb: Playbook, c: MortgageCase): CaseRules | null {
@@ -649,17 +945,20 @@ export function rulesFor(pb: Playbook, c: MortgageCase): CaseRules | null {
   if (!rule) return null;
   const maxLtvPct = maxLtvFor(rule, c);
   const maxLoanAed = Math.floor((c.propertyValueAed * maxLtvPct) / 100);
-  const requestedLtvPct = c.propertyValueAed > 0 && c.loanAmountAed > 0 ? Math.round((c.loanAmountAed / c.propertyValueAed) * 10000) / 100 : null;
+  const asked = requestedLoan(c);
+  const requestedLtvPct = c.propertyValueAed > 0 && asked > 0 ? Math.round((asked / c.propertyValueAed) * 10000) / 100 : null;
   const ltvOk = requestedLtvPct == null || requestedLtvPct <= maxLtvPct;
   const dbrRoomAed =
     c.monthlyIncomeAed > 0
-      ? Math.round((c.monthlyIncomeAed * DBR_CAP_PCT) / 100 - (c.cardLimitAed * CARD_LIMIT_FACTOR_PCT) / 100 - c.otherEmiAed)
+      ? Math.round((c.monthlyIncomeAed * DBR_CAP_PCT) / 100 - (c.cardLimitAed * CARD_LIMIT_FACTOR_PCT) / 100 - existingEmis(c))
       : null;
   const warnings: string[] = [];
   if (!ltvOk) warnings.push(`Requested loan is ${requestedLtvPct}% of value — above the ${maxLtvPct}% maximum for this profile.`);
   if (dbrRoomAed != null && dbrRoomAed <= 0) warnings.push('No room left under the 50% DBR after cards and loans.');
   if (rule.preApprovalFeeAed > 0) warnings.push(`Client pays a pre-approval fee of AED ${rule.preApprovalFeeAed.toLocaleString('en-US')} at bank login.`);
   if (rule.ctoCheck) warnings.push(`Check ${rule.personalStatementMonths}-month balances, credit turnover and average balance.`);
+  const tenureCap = maxTenureMonths(c);
+  if (c.dob && c.tenureMonths > tenureCap) warnings.push(`By age, the longest tenure is ${Math.floor(tenureCap / 12)} years (${tenureCap} months).`);
   return { rule, maxLtvPct, maxLoanAed, requestedLtvPct, ltvOk, dbrRoomAed, warnings };
 }
 
@@ -677,7 +976,7 @@ export interface BankPick {
  */
 export function rankBanks(pb: Playbook, c: MortgageCase): BankPick[] {
   const rule = profileFor(pb, c);
-  const loan = c.loanAmountAed || (rule ? maxLoanFromRule(rule, c) : 0);
+  const loan = requestedLoan(c) || (rule ? maxLoanFromRule(rule, c) : 0);
   const picks = pb.banks.map((bank): BankPick => {
     const sheet = PROPOSAL_BANKS.find((b) => b.code === bank.code);
     const offersProfile = !rule || !sheet ? true : sheet.profiles[rule.loanProfile] != null;

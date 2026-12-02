@@ -21,7 +21,7 @@ import { fmtAed, MetricTile, StaffAvatar, StatusPill } from '@/components/os/UiK
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { TeamDailyWorkspaceTab } from '@/components/workspace/TeamDailyWorkspaceTab';
-import { DailyPlanAndReportTab } from '@/components/workspace/DailyPlanAndReportTab';
+import { RegisterView } from '@/components/registers/RegisterView';
 import { ForensicVisitsTab } from '@/components/workspace/ForensicVisitsTab';
 import { CatalogBrochureStudioTab } from '@/components/workspace/CatalogBrochureStudioTab';
 import { LegalFormsStudioTab } from '@/components/workspace/LegalFormsStudioTab';
@@ -289,7 +289,12 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
 
       {/* UNIFIED OWNER SIDEBAR CONTENT MODULES */}
       {activeTab === 'team' && <TeamDailyWorkspaceTab />}
-      {activeTab === 'daily-plan' && <DailyPlanAndReportTab />}
+      {activeTab === 'daily-plan' && (
+        <div className="grid gap-8">
+          <RegisterView id="next_day_plan" />
+          <RegisterView id="daily_report" />
+        </div>
+      )}
       {activeTab === 'visits' && <ForensicVisitsTab />}
       {activeTab === 'catalog' && <CatalogBrochureStudioTab />}
       {activeTab === 'legal' && <LegalFormsStudioTab />}

@@ -13,7 +13,6 @@ import { useWorkflow } from '@/lib/workflow/client';
 import {
   EMIRATES,
   EMPLOYMENT_LABEL,
-  LEAD_SOURCES,
   RESIDENCY_LABEL,
   TRANSACTION_LABEL,
   docsProgress,
@@ -380,20 +379,33 @@ function NewLead({ pb, advisor, onClose, onCreate }: { pb: Playbook; advisor: st
             if (c.clientName.trim()) onCreate({ ...c, clientName: c.clientName.trim() });
           }}
         >
-          <Step n={1} title="Who is the client?">
-            <Field label="Client name *">
+          <Step n={1} title="Applicants">
+            <Field label="Main applicant *">
               <Text value={c.clientName} onChange={(v) => set('clientName', v)} autoFocus required />
             </Field>
-            <Field label="Phone / WhatsApp">
+            <Field label="Mobile / WhatsApp">
               <Text value={c.phone} onChange={(v) => set('phone', v)} placeholder="+971 5x xxx xxxx" />
+            </Field>
+            <Field label="Main applicant email">
+              <Text type="email" value={c.email} onChange={(v) => set('email', v)} />
             </Field>
             <Field label="Lead source">
               <select className={inputCls} value={c.source} onChange={(e) => set('source', e.target.value)}>
-                {LEAD_SOURCES.map((s) => (
+                {pb.lists.leadSources.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
             </Field>
+            {c.coApplicants.map((co, i) => (
+              <React.Fragment key={i}>
+                <Field label={`Co-applicant ${i + 1}`}>
+                  <Text value={co.name} onChange={(v) => set('coApplicants', c.coApplicants.map((x, j) => (j === i ? { ...x, name: v } : x)))} />
+                </Field>
+                <Field label={`Co-applicant ${i + 1} email`}>
+                  <Text type="email" value={co.email} onChange={(v) => set('coApplicants', c.coApplicants.map((x, j) => (j === i ? { ...x, email: v } : x)))} />
+                </Field>
+              </React.Fragment>
+            ))}
           </Step>
           <Step n={2} title="Where is the property?">
             <Field label="Emirate">
@@ -421,7 +433,14 @@ function NewLead({ pb, advisor, onClose, onCreate }: { pb: Playbook; advisor: st
                 ))}
               </select>
             </Field>
-            <Field label="Property value (AED)">
+            <Field label="Loan type">
+              <select className={inputCls} value={c.loanType} onChange={(e) => set('loanType', e.target.value)}>
+                {pb.lists.loanTypes.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Property price (AED)">
               <Text type="number" value={c.propertyValueAed || ''} onChange={(v) => set('propertyValueAed', Math.max(0, Number(v) || 0))} />
             </Field>
             <Field label="Monthly income (AED)">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { defaultPlaybook, normalizePlaybook, type MortgageCase, type Playbook } from './playbook';
+import { defaultPlaybook, normalizeCase, normalizePlaybook, type MortgageCase, type Playbook } from './playbook';
 
 const LS_PLAYBOOK = 'bw.workflow.playbook';
 const LS_CASES = 'bw.workflow.cases';
@@ -52,12 +52,12 @@ export function useWorkflow() {
       ]);
       setPlaybook(normalizePlaybook(p.playbook));
       setCanEdit(p.canEdit);
-      setCases(c.cases ?? []);
+      setCases((c.cases ?? []).map((x) => normalizeCase(x)));
       setSync('server');
       setError('');
     } catch (e) {
       setPlaybook(normalizePlaybook(lsGet<unknown>(LS_PLAYBOOK, null)));
-      setCases(lsGet<MortgageCase[]>(LS_CASES, []));
+      setCases(lsGet<MortgageCase[]>(LS_CASES, []).map((x) => normalizeCase(x)));
       setCanEdit(true);
       setSync('device');
       setError(e instanceof Error ? e.message : 'Server not reachable');

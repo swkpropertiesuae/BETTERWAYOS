@@ -3,8 +3,10 @@ import { NAV, canSee, findNav, launcherApps } from '@/lib/os-nav';
 
 describe('Navigation (src/lib/os-nav.ts)', () => {
   it('keeps the pipeline-first section order', () => {
-    expect(NAV.map((s) => s.key)).toEqual(['cases', 'clients', 'home', 'messages', 'finance', 'team', 'owner', 'admin']);
+    expect(NAV.map((s) => s.key)).toEqual(['cases', 'daily', 'operations', 'clients', 'home', 'messages', 'finance', 'team', 'owner', 'admin']);
     expect(NAV[0]!.items.slice(0, 2).map((i) => i.to)).toEqual(['/os/cases', '/os/cases?new=1']);
+    expect(findNav('/os/daily', '?tab=logins')?.item.label).toBe('Logins & pre-approvals');
+    expect(findNav('/os/banks')?.item.label).toBe('Bank matrix');
   });
 
   it('matches ?tab= items exactly and falls back to the page item', () => {
@@ -28,6 +30,7 @@ describe('Navigation (src/lib/os-nav.ts)', () => {
     expect(hr).toContain('team');
     expect(hr).not.toContain('owner');
     expect(hr).not.toContain('cases');
+    expect(hr).not.toContain('operations');
     expect(launcherApps({ role: 'ADVISOR', isOwner: false }).map((a) => a.key)).not.toContain('owner');
     expect(launcherApps({ role: 'OWNER', isOwner: true })).toHaveLength(NAV.length);
   });

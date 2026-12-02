@@ -17,8 +17,13 @@ import {
   normalizePlaybook,
   slugId,
   type Condition,
+  CASE_FIELD_KEYS,
+  type CaseFieldKey,
   type CustomField,
   type CustomFieldType,
+  type FormDef,
+  type FormFieldType,
+  type Milestone,
   type Employment,
   type Playbook,
   type ProfileRule,
@@ -26,7 +31,7 @@ import {
 } from '@/lib/workflow/playbook';
 import { LOAN_PROFILE_LABELS, type LoanProfile } from '@/lib/domain/proposal-sheet';
 
-const TABS = ['stages', 'profiles', 'messages', 'banks', 'fields', 'company'] as const;
+const TABS = ['stages', 'profiles', 'messages', 'banks', 'tracker', 'forms', 'lists', 'fields', 'company'] as const;
 type Tab = (typeof TABS)[number];
 const CONDITIONS = Object.keys(CONDITION_LABEL) as Condition[];
 const FIELD_TYPES: CustomFieldType[] = ['text', 'number', 'date', 'select', 'textarea'];
@@ -125,6 +130,9 @@ export default function PlaybookPage() {
           { id: 'profiles', label: 'Profiles & documents', badge: draft.profiles.length },
           { id: 'messages', label: 'Message templates', badge: draft.templates.length },
           { id: 'banks', label: 'Banks & payouts', badge: draft.banks.filter((b) => b.active).length },
+          { id: 'tracker', label: 'Proposal tracker', badge: draft.milestones.length },
+          { id: 'forms', label: 'Forms', badge: draft.forms.length },
+          { id: 'lists', label: 'Dropdown lists' },
           { id: 'fields', label: 'Case fields', badge: draft.customFields.length || '' },
           { id: 'company', label: 'Company' },
         ]}
@@ -135,7 +143,15 @@ export default function PlaybookPage() {
         {tab === 'profiles' && <ProfilesEditor pb={draft} onChange={(v) => set('profiles', v)} />}
         {tab === 'messages' && <TemplatesEditor pb={draft} onChange={(v) => set('templates', v)} />}
         {tab === 'banks' && <BanksEditor pb={draft} onChange={(v) => set('banks', v)} />}
-        {tab === 'fields' && <FieldsEditor fields={draft.customFields} onChange={(v) => set('customFields', v)} />}
+        {tab === 'tracker' && <TrackerEditor items={draft.milestones} onChange={(v) => set('milestones', v)} />}
+        {tab === 'forms' && <FormsEditor forms={draft.forms} onChange={(v) => set('forms', v)} />}
+        {tab === 'lists' && <ListsEditor lists={draft.lists} onChange={(v) => set('lists', v)} />}
+        {tab === 'fields' && (
+          <div className="grid gap-4">
+            <BuiltinFieldsEditor overrides={draft.fieldOverrides} onChange={(v) => set('fieldOverrides', v)} />
+            <FieldsEditor fields={draft.customFields} onChange={(v) => set('customFields', v)} />
+          </div>
+        )}
         {tab === 'company' && <CompanyEditor pb={draft} onChange={(v) => set('company', v)} />}
       </fieldset>
 
@@ -504,6 +520,161 @@ function FieldsEditor({ fields, onChange }: { fields: CustomField[]; onChange: (
           </div>
         )}
       />
+    </Section>
+  );
+}
+
+function TrackerEditor({ items, onChange }: { items: Milestone[]; onChange: (v: Milestone[]) => void }) {
+  const ids = items.map((x) => x.id);
+  return (
+    <Section
+      title="Proposal tracker — steps tracked on every case"
+      actions={
+        <Btn small onClick={() => onChange([...items, { id: slugId('new step', ids), label: 'New step', amount: false }])}>
+          <Plus size={14} /> Add step
+        </Btn>
+      }
+    >
+      <SortableList
+        items={items}
+        onChange={onChange}
+        keyOf={(x) => x.id}
+        render={(m, _i, upd) => (
+          <div className="flex items-center gap-3">
+            <InlineText value={m.label} onChange={(v) => upd({ ...m, label: v })} className="font-bold" />
+            <label className="flex shrink-0 items-center gap-1 text-[11.5px] text-[var(--bw-muted)]">
+              <input type="checkbox" checked={m.amount} onChange={(e) => upd({ ...m, amount: e.target.checked })} /> Amount
+            </label>
+          </div>
+        )}
+      />
+    </Section>
+  );
+}
+
+function FormsEditor({ forms, onChange }: { forms: FormDef[]; onChange: (v: FormDef[]) => void }) {
+  const ids = forms.map((x) => x.id);
+  return (
+    <Section
+      title="Forms — information sheets and forms to sign, filled and printed from each case"
+      actions={
+        <Btn small onClick={() => onChange([...forms, { id: slugId('new form', ids), name: 'New form', employment: '', sections: [{ id: 'main', title: 'Details', fields: [] }] }])}>
+          <Plus size={14} /> Add form
+        </Btn>
+      }
+    >
+      <SortableList
+        items={forms}
+        onChange={onChange}
+        keyOf={(x) => x.id}
+        onDuplicate={(x) => ({ ...structuredClone(x), id: slugId(x.name, ids), name: `${x.name} (copy)` })}
+        render={(fd, _i, upd) => (
+          <details>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2">
+              <span className="text-[13.5px] font-extrabold text-[var(--bw-ink)]">{fd.name}</span>
+              <Pill tone="slate">{fd.sections.reduce((n, sec) => n + sec.fields.length, 0)} fields</Pill>
+              {fd.employment && <Pill tone="blue">{EMPLOYMENT_LABEL[fd.employment]} only</Pill>}
+            </summary>
+            <div className="mt-3 grid gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Form name">
+                  <Text value={fd.name} onChange={(v) => upd({ ...fd, name: v })} />
+                </Field>
+                <Field label="Offer for">
+                  <select className={inputCls} value={fd.employment} onChange={(e) => upd({ ...fd, employment: e.target.value as FormDef['employment'] })}>
+                    <option value="">Every case</option>
+                    {Object.entries(EMPLOYMENT_LABEL).map(([k, v]) => (
+                      <option key={k} value={k}>{v} only</option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <SortableList
+                items={fd.sections}
+                onChange={(sections) => upd({ ...fd, sections })}
+                keyOf={(x) => x.id}
+                render={(sec, _j, updSec) => (
+                  <div className="grid gap-2">
+                    <InlineText value={sec.title} onChange={(v) => updSec({ ...sec, title: v })} className="font-extrabold" />
+                    <SortableList
+                      items={sec.fields}
+                      onChange={(fields) => updSec({ ...sec, fields })}
+                      keyOf={(x) => x.id}
+                      render={(fl, _k, updF) => (
+                        <div className="flex items-center gap-2">
+                          <InlineText value={fl.label} onChange={(v) => updF({ ...fl, label: v })} />
+                          <select className={`${inputCls} !h-7 !w-28 !px-2 text-[11.5px]`} value={fl.type} onChange={(e) => updF({ ...fl, type: e.target.value as FormFieldType })}>
+                            <option value="text">Text</option>
+                            <option value="textarea">Long text</option>
+                            <option value="date">Date</option>
+                            <option value="checkbox">Tick box</option>
+                          </select>
+                        </div>
+                      )}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updSec({ ...sec, fields: [...sec.fields, { id: slugId('new field', sec.fields.map((x) => x.id)), label: 'New field', type: 'text' }] })}
+                      className="justify-self-start cursor-pointer border-0 bg-transparent text-[12px] font-bold text-[var(--bw-primary)]"
+                    >
+                      + Add field
+                    </button>
+                  </div>
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => upd({ ...fd, sections: [...fd.sections, { id: slugId('new section', fd.sections.map((x) => x.id)), title: 'New section', fields: [] }] })}
+                className="justify-self-start cursor-pointer border-0 bg-transparent text-[12px] font-bold text-[var(--bw-primary)]"
+              >
+                + Add section
+              </button>
+            </div>
+          </details>
+        )}
+      />
+    </Section>
+  );
+}
+
+function ListsEditor({ lists, onChange }: { lists: Playbook['lists']; onChange: (v: Playbook['lists']) => void }) {
+  const one = (key: keyof Playbook['lists'], title: string) => (
+    <Section
+      title={title}
+      actions={
+        <Btn small onClick={() => onChange({ ...lists, [key]: [...lists[key], 'New option'] })}>
+          <Plus size={14} /> Add option
+        </Btn>
+      }
+    >
+      <SortableList items={lists[key]} onChange={(v) => onChange({ ...lists, [key]: v })} keyOf={(x, i) => `${i}`} render={(v, _i, upd) => <InlineText value={v} onChange={upd} />} />
+    </Section>
+  );
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {one('loanTypes', 'Loan types')}
+      {one('leadSources', 'Lead sources')}
+      <p className="m-0 text-[12px] text-[var(--bw-muted)] lg:col-span-2">Dropdowns inside registers (coordinator, logins, proposals …) are edited on each register under “Columns & form”.</p>
+    </div>
+  );
+}
+
+function BuiltinFieldsEditor({ overrides, onChange }: { overrides: Playbook['fieldOverrides']; onChange: (v: Playbook['fieldOverrides']) => void }) {
+  return (
+    <Section title="Built-in case fields — rename or hide">
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {(Object.keys(CASE_FIELD_KEYS) as CaseFieldKey[]).map((k) => {
+          const o = overrides[k] ?? {};
+          return (
+            <div key={k} className="flex items-center gap-2 rounded-xl border border-[var(--bw-glass-rim)] px-2.5 py-1.5">
+              <InlineText value={o.label ?? ''} placeholder={CASE_FIELD_KEYS[k]} onChange={(v) => onChange({ ...overrides, [k]: { ...o, label: v || undefined } })} className={o.hidden ? 'opacity-50' : ''} />
+              <label className="flex shrink-0 items-center gap-1 text-[11.5px] text-[var(--bw-muted)]">
+                <input type="checkbox" checked={Boolean(o.hidden)} onChange={(e) => onChange({ ...overrides, [k]: { ...o, hidden: e.target.checked } })} /> Hide
+              </label>
+            </div>
+          );
+        })}
+      </div>
     </Section>
   );
 }
