@@ -309,9 +309,9 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-start justify-center pt-20 px-4 no-print" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-sm flex items-start justify-center pt-20 px-4 no-print" onClick={onClose}>
       <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-line)]">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-glass-rim)]">
           <Search size={16} className="text-[var(--bw-primary)]" />
           <input
             autoFocus
@@ -334,7 +334,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
                   <div className="font-semibold text-[var(--bw-ink)]">{r.title}</div>
                   <div className="text-[var(--bw-muted)]">{r.subtitle}</div>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-muted)] text-[10px] font-semibold uppercase tracking-wide">{r.type}</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] dark:text-[#8fe2c6] text-[10px] font-bold uppercase tracking-wide">{r.type}</span>
               </Link>
             ))
           )}

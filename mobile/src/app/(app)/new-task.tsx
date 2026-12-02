@@ -111,7 +111,7 @@ export default function NewTask() {
       keyboardShouldPersistTaps="handled">
       <View>
         <Txt variant="title">Assign a task</Txt>
-        {caseLabel ? <Txt tone="muted">For {caseLabel}</Txt> : <Txt variant="caption" tone="muted">Synced live across Web Home, Dashboard, Workboard &amp; Mobile.</Txt>}
+        {caseLabel ? <Txt tone="muted">For {caseLabel}</Txt> : <Txt variant="caption" tone="muted">Synced live across Web Home, Dashboard &amp; Mobile.</Txt>}
       </View>
 
       <Field

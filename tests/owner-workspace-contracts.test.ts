@@ -598,6 +598,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     const paletteGuardFiles = [
       'src/app/globals.css',
+      'src/app/styles/shell.css',
       'src/lib/ui-customizer.ts',
       'src/app/login/page.tsx',
       'src/app/os/page.tsx',
@@ -605,7 +606,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/os/LiveBankMarquee.tsx',
       'src/components/os/UiKit.tsx',
       'src/components/os/AppIcon.tsx',
-      'src/components/ui/corbel-sales-dashboard.tsx',
+      'src/components/office/ui.tsx',
       'src/app/os/vault/page.tsx',
       'src/app/os/website-studio/page.tsx',
       'src/components/os/AttachmentPicker.tsx',

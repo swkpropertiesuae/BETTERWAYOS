@@ -291,12 +291,12 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-3.5 py-2.5 rounded-lg text-xs font-semibold shadow-lg border ${
+            className={`px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border backdrop-blur-md ${
               t.tone === 'err'
                 ? 'bg-[var(--bw-danger)] text-white border-[var(--bw-danger)]'
                 : t.tone === 'info'
-                  ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-gold)]/60'
-                  : 'bg-[var(--bw-panel)] text-white border-[var(--bw-primary)]'
+                  ? 'bg-[var(--bw-panel)]/95 text-[var(--bw-gold-soft)] border-[var(--bw-gold)]/45'
+                  : 'bg-[var(--bw-panel)]/95 text-white border-white/15'
             }`}
           >
             {t.text}

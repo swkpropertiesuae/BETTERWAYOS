@@ -568,7 +568,7 @@ export function HomeStickyBoard() {
             <div>
               <h3 className="m-0 text-[15px] font-semibold text-[var(--bw-ink)]">Tasks · assigned from → to</h3>
               <p className="m-0 mt-0.5 text-[11px] text-[var(--bw-muted)]">
-                Synced across Home, Dashboard, Workboard &amp; Mobile. Click check to complete or open Follow Up &amp; Files.
+                Synced across Home, Dashboard &amp; Mobile. Click check to complete or open Follow Up &amp; Files.
               </p>
             </div>
             <div className="flex flex-wrap gap-1" role="group" aria-label="Filter tasks">
