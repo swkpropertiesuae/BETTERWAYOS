@@ -130,7 +130,7 @@ export default function CasesPage() {
               <AlertTriangle size={13} /> {overdue} stuck
             </span>
           )}
-          <div className="flex rounded-full border border-[var(--bw-glass-rim)] p-0.5">
+          <div className="flex rounded-[7px] border border-[var(--bw-glass-rim)] p-0.5">
             <ViewBtn on={view === 'board'} onClick={() => pickView('board')} label="Board">
               <KanbanSquare size={14} />
             </ViewBtn>
@@ -203,7 +203,7 @@ function ViewBtn({ on, onClick, label, children }: { on: boolean; onClick: () =>
       onClick={onClick}
       title={label}
       aria-pressed={on}
-      className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 text-[11.5px] font-bold ${on ? 'bg-[var(--bw-primary)] text-white' : 'bg-transparent text-[var(--bw-muted)]'}`}
+      className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border-0 px-2.5 text-[11.5px] font-bold ${on ? 'bg-[var(--bw-primary)] text-white' : 'bg-transparent text-[var(--bw-muted)]'}`}
     >
       {children} {label}
     </button>
@@ -233,15 +233,15 @@ function Board({ pb, cases, onOpen, onMove }: { pb: Playbook; cases: MortgageCas
               setDragId(null);
               setOverStage(null);
             }}
-            className={`flex w-[272px] shrink-0 flex-col rounded-[22px] border p-2.5 transition ${
-              overStage === s.id ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/50' : 'border-[var(--bw-glass-rim)] bg-white/40 dark:bg-white/[0.03]'
+            className={`flex w-[272px] shrink-0 flex-col rounded-[10px] border p-2.5 transition ${
+              overStage === s.id ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/50' : 'border-[var(--bw-glass-rim)] bg-[var(--bw-card)]'
             }`}
             style={{ scrollSnapAlign: 'start' }}
           >
             <header className="mb-2 flex items-center gap-2 px-1">
               <span className="size-2.5 rounded-full" style={{ background: s.color }} />
               <h3 className="m-0 flex-1 truncate text-[12.5px] font-extrabold text-[var(--bw-ink)]">{s.label}</h3>
-              <span className="rounded-full bg-white/80 px-2 text-[11px] font-bold text-[var(--bw-muted)] dark:bg-white/10">{list.length}</span>
+              <span className="rounded-[7px] bg-[var(--bw-card)] px-2 text-[11px] font-bold text-[var(--bw-muted)] dark:bg-white/10">{list.length}</span>
             </header>
             <div className="grid min-h-[80px] content-start gap-2">
               {list.map((c) => (
@@ -271,7 +271,7 @@ function CaseCard({ pb, c, onOpen, onDragStart, onDragEnd }: { pb: Playbook; c: 
       }}
       onDragEnd={onDragEnd}
       onClick={onOpen}
-      className={`grid cursor-pointer gap-1.5 rounded-2xl border bg-[var(--bw-card)] p-3 text-left shadow-[0_1px_2px_rgba(16,38,31,0.06)] transition hover:-translate-y-px hover:shadow-md ${
+      className={`grid cursor-pointer gap-1.5 rounded-[10px] border bg-[var(--bw-card)] p-3 text-left shadow-[0_1px_2px_rgba(16,38,31,0.06)] transition hover:-translate-y-px hover:shadow-md ${
         late ? 'border-[var(--bw-danger-line)]' : 'border-[var(--bw-glass-rim)]'
       }`}
     >
@@ -292,7 +292,7 @@ function CaseCard({ pb, c, onOpen, onDragStart, onDragEnd }: { pb: Playbook; c: 
         {sp.total > 0 && (
           <span className="flex flex-1 items-center gap-1.5">
             <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--bw-line)]">
-              <span className="block h-full rounded-full bg-[var(--bw-primary)]" style={{ width: `${(sp.done / sp.total) * 100}%` }} />
+              <span className="block h-full rounded-[7px] bg-[var(--bw-primary)]" style={{ width: `${(sp.done / sp.total) * 100}%` }} />
             </span>
             {sp.done}/{sp.total}
           </span>
@@ -311,7 +311,7 @@ function Tag({ children, tone }: { children: React.ReactNode; tone: 'blue' | 'am
     gold: 'bg-[var(--bw-gold-tint)] text-[var(--bw-gold-deep)]',
     slate: 'bg-[var(--bw-soft)] text-[var(--bw-muted)]',
   }[tone];
-  return <span className={`max-w-full truncate rounded-full px-2 py-0.5 text-[10.5px] font-bold ${cls}`}>{children}</span>;
+  return <span className={`max-w-full truncate rounded-[7px] px-2 py-0.5 text-[10.5px] font-bold ${cls}`}>{children}</span>;
 }
 
 function List({ pb, cases, onOpen }: { pb: Playbook; cases: MortgageCase[]; onOpen: (id: string) => void }) {
@@ -458,7 +458,7 @@ function NewLead({ pb, advisor, onClose, onCreate }: { pb: Playbook; advisor: st
           {greeting && <MessageCard title={`Send now: ${greeting.name}`} text={fillTemplate(greeting.body, vars)} phone={c.phone} />}
           {docTpl && <MessageCard title={`Then: ${docTpl.name}`} text={fillTemplate(docTpl.body, vars)} phone={c.phone} />}
           {rule && (
-            <p className="m-0 rounded-xl bg-[var(--bw-soft)] p-3 text-[12px] text-[var(--bw-body)]">
+            <p className="m-0 rounded-[8px] bg-[var(--bw-soft)] p-3 text-[12px] text-[var(--bw-body)]">
               <b>{rule.label}:</b> max LTV {rule.ltvFirstPct}%{rule.preApprovalFeeAed ? `, pre-approval fee AED ${rule.preApprovalFeeAed.toLocaleString('en-US')}` : ''}
               {rule.ctoCheck ? `, ${rule.personalStatementMonths}-month balance & turnover check` : ''}.
             </p>
@@ -471,7 +471,7 @@ function NewLead({ pb, advisor, onClose, onCreate }: { pb: Playbook; advisor: st
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="m-0 grid gap-3 rounded-2xl border border-[var(--bw-glass-rim)] p-3.5 sm:grid-cols-2">
+    <fieldset className="m-0 grid gap-3 rounded-[10px] border border-[var(--bw-glass-rim)] p-3.5 sm:grid-cols-2">
       <legend className="flex items-center gap-2 px-1 text-[12.5px] font-extrabold text-[var(--bw-ink)]">
         <span className="grid size-5 place-items-center rounded-full bg-[var(--bw-primary)] text-[10.5px] text-white">{n}</span>
         {title}
@@ -489,8 +489,8 @@ function Choice<T extends string>({ value, options, onChange }: { value: T | '';
           key={k}
           type="button"
           onClick={() => onChange(k)}
-          className={`h-9 cursor-pointer rounded-full border px-4 text-[12.5px] font-bold transition ${
-            value === k ? 'border-[var(--bw-primary)] bg-[var(--bw-primary)] text-white' : 'border-[var(--bw-glass-rim)] bg-white/70 text-[var(--bw-ink)] hover:border-[var(--bw-primary)] dark:bg-white/[0.05]'
+          className={`h-9 cursor-pointer rounded-[7px] border px-4 text-[12.5px] font-bold transition ${
+            value === k ? 'border-[var(--bw-primary)] bg-[var(--bw-primary)] text-white' : 'border-[var(--bw-glass-rim)] bg-[var(--bw-card)] text-[var(--bw-ink)] hover:border-[var(--bw-primary)]'
           }`}
         >
           {label}

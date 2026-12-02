@@ -273,12 +273,12 @@ describe('Corporate Letterhead, Watermark, Footer, View/Hide/Edit & Bank-Name Ma
     expect(joined).not.toMatch(/Emirates NBD|\bADCB\b|\bENBD\b/);
   });
 
-  it('applies Corbel MortgageUAE design globally, removes Case Workboard, and keeps /login clean', () => {
+  it('applies the restored 30 Nov design globally, removes Case Workboard, and keeps /login clean', () => {
     const globalsCss = read('src/app/globals.css');
     const shellCss = read('src/app/styles/shell.css');
-    expect(globalsCss).toContain('--bw-glass-bg');
     expect(globalsCss).toContain('--bw-tile-1');
-    expect(shellCss).toContain('border-radius: 9999px');
+    expect(globalsCss).toContain('--bw-primary: #0b6b53');
+    expect(shellCss).toContain('border-radius: 7px');
     expect(fs.existsSync(path.join(process.cwd(), 'src/app/os/workboard/page.tsx'))).toBe(false);
     expect(fs.existsSync(path.join(process.cwd(), 'src/components/ui/corbel-sales-dashboard.tsx'))).toBe(false);
     expect(fs.existsSync(path.join(process.cwd(), 'src/components/ui/fernly-project-dashboard.tsx'))).toBe(false);

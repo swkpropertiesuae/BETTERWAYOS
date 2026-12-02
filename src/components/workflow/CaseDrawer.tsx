@@ -23,6 +23,7 @@ import {
   EMPLOYMENT_LABEL,
   RESIDENCY_LABEL,
   TRANSACTION_LABEL,
+  docsFor,
   docsProgress,
   fillTemplate,
   moveCase,
@@ -100,7 +101,7 @@ export function CaseDrawer({
         <select
           value={c.stageId}
           onChange={(e) => setC((x) => moveCase(x, e.target.value))}
-          className={`${inputCls} !h-8 !w-auto !rounded-full font-bold`}
+          className={`${inputCls} !h-8 !w-auto !rounded-[7px] font-bold`}
           style={{ color: stage?.color }}
           aria-label="Stage"
         >
@@ -108,7 +109,7 @@ export function CaseDrawer({
             <option key={s.id} value={s.id}>{s.label}</option>
           ))}
         </select>
-        <select value={c.status} onChange={(e) => set('status', e.target.value as CaseStatus)} className={`${inputCls} !h-8 !w-auto !rounded-full`} aria-label="Status">
+        <select value={c.status} onChange={(e) => set('status', e.target.value as CaseStatus)} className={`${inputCls} !h-8 !w-auto !rounded-[7px]`} aria-label="Status">
           {Object.entries(STATUS).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
           ))}
@@ -195,10 +196,10 @@ function Overview({ pb, c, set, rules }: { pb: Playbook; c: MortgageCase; set: <
           {F('advisor', <Text value={c.advisor} onChange={(v) => set('advisor', v)} />)}
         </Group>
 
-        <fieldset className="m-0 grid gap-3 rounded-2xl border border-[var(--bw-glass-rim)] p-3.5">
+        <fieldset className="m-0 grid gap-3 rounded-[10px] border border-[var(--bw-glass-rim)] p-3.5">
           <legend className="px-1 text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--bw-primary)]">2 · Co-applicants</legend>
           {c.coApplicants.map((co, i) => (
-            <div key={i} className="grid gap-2 rounded-xl bg-[var(--bw-soft)] p-2.5 sm:grid-cols-[1.2fr_1fr_1.3fr_0.8fr_auto] sm:items-end">
+            <div key={i} className="grid gap-2 rounded-[8px] bg-[var(--bw-soft)] p-2.5 sm:grid-cols-[1.2fr_1fr_1.3fr_0.8fr_auto] sm:items-end">
               <Field label={`Co-applicant ${i + 1}`}>
                 <Text value={co.name} onChange={(v) => setCo(i, { name: v })} />
               </Field>
@@ -298,7 +299,7 @@ function Overview({ pb, c, set, rules }: { pb: Playbook; c: MortgageCase; set: <
               ))}
             </ul>
           ) : null}
-          {rules?.rule.notes ? <p className="m-0 mt-3 rounded-xl bg-[var(--bw-soft)] p-2.5 text-[12px] text-[var(--bw-body)]">{rules.rule.notes}</p> : null}
+          {rules?.rule.notes ? <p className="m-0 mt-3 rounded-[8px] bg-[var(--bw-soft)] p-2.5 text-[12px] text-[var(--bw-body)]">{rules.rule.notes}</p> : null}
         </div>
         <p className="m-0 text-[11.5px] text-[var(--bw-muted)]">
           Rules come from the <Link href="/os/playbook?tab=profiles" className="font-bold text-[var(--bw-primary)]">Playbook</Link>. EMI room: 50% of income less 5% of card limits and all loan instalments.
@@ -397,7 +398,7 @@ function Forms({ pb, c, setC }: { pb: Playbook; c: MortgageCase; setC: React.Dis
         </Btn>
       </div>
       {form.sections.map((sec) => (
-        <fieldset key={sec.id} className="m-0 grid gap-3 rounded-2xl border border-[var(--bw-glass-rim)] p-3.5 sm:grid-cols-2">
+        <fieldset key={sec.id} className="m-0 grid gap-3 rounded-[10px] border border-[var(--bw-glass-rim)] p-3.5 sm:grid-cols-2">
           <legend className="px-1 text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--bw-primary)]">{sec.title}</legend>
           {sec.fields.map((fl) =>
             fl.type === 'checkbox' ? (
@@ -463,11 +464,11 @@ function Documents({ pb, c, setC }: { pb: Playbook; c: MortgageCase; setC: React
           </Pill>
         </div>
         <ul className="m-0 grid gap-1 p-0">
-          {rule.documents.map((d) => {
+          {docsFor(rule, c).map((d) => {
             const got = c.docsReceived[d.id];
             return (
               <li key={d.id} className="list-none">
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[var(--bw-soft)]">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] px-2 py-1.5 hover:bg-[var(--bw-soft)]">
                   <input
                     type="checkbox"
                     className="mt-0.5"
@@ -485,7 +486,7 @@ function Documents({ pb, c, setC }: { pb: Playbook; c: MortgageCase; setC: React
                     {d.label}
                     {!d.required && <span className="ml-1 text-[11px] text-[var(--bw-muted)] no-underline">(optional)</span>}
                   </span>
-                  {got && <span className="ml-auto shrink-0 text-[10.5px] text-[var(--bw-muted)]">{new Date(got).toLocaleDateString('en-GB')}</span>}
+                  {got && !Number.isNaN(new Date(got).getTime()) && <span className="ml-auto shrink-0 text-[10.5px] text-[var(--bw-muted)]">{new Date(got).toLocaleDateString('en-GB')}</span>}
                 </label>
               </li>
             );
@@ -542,8 +543,8 @@ function Proposal({ pb, c, setC }: { pb: Playbook; c: MortgageCase; setC: React.
                 type="button"
                 disabled={blocked && !on}
                 onClick={() => toggle(p.bank.code)}
-                className={`flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                  on ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]' : 'border-[var(--bw-glass-rim)] bg-white/60 hover:border-[var(--bw-primary)] dark:bg-white/[0.04]'
+                className={`flex cursor-pointer items-center gap-2 rounded-[8px] border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  on ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]' : 'border-[var(--bw-glass-rim)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)]'
                 }`}
               >
                 <span className={`grid size-5 shrink-0 place-items-center rounded-md border ${on ? 'border-[var(--bw-primary)] bg-[var(--bw-primary)] text-white' : 'border-[var(--bw-glass-rim)]'}`}>{on && <Check size={12} />}</span>
@@ -596,10 +597,10 @@ function Proposal({ pb, c, setC }: { pb: Playbook; c: MortgageCase; setC: React.
                 const pay = payoutOf(code);
                 const chosen = c.chosenBank === code;
                 return (
-                  <tr key={code} className={`border-t border-[var(--bw-glass-rim)] ${best?.i === i ? 'bg-[var(--bw-gold-tint)] dark:bg-white/[0.04]' : ''}`}>
+                  <tr key={code} className={`border-t border-[var(--bw-glass-rim)] ${best?.i === i ? 'bg-[var(--bw-gold-tint)]' : ''}`}>
                     <td className="py-2 pr-3 font-bold">
                       {name}
-                      {best?.i === i && <span className="ml-1.5 rounded-full bg-[var(--bw-gold)] px-1.5 text-[10px] text-white">Recommended</span>}
+                      {best?.i === i && <span className="ml-1.5 rounded-[7px] bg-[var(--bw-gold)] px-1.5 text-[10px] text-white">Recommended</span>}
                     </td>
                     <td className="py-2 pr-3">
                       {r.input.fixedRatePct}% / {Math.round(r.input.fixedMonths / 12)}y
@@ -654,7 +655,7 @@ function Steps({ pb, c, setC }: { pb: Playbook; c: MortgageCase; setC: React.Dis
           const done = tasks.filter((t) => c.tasksDone[`${s.id}:${t.id}`]).length;
           const current = s.id === c.stageId;
           return (
-            <li key={s.id} className={`list-none rounded-2xl border p-3 ${current ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/40' : 'border-[var(--bw-glass-rim)]'}`}>
+            <li key={s.id} className={`list-none rounded-[10px] border p-3 ${current ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/40' : 'border-[var(--bw-glass-rim)]'}`}>
               <div className="flex items-center gap-2">
                 <span className="grid size-6 place-items-center rounded-full text-[11px] font-extrabold text-white" style={{ background: s.color }}>
                   {i < currentIdx ? <Check size={12} /> : i + 1}
@@ -738,7 +739,7 @@ function Notes({ c, setC }: { c: MortgageCase; setC: React.Dispatch<React.SetSta
         </Btn>
       </div>
       {c.notes.map((n, i) => (
-        <div key={`${n.at}${i}`} className="rounded-xl border border-[var(--bw-glass-rim)] px-3 py-2">
+        <div key={`${n.at}${i}`} className="rounded-[8px] border border-[var(--bw-glass-rim)] px-3 py-2">
           <div className="text-[11px] text-[var(--bw-muted)]">
             {n.by} · {new Date(n.at).toLocaleString('en-GB')}
           </div>
@@ -781,14 +782,14 @@ export function MessageCard({ title, text, phone }: { title: string; text: strin
           )}
         </div>
       </div>
-      <pre className="m-0 flex-1 whitespace-pre-wrap rounded-xl bg-[var(--bw-soft)] p-3 font-sans text-[12.5px] leading-relaxed text-[var(--bw-body)]">{text}</pre>
+      <pre className="m-0 flex-1 whitespace-pre-wrap rounded-[8px] bg-[var(--bw-soft)] p-3 font-sans text-[12.5px] leading-relaxed text-[var(--bw-body)]">{text}</pre>
     </div>
   );
 }
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="m-0 grid gap-3 rounded-2xl border border-[var(--bw-glass-rim)] p-3.5 sm:grid-cols-2">
+    <fieldset className="m-0 grid gap-3 rounded-[10px] border border-[var(--bw-glass-rim)] p-3.5 sm:grid-cols-2">
       <legend className="px-1 text-[11.5px] font-extrabold uppercase tracking-wide text-[var(--bw-primary)]">{title}</legend>
       {children}
     </fieldset>

@@ -81,9 +81,9 @@ describe('documents and messages', () => {
   it('counts only required documents as missing', () => {
     const c = mk({ residency: 'expat', employment: 'salaried', docsReceived: { passport_visa_eid: 'x', payslips_6m: 'x' } });
     const d = docsProgress(pb, c);
-    expect(d.required).toBe(4);
+    expect(d.required).toBe(7);
     expect(d.received).toBe(2);
-    expect(d.missing.map((x) => x.id)).toEqual(['salary_certificate', 'bank_statements_6m']);
+    expect(d.missing.map((x) => x.id)).toEqual(['salary_certificate', 'bank_statements_6m', 'mou_form_f', 'title_deed', 'seller_id']);
   });
 });
 
@@ -106,7 +106,7 @@ describe('stages and tasks', () => {
 
   it('tracks progress per stage and flags stuck cases', () => {
     const c = mk({ stageId: 'lead', tasksDone: { 'lead:greet': 'x', 'lead:ask_location': 'x' } });
-    expect(stageProgress(pb, c)).toMatchObject({ done: 2, total: 5 });
+    expect(stageProgress(pb, c)).toMatchObject({ done: 2, total: 6 });
     expect(isOverdue(pb, c, new Date('2026-12-02T11:00:00Z'))).toBe(false);
     expect(isOverdue(pb, c, new Date('2026-12-02T13:00:00Z'))).toBe(true);
     const moved = moveCase(c, 'documents', new Date('2026-12-02T13:00:00Z'));
@@ -157,5 +157,48 @@ describe('editor helpers', () => {
     expect(repaired.company.email).toBe('info@betterwaymortgages.com');
     expect(repaired.profiles).toHaveLength(6);
     expect(normalizePlaybook(null).stages.map((s) => s.id)).toEqual(pb.stages.map((s) => s.id));
+  });
+});
+
+describe('property documents follow the transaction', () => {
+  const ids = (o: Partial<MortgageCase>) => docsProgress(pb, mk({ residency: 'expat', employment: 'salaried', ...o })).missing.map((x) => x.id);
+  it('asks resale, buyout and off-plan cases for different papers', () => {
+    expect(ids({ transaction: 'resale' })).toEqual(expect.arrayContaining(['mou_form_f', 'title_deed', 'seller_id']));
+    expect(ids({ transaction: 'buyout' })).toEqual(expect.arrayContaining(['title_deed', 'liability_letter']));
+    expect(ids({ transaction: 'buyout' })).not.toContain('mou_form_f');
+    expect(ids({ transaction: 'off_plan' })).toEqual(expect.arrayContaining(['spa_oqood', 'developer_soa']));
+    expect(ids({ transaction: 'off_plan' })).not.toContain('title_deed');
+  });
+  it('fills the document reminder with what is missing', () => {
+    const c = mk({ residency: 'expat', employment: 'salaried', clientName: 'Sara', docsReceived: { passport_visa_eid: 'x' } });
+    const body = pb.templates.find((t) => t.id === 'docs_reminder')!.body;
+    const out = fillTemplate(body, templateVars(pb, c));
+    expect(out).toContain('Dear Sara');
+    expect(out).toContain('• Recent date salary certificate');
+    expect(out).not.toContain('Passport copy, visa page');
+  });
+  it('ships the full set of forms and messages', () => {
+    expect(pb.forms.map((f) => f.id)).toEqual(expect.arrayContaining(['info_salaried', 'info_self_employed', 'sign_forms', 'mandate', 'data_consent', 'liabilities', 'company_profile', 'info_non_resident', 'property_details', 'valuation_request', 'buyout_request', 'transfer_checklist']));
+    expect(pb.templates.map((t) => t.id)).toEqual(expect.arrayContaining(['greeting', 'docs_reminder', 'pre_approval_received', 'valuation_booked', 'fol_ready', 'trustee_appointment', 'disbursed', 'rate_reset', 'partner_thanks']));
+  });
+});
+
+describe('playbooks saved before new defaults', () => {
+  it('get the new forms, messages, tasks and documents once, keeping the Owner edits', async () => {
+    const { normalizePlaybook: norm, PLAYBOOK_VERSION } = await import('@/lib/workflow/playbook');
+    const old = structuredClone(pb) as unknown as Record<string, unknown> & typeof pb;
+    old.version = 1;
+    old.templates = old.templates.filter((t) => t.id === 'greeting').map((t) => ({ ...t, body: 'My own greeting' }));
+    old.forms = old.forms.filter((f) => f.id === 'info_salaried');
+    old.profiles = old.profiles.map((p) => ({ ...p, documents: p.documents.filter((d) => !['mou_form_f', 'title_deed'].includes(d.id)) }));
+    const up = norm(old);
+    expect(up.version).toBe(PLAYBOOK_VERSION);
+    expect(up.templates.find((t) => t.id === 'greeting')!.body).toBe('My own greeting');
+    expect(up.templates.map((t) => t.id)).toContain('fol_ready');
+    expect(up.forms.map((f) => f.id)).toContain('mandate');
+    expect(up.profiles[0]!.documents.map((d) => d.id)).toContain('title_deed');
+    // Already current: deleting a form sticks.
+    const cur = norm({ ...up, forms: up.forms.filter((f) => f.id !== 'mandate') });
+    expect(cur.forms.map((f) => f.id)).not.toContain('mandate');
   });
 });

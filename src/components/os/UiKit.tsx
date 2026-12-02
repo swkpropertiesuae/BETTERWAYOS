@@ -22,15 +22,15 @@ export function StatusPill({
   tone?: 'emerald' | 'gold' | 'navy' | 'red' | 'blue' | 'slate';
 }) {
   const cls: Record<string, string> = {
-    emerald: 'bg-[rgba(27,148,116,0.12)] text-[#136e56] border-[rgba(27,148,116,0.16)] dark:bg-[rgba(82,184,154,0.16)] dark:text-[#8fe2c6] dark:border-[rgba(82,184,154,0.22)]',
-    gold: 'bg-[rgba(198,159,66,0.16)] text-[#7d5d14] border-[rgba(198,159,66,0.24)] dark:bg-[rgba(212,174,82,0.18)] dark:text-[#e9d7a3] dark:border-[rgba(212,174,82,0.28)]',
-    navy: 'bg-[rgba(22,90,72,0.16)] text-[#0f4b3b] border-[rgba(22,90,72,0.20)] dark:bg-[rgba(82,184,154,0.18)] dark:text-[#a4eed5] dark:border-[rgba(82,184,154,0.24)]',
-    red: 'bg-[rgba(180,62,62,0.13)] text-[#8f2626] border-[rgba(180,62,62,0.20)] dark:bg-[rgba(243,145,145,0.14)] dark:text-[#f39191] dark:border-[rgba(243,145,145,0.24)]',
-    blue: 'bg-[var(--bw-info-tint)] text-[var(--bw-info)] border-[var(--bw-info-line)] dark:text-[var(--bw-info-soft)]',
-    slate: 'bg-white/75 text-[var(--bw-body)] border-[var(--bw-glass-rim)] dark:bg-white/[0.07] dark:border-white/10',
+    emerald: 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] border-[var(--bw-primary-line)] dark:bg-[var(--bw-primary-tint)] dark:text-[var(--bw-primary-bright)] dark:border-[var(--bw-primary-line)]',
+    gold: 'bg-[var(--bw-gold-tint)] text-[var(--bw-gold-deep)] border-[var(--bw-gold-soft)] dark:bg-[var(--bw-gold-tint)] dark:text-[var(--bw-gold-soft)] dark:border-[var(--bw-gold-deep)]',
+    navy: 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-panel-line)]',
+    red: 'bg-[var(--bw-danger-tint)] text-[var(--bw-danger)] border-[var(--bw-danger-line)] dark:bg-[var(--bw-danger-tint)] dark:text-[var(--bw-danger-soft)] dark:border-[var(--bw-danger-line)]',
+    blue: 'bg-[var(--bw-soft)] text-[var(--bw-info)] border-[var(--bw-info-line)] dark:bg-[var(--bw-soft)] dark:text-[var(--bw-info-soft)] dark:border-[var(--bw-line)]',
+    slate: 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)] dark:bg-[var(--bw-soft)] dark:text-[var(--bw-reverse-muted)] dark:border-[var(--bw-line)]',
   };
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-[5px] text-[11px] font-semibold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
       {label}
     </span>
   );
@@ -53,20 +53,20 @@ export function StaffAvatar({
       <img
         src={avatarUrl}
         alt={name}
-        className={`${dims} rounded-full object-cover object-top ring-2 ring-[var(--bw-primary-line)] shrink-0`}
+        className={`${dims} rounded-lg object-cover object-top border border-[var(--bw-gold)]/60 shrink-0`}
       />
     );
   }
   return (
     <div
-      className={`${dims} rounded-full bg-[linear-gradient(135deg,var(--bw-primary),var(--bw-primary-hover))] text-white ring-2 ring-[var(--bw-primary-line)] font-bold flex items-center justify-center shrink-0`}
+      className={`${dims} rounded-lg bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border border-[var(--bw-gold)]/45 font-bold flex items-center justify-center shrink-0`}
     >
       {initials}
     </div>
   );
 }
 
-/** Corbel MortgageUAE Emerald Feature Panel */
+/** Architectural Oxford Midnight Navy Executive Panel (Flat Private-Banking Discipline) */
 export function GlossyBlackCard({
   children,
   className = '',
@@ -90,7 +90,7 @@ export function GlossyBlackCard({
   );
 }
 
-/** Corbel Pill Action Link */
+/** Institutional Action Link */
 export function ShineLink({
   href,
   children,
@@ -133,24 +133,24 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[var(--bw-glass-rim)]">
+    <div className="flex flex-wrap items-end justify-between gap-4 pb-4 border-b border-[var(--bw-line)]">
       <div className="space-y-1 max-w-3xl">
-        <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)] dark:text-[var(--bw-primary-bright)]">
-          <span className="size-1.5 rounded-full bg-[var(--bw-primary)]" />
+        <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.12em] text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">
+          <span className="w-2 h-0.5 bg-[var(--bw-gold)]" />
           {eyebrow}
         </div>
-        <h1 className="font-display text-2xl sm:text-[30px] font-extrabold tracking-[-0.03em] leading-[1.12] text-[var(--bw-ink)]">
+        <h1 className="font-display text-xl sm:text-[26px] font-extrabold tracking-[-0.025em] leading-[1.16] text-[var(--bw-ink)]">
           {title}{' '}
-          {accent && <span className="text-[var(--bw-primary)] dark:text-[var(--bw-primary-bright)]">{accent}</span>}
+          {accent && <span className="text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">{accent}</span>}
         </h1>
-        <p className="text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
+        <p className="text-xs sm:text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
     </div>
   );
 }
 
-/** Corbel MortgageUAE Tinted Glass KPI Stat Tile */
+/** Enterprise Odoo/Zoho KPI Tile with High-Contrast Accent Strip */
 export function MetricTile({
   label,
   value,
@@ -162,71 +162,50 @@ export function MetricTile({
   hint?: string;
   tone?: 'default' | 'navy' | 'emerald' | 'gold' | 'red';
 }) {
-  const isHero = tone === 'navy';
-  const styles: Record<string, { wrap: string; dot: string; val: string; sub: string; lbl: string }> = {
+  const styles: Record<string, { wrap: string; bar: string; val: string }> = {
     navy: {
-      wrap: 'bw-glossy-black border-transparent',
-      dot: 'bg-[#7de0c2]',
-      lbl: 'text-[#e9d7a3]',
-      val: 'text-[#f4fbf8]',
-      sub: 'text-[#cde5dc]',
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[var(--bw-panel)] dark:bg-[var(--bw-gold-soft)]',
+      val: 'text-[var(--bw-ink)]',
     },
     emerald: {
-      wrap: 'bg-[var(--bw-tile-1)] border-white/80 dark:border-white/10',
-      dot: 'bg-[var(--bw-primary)]',
-      lbl: 'text-[#24473c] dark:text-[#b4d5c9]',
-      val: 'text-[#0e2921] dark:text-[#f4fbf8]',
-      sub: 'text-[#406156] dark:text-[#8eb3a6]',
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[var(--bw-primary)] dark:bg-[var(--bw-primary-bright)]',
+      val: 'text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)]',
     },
     gold: {
-      wrap: 'bg-[var(--bw-tile-3)] border-white/80 dark:border-white/10',
-      dot: 'bg-[var(--bw-gold)]',
-      lbl: 'text-[#5b4714] dark:text-[#e9d7a3]',
-      val: 'text-[#0e2921] dark:text-[#f4fbf8]',
-      sub: 'text-[#594b24] dark:text-[#c9ba8e]',
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[var(--bw-gold)]',
+      val: 'text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)]',
     },
     red: {
-      wrap: 'bg-[var(--bw-danger-tint)] border-[var(--bw-danger-line)]',
-      dot: 'bg-[var(--bw-danger)]',
-      lbl: 'text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)]',
+      wrap: 'bg-[var(--bw-danger-tint)] dark:bg-[var(--bw-danger-tint)] border-[var(--bw-danger-line)] dark:border-[var(--bw-danger-line)]',
+      bar: 'bg-[var(--bw-danger)]',
       val: 'text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)]',
-      sub: 'text-[var(--bw-danger)]/85',
     },
     default: {
-      wrap: 'bg-[var(--bw-tile-2)] border-white/80 dark:border-white/10',
-      dot: 'bg-[var(--bw-primary)]',
-      lbl: 'text-[#24473c] dark:text-[#b4d5c9]',
-      val: 'text-[#0e2921] dark:text-[#f4fbf8]',
-      sub: 'text-[#406156] dark:text-[#8eb3a6]',
+      wrap: 'bg-[var(--bw-card)] border-[var(--bw-line)]',
+      bar: 'bg-[var(--bw-muted)]',
+      val: 'text-[var(--bw-ink)]',
     },
   };
   const s = styles[tone] || styles.default;
 
   return (
-    <div
-      className={`relative overflow-hidden rounded-[22px] border p-4 sm:p-5 shadow-[0_12px_26px_-16px_rgba(17,76,60,0.16),inset_0_1px_0_rgba(255,255,255,0.72)] dark:shadow-[0_12px_24px_-16px_rgba(0,0,0,0.6)] transition-transform duration-200 hover:-translate-y-0.5 ${s.wrap}`}
-    >
-      <div className="relative z-10 flex flex-col justify-between gap-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className={`text-[11px] font-bold uppercase tracking-[0.1em] ${s.lbl}`}>
-            {label}
-          </span>
-          <span className={`size-2 rounded-full ${s.dot}`} aria-hidden />
-        </div>
-        <div className={`font-display text-2xl sm:text-[28px] font-extrabold font-mono-num tracking-[-0.03em] leading-none ${s.val}`}>
+    <div className={`relative overflow-hidden rounded-[var(--bw-card-radius,10px)] border p-4 shadow-[var(--bw-shadow-raised)] ${s.wrap}`}>
+      <span className={`absolute inset-y-0 start-0 w-[3px] ${s.bar}`} aria-hidden />
+      <div className="ps-1.5 space-y-1">
+        <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">{label}</div>
+        <div className={`font-display text-xl sm:text-[24px] font-extrabold font-mono-num tracking-[-0.025em] leading-tight ${s.val}`}>
           {value}
         </div>
-        {hint && (
-          <div className={`text-[11.5px] font-medium truncate ${isHero ? s.sub : s.sub}`}>
-            {hint}
-          </div>
-        )}
+        {hint && <div className="text-[11px] text-[var(--bw-muted)] truncate">{hint}</div>}
       </div>
     </div>
   );
 }
 
-/** Corbel Loan-Book Feature Ledger Card */
+/** Flat Institutional Loan-Book Ledger Card */
 export function WalletLoanCard({
   label,
   amount,
@@ -263,7 +242,7 @@ export function WalletLoanCard({
         <span className="font-semibold">{footerLeft}</span>
         <Link
           href={footerHref}
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold transition"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/10 hover:bg-[var(--bw-gold)] text-[var(--bw-gold-soft)] hover:text-[var(--bw-panel)] font-bold transition"
         >
           {footerLinkLabel} <ArrowUpRight size={13} />
         </Link>

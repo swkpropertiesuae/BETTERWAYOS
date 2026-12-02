@@ -612,7 +612,8 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/os/AttachmentPicker.tsx',
       'src/components/os/TaskFollowUpDrawer.tsx',
     ];
-    const forbiddenNeonHexes = ['#34f0bc', '#22e2ad', '#34dfac', '#e1b84c', '#fbf6e6', '#fbe8a4', '#0284c7', '#6d28d9'];
+    // #6d28d9 (launcher violet tone) is part of the restored 30 Nov 2026 design.
+    const forbiddenNeonHexes = ['#34f0bc', '#22e2ad', '#34dfac', '#e1b84c', '#fbf6e6', '#fbe8a4', '#0284c7'];
     for (const rel of paletteGuardFiles) {
       const lower = fs.readFileSync(path.join(process.cwd(), rel), 'utf8').toLowerCase();
       for (const hex of forbiddenNeonHexes) {

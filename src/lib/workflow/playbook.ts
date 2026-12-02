@@ -17,7 +17,7 @@ export type Employment = 'salaried' | 'self_employed';
 export type Transaction = 'resale' | 'handover' | 'off_plan' | 'buyout' | 'equity' | 'buyout_equity' | 'handover_equity';
 
 /** Conditions a task, document or rule can be limited to. Empty list = applies to every case. */
-export type Condition = Residency | Employment | 'purchase' | 'refinance' | 'off_plan_or_handover' | 'first_property' | 'second_property';
+export type Condition = Residency | Employment | 'purchase' | 'refinance' | 'resale' | 'ready_property' | 'off_plan_or_handover' | 'first_property' | 'second_property';
 
 export const RESIDENCY_LABEL: Record<Residency, string> = { expat: 'UAE resident (expat)', national: 'UAE national', non_resident: 'Non-resident' };
 export const EMPLOYMENT_LABEL: Record<Employment, string> = { salaried: 'Salaried', self_employed: 'Self-employed' };
@@ -35,6 +35,8 @@ export const CONDITION_LABEL: Record<Condition, string> = {
   ...EMPLOYMENT_LABEL,
   purchase: 'Purchase',
   refinance: 'Buyout / equity',
+  resale: 'Resale',
+  ready_property: 'Ready property (resale / buyout / equity)',
   off_plan_or_handover: 'Off-plan / handover',
   first_property: 'First property',
   second_property: 'Second property',
@@ -46,6 +48,8 @@ export interface DocItem {
   id: string;
   label: string;
   required: boolean;
+  /** Only asked for when the case matches all of these (e.g. buyout, off-plan). Empty = always. */
+  only?: Condition[];
 }
 
 export interface ProfileRule {
@@ -216,7 +220,18 @@ export interface Playbook {
 // Default playbook — the document lists and messages are copied word for word from the advisor scripts.
 // -------------------------------------------------------------------------------------------------
 
-const d = (id: string, label: string, required = true): DocItem => ({ id, label, required });
+const d = (id: string, label: string, required = true, only: Condition[] = []): DocItem => ({ id, label, required, only });
+
+/** Property papers, asked for by transaction type; added to every profile. */
+const PROPERTY_DOCS: DocItem[] = [
+  d('mou_form_f', 'MOU / Form F (signed sale agreement)', true, ['resale']),
+  d('spa_oqood', 'SPA / Oqood and developer payment plan', true, ['off_plan_or_handover']),
+  d('developer_soa', 'Developer statement of account (SOA)', true, ['off_plan_or_handover']),
+  d('title_deed', 'Title deed copy', true, ['ready_property']),
+  d('seller_id', 'Seller passport / Emirates ID copy', true, ['resale']),
+  d('liability_letter', 'Liability letter and last 6 months loan statement from the current bank', true, ['refinance']),
+  d('aecb_report', 'AECB credit report (optional — the bank pulls it with consent)', false),
+];
 
 const SALARIED_DOCS: DocItem[] = [
   d('passport_visa_eid', 'Passport copy, visa page, Emirates ID front/back'),
@@ -360,6 +375,103 @@ Let me know a suitable time to go through it together.
 
 Thank you.`,
   },
+  {
+    id: 'docs_reminder',
+    name: 'Reminder — documents still needed',
+    body: `Dear {{clientName}},
+
+Thank you for the documents shared so far. To move your mortgage application forward, we still need:
+
+{{missingDocs}}
+
+You can share them by WhatsApp or by email: {{companyEmail}}
+
+Thank you.`,
+  },
+  {
+    id: 'docs_received',
+    name: 'Documents received',
+    body: `Dear {{clientName}},
+
+We have received your documents, thank you. We are now checking your eligibility with the banks and will share the best options with you shortly.
+
+Thank you.`,
+  },
+  {
+    id: 'pre_approval_received',
+    name: 'Pre-approval received',
+    body: `Dear {{clientName}},
+
+Good news — {{bankName}} has pre-approved your mortgage for AED {{preApprovalAmount}}. The pre-approval is valid until {{preApprovalExpiry}}.
+
+Next step: once the MOU / Form F is signed we will apply for the bank valuation.
+
+Thank you.`,
+  },
+  {
+    id: 'valuation_booked',
+    name: 'Valuation booked',
+    body: `Dear {{clientName}},
+
+{{bankName}} has asked for the property valuation. The valuer will contact the seller / agent to arrange access. The valuation fee is payable as advised by the bank.
+
+We will update you as soon as the valuation report is received.
+
+Thank you.`,
+  },
+  {
+    id: 'fol_ready',
+    name: 'Final offer letter ready',
+    body: `Dear {{clientName}},
+
+Your final offer letter (FOL) from {{bankName}} is ready for signing. Before signing, please review with us the fixed rate and period, the rate after the fixed period, the fees, insurance and early settlement terms in the key facts statement.
+
+Please let us know a convenient time to sign.
+
+Thank you.`,
+  },
+  {
+    id: 'trustee_appointment',
+    name: 'Trustee / transfer appointment',
+    body: `Dear {{clientName}},
+
+Your transfer appointment is booked for {{transferDate}} at the trustee office.
+
+Please bring your original passport and Emirates ID. The manager's cheques will be arranged with the bank and the seller before the appointment.
+
+Thank you.`,
+  },
+  {
+    id: 'disbursed',
+    name: 'Congratulations — loan disbursed',
+    body: `Dear {{clientName}},
+
+Congratulations on your new property! Your mortgage with {{bankName}} has been disbursed and the transfer is complete.
+
+It was a pleasure helping you. If you were happy with our service, a short review or a referral to friends and family would mean a lot to us.
+
+Thank you.`,
+  },
+  {
+    id: 'rate_reset',
+    name: 'Fixed rate ending — review',
+    body: `Dear {{clientName}},
+
+Your fixed rate with {{bankName}} ends soon. After that, the rate moves to the bank's variable rate (margin + EIBOR), which may increase your monthly payment.
+
+We can compare buyout and switch options across banks for you, free of charge. Shall we review it this week?
+
+Thank you.`,
+  },
+  {
+    id: 'partner_thanks',
+    name: 'Thank you to referral partner',
+    body: `Dear partner,
+
+Thank you for referring {{clientName}} to {{companyName}}. We have started the mortgage process and will keep you updated at each step.
+
+Thank you.`,
+  },
 ];
 
 const t = (id: string, label: string, only: Condition[] = []): StageTask => ({ id, label, only });
@@ -376,6 +488,7 @@ export const DEFAULT_STAGES: Stage[] = [
       t('ask_profile', 'Ask residency and employment (salaried / self-employed)'),
       t('ask_property', 'Ask property value, ready or off-plan, purchase or buyout'),
       t('ask_liabilities', 'Ask credit card limit and loan instalments'),
+      t('consent_mandate', 'Data consent and broker mandate signed'),
     ],
   },
   {
@@ -383,7 +496,12 @@ export const DEFAULT_STAGES: Stage[] = [
     label: 'Documents',
     slaHours: 48,
     color: '#226b80',
-    tasks: [t('send_doc_list', 'Send the document list for this profile'), t('docs_received', 'All required documents received')],
+    tasks: [
+      t('send_doc_list', 'Send the document list for this profile'),
+      t('docs_received', 'All required documents received'),
+      t('property_docs', 'Property documents received (MOU / title deed / SOA / liability letter)'),
+      t('kyc', 'KYC done: IDs checked, sanctions screening logged'),
+    ],
   },
   {
     id: 'eligibility',
@@ -444,7 +562,13 @@ export const DEFAULT_STAGES: Stage[] = [
     label: 'FOL',
     slaHours: 72,
     color: '#9333ea',
-    tasks: [t('fol_applied', 'Final offer letter applied'), t('fol_issued', 'FOL issued'), t('fol_signed', 'Client signed FOL and KFS')],
+    tasks: [
+      t('fol_applied', 'Final offer letter applied'),
+      t('fol_issued', 'FOL issued'),
+      t('fol_explained', 'FOL and KFS explained (rate, follow-on, fees, early settlement)'),
+      t('insurance', 'Life and property insurance arranged'),
+      t('fol_signed', 'Client signed FOL and KFS'),
+    ],
   },
   {
     id: 'transfer',
@@ -453,6 +577,7 @@ export const DEFAULT_STAGES: Stage[] = [
     color: '#15803d',
     tasks: [
       t('noc', 'Developer NOC / liability letter', ['off_plan_or_handover']),
+      t('clearance', 'Current bank liability and clearance letters', ['refinance']),
       t('trustee_booked', 'Trustee appointment booked'),
       t('cheques', "Manager's cheques ready"),
       t('transfer_done', 'Transfer done, mortgage registered'),
@@ -463,14 +588,19 @@ export const DEFAULT_STAGES: Stage[] = [
     label: 'Disbursed',
     slaHours: 0,
     color: '#136e56',
-    tasks: [t('disbursal_confirmed', 'Bank disbursal confirmed')],
+    tasks: [
+      t('disbursal_confirmed', 'Bank disbursal confirmed'),
+      t('title_deed_received', 'Title deed with mortgage registered received'),
+      t('rate_watch', 'Added to rate-reset watch'),
+      t('review_request', 'Asked client for a review / referral'),
+    ],
   },
   {
     id: 'commission',
     label: 'Commission',
     slaHours: 0,
     color: '#8a681c',
-    tasks: [t('invoice_bank', 'Invoice sent to bank'), t('payout_received', 'Payout received'), t('advisor_paid', 'Advisor share paid')],
+    tasks: [t('invoice_bank', 'VAT tax invoice (5%) sent to bank'), t('payout_received', 'Payout received'), t('advisor_paid', 'Advisor share paid')],
   },
 ];
 
@@ -501,28 +631,28 @@ function profile(
 }
 
 export const DEFAULT_PROFILES: ProfileRule[] = [
-  profile('expat_salaried', 'Salaried — UAE resident', 'expat', 'salaried', { loanProfile: 'STL', docsTemplateId: 'docs_salaried', documents: SALARIED_DOCS }),
+  profile('expat_salaried', 'Salaried — UAE resident', 'expat', 'salaried', { loanProfile: 'STL', docsTemplateId: 'docs_salaried', documents: [...SALARIED_DOCS, ...PROPERTY_DOCS] }),
   profile('expat_self_employed', 'Self-employed — UAE resident', 'expat', 'self_employed', {
     loanProfile: 'SE_FULL',
     docsTemplateId: 'docs_self_employed',
-    documents: SELF_EMPLOYED_DOCS,
+    documents: [...SELF_EMPLOYED_DOCS, ...PROPERTY_DOCS],
   }),
-  profile('national_salaried', 'Salaried — UAE national', 'national', 'salaried', { loanProfile: 'STL', docsTemplateId: 'docs_salaried', documents: SALARIED_DOCS }),
+  profile('national_salaried', 'Salaried — UAE national', 'national', 'salaried', { loanProfile: 'STL', docsTemplateId: 'docs_salaried', documents: [...SALARIED_DOCS, ...PROPERTY_DOCS] }),
   profile('national_self_employed', 'Self-employed — UAE national', 'national', 'self_employed', {
     loanProfile: 'SE_FULL',
     docsTemplateId: 'docs_self_employed',
-    documents: SELF_EMPLOYED_DOCS,
+    documents: [...SELF_EMPLOYED_DOCS, ...PROPERTY_DOCS],
   }),
   profile('nr_salaried', 'Salaried — non-resident', 'non_resident', 'salaried', {
     loanProfile: 'NR',
     docsTemplateId: 'docs_nr_salaried',
-    documents: NR_SALARIED_DOCS,
+    documents: [...NR_SALARIED_DOCS, ...PROPERTY_DOCS],
     notes: 'Minimum 6 months balances and transactions on all personal accounts.',
   }),
   profile('nr_self_employed', 'Self-employed — non-resident', 'non_resident', 'self_employed', {
     loanProfile: 'NR',
     docsTemplateId: 'docs_nr_self_employed',
-    documents: NR_SELF_EMPLOYED_DOCS,
+    documents: [...NR_SELF_EMPLOYED_DOCS, ...PROPERTY_DOCS],
     notes: 'Minimum 6 months balances and transactions on all personal accounts.',
   }),
 ];
@@ -662,11 +792,238 @@ export const DEFAULT_FORMS: FormDef[] = [
   },
 ];
 
+const yes = (id: string, label: string) => f(id, label, 'checkbox');
+DEFAULT_FORMS.push(
+  {
+    id: 'mandate',
+    name: 'Client mandate & service agreement',
+    employment: '',
+    sections: [
+      {
+        id: 'client',
+        title: 'Client',
+        fields: [f('applicants', 'Applicant(s) full name as per passport'), f('mobile', 'Mobile'), f('email', 'Email'), f('property', 'Property / location')],
+      },
+      {
+        id: 'service',
+        title: 'Service',
+        fields: [
+          f('scope', 'Service: compare mortgage options, prepare and submit the application, follow up to disbursal', 'textarea'),
+          f('client_fee', 'Fee payable by the client (write “None” if the bank pays us)'),
+          f('banks_authorised', 'Banks the client authorises us to approach'),
+          yes('accurate', 'Client confirms the information and documents given are true and complete'),
+          yes('not_advice_guarantee', 'Client understands approval and rates are decided by the bank'),
+        ],
+      },
+      { id: 'sign', title: 'Signatures', fields: [f('client_sign', 'Client signature'), f('advisor_sign', 'Advisor signature'), f('date', 'Date', 'date')] },
+    ],
+  },
+  {
+    id: 'data_consent',
+    name: 'Data consent (PDPL)',
+    employment: '',
+    sections: [
+      {
+        id: 'consent',
+        title: 'Consent to use and share personal data',
+        fields: [
+          yes('share_banks', 'I agree that my personal and financial data may be shared with the banks listed below for my mortgage application'),
+          f('banks', 'Banks'),
+          yes('credit_check', 'I agree to the banks checking my credit report (AECB)'),
+          yes('marketing', 'I agree to receive offers and updates (optional)'),
+          f('withdraw', 'How to withdraw consent: email the company at any time', 'textarea'),
+          f('client_sign', 'Client signature'),
+          f('date', 'Date', 'date'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'liabilities',
+    name: 'Liabilities declaration',
+    employment: '',
+    sections: [
+      {
+        id: 'cards',
+        title: 'Credit cards',
+        fields: [f('card_1', 'Bank & limit (card 1)'), f('card_2', 'Bank & limit (card 2)'), f('card_3', 'Bank & limit (card 3)'), f('card_total', 'Total card limits (AED)')],
+      },
+      {
+        id: 'loans',
+        title: 'Loans',
+        fields: [
+          f('personal_loan', 'Personal loan — bank, outstanding, monthly instalment'),
+          f('auto_loan', 'Auto loan — bank, outstanding, monthly instalment'),
+          f('mortgage', 'Existing mortgage — bank, outstanding, monthly instalment'),
+          f('other', 'Other loans / guarantees / overdrafts', 'textarea'),
+          yes('declare', 'I declare these are all my liabilities in the UAE and abroad'),
+          f('client_sign', 'Client signature'),
+          f('date', 'Date', 'date'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'company_profile',
+    name: 'Company profile (self-employed)',
+    employment: 'self_employed',
+    sections: [
+      {
+        id: 'company',
+        title: 'Company',
+        fields: [
+          f('company_name', 'Company name'),
+          f('licence_no', 'Trade licence no. & issuing authority'),
+          f('licence_dates', 'Licence issue and expiry dates'),
+          f('activity', 'Business activity'),
+          f('shareholding', 'Client shareholding %'),
+          f('years', 'Years in business'),
+          f('turnover', 'Annual turnover (AED)'),
+          f('net_profit', 'Net profit last year (AED)'),
+          f('employees', 'Number of employees'),
+          f('main_bank', 'Main company bank'),
+          f('office', 'Office address & Ejari', 'textarea'),
+          f('auditor', 'Auditor (if audited)'),
+          f('vat_trn', 'VAT TRN'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'info_non_resident',
+    name: 'Information sheet — Non-resident',
+    employment: '',
+    sections: [
+      {
+        id: 'personal',
+        title: 'Personal details',
+        fields: [
+          f('marital_status', 'Marital status'),
+          f('dependents', 'Number of dependents'),
+          f('mobile', 'Mobile no (home country)'),
+          f('email', 'Personal email address'),
+          f('mother_maiden', 'Mother’s maiden name'),
+          f('home_address', 'Home country address', 'textarea'),
+          f('owned_rented', 'Current residence — owned or rented'),
+        ],
+      },
+      {
+        id: 'income',
+        title: 'Income',
+        fields: [
+          f('employer', 'Employer / company name'),
+          f('designation', 'Designation'),
+          f('years_employment', 'Years with employer / in business'),
+          f('income', 'Monthly income and currency'),
+          f('accounts', 'Bank accounts (bank & country)', 'textarea'),
+          f('hr_email', 'HR email for verification (salaried)'),
+        ],
+      },
+      { ...REFS, id: 'references' },
+      LIABS,
+    ],
+  },
+  {
+    id: 'property_details',
+    name: 'Property details',
+    employment: '',
+    sections: [
+      {
+        id: 'property',
+        title: 'Property',
+        fields: [
+          f('developer', 'Developer / project'),
+          f('unit', 'Unit / plot no. and building'),
+          f('community', 'Community, emirate'),
+          f('type', 'Type (apartment / villa / townhouse / plot / commercial)'),
+          f('size', 'Size (sq ft)'),
+          f('status', 'Ready / off-plan / handover date'),
+          f('title_no', 'Title deed / Oqood no.'),
+          f('price', 'Agreed price (AED)'),
+          f('mou_date', 'MOU / Form F signed on', 'date'),
+          f('seller', 'Seller name & contact'),
+          f('agent', 'Agent / agency & RERA BRN'),
+          f('access', 'Contact for valuation access'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'valuation_request',
+    name: 'Valuation request',
+    employment: '',
+    sections: [
+      {
+        id: 'valuation',
+        title: 'Valuation',
+        fields: [
+          f('bank', 'Bank'),
+          f('property', 'Property (unit, building, community)'),
+          f('access', 'Access contact (name & mobile)'),
+          f('preferred', 'Preferred date / time', 'date'),
+          f('fee', 'Valuation fee (AED)'),
+          yes('fee_paid', 'Valuation fee paid'),
+          f('notes', 'Notes', 'textarea'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'buyout_request',
+    name: 'Buyout / liability letter request',
+    employment: '',
+    sections: [
+      {
+        id: 'buyout',
+        title: 'Current loan',
+        fields: [
+          f('current_bank', 'Current bank'),
+          f('loan_account', 'Loan account no.'),
+          f('outstanding', 'Outstanding amount (AED)'),
+          f('rate', 'Current rate and fixed period end'),
+          f('early_fee', 'Early settlement fee (AED)'),
+          yes('liability_requested', 'Liability letter requested'),
+          yes('liability_received', 'Liability letter received'),
+          yes('clearance_received', 'Clearance letter received after settlement'),
+          f('notes', 'Notes', 'textarea'),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'transfer_checklist',
+    name: 'Transfer day checklist',
+    employment: '',
+    sections: [
+      {
+        id: 'before',
+        title: 'Before the appointment',
+        fields: [
+          yes('fol_signed', 'FOL signed'),
+          yes('noc', 'Developer NOC (if needed)'),
+          yes('cheques', 'Manager’s cheques ready (seller, seller’s bank, DLD)'),
+          yes('poa', 'Power of attorney checked (if a party is absent)'),
+          yes('ids', 'Original passports / Emirates IDs'),
+          f('appointment', 'Trustee office, date and time'),
+        ],
+      },
+      {
+        id: 'after',
+        title: 'After transfer',
+        fields: [yes('title_deed', 'New title deed received'), yes('mortgage_registered', 'Mortgage registered'), yes('keys', 'Keys handed over'), f('notes', 'Notes', 'textarea')],
+      },
+    ],
+  },
+);
+
 export const DEFAULT_LOAN_TYPES = ['Home loan', 'Commercial', 'Retail', 'Land / plot', 'Construction', 'Project finance', 'Title deed loan'];
+
+/** Bump when new defaults should be added to playbooks saved before them (see upgradePlaybook). */
+export const PLAYBOOK_VERSION = 2;
 
 export function defaultPlaybook(): Playbook {
   return structuredClone({
-    version: 1,
+    version: PLAYBOOK_VERSION,
     updatedAt: '',
     company: { name: 'Betterway Mortgage', email: 'info@betterwaymortgages.com', phone: '', defaultBanksInProposal: 3 },
     profiles: DEFAULT_PROFILES,
@@ -681,17 +1038,46 @@ export function defaultPlaybook(): Playbook {
   });
 }
 
+/**
+ * Add defaults introduced after a playbook was saved (matched by id), once per version bump, so the
+ * Owner's edits are kept and anything they delete later stays deleted.
+ */
+export function upgradePlaybook(pb: Playbook): Playbook {
+  if (pb.version >= PLAYBOOK_VERSION) return pb;
+  const base = defaultPlaybook();
+  const addMissing = <T extends { id: string }>(cur: T[], defs: T[]) => [...cur, ...defs.filter((x) => !cur.some((y) => y.id === x.id))];
+  return {
+    ...pb,
+    version: PLAYBOOK_VERSION,
+    templates: addMissing(pb.templates, base.templates),
+    forms: addMissing(pb.forms, base.forms),
+    milestones: addMissing(pb.milestones, base.milestones),
+    stages: pb.stages.map((st) => {
+      const def = base.stages.find((x) => x.id === st.id);
+      return def ? { ...st, tasks: addMissing(st.tasks, def.tasks) } : st;
+    }),
+    profiles: pb.profiles.map((pr) => {
+      const def = base.profiles.find((x) => x.id === pr.id);
+      return def ? { ...pr, documents: addMissing(pr.documents, def.documents) } : pr;
+    }),
+  };
+}
+
 /** Fill gaps in a stored playbook (older versions, hand edits) so the UI never meets a missing list. */
 export function normalizePlaybook(raw: unknown): Playbook {
+  return upgradePlaybook(normalizeRaw(raw));
+}
+
+function normalizeRaw(raw: unknown): Playbook {
   const base = defaultPlaybook();
   if (!raw || typeof raw !== 'object') return base;
   const p = raw as Partial<Playbook>;
   const arr = <T>(v: unknown, fallback: T[]): T[] => (Array.isArray(v) ? (v as T[]) : fallback);
   return {
-    version: typeof p.version === 'number' ? p.version : base.version,
+    version: typeof p.version === 'number' ? p.version : 1,
     updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : '',
     company: { ...base.company, ...(p.company ?? {}) },
-    profiles: arr<ProfileRule>(p.profiles, base.profiles).map((r) => ({ ...base.profiles[0]!, ...r, documents: arr<DocItem>(r.documents, []) })),
+    profiles: arr<ProfileRule>(p.profiles, base.profiles).map((r) => ({ ...base.profiles[0]!, ...r, documents: arr<DocItem>(r.documents, []).map((x) => ({ ...x, only: arr(x.only, []) })) })),
     templates: arr(p.templates, base.templates),
     stages: arr<Stage>(p.stages, base.stages).map((s) => ({ ...s, tasks: arr<StageTask>(s.tasks, []).map((x) => ({ ...x, only: arr(x.only, []) })) })),
     banks: arr(p.banks, base.banks),
@@ -875,6 +1261,10 @@ export function matches(c: Pick<MortgageCase, 'residency' | 'employment' | 'tran
         return isPurchase(c.transaction);
       case 'refinance':
         return !isPurchase(c.transaction);
+      case 'resale':
+        return c.transaction === 'resale';
+      case 'ready_property':
+        return c.transaction === 'resale' || !isPurchase(c.transaction);
       case 'off_plan_or_handover':
         return c.transaction === 'off_plan' || c.transaction === 'handover' || c.transaction === 'handover_equity';
       case 'first_property':
@@ -1019,10 +1409,15 @@ export function stageProgress(pb: Playbook, c: MortgageCase, stageId = c.stageId
   return { done: tasks.length - open.length, total: tasks.length, open };
 }
 
+/** The profile's documents that apply to this case (transaction type, residency …). */
+export function docsFor(rule: ProfileRule, c: Pick<MortgageCase, 'residency' | 'employment' | 'transaction' | 'firstProperty'>): DocItem[] {
+  return rule.documents.filter((x) => matches(c, x.only ?? []));
+}
+
 export function docsProgress(pb: Playbook, c: MortgageCase): { received: number; required: number; missing: DocItem[] } {
   const rule = profileFor(pb, c);
   if (!rule) return { received: 0, required: 0, missing: [] };
-  const req = rule.documents.filter((x) => x.required);
+  const req = docsFor(rule, c).filter((x) => x.required);
   const missing = req.filter((x) => !c.docsReceived[x.id]);
   return { received: req.length - missing.length, required: req.length, missing };
 }
@@ -1068,6 +1463,12 @@ export function templateVars(pb: Playbook, c: MortgageCase, advisor: { name?: st
     bankCount: c.proposalBanks.length || pb.company.defaultBanksInProposal,
     preApprovalFee: (rule?.preApprovalFeeAed ?? 1050).toLocaleString('en-US'),
     ref: c.ref,
+    missingDocs: docsProgress(pb, c).missing.map((x) => `• ${x.label}`).join('\n'),
+    preApprovalAmount: (c.milestones?.pre_approval?.amountAed || c.loanAmountAed || 0).toLocaleString('en-US'),
+    preApprovalExpiry: c.preApprovalExpiry ? new Date(c.preApprovalExpiry).toLocaleDateString('en-GB') : '',
+    loanAmount: (requestedLoan(c) || 0).toLocaleString('en-US'),
+    propertyValue: (c.propertyValueAed || 0).toLocaleString('en-US'),
+    transferDate: c.milestones?.transfer?.date ? new Date(c.milestones.transfer.date).toLocaleDateString('en-GB') : '',
   };
 }
 

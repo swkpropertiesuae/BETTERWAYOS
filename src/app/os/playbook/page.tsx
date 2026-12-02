@@ -156,7 +156,7 @@ export default function PlaybookPage() {
       </fieldset>
 
       {dirty && !ro && (
-        <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 rounded-full border border-[var(--bw-primary)] bg-[var(--bw-bg)]/95 px-4 py-2 shadow-lg backdrop-blur">
+        <div className="sticky bottom-4 z-20 flex items-center justify-between gap-3 rounded-[7px] border border-[var(--bw-primary)] bg-[var(--bw-bg)]/95 px-4 py-2 shadow-lg ">
           <span className="text-[12.5px] font-bold text-[var(--bw-ink)]">Unsaved changes</span>
           <div className="flex gap-2">
             <Btn small onClick={() => setDraft(wf.playbook)}>Discard</Btn>
@@ -349,12 +349,15 @@ function ProfilesEditor({ pb, onChange }: { pb: Playbook; onChange: (v: ProfileR
                   onChange={(documents) => update({ ...p, documents })}
                   keyOf={(x) => x.id}
                   render={(doc, _j, upd) => (
-                    <div className="flex items-center gap-2">
-                      <InlineText value={doc.label} onChange={(v) => upd({ ...doc, label: v })} />
-                      <label className="flex shrink-0 items-center gap-1 text-[11.5px] text-[var(--bw-muted)]">
-                        <input type="checkbox" checked={doc.required} onChange={(e) => upd({ ...doc, required: e.target.checked })} />
-                        Required
-                      </label>
+                    <div className="grid gap-1">
+                      <div className="flex items-center gap-2">
+                        <InlineText value={doc.label} onChange={(v) => upd({ ...doc, label: v })} />
+                        <label className="flex shrink-0 items-center gap-1 text-[11.5px] text-[var(--bw-muted)]">
+                          <input type="checkbox" checked={doc.required} onChange={(e) => upd({ ...doc, required: e.target.checked })} />
+                          Required
+                        </label>
+                      </div>
+                      <ConditionEditor value={doc.only ?? []} onChange={(only) => upd({ ...doc, only })} />
                     </div>
                   )}
                 />
@@ -415,7 +418,7 @@ function TemplatesEditor({ pb, onChange }: { pb: Playbook; onChange: (v: Playboo
               <Btn small onClick={() => setPreview(preview === t.id ? null : t.id)}>{preview === t.id ? 'Edit' : 'Preview'}</Btn>
             </div>
             {preview === t.id ? (
-              <pre className="m-0 whitespace-pre-wrap rounded-xl bg-[var(--bw-soft)] p-3 font-sans text-[12.5px] text-[var(--bw-body)]">{fillTemplate(t.body, SAMPLE_VARS)}</pre>
+              <pre className="m-0 whitespace-pre-wrap rounded-[8px] bg-[var(--bw-soft)] p-3 font-sans text-[12.5px] text-[var(--bw-body)]">{fillTemplate(t.body, SAMPLE_VARS)}</pre>
             ) : (
               <textarea value={t.body} rows={Math.min(16, t.body.split('\n').length + 1)} onChange={(e) => update({ ...t, body: e.target.value })} className={`${inputCls} h-auto py-2 font-mono text-[12px] leading-relaxed`} />
             )}
@@ -438,7 +441,7 @@ function BanksEditor({ pb, onChange }: { pb: Playbook; onChange: (v: Playbook['b
       }
     >
       {missing > 0 && (
-        <p className="mb-3 rounded-xl bg-[var(--bw-warning-tint)] px-3 py-2 text-[12.5px] font-semibold text-[var(--bw-warning)]">
+        <p className="mb-3 rounded-[8px] bg-[var(--bw-warning-tint)] px-3 py-2 text-[12.5px] font-semibold text-[var(--bw-warning)]">
           Enter the payout % for {missing} active bank{missing > 1 ? 's' : ''} so proposals can rank by payout. Until then they rank last.
         </p>
       )}
@@ -666,7 +669,7 @@ function BuiltinFieldsEditor({ overrides, onChange }: { overrides: Playbook['fie
         {(Object.keys(CASE_FIELD_KEYS) as CaseFieldKey[]).map((k) => {
           const o = overrides[k] ?? {};
           return (
-            <div key={k} className="flex items-center gap-2 rounded-xl border border-[var(--bw-glass-rim)] px-2.5 py-1.5">
+            <div key={k} className="flex items-center gap-2 rounded-[8px] border border-[var(--bw-glass-rim)] px-2.5 py-1.5">
               <InlineText value={o.label ?? ''} placeholder={CASE_FIELD_KEYS[k]} onChange={(v) => onChange({ ...overrides, [k]: { ...o, label: v || undefined } })} className={o.hidden ? 'opacity-50' : ''} />
               <label className="flex shrink-0 items-center gap-1 text-[11.5px] text-[var(--bw-muted)]">
                 <input type="checkbox" checked={Boolean(o.hidden)} onChange={(e) => onChange({ ...overrides, [k]: { ...o, hidden: e.target.checked } })} /> Hide

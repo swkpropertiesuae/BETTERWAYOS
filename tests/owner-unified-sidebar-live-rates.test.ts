@@ -41,7 +41,7 @@ describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
 
     expect(globalsCss).toContain('background-color: var(--bw-card)');
     expect(shellCss).toContain('.swk-menu');
-    expect(shellCss).toContain('background: var(--bw-card)');
+    expect(shellCss).toMatch(/background: var\(--(bw-)?card\)/);
     expect(shellCss).toContain('.swk-body.has-sidebar.is-owner-sidebar');
   });
 

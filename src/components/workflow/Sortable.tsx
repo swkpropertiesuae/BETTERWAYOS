@@ -44,7 +44,7 @@ export function SortableList<T>({
             setDrag(null);
             setOver(null);
           }}
-          className={`flex items-start gap-2 rounded-2xl border bg-white/70 p-2.5 transition dark:bg-white/[0.04] ${
+          className={`flex items-start gap-2 rounded-[10px] border bg-[var(--bw-card)] p-2.5 transition ${
             over === i && drag !== i ? 'border-[var(--bw-primary)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--bw-primary)_15%,transparent)]' : 'border-[var(--bw-glass-rim)]'
           } ${drag === i ? 'opacity-50' : ''}`}
         >
@@ -118,7 +118,7 @@ export function InlineText({ value, onChange, placeholder, className = '' }: { v
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className={`w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-[13px] text-[var(--bw-ink)] outline-none hover:border-[var(--bw-glass-rim)] focus:border-[var(--bw-primary)] focus:bg-white/80 dark:focus:bg-white/[0.06] ${className}`}
+      className={`w-full rounded-lg border border-transparent bg-transparent px-1.5 py-1 text-[13px] text-[var(--bw-ink)] outline-none hover:border-[var(--bw-glass-rim)] focus:border-[var(--bw-primary)] focus:bg-[var(--bw-card)] dark:focus:bg-white/[0.06] ${className}`}
     />
   );
 }
@@ -134,7 +134,7 @@ export function ChipPicker<T extends string>({ value, options, labels, onChange 
             key={o}
             type="button"
             onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
-            className={`h-6 cursor-pointer rounded-full border px-2 text-[11px] font-semibold transition ${
+            className={`h-6 cursor-pointer rounded-[7px] border px-2 text-[11px] font-semibold transition ${
               on ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]' : 'border-[var(--bw-glass-rim)] bg-transparent text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
             }`}
           >
@@ -148,7 +148,7 @@ export function ChipPicker<T extends string>({ value, options, labels, onChange 
 
 export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: { id: T; label: string; badge?: string | number }[] }) {
   return (
-    <div role="tablist" className="flex gap-1 overflow-x-auto rounded-full border border-[var(--bw-glass-rim)] bg-white/60 p-1 dark:bg-white/[0.04]">
+    <div role="tablist" className="flex gap-1 overflow-x-auto rounded-[7px] border border-[var(--bw-glass-rim)] bg-[var(--bw-card)] p-1">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -156,13 +156,13 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
           role="tab"
           aria-selected={value === t.id}
           onClick={() => onChange(t.id)}
-          className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-0 px-3.5 text-[12.5px] font-bold transition ${
+          className={`inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border-0 px-3.5 text-[12.5px] font-bold transition ${
             value === t.id ? 'bg-[var(--bw-primary)] text-white shadow-sm' : 'bg-transparent text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
           }`}
         >
           {t.label}
           {t.badge != null && t.badge !== '' ? (
-            <span className={`rounded-full px-1.5 text-[10.5px] ${value === t.id ? 'bg-white/25' : 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'}`}>{t.badge}</span>
+            <span className={`rounded-[7px] px-1.5 text-[10.5px] ${value === t.id ? 'bg-white/25' : 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'}`}>{t.badge}</span>
           ) : null}
         </button>
       ))}
@@ -172,7 +172,7 @@ export function Tabs<T extends string>({ value, onChange, tabs }: { value: T; on
 
 export function DeviceBanner() {
   return (
-    <div className="rounded-2xl border border-[var(--bw-warning-line)] bg-[var(--bw-warning-tint)] px-4 py-2.5 text-[12.5px] font-semibold text-[var(--bw-warning)]">
+    <div className="rounded-[10px] border border-[var(--bw-warning-line)] bg-[var(--bw-warning-tint)] px-4 py-2.5 text-[12.5px] font-semibold text-[var(--bw-warning)]">
       Server not reachable — changes are kept on this device only until you are back online.
     </div>
   );

@@ -321,7 +321,7 @@ export function QuickCalc() {
 
 function Kpi({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
-    <div className="rounded-xl bg-[var(--bw-soft)] px-3 py-2">
+    <div className="rounded-[8px] bg-[var(--bw-soft)] px-3 py-2">
       <div className="text-[10.5px] font-bold uppercase tracking-wide text-[var(--bw-muted)]">{k}</div>
       <div className={`text-[14px] font-extrabold ${strong ? 'text-[var(--bw-primary)]' : 'text-[var(--bw-ink)]'}`}>{v}</div>
     </div>

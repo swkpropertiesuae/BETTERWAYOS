@@ -110,7 +110,7 @@ export function RegisterView({ id, compact = false }: { id: string; compact?: bo
           </label>
         )}
         {schema.layout !== 'table' && (
-          <div className="flex rounded-full border border-[var(--bw-glass-rim)] p-0.5">
+          <div className="flex rounded-[7px] border border-[var(--bw-glass-rim)] p-0.5">
             <ModeBtn on={mode === 'auto'} onClick={() => setMode('auto')} label={schema.layout === 'sticky' ? 'Notes' : 'Matrix'}>
               <KanbanSquare size={13} />
             </ModeBtn>
@@ -179,7 +179,7 @@ export function RegisterView({ id, compact = false }: { id: string; compact?: bo
 
 function ModeBtn({ on, onClick, label, children }: { on: boolean; onClick: () => void; label: string; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border-0 px-2.5 text-[11.5px] font-bold ${on ? 'bg-[var(--bw-primary)] text-white' : 'bg-transparent text-[var(--bw-muted)]'}`}>
+    <button type="button" onClick={onClick} aria-pressed={on} className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-[7px] border-0 px-2.5 text-[11.5px] font-bold ${on ? 'bg-[var(--bw-primary)] text-white' : 'bg-transparent text-[var(--bw-muted)]'}`}>
       {children} {label}
     </button>
   );
@@ -243,7 +243,7 @@ function Table({
   const [editing, setEditing] = useState<{ row: string; col: string } | null>(null);
   const [draft, setDraft] = useState<CellValue>(null);
   const hasTotals = columns.some((x) => x.total);
-  if (!rows.length) return <p className="rounded-2xl border border-dashed border-[var(--bw-glass-rim)] px-4 py-8 text-center text-[13px] text-[var(--bw-muted)]">Nothing here yet.</p>;
+  if (!rows.length) return <p className="rounded-[10px] border border-dashed border-[var(--bw-glass-rim)] px-4 py-8 text-center text-[13px] text-[var(--bw-muted)]">Nothing here yet.</p>;
 
   function commit(r: RegRow, col: RegColumn) {
     if (draft !== (r.cells[col.id] ?? null)) onSave({ ...r, cells: { ...r.cells, [col.id]: draft } });
@@ -346,7 +346,7 @@ function StickyBoard({
   const cols = schema.columns.filter((x) => !x.hidden);
   const counters = cols.filter((x) => x.type === 'number' && x.id !== 'no');
   const others = cols.filter((x) => !counters.includes(x) && x.id !== schema.dateColumn);
-  if (!rows.length) return <p className="rounded-2xl border border-dashed border-[var(--bw-glass-rim)] px-4 py-8 text-center text-[13px] text-[var(--bw-muted)]">No notes for this view yet. Press “Add note”.</p>;
+  if (!rows.length) return <p className="rounded-[10px] border border-dashed border-[var(--bw-glass-rim)] px-4 py-8 text-center text-[13px] text-[var(--bw-muted)]">No notes for this view yet. Press “Add note”.</p>;
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((r, i) => {
@@ -354,7 +354,7 @@ function StickyBoard({
         const target = targets.find((t) => String(t.cells.advisor ?? '').trim().toLowerCase() === String(r.cells.advisor ?? '').trim().toLowerCase());
         const title = String(r.cells.client ?? r.cells.advisor ?? r.cells.name ?? '') || 'Note';
         return (
-          <article key={r.id} className="relative flex flex-col gap-2 rounded-[18px] p-4 text-[#2a2a1f] shadow-[0_10px_24px_-14px_rgba(40,40,20,0.45)]" style={{ background: bg }}>
+          <article key={r.id} className="relative flex flex-col gap-2 rounded-[10px] p-4 text-[#2a2a1f] shadow-[0_10px_24px_-14px_rgba(40,40,20,0.45)]" style={{ background: bg }}>
             <header className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="truncate text-[14px] font-extrabold">{title}</div>
@@ -380,7 +380,7 @@ function StickyBoard({
                   const n = asNumber(r.cells[col.id]);
                   const goal = target ? asNumber(target.cells[col.id]) : 0;
                   return (
-                    <div key={col.id} className="rounded-xl bg-white/55 px-2 py-1.5">
+                    <div key={col.id} className="rounded-[8px] bg-white/55 px-2 py-1.5">
                       <div className="truncate text-[10px] font-bold uppercase tracking-wide opacity-70">{col.label}</div>
                       <div className="flex items-center justify-between gap-1">
                         <button type="button" aria-label={`Less ${col.label}`} onClick={() => onSave({ ...r, cells: { ...r.cells, [col.id]: Math.max(0, n - 1) } })} className="size-6 cursor-pointer rounded-full border-0 bg-black/10 text-[14px] font-bold no-print">
@@ -396,7 +396,7 @@ function StickyBoard({
                       </div>
                       {goal > 0 && (
                         <div className="mt-1 h-1 overflow-hidden rounded-full bg-black/10">
-                          <div className="h-full rounded-full bg-[#1b9474]" style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
+                          <div className="h-full rounded-[7px] bg-[#1b9474]" style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
                         </div>
                       )}
                     </div>
@@ -444,7 +444,7 @@ function Matrix({ schema, rows, q, onEdit }: { schema: RegisterSchema; rows: Reg
               key={b.id}
               type="button"
               onClick={() => setPicked((p) => (on ? p.filter((x) => x !== b.id) : [...p, b.id]))}
-              className={`h-7 cursor-pointer rounded-full border px-2.5 text-[11.5px] font-bold ${on ? 'border-[var(--bw-primary)] bg-[var(--bw-primary)] text-white' : 'border-[var(--bw-glass-rim)] bg-white/70 text-[var(--bw-ink)] dark:bg-white/[0.05]'}`}
+              className={`h-7 cursor-pointer rounded-[7px] border px-2.5 text-[11.5px] font-bold ${on ? 'border-[var(--bw-primary)] bg-[var(--bw-primary)] text-white' : 'border-[var(--bw-glass-rim)] bg-[var(--bw-card)] text-[var(--bw-ink)]'}`}
             >
               {b.label}
             </button>
