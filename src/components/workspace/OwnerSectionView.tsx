@@ -4,8 +4,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-  BookOpen,
-  Briefcase,
   CheckCircle2,
   Crown,
   FileText,
@@ -29,27 +27,57 @@ import { CatalogBrochureStudioTab } from '@/components/workspace/CatalogBrochure
 import { LegalFormsStudioTab } from '@/components/workspace/LegalFormsStudioTab';
 import { PinToPinClosingsTab } from '@/components/workspace/PinToPinClosingsTab';
 import { CommissionsExpensesTab } from '@/components/workspace/CommissionsExpensesTab';
+import { LiveMarketRatesTab } from '@/components/workspace/LiveMarketRatesTab';
+import { CreditStatementSuiteTab } from '@/components/workspace/CreditStatementSuiteTab';
+import { OwnerCompanyRecordsTab, OwnerVaultTab } from '@/components/workspace/OwnerVaultAndRecordsTab';
 
-export type PlaceTab = 'team' | 'daily-plan' | 'visits' | 'catalog' | 'legal' | 'closings' | 'commissions';
+export type PlaceTab =
+  | 'team'
+  | 'daily-plan'
+  | 'visits'
+  | 'catalog'
+  | 'legal'
+  | 'closings'
+  | 'commissions'
+  | 'vault'
+  | 'records'
+  | 'rates'
+  | 'credit-tools';
 export type CornerTab = 'fasttrack' | 'approvals' | 'vat' | 'bulkai' | 'goldrush';
 export type OwnerTab = PlaceTab | CornerTab;
 
-const PLACE_TABS: readonly PlaceTab[] = ['team', 'daily-plan', 'visits', 'catalog', 'legal', 'closings', 'commissions'];
+const PLACE_TABS: readonly PlaceTab[] = [
+  'team',
+  'daily-plan',
+  'visits',
+  'catalog',
+  'legal',
+  'closings',
+  'commissions',
+  'vault',
+  'records',
+  'rates',
+  'credit-tools',
+];
 const CORNER_TABS: readonly CornerTab[] = ['fasttrack', 'approvals', 'vat', 'bulkai', 'goldrush'];
 
-const TAB_META: Record<OwnerTab, { title: string; desc: string }> = {
-  team: { title: 'Team & Daily To-Do', desc: 'Staff job roles, individual & team tasks, and field verification authorities.' },
-  'daily-plan': { title: 'Next Day Plan & Daily Report', desc: 'Calls, meetings, real estate tie-ups, social outreach, docs received, logins & disbursals.' },
-  visits: { title: 'Mortgage Field Meetings (GPS)', desc: 'GPS-pinned meetings, borrower/bank proofs, photos & authority sign-off.' },
-  catalog: { title: 'APL Catalog & Brochures', desc: 'Developers, projects, custom brochure colors, materials & bank templates.' },
-  legal: { title: 'Mortgage Forms (Word / JPEG)', desc: 'Fillable & editable UAE mortgage agreements, LOIs, NOCs & brokerage forms.' },
-  closings: { title: '5-Track Pin-to-Pin Disbursals', desc: 'Scratch to handover tracking with full cheque & payment milestone ledger.' },
-  commissions: { title: 'Advisor DSA & Expenses', desc: 'Paid, received & pending payouts via Cash, Bank Transfer or Botim plus 3rd-party splits.' },
-  fasttrack: { title: 'Privacy Fast Track', desc: 'Private VIP client mandates & confidential 5% VAT invoices isolated from staff.' },
-  approvals: { title: 'Owner Approvals (1-of-2 & 2-of-2)', desc: 'Master Log change proposals, corporate seals, payouts & delete bin releases.' },
-  vat: { title: 'Consolidated P&L & UAE VAT 201', desc: 'Private Owner view combining standard company ledger + private fast-track revenue.' },
-  bulkai: { title: 'Batch Client Sheet Importer', desc: 'Paste WhatsApp enquiries or spreadsheet rows for structured parsing & duplicate checks.' },
-  goldrush: { title: 'Executive 12-Stage Kanban & Audit', desc: 'Executive 12-stage live deal flow combining standard pipeline & private VIP cases.' },
+const TAB_META: Record<OwnerTab, { section: string; title: string; desc: string }> = {
+  team: { section: '1. Owner Overview', title: 'Owner Home — Team & Daily To-Do', desc: 'Staff job roles, individual & team tasks, and daily operational status.' },
+  approvals: { section: '1. Owner Overview', title: 'Owner Decisions & Approvals', desc: 'Approve or reject Master Log changes, corporate seals, payouts & delete requests in one place.' },
+  goldrush: { section: '1. Owner Overview', title: 'Owner Workspace — 1–12 Mortgage Playbook & Kanban', desc: 'Live 12-stage deal flow combining standard pipeline & private VIP cases.' },
+  'daily-plan': { section: '2. Daily Team & Field', title: 'Next-Day Plan & Daily Report', desc: 'Calls, meetings, real estate tie-ups, social outreach, documents received, logins & disbursals.' },
+  visits: { section: '2. Daily Team & Field', title: 'Verified Field Meetings (GPS)', desc: 'GPS-pinned bank, valuation & developer meetings with proofs and sign-off.' },
+  fasttrack: { section: '3. Private Deals & Disbursals', title: 'Private Deals (Privacy Fast Track)', desc: 'Private VIP client mandates & confidential 5% VAT invoices visible only to Owners.' },
+  closings: { section: '3. Private Deals & Disbursals', title: 'Disbursal Closing Files (5-Track)', desc: 'Step-by-step tracking from pre-approval to transfer day with manager cheque ledger.' },
+  bulkai: { section: '3. Private Deals & Disbursals', title: 'Bulk Client Sheet Upload', desc: 'Paste WhatsApp enquiries or spreadsheet rows for structured import & duplicate checks.' },
+  vault: { section: '4. Vault, Docs & APL', title: 'Owner & Client Document Vault', desc: 'All client passports, Emirates IDs, salary certificates, bank statements & FOL packs under one roof.' },
+  legal: { section: '4. Vault, Docs & APL', title: 'Mortgage Forms & Borrower KYC (Salaried / Self-Employed)', desc: 'Fillable Salaried & Self-Employed KYC forms, mandates, KFS & bank letters on Corporate Letterhead.' },
+  catalog: { section: '4. Vault, Docs & APL', title: 'APL Projects & Client Brochures', desc: 'Bank-approved developers, flagship projects & branded client brochures.' },
+  records: { section: '4. Vault, Docs & APL', title: 'Company Records & Partner Banks', desc: '24 UAE partner banks, master developers, communities, branches & core company registries.' },
+  rates: { section: '5. Live Rates & Credit Tools', title: 'Live UAE Bank Rates, EIBOR & FX Sync', desc: 'Updated 14-bank rate matrix with versioned live sync that never breaks old deals or historical records.' },
+  'credit-tools': { section: '5. Live Rates & Credit Tools', title: 'Salaried/Self-Employed Info, CTO & Average Balance', desc: 'Client document checklists, exact 6-month CTO calculator & 12-month / 31-day Average Balance tools.' },
+  commissions: { section: '6. Finance & Accounts', title: 'Commissions & Expenses', desc: 'Bank DSA payouts, advisor splits, 3rd-party RERA partner shares & company expenses.' },
+  vat: { section: '6. Finance & Accounts', title: 'Combined Accounts — P&L & UAE VAT 201', desc: 'Private Owner ledger combining standard company accounts + private fast-track revenue.' },
 };
 
 export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
@@ -238,98 +266,28 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
     await load();
   };
 
-  const placeTabItems: Array<{ id: PlaceTab; label: string }> = [
-    { id: 'team', label: 'Team & Daily To-Do' },
-    { id: 'daily-plan', label: 'Next Day Plan & Daily Report' },
-    { id: 'visits', label: 'Mortgage Field Meetings' },
-    { id: 'catalog', label: 'APL Brochures & Catalog' },
-    { id: 'legal', label: 'Mortgage Forms (Word/JPEG)' },
-    { id: 'closings', label: '5-Track Disbursals' },
-    { id: 'commissions', label: 'Advisor DSA & Expenses' },
-  ];
-
-  const cornerTabItems: Array<{ id: CornerTab; label: string }> = [
-    { id: 'goldrush', label: '1–12 Gold-Rush Playbook & Kanban' },
-    { id: 'fasttrack', label: `${privacyTitle} (${data?.fastTrackJobs?.length ?? 0})` },
-    { id: 'bulkai', label: 'Batch Sheet Importer' },
-    {
-      id: 'approvals',
-      label: `All Owner Approvals (${(data?.pendingApprovals?.length ?? 0) + (data?.pendingMasterRequests?.length ?? 0)})`,
-    },
-    { id: 'vat', label: 'Owner Consolidated P&L & VAT 201' },
-  ];
-
   return (
-    <div className="space-y-6">
-      {/* Exact Glossy Floating Shining Black Owner Executive Hero Matching Uploaded Screenshot 2 */}
-      <section className="bw-glossy-black p-6 sm:p-7 space-y-5 no-print">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <StaffAvatar name={user.name} avatarUrl={user.avatarUrl} initials={user.initials} size="lg" />
-            <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/10 border border-[var(--bw-gold)]/35 text-[var(--bw-gold-soft)] text-[10px] font-extrabold uppercase tracking-[0.14em]">
-                <Crown size={11} className="text-[var(--bw-gold)]" /> 100% EQUAL CO-OWNER AUTHORITY · STRICTLY PRIVATE TO WARDA &amp; SHABIB
-              </div>
-              <h1 className="font-display text-2xl sm:text-[30px] font-extrabold mt-1 tracking-[-0.03em] text-white leading-tight">
-                {sectionName}{' '}
-                <span className="text-slate-300 font-bold">
-                  · {mode === 'place' ? 'Daily Mortgage Operations' : 'Executive Command'}
-                </span>
-              </h1>
-              <p className="text-xs text-slate-300 mt-1 max-w-3xl">{meta.desc}</p>
+    <div className="space-y-5">
+      {/* Clean Single-Shelter Owner Header — ZERO duplicate menus or top tab bars (all navigation lives in the left sidebar) */}
+      <section className="bw-card px-5 py-4 flex flex-wrap items-center justify-between gap-4 no-print">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <StaffAvatar name={user.name} avatarUrl={user.avatarUrl} initials={user.initials} size="md" />
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-primary)]">
+              <Crown size={12} className="text-[var(--bw-gold-deep)]" /> {sectionName} · {meta.section}
             </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={mode === 'place' ? '/os/corner' : '/os/place'}
-              className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 border border-[var(--bw-gold)]/45 text-[var(--bw-gold-soft)] text-xs font-extrabold inline-flex items-center gap-1.5 transition"
-            >
-              {mode === 'place' ? (
-                <>
-                  <Crown size={13} /> Open {isShabib ? "Shabib's Corner" : "Warda's Corner"}
-                </>
-              ) : (
-                <>
-                  <Briefcase size={13} className="text-[var(--bw-primary-bright)]" /> Open {isShabib ? "Shabib's Place" : "Warda's Place"}
-                </>
-              )}
-            </Link>
-            <Link
-              href="/os/master-log"
-              className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
-            >
-              Open Master Log (CORE)
-            </Link>
-            <Link href="/os/ai" className="bw-btn bw-btn-primary text-xs py-2 min-h-[36px] px-4">
-              <BookOpen size={13} /> Case Playbook
-            </Link>
+            <h1 className="font-display text-lg sm:text-xl font-extrabold tracking-[-0.02em] text-[var(--bw-ink)] leading-snug mt-0.5">
+              {meta.title}
+            </h1>
+            <p className="text-xs text-[var(--bw-muted)] mt-0.5 max-w-3xl">{meta.desc}</p>
           </div>
         </div>
-
-        {/* Exact Horizontal Pill Sub-Tabs Inside Dark Hero (Gold Active Pill Matching Screenshot 2) */}
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/12">
-          {(mode === 'place' ? placeTabItems : cornerTabItems).map((t) => {
-            const active = activeTab === t.id;
-            const targetHref = mode === 'place' ? `/os/place?tab=${t.id}` : `/os/corner?tab=${t.id}`;
-            return (
-              <Link
-                key={t.id}
-                href={targetHref}
-                className={`px-4 py-2 rounded-full text-xs font-extrabold transition ${
-                  active
-                    ? 'bg-[var(--bw-gold)] text-[var(--bw-panel)] shadow-md'
-                    : 'bg-white/[0.08] text-slate-200 hover:bg-white/[0.16] border border-white/12'
-                }`}
-              >
-                {t.label}
-              </Link>
-            );
-          })}
-        </div>
+        <span className="rounded-full border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] px-3 py-1 text-[11px] font-bold text-[var(--bw-gold-deep)] shrink-0">
+          Owner Only · {user.name}
+        </span>
       </section>
 
-      {/* PLACE MODULES (Daily UAE Mortgage Operations) */}
+      {/* UNIFIED OWNER SIDEBAR CONTENT MODULES */}
       {activeTab === 'team' && <TeamDailyWorkspaceTab />}
       {activeTab === 'daily-plan' && <DailyPlanAndReportTab />}
       {activeTab === 'visits' && <ForensicVisitsTab />}
@@ -337,6 +295,10 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       {activeTab === 'legal' && <LegalFormsStudioTab />}
       {activeTab === 'closings' && <PinToPinClosingsTab />}
       {activeTab === 'commissions' && <CommissionsExpensesTab />}
+      {activeTab === 'vault' && <OwnerVaultTab />}
+      {activeTab === 'records' && <OwnerCompanyRecordsTab />}
+      {activeTab === 'rates' && <LiveMarketRatesTab />}
+      {activeTab === 'credit-tools' && <CreditStatementSuiteTab />}
 
       {/* CORNER MODULES (Private Fast Track, Approvals, Consolidated VAT, Batch Importer, Gold Rush) */}
       {mode === 'corner' && loading && !data ? (

@@ -296,6 +296,17 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']),
 select,
 textarea {
   accent-color: var(--bw-primary);
+  background-color: var(--bw-card);
+  color: var(--bw-ink);
+}
+input.bg-transparent,
+textarea.bg-transparent {
+  background-color: transparent;
+}
+select option,
+select optgroup {
+  background-color: var(--bw-card);
+  color: var(--bw-ink);
 }
 input:focus-visible,
 select:focus-visible,
@@ -305,18 +316,16 @@ textarea:focus-visible {
   box-shadow: var(--bw-focus-ring);
 }
 
-/* ------- Corbel MortgageUAE Frosted Glass Panes (100% UI Consistency) ------- */
+/* ------- Corbel MortgageUAE Solid Crisp Panes (Zero See-Through Forms / Dropdowns) ------- */
 .bw-card {
-  background: var(--bw-glass-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--bw-glass-border);
+  background: var(--bw-card);
+  border: 1px solid var(--bw-line);
   border-radius: var(--bw-card-radius, 24px);
   box-shadow: var(--bw-glass-shadow);
   transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-card:hover {
-  border-color: color-mix(in srgb, var(--bw-primary) 28%, var(--bw-glass-border));
+  border-color: color-mix(in srgb, var(--bw-primary) 28%, var(--bw-line-strong));
 }
 .bw-card table thead tr {
   border-bottom: 1px solid rgba(27, 148, 116, 0.12);

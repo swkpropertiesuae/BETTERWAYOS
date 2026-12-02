@@ -72,10 +72,49 @@ import {
 
 /** Who may open an item. Mirrors the access the old top bar applied. */
 export type NavAccess = 'all' | 'owner' | 'admin' | 'pipeline' | 'website';
-export type NavItem = { label: string; to: string; icon: LucideIcon; access?: NavAccess; desc?: string };
+export type NavItem = { label: string; to: string; icon: LucideIcon; access?: NavAccess; desc?: string; group?: string };
 export type NavSection = { key: string; label: string; items: NavItem[] };
 export type AppTone = 'navy' | 'champ' | 'oasis' | 'ocean' | 'dune' | 'plum';
 export type NavUser = { role?: string | null; isOwner?: boolean | null } | null | undefined;
+
+export const LAUNCHER_CATEGORIES: Array<{ id: string; title: string; subtitle: string; keys: string[] }> = [
+  {
+    id: 'internal',
+    title: '1. Internal Dashboard & Owner Suite',
+    subtitle: 'Executive oversight, daily team status, internal chat and office phone',
+    keys: ['shabib_corner', 'dashboard', 'command', 'messages', 'phone'],
+  },
+  {
+    id: 'crm',
+    title: '2. CRM — Leads, Clients & Deals',
+    subtitle: 'Leads, client contacts, deal stages, 3-bank proposals and disbursal tracking',
+    keys: ['clients', 'pipeline', 'mortgage_desk', 'sales'],
+  },
+  {
+    id: 'erp',
+    title: '3. ERP — Accounts, Vault, Records & Compliance',
+    subtitle: 'Invoices, commissions, VAT, client documents, core registries and CBUAE compliance',
+    keys: ['finance', 'vault', 'master_log', 'compliance'],
+  },
+  {
+    id: 'hrm',
+    title: '4. HRM — Team & Field Operations',
+    subtitle: 'Staff directory, QR attendance, leave, visas, WPS payroll and GPS field visits',
+    keys: ['team', 'field'],
+  },
+  {
+    id: 'social',
+    title: '5. Social Media & Website Management',
+    subtitle: 'Public website rates, offers, campaigns and social media publishing',
+    keys: ['website'],
+  },
+  {
+    id: 'tools',
+    title: '6. Utility Tools, AI & Settings',
+    subtitle: 'Word & PDF studio, 12 mortgage calculators, AI playbook and company settings',
+    keys: ['tools', 'ai_lab', 'admin'],
+  },
+];
 
 export const NAV: NavSection[] = [
   {
@@ -108,18 +147,33 @@ export const NAV: NavSection[] = [
     key: 'shabib_corner',
     label: 'Owner',
     items: [
-      { label: 'Owner Home', to: '/os/place', icon: Home, access: 'owner', desc: 'Team to-dos and today’s numbers' },
-      { label: 'Decisions', to: '/os/corner?tab=approvals', icon: CheckCheck, access: 'owner', desc: 'Approve or reject every request in one list' },
-      { label: 'Owner workspace', to: '/os/corner', icon: Crown, access: 'owner', desc: '1–12 playbook and mortgage Kanban' },
-      { label: 'Next-day plan & report', to: '/os/place?tab=daily-plan', icon: ListChecks, access: 'owner', desc: 'What each person plans and reported today' },
-      { label: 'Verified field meetings', to: '/os/place?tab=visits', icon: MapPin, access: 'owner', desc: 'Bank, valuation and developer visits with location' },
-      { label: 'APL projects & brochures', to: '/os/place?tab=catalog', icon: Building2, access: 'owner', desc: 'Bank-approved projects and brochures' },
-      { label: 'Mortgage forms', to: '/os/place?tab=legal', icon: FileSignature, access: 'owner', desc: 'Client mandate, KFS and bank forms (Word, JPEG, PDF)' },
-      { label: 'Disbursal closing files', to: '/os/place?tab=closings', icon: ClipboardCheck, access: 'owner', desc: 'Step-by-step files for each disbursal track' },
-      { label: 'Commissions & expenses', to: '/os/place?tab=commissions', icon: Percent, access: 'owner', desc: 'Bank DSA payouts, advisor shares and expenses' },
-      { label: 'Private deals', to: '/os/corner?tab=fasttrack', icon: Flame, access: 'owner', desc: 'Urgent and VIP cases only the Owner sees' },
-      { label: 'Bulk upload', to: '/os/corner?tab=bulkai', icon: Sparkles, access: 'owner', desc: 'Import a sheet or WhatsApp export into leads' },
-      { label: 'Combined accounts', to: '/os/corner?tab=vat', icon: Wallet, access: 'owner', desc: 'Profit, loss and VAT including private deals' },
+      // 1. Owner Overview & Approvals
+      { group: '1. Owner Overview', label: 'Owner Home', to: '/os/place', icon: Home, access: 'owner', desc: 'Team to-dos and today’s numbers' },
+      { group: '1. Owner Overview', label: 'Decisions', to: '/os/corner?tab=approvals', icon: CheckCheck, access: 'owner', desc: 'Approve or reject every request in one list' },
+      { group: '1. Owner Overview', label: 'Owner Workspace', to: '/os/corner', icon: Crown, access: 'owner', desc: '1–12 mortgage playbook and executive Kanban' },
+
+      // 2. Team & Daily Operations
+      { group: '2. Daily Team & Field', label: 'Next-Day Plan & Report', to: '/os/place?tab=daily-plan', icon: ListChecks, access: 'owner', desc: 'Daily staff plans and end-of-day reports' },
+      { group: '2. Daily Team & Field', label: 'Verified Field Meetings', to: '/os/place?tab=visits', icon: MapPin, access: 'owner', desc: 'Bank, valuation and developer visits with GPS' },
+
+      // 3. Private Deals & Disbursals
+      { group: '3. Private Deals & Disbursals', label: 'Private Deals', to: '/os/corner?tab=fasttrack', icon: Flame, access: 'owner', desc: 'Urgent and VIP cases only the Owner sees' },
+      { group: '3. Private Deals & Disbursals', label: 'Disbursal Closing Files', to: '/os/place?tab=closings', icon: ClipboardCheck, access: 'owner', desc: 'Step-by-step files and cheques for each closing' },
+      { group: '3. Private Deals & Disbursals', label: 'Bulk Client Upload', to: '/os/corner?tab=bulkai', icon: Sparkles, access: 'owner', desc: 'Import a sheet or WhatsApp list into leads' },
+
+      // 4. Owner Vault, Docs, KYC & APL
+      { group: '4. Vault, Docs & APL', label: 'Owner & Client Vault', to: '/os/place?tab=vault', icon: FileLock2, access: 'owner', desc: 'Passports, Emirates IDs, statements and FOL files' },
+      { group: '4. Vault, Docs & APL', label: 'Mortgage Forms & KYC', to: '/os/place?tab=legal', icon: FileSignature, access: 'owner', desc: 'Salaried & Self-Employed KYC forms, mandates and KFS' },
+      { group: '4. Vault, Docs & APL', label: 'APL Projects & Brochures', to: '/os/place?tab=catalog', icon: Building2, access: 'owner', desc: 'Bank-approved projects and client brochures' },
+      { group: '4. Vault, Docs & APL', label: 'Company Records & Banks', to: '/os/place?tab=records', icon: Database, access: 'owner', desc: 'Partner banks, developers, communities and branches' },
+
+      // 5. Live Bank Rates, CTO & Average Balance
+      { group: '5. Live Rates & Credit Tools', label: 'Live Bank Rates & Sync', to: '/os/place?tab=rates', icon: Landmark, access: 'owner', desc: 'Updated 14-bank rates, live FX & EIBOR sync' },
+      { group: '5. Live Rates & Credit Tools', label: 'Salaried/SE, CTO & Avg Bal', to: '/os/place?tab=credit-tools', icon: Calculator, access: 'owner', desc: 'Required client info, 6M CTO & daily average balance' },
+
+      // 6. Finance, Commissions & VAT
+      { group: '6. Finance & Accounts', label: 'Commissions & Expenses', to: '/os/place?tab=commissions', icon: Percent, access: 'owner', desc: 'Bank DSA payouts, advisor shares and expenses' },
+      { group: '6. Finance & Accounts', label: 'Combined Accounts & VAT', to: '/os/corner?tab=vat', icon: Wallet, access: 'owner', desc: 'Profit, loss and UAE VAT 201 including private deals' },
     ],
   },
   {
@@ -161,7 +215,7 @@ export const NAV: NavSection[] = [
   },
   {
     key: 'clients',
-    label: 'Clients',
+    label: 'CRM',
     items: [
       { label: 'Leads & Enquiries', to: '/os/crm', icon: UserPlus, access: 'pipeline', desc: 'Daily enquiries, routing and assigned clients' },
       { label: 'Contacts & Clients', to: '/os/crm?tab=contacts', icon: Users, access: 'pipeline', desc: 'Borrowers, co-borrowers and guarantors' },
@@ -303,12 +357,12 @@ export const NAV: NavSection[] = [
 export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: AppTone }> = {
   messages: { blurb: 'Team chats, check-in updates and bank desk channels', icon: MessagesSquare, tone: 'oasis' },
   phone: { blurb: 'Office phone extension and private-number calling', icon: PhoneCall, tone: 'dune' },
-  shabib_corner: { blurb: 'Owner Home, decisions, private deals and combined accounts', icon: Crown, tone: 'champ' },
+  shabib_corner: { blurb: 'Single Owner sidebar: Overview, Vault, Docs/KYC, APL, Live Rates, Deals & Accounts', icon: Crown, tone: 'champ' },
   command: { blurb: 'Who is in, cases by stage, tasks, alerts and calendar', icon: Radio, tone: 'navy' },
   dashboard: { blurb: 'Cases by stage, disbursals, commissions and alerts', icon: LayoutDashboard, tone: 'ocean' },
   master_log: { blurb: 'Banks, developers, areas and branches; changes need Owner approval', icon: Database, tone: 'champ' },
   pipeline: { blurb: 'Every mortgage case by stage, enquiry to disbursal', icon: KanbanSquare, tone: 'oasis' },
-  clients: { blurb: 'Leads, clients, client vault, WhatsApp and follow-ups', icon: Users, tone: 'oasis' },
+  clients: { blurb: 'CRM: Leads, enquiries, contacts, client vault, WhatsApp and follow-ups', icon: Users, tone: 'oasis' },
   mortgage_desk: { blurb: 'Proposals, eligibility, statements and valuations', icon: Landmark, tone: 'plum' },
   sales: { blurb: 'Deal files, mandate, pre-approval, FOL, NOC, DLD and refunds', icon: FileSignature, tone: 'champ' },
   vault: { blurb: 'Client documents and scan tools', icon: FileLock2, tone: 'navy' },
