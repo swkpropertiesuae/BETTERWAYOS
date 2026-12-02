@@ -21,7 +21,7 @@ import { fmtAed, MetricTile, StaffAvatar, StatusPill } from '@/components/os/UiK
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { TeamDailyWorkspaceTab } from '@/components/workspace/TeamDailyWorkspaceTab';
-import { DailyPlanAndReportTab } from '@/components/workspace/DailyPlanAndReportTab';
+import { RegisterView } from '@/components/registers/RegisterView';
 import { ForensicVisitsTab } from '@/components/workspace/ForensicVisitsTab';
 import { CatalogBrochureStudioTab } from '@/components/workspace/CatalogBrochureStudioTab';
 import { LegalFormsStudioTab } from '@/components/workspace/LegalFormsStudioTab';
@@ -282,14 +282,19 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
             <p className="text-xs text-[var(--bw-muted)] mt-0.5 max-w-3xl">{meta.desc}</p>
           </div>
         </div>
-        <span className="rounded-full border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] px-3 py-1 text-[11px] font-bold text-[var(--bw-gold-deep)] shrink-0">
+        <span className="rounded-md border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] px-3 py-1 text-[11px] font-bold text-[var(--bw-gold-deep)] shrink-0">
           Owner Only · {user.name}
         </span>
       </section>
 
       {/* UNIFIED OWNER SIDEBAR CONTENT MODULES */}
       {activeTab === 'team' && <TeamDailyWorkspaceTab />}
-      {activeTab === 'daily-plan' && <DailyPlanAndReportTab />}
+      {activeTab === 'daily-plan' && (
+        <div className="grid gap-6">
+          <RegisterView id="next_day_plan" />
+          <RegisterView id="daily_report" />
+        </div>
+      )}
       {activeTab === 'visits' && <ForensicVisitsTab />}
       {activeTab === 'catalog' && <CatalogBrochureStudioTab />}
       {activeTab === 'legal' && <LegalFormsStudioTab />}
@@ -343,8 +348,8 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                   Track every stage from 01 Enquiry to 12 Client Care alongside Privacy Fast Track cash deals.
                 </p>
               </div>
-              <Link href="/os/pipeline" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
-                Open Full Pipeline →
+              <Link href="/os/cases" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
+                Open Cases Board →
               </Link>
             </div>
 
@@ -556,7 +561,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                       <button
                         type="button"
                         onClick={() => setPrintInvoice(inv)}
-                        className="px-3 py-1 rounded-full border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1 rounded-md border border-[var(--bw-line)] font-bold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Printer size={12} /> Print
                       </button>
@@ -673,7 +678,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                     <button type="button" onClick={() => void decideMasterReq(req.id, 'APPROVED')} className="bw-btn bw-btn-primary text-xs py-1.5 min-h-[34px]">
                       <CheckCircle2 size={12} /> Approve
                     </button>
-                    <button type="button" onClick={() => void decideMasterReq(req.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-full bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void decideMasterReq(req.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-md bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       <XCircle size={12} /> Reject
                     </button>
                   </div>
@@ -701,7 +706,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                     <button type="button" onClick={() => void decideApproval(ap.id, 'APPROVED')} className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">
                       <ShieldCheck size={12} /> Sign &amp; Approve
                     </button>
-                    <button type="button" onClick={() => void decideApproval(ap.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-full bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
+                    <button type="button" onClick={() => void decideApproval(ap.id, 'REJECTED')} className="px-3.5 py-1.5 rounded-md bg-[var(--bw-danger)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
                       <XCircle size={12} /> Reject
                     </button>
                   </div>
@@ -725,7 +730,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
 
       {/* Invoice Issue Modal */}
       {invJob && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 no-print">
           <form onSubmit={issueFastTrackInvoice} className="w-full max-w-md bw-card p-6 space-y-4">
             <h3 className="text-base font-extrabold">Issue Private 5% VAT Invoice · {invJob.job_code}</h3>
             <div className="space-y-2 text-xs">
@@ -739,7 +744,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               <AttachmentPicker files={invFiles} onChange={setInvFiles} label="Attach Mandate / Supporting Document" compact />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setInvJob(null)} className="px-4 py-2 rounded-full border border-[var(--bw-line)] text-xs font-bold cursor-pointer">
+              <button type="button" onClick={() => setInvJob(null)} className="px-4 py-2 rounded-md border border-[var(--bw-line)] text-xs font-bold cursor-pointer">
                 Cancel
               </button>
               <button type="submit" className="bw-btn bw-btn-obsidian text-xs">
@@ -753,7 +758,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       {/* Printable Private Tax Invoice Modal */}
       {printInvoice && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white text-[var(--bw-ink)] rounded-3xl p-8 space-y-5 shadow-2xl">
+          <div className="w-full max-w-2xl bg-[var(--bw-card)] text-[var(--bw-ink)] rounded-xl p-8 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div>
                 <img src="/brand/betterway-logo-horizontal-light-transparent.svg" alt="Betterway Mortgages" className="h-9 mb-2" />
@@ -789,7 +794,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
               </div>
             </div>
             <div className="flex justify-end gap-2 no-print">
-              <button type="button" onClick={() => setPrintInvoice(null)} className="px-4 py-2 rounded-full border border-slate-300 text-xs font-bold cursor-pointer">
+              <button type="button" onClick={() => setPrintInvoice(null)} className="px-4 py-2 rounded-md border border-slate-300 text-xs font-bold cursor-pointer">
                 Close
               </button>
               <button

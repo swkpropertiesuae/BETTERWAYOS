@@ -205,13 +205,13 @@ export function CorporateLetterheadShell({
       {/* Official Corporate Paper Sheet */}
       <div
         id={printId}
-        className="relative mx-auto w-full max-w-[820px] overflow-hidden rounded-[18px] border border-[#d6e7e1] bg-white text-[#12221d] shadow-[0_18px_48px_-24px_rgb(14_46_36/0.22)]"
-        style={{ fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}
+        className="relative mx-auto w-full max-w-[820px] overflow-hidden rounded-lg border border-[#dfe2e6] bg-white text-[#1a1e23] shadow-[0_18px_48px_-24px_rgb(14_46_36/0.22)]"
+        style={{ fontFamily: "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif" }}
       >
         {/* Top Logo-Color Accent Bar */}
         <div
           className="h-1.5 w-full"
-          style={{ background: 'linear-gradient(90deg, #167D62 0%, #22A885 55%, #C69F42 100%)' }}
+          style={{ background: '#0b6b53' }}
         />
 
         {/* Centered Subtle Corporate Watermark (layered above backgrounds, pointer-events-none) */}
@@ -221,7 +221,7 @@ export function CorporateLetterheadShell({
             className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center select-none"
           >
             <img src="/brand/betterway-icon.svg" alt="" className="w-[300px] h-[300px] opacity-[0.08]" />
-            <div className="mt-2 -rotate-12 text-lg font-extrabold uppercase tracking-[0.26em] text-[#167D62] opacity-[0.095]">
+            <div className="mt-2 -rotate-12 text-lg font-extrabold uppercase tracking-[0.26em] text-[#0b6b53] opacity-[0.095]">
               {watermarkText}
             </div>
           </div>
@@ -230,19 +230,19 @@ export function CorporateLetterheadShell({
         <div className="relative z-10">
           {/* Corporate Letterhead */}
           {showLetterhead && (
-            <header className="flex flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#167D62] bg-gradient-to-b from-white to-[#f4fbf8] px-7 py-5">
+            <header className="flex flex-wrap items-center justify-between gap-4 border-b-[2.5px] border-[#0b6b53] bg-white px-7 py-5">
               <img
                 src="/brand/betterway-logo-horizontal-light-transparent.svg"
                 alt="Betterway Mortgages LLC"
                 className="h-11 w-auto object-contain"
               />
-              <div className="text-right text-[10.5px] leading-relaxed text-[#445952]">
-                <div className="text-[11.5px] font-extrabold tracking-[0.04em] text-[#0f3d30]">
+              <div className="text-right text-[10.5px] leading-relaxed text-[#68717b]">
+                <div className="text-[11.5px] font-extrabold tracking-[0.04em] text-[#0a3a2e]">
                   BETTERWAY MORTGAGES LLC
                 </div>
                 <div>{companyAddress}</div>
                 <div>{companyContact}</div>
-                <div className="mt-0.5 font-mono text-[10px] font-semibold text-[#167D62]">
+                <div className="mt-0.5 font-mono-num text-[10px] font-semibold text-[#0b6b53]">
                   {docLabel} · Ref {refNo} · {dateLabel}
                 </div>
               </div>
@@ -253,7 +253,7 @@ export function CorporateLetterheadShell({
           <div className="p-7">
             {children({ visible, hideBankNames, customNote })}
             {customNote.trim() && (
-              <div className="mt-4 rounded-xl border border-[#d6e7e1] bg-[#f4fbf8] px-3.5 py-2.5 text-[12px] text-[#163b30]">
+              <div className="mt-4 rounded-xl border border-[#dfe2e6] bg-[#f6f7f8] px-3.5 py-2.5 text-[12px] text-[#104a3b]">
                 <b>Note:</b> {customNote}
               </div>
             )}
@@ -261,10 +261,10 @@ export function CorporateLetterheadShell({
 
           {/* Corporate Footer */}
           {showFooter && (
-            <footer className="flex items-center gap-3 border-t-2 border-[#167D62] bg-gradient-to-b from-[#f7fbf9] to-[#edf7f3] px-7 py-3.5 text-[10px] text-[#4c615a]">
+            <footer className="flex items-center gap-3 border-t-2 border-[#0b6b53] bg-[#f6f7f8] px-7 py-3.5 text-[10px] text-[#68717b]">
               <img src="/brand/betterway-icon.svg" alt="" className="size-6 shrink-0" />
               <div className="leading-snug">
-                <div className="font-bold text-[#0f3d30]">{footerNote}</div>
+                <div className="font-bold text-[#0a3a2e]">{footerNote}</div>
                 <div>
                   Ref {refNo} · {dateLabel} · {companyAddress}
                 </div>

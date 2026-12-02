@@ -286,7 +286,7 @@ export default function WebsiteStudioPage() {
               type="button"
               disabled={busy}
               onClick={() => void runSyncAction({ action: 'sync', revalidateCms: true }, 'Synced with betterwaymortgages.com and revalidated live CMS!')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bw-primary-hover)] text-white px-3.5 py-2 text-xs font-bold hover:brightness-110 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bw-primary-hover)] text-white px-3.5 py-2 text-xs font-bold cursor-pointer"
             >
               <RefreshCw size={13} /> Sync Website Now
             </button>

@@ -56,11 +56,15 @@ describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
     expect(routes).toContain('/os/place?tab=credit-tools');
   });
 
-  it('removes duplicate top stepper and duplicate inner sub-tabs inside Owner workspace', () => {
+  it('removes duplicate WorkflowStepper globally, portals modals on body, and removes duplicate inner sub-tabs inside Owner workspace', () => {
     const shellSrc = fs.readFileSync(path.join(root, 'src/components/os/OsShell.tsx'), 'utf8');
     expect(shellSrc).toContain('isOwnerWorkspace');
-    expect(shellSrc).toContain('!isOwnerWorkspace && <WorkflowStepper');
+    expect(shellSrc).not.toContain('<WorkflowStepper');
+    expect(shellSrc).toContain('createPortal');
     expect(shellSrc).toContain('swk-sidebar-group');
+
+    const officeUiSrc = fs.readFileSync(path.join(root, 'src/components/office/ui.tsx'), 'utf8');
+    expect(officeUiSrc).toContain('createPortal');
 
     const ownerViewSrc = fs.readFileSync(
       path.join(root, 'src/components/workspace/OwnerSectionView.tsx'),
@@ -72,6 +76,7 @@ describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
     expect(ownerViewSrc).toContain("activeTab === 'records'");
     expect(ownerViewSrc).toContain("activeTab === 'rates'");
     expect(ownerViewSrc).toContain("activeTab === 'credit-tools'");
+    expect(ownerViewSrc).toContain('<RegisterView id="next_day_plan"');
   });
 
   it('enforces solid non-transparent forms, dropdowns, menus and cards across globals.css and shell.css', () => {

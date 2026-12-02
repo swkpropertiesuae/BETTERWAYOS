@@ -249,7 +249,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="px-4 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-4 py-2 rounded-md bg-[var(--bw-primary-hover)] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <Plus size={14} /> {showForm ? 'Hide Report Form' : 'Log Mortgage Field Meeting'}
         </button>
@@ -272,7 +272,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
             <button
               type="button"
               onClick={pinGps}
-              className="px-3.5 py-1.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <MapPin size={13} /> Pin Live GPS ({form.gpsLat.toFixed(4)}, {form.gpsLng.toFixed(4)})
             </button>
@@ -445,7 +445,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
 
           <AttachmentPicker files={docFiles} onChange={setDocFiles} label="Attach Meeting Documents (PDF, Signed FOL, SOA, Valuation Slip)" compact />
 
-          <button type="submit" className="px-6 py-2.5 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
+          <button type="submit" className="px-6 py-2.5 rounded-md bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold cursor-pointer">
             Submit GPS-Pinned Mortgage Field Report
           </button>
         </form>

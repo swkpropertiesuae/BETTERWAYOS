@@ -59,12 +59,12 @@ function RemoteVideoTile({
   }, [stream]);
 
   return (
-    <div className="relative aspect-video overflow-hidden rounded-[20px] border border-white/15 bg-[#0a2921] shadow-lg flex items-center justify-center">
+    <div className="relative aspect-video overflow-hidden rounded-lg border border-white/15 bg-[var(--bw-panel-deep)] shadow-lg flex items-center justify-center">
       {stream && !participant.videoOff ? (
         <video ref={videoRef} autoPlay playsInline className="h-full w-full object-cover" />
       ) : (
         <div className="flex flex-col items-center gap-2 text-center px-4">
-          <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-[#22E2AD] to-[#D4AE52] text-[#053B2E] font-display text-xl font-extrabold shadow-md">
+          <div className="grid size-16 place-items-center rounded-full bg-[var(--bw-primary-bright)] text-[var(--bw-panel)] font-display text-xl font-extrabold shadow-md">
             {participant.name
               .split(' ')
               .map((w) => w[0])
@@ -73,21 +73,21 @@ function RemoteVideoTile({
               .toUpperCase()}
           </div>
           <div className="text-sm font-bold text-white">{participant.name}</div>
-          <div className="text-[11px] text-[#9be4cd]">{participant.designation}</div>
+          <div className="text-[11px] text-[var(--bw-primary-bright)]">{participant.designation}</div>
         </div>
       )}
       <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-white">
-          <span className="size-1.5 rounded-full bg-[#22E2AD]" />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white">
+          <span className="size-1.5 rounded-full bg-[var(--bw-primary-bright)]" />
           {participant.name}
           {participant.screenSharing && ' · Presenting'}
         </span>
         <div className="flex items-center gap-1">
           {participant.handRaised && (
-            <span className="rounded-full bg-[#D4AE52] px-2 py-0.5 text-[10px] font-bold text-[#053B2E]">✋ Hand</span>
+            <span className="rounded-full bg-[var(--bw-gold)] px-2 py-0.5 text-[10px] font-bold text-[var(--bw-panel)]">✋ Hand</span>
           )}
           {participant.audioMuted && (
-            <span className="grid size-6 place-items-center rounded-full bg-red-600/90 text-white">
+            <span className="grid size-6 place-items-center rounded-full bg-[var(--bw-danger)]/90 text-white">
               <MicOff size={12} />
             </span>
           )}
@@ -658,13 +658,13 @@ export default function MeetingsPage() {
 
       {/* LIVE IN-HOUSE VIDEO CALL STAGE */}
       {activeRoom && (
-        <section className="rounded-[26px] border border-[#119C78]/35 bg-[#061c17] text-white p-4 sm:p-5 shadow-2xl space-y-4">
+        <section className="rounded-lg border border-[var(--bw-primary)]/35 bg-[var(--bw-panel-deep)] text-white p-4 sm:p-5 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
             <div className="flex items-center gap-2.5">
-              <span className="size-2.5 rounded-full bg-[#22E2AD] animate-pulse" />
+              <span className="size-2.5 rounded-full bg-[var(--bw-primary-bright)] animate-pulse" />
               <div>
                 <h2 className="m-0 font-display text-base font-bold text-white">{activeRoom.title}</h2>
-                <div className="text-[11px] text-[#9be4cd] flex flex-wrap items-center gap-2">
+                <div className="text-[11px] text-[var(--bw-primary-bright)] flex flex-wrap items-center gap-2">
                   <span>In-House WebRTC Network</span>
                   <span>·</span>
                   <span className="font-mono-num">{activeRoom.code}</span>
@@ -679,14 +679,14 @@ export default function MeetingsPage() {
               <button
                 type="button"
                 onClick={() => copyInvite(activeRoom)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/12 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer border-0"
+                className="inline-flex items-center gap-1.5 rounded-md bg-white/12 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer border-0"
               >
                 {copiedId === activeRoom.id ? <Check size={13} /> : <Copy size={13} />} Copy Join Link
               </button>
               <button
                 type="button"
                 onClick={() => void cleanupCall()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-red-600 hover:bg-red-700 px-4 py-1.5 text-xs font-bold text-white cursor-pointer border-0"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--bw-danger)] hover:bg-[var(--bw-danger)] px-4 py-1.5 text-xs font-bold text-white cursor-pointer border-0"
               >
                 <PhoneOff size={13} /> Leave Call
               </button>
@@ -694,7 +694,7 @@ export default function MeetingsPage() {
           </div>
 
           {mediaNotice && (
-            <div className="rounded-xl bg-white/10 border border-[#D4AE52]/40 px-3.5 py-2 text-xs text-[#FBE8A4]">
+            <div className="rounded-xl bg-white/10 border border-[var(--bw-gold)]/40 px-3.5 py-2 text-xs text-[var(--bw-gold-soft)]">
               {mediaNotice}
             </div>
           )}
@@ -703,7 +703,7 @@ export default function MeetingsPage() {
             {/* Multi-Peer Video Grid */}
             <div className="lg:col-span-3 grid gap-3 sm:grid-cols-2">
               {/* Local User Tile */}
-              <div className="relative aspect-video overflow-hidden rounded-[20px] border-2 border-[#22E2AD]/55 bg-[#0a2921] shadow-lg flex items-center justify-center">
+              <div className="relative aspect-video overflow-hidden rounded-lg border-2 border-[var(--bw-primary-bright)]/55 bg-[var(--bw-panel-deep)] shadow-lg flex items-center justify-center">
                 {!videoOff && localStreamRef.current ? (
                   <video
                     ref={localVideoRef}
@@ -714,24 +714,24 @@ export default function MeetingsPage() {
                   />
                 ) : (
                   <div className="flex flex-col items-center gap-2 text-center px-4">
-                    <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-[#22E2AD] to-[#D4AE52] text-[#053B2E] font-display text-xl font-extrabold">
+                    <div className="grid size-16 place-items-center rounded-full bg-[var(--bw-primary-bright)] text-[var(--bw-panel)] font-display text-xl font-extrabold">
                       {user?.initials || 'ME'}
                     </div>
                     <div className="text-sm font-bold text-white">{user?.name} (You)</div>
-                    <div className="text-[11px] text-[#9be4cd]">{screenSharing ? 'Sharing Screen' : 'Camera Off'}</div>
+                    <div className="text-[11px] text-[var(--bw-primary-bright)]">{screenSharing ? 'Sharing Screen' : 'Camera Off'}</div>
                   </div>
                 )}
                 <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-white">
-                    <span className="size-1.5 rounded-full bg-[#22E2AD]" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white">
+                    <span className="size-1.5 rounded-full bg-[var(--bw-primary-bright)]" />
                     {user?.name} (You){screenSharing ? ' · Presenting' : ''}
                   </span>
                   <div className="flex items-center gap-1">
                     {handRaised && (
-                      <span className="rounded-full bg-[#D4AE52] px-2 py-0.5 text-[10px] font-bold text-[#053B2E]">✋ Raised</span>
+                      <span className="rounded-full bg-[var(--bw-gold)] px-2 py-0.5 text-[10px] font-bold text-[var(--bw-panel)]">✋ Raised</span>
                     )}
                     {audioMuted && (
-                      <span className="grid size-6 place-items-center rounded-full bg-red-600/90 text-white">
+                      <span className="grid size-6 place-items-center rounded-full bg-[var(--bw-danger)]/90 text-white">
                         <MicOff size={12} />
                       </span>
                     )}
@@ -745,8 +745,8 @@ export default function MeetingsPage() {
               ))}
 
               {remoteParticipants.length === 0 && (
-                <div className="aspect-video rounded-[20px] border border-dashed border-white/20 bg-white/5 flex flex-col items-center justify-center p-6 text-center space-y-2">
-                  <Users size={28} className="text-[#22E2AD]" />
+                <div className="aspect-video rounded-lg border border-dashed border-white/20 bg-white/5 flex flex-col items-center justify-center p-6 text-center space-y-2">
+                  <Users size={28} className="text-[var(--bw-primary-bright)]" />
                   <div className="text-sm font-bold text-white">Waiting for team members to join…</div>
                   <p className="m-0 text-xs text-white/70 max-w-xs">
                     Share the internal room link or invite colleagues — WebRTC peer video connects automatically over Betterway&apos;s network.
@@ -754,7 +754,7 @@ export default function MeetingsPage() {
                   <button
                     type="button"
                     onClick={() => copyInvite(activeRoom)}
-                    className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#119C78] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer border-0"
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-md bg-[var(--bw-primary)] px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer border-0"
                   >
                     <Copy size={12} /> Copy Internal Room Link
                   </button>
@@ -763,14 +763,14 @@ export default function MeetingsPage() {
             </div>
 
             {/* In-Room Live Chat Sidebar */}
-            <div className="rounded-[20px] border border-white/12 bg-white/5 p-3.5 flex flex-col h-[340px] lg:h-auto">
-              <div className="flex items-center gap-1.5 pb-2 border-b border-white/10 text-xs font-bold text-[#FBE8A4]">
+            <div className="rounded-lg border border-white/12 bg-white/5 p-3.5 flex flex-col h-[340px] lg:h-auto">
+              <div className="flex items-center gap-1.5 pb-2 border-b border-white/10 text-xs font-bold text-[var(--bw-gold-soft)]">
                 <MessageSquare size={14} /> Room Chat ({activeRoom.chat?.length ?? 0})
               </div>
               <div className="flex-1 overflow-y-auto py-2.5 space-y-2 text-xs">
                 {(activeRoom.chat ?? []).map((m) => (
                   <div key={m.id} className="rounded-xl bg-white/10 px-2.5 py-2">
-                    <div className="flex items-center justify-between gap-1 text-[10px] text-[#9be4cd]">
+                    <div className="flex items-center justify-between gap-1 text-[10px] text-[var(--bw-primary-bright)]">
                       <b>{m.senderName}</b>
                       <span>{new Date(m.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
@@ -786,11 +786,11 @@ export default function MeetingsPage() {
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
                   placeholder="Message room…"
-                  className="flex-1 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 outline-none"
+                  className="flex-1 rounded-md border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 outline-none"
                 />
                 <button
                   type="submit"
-                  className="grid size-8 place-items-center rounded-full bg-[#119C78] text-white cursor-pointer border-0"
+                  className="grid size-8 place-items-center rounded-full bg-[var(--bw-primary)] text-white cursor-pointer border-0"
                   aria-label="Send chat"
                 >
                   <Send size={13} />
@@ -805,7 +805,7 @@ export default function MeetingsPage() {
               type="button"
               onClick={toggleMic}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer border-0 ${
-                audioMuted ? 'bg-red-600 text-white' : 'bg-white/15 hover:bg-white/25 text-white'
+                audioMuted ? 'bg-[var(--bw-danger)] text-white' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
               {audioMuted ? <MicOff size={15} /> : <Mic size={15} />}
@@ -815,7 +815,7 @@ export default function MeetingsPage() {
               type="button"
               onClick={toggleCam}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer border-0 ${
-                videoOff ? 'bg-red-600 text-white' : 'bg-white/15 hover:bg-white/25 text-white'
+                videoOff ? 'bg-[var(--bw-danger)] text-white' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
               {videoOff ? <VideoOff size={15} /> : <Video size={15} />}
@@ -825,7 +825,7 @@ export default function MeetingsPage() {
               type="button"
               onClick={() => void toggleScreenShare()}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer border-0 ${
-                screenSharing ? 'bg-[#22E2AD] text-[#053B2E]' : 'bg-white/15 hover:bg-white/25 text-white'
+                screenSharing ? 'bg-[var(--bw-primary-bright)] text-[var(--bw-panel)]' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
               <ScreenShare size={15} />
@@ -835,7 +835,7 @@ export default function MeetingsPage() {
               type="button"
               onClick={() => setHandRaised((h) => !h)}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer border-0 ${
-                handRaised ? 'bg-[#D4AE52] text-[#053B2E]' : 'bg-white/15 hover:bg-white/25 text-white'
+                handRaised ? 'bg-[var(--bw-gold)] text-[var(--bw-panel)]' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
               <Hand size={15} />
@@ -981,7 +981,7 @@ export default function MeetingsPage() {
                         type="button"
                         disabled={busy}
                         onClick={() => void quickInstantCall(s)}
-                        className="shrink-0 inline-flex items-center gap-1 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer border-0"
+                        className="shrink-0 inline-flex items-center gap-1 rounded-md bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 text-[11px] font-bold cursor-pointer border-0"
                       >
                         <Video size={12} /> Call
                       </button>
@@ -1012,14 +1012,14 @@ export default function MeetingsPage() {
                         <button
                           type="button"
                           onClick={() => copyInvite(r)}
-                          className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+                          className="rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1.5 text-[11px] font-bold cursor-pointer"
                         >
                           <Copy size={12} className="inline me-1" /> Invite
                         </button>
                         <button
                           type="button"
                           onClick={() => void joinInhouseRoom(r)}
-                          className="rounded-full bg-[var(--bw-primary)] text-white px-4 py-1.5 text-[11px] font-bold cursor-pointer border-0"
+                          className="rounded-md bg-[var(--bw-primary)] text-white px-4 py-1.5 text-[11px] font-bold cursor-pointer border-0"
                         >
                           Join Room
                         </button>
@@ -1093,7 +1093,7 @@ export default function MeetingsPage() {
           <div className="bw-card p-5 space-y-3.5 text-xs">
             <div className="flex items-center justify-between">
               <h2 className="m-0 text-sm font-extrabold flex items-center gap-1.5">
-                <Globe size={15} className="text-[#0b8043]" /> Google Meet Connector
+                <Globe size={15} className="text-[var(--bw-primary-hover)]" /> Google Meet Connector
               </h2>
               <StatusPill label="External" tone="gold" />
             </div>
@@ -1132,7 +1132,7 @@ export default function MeetingsPage() {
           <div className="bw-card p-5 space-y-3.5 text-xs">
             <div className="flex items-center justify-between">
               <h2 className="m-0 text-sm font-extrabold flex items-center gap-1.5">
-                <Settings2 size={15} className="text-[#2D8CFF]" /> Zoom Connector
+                <Settings2 size={15} className="text-[var(--bw-info)]" /> Zoom Connector
               </h2>
               <StatusPill label="External" tone="navy" />
             </div>
@@ -1209,14 +1209,14 @@ export default function MeetingsPage() {
                   <button
                     type="button"
                     onClick={() => copyInvite(r)}
-                    className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1.5 text-[11px] font-bold cursor-pointer"
+                    className="rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1.5 text-[11px] font-bold cursor-pointer"
                   >
                     <Copy size={12} className="inline me-1" /> Copy Invite
                   </button>
                   <button
                     type="button"
                     onClick={() => void joinInhouseRoom(r)}
-                    className="rounded-full bg-[var(--bw-primary)] text-white px-4 py-1.5 text-[11px] font-bold cursor-pointer border-0"
+                    className="rounded-md bg-[var(--bw-primary)] text-white px-4 py-1.5 text-[11px] font-bold cursor-pointer border-0"
                   >
                     {r.provider === 'inhouse' ? 'Join Call' : 'Open External'}
                   </button>

@@ -33,15 +33,12 @@ describe('Ultimate Features Contract Suite', () => {
     expect(mw).toContain('/api/v1/auth/qr-session');
   });
 
-  it('2. Floating logo-color ambient background matches Betterway icon SVG palette', () => {
+  it('2. Solid enterprise canvas: no decorative ambient orbs, QR scan cue kept', () => {
     const root = process.cwd();
-    const bgSrc = fs.readFileSync(path.join(root, 'src/components/os/LogoAmbientBackground.tsx'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
-    expect(bgSrc).toContain('rgba(34, 226, 173'); // #22E2AD
-    expect(bgSrc).toContain('rgba(17, 156, 120'); // #119C78
-    expect(bgSrc).toContain('rgba(212, 174, 82'); // #D4AE52
-    expect(bgSrc).toContain('rgba(251, 232, 164'); // #FBE8A4
-    expect(cssSrc).toContain('@keyframes bwFloatOrb1');
+    expect(fs.existsSync(path.join(root, 'src/components/os/LogoAmbientBackground.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'src/components/ui/gradient-wave.tsx'))).toBe(false);
+    expect(cssSrc).not.toContain('bwFloatOrb');
     expect(cssSrc).toContain('@keyframes bwQrScanLine');
   });
 
@@ -150,13 +147,14 @@ describe('Ultimate Features Contract Suite', () => {
     const officeUi = fs.readFileSync(path.join(root, 'src/components/office/ui.tsx'), 'utf8');
     const navSrc = fs.readFileSync(path.join(root, 'src/lib/os-nav.ts'), 'utf8');
 
-    expect(globalsCss).toContain('--bw-glass-bg:');
-    expect(globalsCss).toContain('--bw-tile-1: #c3e7dc');
-    expect(globalsCss).toContain('--bw-card-radius: 24px');
-    expect(shellCss).toContain('var(--bw-glass-bg)');
-    expect(shellCss).toContain('var(--bw-cta-shadow)');
+    // Betterway Standard: solid neutral sheets, 8px radius, no glass blur or gradients
+    expect(globalsCss).toContain('--bw-card-radius: 8px');
+    expect(globalsCss).toContain('--bw-glass-bg: var(--bw-card)');
+    for (const css of [globalsCss, shellCss]) {
+      expect(css).not.toMatch(/backdrop-filter|linear-gradient|radial-gradient/);
+    }
     expect(uiKit).toContain('bg-[var(--bw-tile-1)]');
-    expect(officeUi).toContain('rounded-full');
+    expect(officeUi).not.toContain('linear-gradient');
 
     // Case workboard & its legacy standalone dashboards are completely removed
     expect(fs.existsSync(path.join(root, 'src/app/os/workboard'))).toBe(false);

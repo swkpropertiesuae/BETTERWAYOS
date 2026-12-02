@@ -380,9 +380,9 @@ export function CreditStatementSuiteTab() {
                 <p className="text-xs text-[var(--bw-muted)]">Exact workbook formulas: Average = AVERAGE(M1:M12), Last 6 Months = SUM(M7:M12), Last 12 Months = SUM(M1:M12).</p>
               </div>
               <div className="flex flex-wrap gap-2 text-xs font-mono-num">
-                <span className="px-3 py-1.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)]">Avg: <b>{fmtAed(avg12m)}</b></span>
-                <span className="px-3 py-1.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)]">Last 6M: <b>{fmtAed(last6Sum)}</b></span>
-                <span className="px-3 py-1.5 rounded-full bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] text-[var(--bw-primary-ink)]">Last 12M: <b>{fmtAed(last12Sum)}</b></span>
+                <span className="px-3 py-1.5 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)]">Avg: <b>{fmtAed(avg12m)}</b></span>
+                <span className="px-3 py-1.5 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)]">Last 6M: <b>{fmtAed(last6Sum)}</b></span>
+                <span className="px-3 py-1.5 rounded-md bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)] text-[var(--bw-primary-ink)]">Last 12M: <b>{fmtAed(last12Sum)}</b></span>
               </div>
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 text-xs">

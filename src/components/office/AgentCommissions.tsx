@@ -102,9 +102,9 @@ export function AgentCommissions() {
           { l: 'Paid out', v: sum.paid },
           { l: 'Balance to pay', v: sum.balance },
         ].map((k, i) => (
-          <div key={k.l} className={`rounded-[var(--bw-card-radius)] p-4 shadow-[var(--bw-shadow-raised)] ${i === 2 ? 'bg-[linear-gradient(135deg,var(--bw-panel-raised),var(--bw-panel-deep))] text-white' : 'bg-[var(--bw-card)]'}`}>
+          <div key={k.l} className={`rounded-[var(--bw-card-radius)] p-4 shadow-[var(--bw-shadow-raised)] ${i === 2 ? 'bg-[var(--bw-panel-raised)] text-white' : 'bg-[var(--bw-card)]'}`}>
             <div className={`text-[12px] font-semibold ${i === 2 ? 'text-white/75' : 'text-[var(--bw-muted)]'}`}>{k.l}</div>
-            <div className="mt-2 font-mono text-[20px] font-bold">{fmtMoney(k.v)}</div>
+            <div className="mt-2 font-mono-num text-[20px] font-bold">{fmtMoney(k.v)}</div>
           </div>
         ))}
       </div>
@@ -130,7 +130,7 @@ export function AgentCommissions() {
                 type="button"
                 aria-pressed={agent === a}
                 onClick={() => setAgent(a)}
-                className={`rounded-full border-0 px-3 py-1 text-[12px] font-semibold ${agent === a ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}
+                className={`rounded-md border-0 px-3 py-1 text-[12px] font-semibold ${agent === a ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}
               >
                 {a || 'All agents'}
               </button>
@@ -302,12 +302,12 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
         ]}
       >
         {({ visible, hideBankNames }) => (
-          <div className="grid gap-4 text-[#12221d]">
-            <div className="flex flex-wrap justify-between gap-4 border-b border-[#d6e7e1] pb-3">
+          <div className="grid gap-4 text-[#1a1e23]">
+            <div className="flex flex-wrap justify-between gap-4 border-b border-[#dfe2e6] pb-3">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#167D62]">Agent commission statement</div>
+                <div className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#0b6b53]">Agent commission statement</div>
                 <div className="text-[20px] font-extrabold">{c.agentName}</div>
-                <div className="text-[12px] text-[#445952]">{[c.agentType, c.agentCompany, c.agentPhone, c.agentEmail].filter(Boolean).join(' · ')}</div>
+                <div className="text-[12px] text-[#68717b]">{[c.agentType, c.agentCompany, c.agentPhone, c.agentEmail].filter(Boolean).join(' · ')}</div>
               </div>
               <div className="text-right text-[12px]">
                 <div>Client: <b>{c.clientName || '—'}</b></div>
@@ -323,21 +323,21 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
                 ['Paid', fmtMoney(f.paid, c.currency)],
                 ['Balance', fmtMoney(f.balance, c.currency)],
               ].map(([l, v]) => (
-                <div key={l} className="rounded-xl bg-[#f4fbf8] p-3 border border-[#e1ece8]">
-                  <div className="text-[#5b6d66]">{l}</div>
-                  <div className="font-mono text-[14px] font-bold">{v}</div>
+                <div key={l} className="rounded-xl bg-[#f6f7f8] p-3 border border-[#dfe2e6]">
+                  <div className="text-[#68717b]">{l}</div>
+                  <div className="font-mono-num text-[14px] font-bold">{v}</div>
                 </div>
               ))}
             </div>
             {visible('payments') && (
               <div>
-                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#167D62]">Payment records</div>
+                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#0b6b53]">Payment records</div>
                 {c.payments.length === 0 ? (
-                  <p className="m-0 text-[12px] text-[#5b6d66]">No payments recorded yet.</p>
+                  <p className="m-0 text-[12px] text-[#68717b]">No payments recorded yet.</p>
                 ) : (
                   <table className="w-full border-collapse text-[12px]">
                     <thead>
-                      <tr className="bg-[#167D62] text-left text-white">
+                      <tr className="bg-[#0b6b53] text-left text-white">
                         <th className="px-2 py-1.5">Date</th>
                         <th className="px-2 py-1.5">Method</th>
                         <th className="px-2 py-1.5">Reference</th>
@@ -348,19 +348,19 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
                     </thead>
                     <tbody>
                       {c.payments.map((x) => (
-                        <tr key={x.id} className="border-b border-[#e1ece8]">
-                          <td className="px-2 py-1.5 font-mono">{x.date}</td>
+                        <tr key={x.id} className="border-b border-[#dfe2e6]">
+                          <td className="px-2 py-1.5 font-mono-num">{x.date}</td>
                           <td className="px-2 py-1.5">{x.method}</td>
-                          <td className="px-2 py-1.5 font-mono">{x.reference || '—'}</td>
+                          <td className="px-2 py-1.5 font-mono-num">{x.reference || '—'}</td>
                           <td className="px-2 py-1.5">{x.note || '—'}</td>
-                          <td className="px-2 py-1.5 text-right font-mono font-semibold">{fmtMoney(x.amount, c.currency)}</td>
+                          <td className="px-2 py-1.5 text-right font-mono-num font-semibold">{fmtMoney(x.amount, c.currency)}</td>
                           {admin && (
                             <td className="no-print px-2 py-1.5 text-right">
                               <button
                                 type="button"
                                 aria-label="Remove payment"
                                 onClick={() => window.confirm('Remove this payment record?') && void onSave({ ...c, payments: c.payments.filter((y) => y.id !== x.id) })}
-                                className="border-0 bg-transparent text-[#c23b3b]"
+                                className="border-0 bg-transparent text-[#b3261e]"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -375,7 +375,7 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
             )}
             {visible('agentBank') && (c.agentBank.iban || c.agentBank.accountNumber) && (
               <div className="text-[12px]">
-                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#167D62]">Agent bank account</div>
+                <div className="mb-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#0b6b53]">Agent bank account</div>
                 {[c.agentBank.accountName, hideBankNames ? 'UAE Beneficiary Bank' : c.agentBank.bankName, c.agentBank.accountNumber && `A/C ${c.agentBank.accountNumber}`, c.agentBank.iban && `IBAN ${c.agentBank.iban}`, c.agentBank.swift && `SWIFT ${c.agentBank.swift}`, c.agentBank.ifsc && `IFSC ${c.agentBank.ifsc}`]
                   .filter(Boolean)
                   .join(' · ')}
@@ -384,7 +384,7 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
             {visible('notes') && layout.fields.some((fl) => c.extra?.[fl.key]) && (
               <div className="grid gap-1 text-[12px] sm:grid-cols-2">
                 {layout.fields.filter((fl) => c.extra?.[fl.key]).map((fl) => (
-                  <div key={fl.key}><span className="text-[#5b6d66]">{fl.label}: </span><b>{c.extra[fl.key]}</b></div>
+                  <div key={fl.key}><span className="text-[#68717b]">{fl.label}: </span><b>{c.extra[fl.key]}</b></div>
                 ))}
               </div>
             )}

@@ -22,12 +22,12 @@ export function StatusPill({
   tone?: 'emerald' | 'gold' | 'navy' | 'red' | 'blue' | 'slate';
 }) {
   const cls: Record<string, string> = {
-    emerald: 'bg-[rgba(27,148,116,0.12)] text-[#136e56] border-[rgba(27,148,116,0.16)] dark:bg-[rgba(82,184,154,0.16)] dark:text-[#8fe2c6] dark:border-[rgba(82,184,154,0.22)]',
-    gold: 'bg-[rgba(198,159,66,0.16)] text-[#7d5d14] border-[rgba(198,159,66,0.24)] dark:bg-[rgba(212,174,82,0.18)] dark:text-[#e9d7a3] dark:border-[rgba(212,174,82,0.28)]',
-    navy: 'bg-[rgba(22,90,72,0.16)] text-[#0f4b3b] border-[rgba(22,90,72,0.20)] dark:bg-[rgba(82,184,154,0.18)] dark:text-[#a4eed5] dark:border-[rgba(82,184,154,0.24)]',
-    red: 'bg-[rgba(180,62,62,0.13)] text-[#8f2626] border-[rgba(180,62,62,0.20)] dark:bg-[rgba(243,145,145,0.14)] dark:text-[#f39191] dark:border-[rgba(243,145,145,0.24)]',
+    emerald: 'bg-[rgba(27,148,116,0.12)] text-[var(--bw-primary-hover)] border-[rgba(27,148,116,0.16)] dark:bg-[rgba(82,184,154,0.16)] dark:text-[var(--bw-primary-bright)] dark:border-[rgba(82,184,154,0.22)]',
+    gold: 'bg-[rgba(198,159,66,0.16)] text-[var(--bw-gold-deep)] border-[rgba(198,159,66,0.24)] dark:bg-[rgba(212,174,82,0.18)] dark:text-[var(--bw-gold-soft)] dark:border-[rgba(212,174,82,0.28)]',
+    navy: 'bg-[rgba(22,90,72,0.16)] text-[var(--bw-ink)] border-[rgba(22,90,72,0.20)] dark:bg-[rgba(82,184,154,0.18)] dark:text-[var(--bw-primary-bright)] dark:border-[rgba(82,184,154,0.24)]',
+    red: 'bg-[rgba(180,62,62,0.13)] text-[var(--bw-danger)] border-[rgba(180,62,62,0.20)] dark:bg-[rgba(243,145,145,0.14)] dark:text-[var(--bw-danger-soft)] dark:border-[rgba(243,145,145,0.24)]',
     blue: 'bg-[var(--bw-info-tint)] text-[var(--bw-info)] border-[var(--bw-info-line)] dark:text-[var(--bw-info-soft)]',
-    slate: 'bg-white/75 text-[var(--bw-body)] border-[var(--bw-glass-rim)] dark:bg-white/[0.07] dark:border-white/10',
+    slate: 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-glass-rim)] dark:bg-white/[0.07] dark:border-white/10',
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
@@ -59,7 +59,7 @@ export function StaffAvatar({
   }
   return (
     <div
-      className={`${dims} rounded-full bg-[linear-gradient(135deg,var(--bw-primary),var(--bw-primary-hover))] text-white ring-2 ring-[var(--bw-primary-line)] font-bold flex items-center justify-center shrink-0`}
+      className={`${dims} rounded-full bg-[var(--bw-primary)] text-white ring-2 ring-[var(--bw-primary-line)] font-bold flex items-center justify-center shrink-0`}
     >
       {initials}
     </div>
@@ -166,24 +166,24 @@ export function MetricTile({
   const styles: Record<string, { wrap: string; dot: string; val: string; sub: string; lbl: string }> = {
     navy: {
       wrap: 'bw-glossy-black border-transparent',
-      dot: 'bg-[#7de0c2]',
-      lbl: 'text-[#e9d7a3]',
-      val: 'text-[#f4fbf8]',
-      sub: 'text-[#cde5dc]',
+      dot: 'bg-[var(--bw-primary-bright)]',
+      lbl: 'text-[var(--bw-gold-soft)]',
+      val: 'text-[var(--bw-on-panel)]',
+      sub: 'text-[var(--bw-primary-bright)]',
     },
     emerald: {
       wrap: 'bg-[var(--bw-tile-1)] border-white/80 dark:border-white/10',
       dot: 'bg-[var(--bw-primary)]',
-      lbl: 'text-[#24473c] dark:text-[#b4d5c9]',
-      val: 'text-[#0e2921] dark:text-[#f4fbf8]',
-      sub: 'text-[#406156] dark:text-[#8eb3a6]',
+      lbl: 'text-[var(--bw-body)] dark:text-[var(--bw-primary-bright)]',
+      val: 'text-[var(--bw-ink)] dark:text-[var(--bw-on-panel)]',
+      sub: 'text-[var(--bw-muted)] dark:text-[var(--bw-reverse-muted)]',
     },
     gold: {
       wrap: 'bg-[var(--bw-tile-3)] border-white/80 dark:border-white/10',
       dot: 'bg-[var(--bw-gold)]',
-      lbl: 'text-[#5b4714] dark:text-[#e9d7a3]',
-      val: 'text-[#0e2921] dark:text-[#f4fbf8]',
-      sub: 'text-[#594b24] dark:text-[#c9ba8e]',
+      lbl: 'text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-soft)]',
+      val: 'text-[var(--bw-ink)] dark:text-[var(--bw-on-panel)]',
+      sub: 'text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold-line)]',
     },
     red: {
       wrap: 'bg-[var(--bw-danger-tint)] border-[var(--bw-danger-line)]',
@@ -195,16 +195,16 @@ export function MetricTile({
     default: {
       wrap: 'bg-[var(--bw-tile-2)] border-white/80 dark:border-white/10',
       dot: 'bg-[var(--bw-primary)]',
-      lbl: 'text-[#24473c] dark:text-[#b4d5c9]',
-      val: 'text-[#0e2921] dark:text-[#f4fbf8]',
-      sub: 'text-[#406156] dark:text-[#8eb3a6]',
+      lbl: 'text-[var(--bw-body)] dark:text-[var(--bw-primary-bright)]',
+      val: 'text-[var(--bw-ink)] dark:text-[var(--bw-on-panel)]',
+      sub: 'text-[var(--bw-muted)] dark:text-[var(--bw-reverse-muted)]',
     },
   };
   const s = styles[tone] || styles.default;
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[22px] border p-4 sm:p-5 shadow-[0_12px_26px_-16px_rgba(17,76,60,0.16),inset_0_1px_0_rgba(255,255,255,0.72)] dark:shadow-[0_12px_24px_-16px_rgba(0,0,0,0.6)] transition-transform duration-200 hover:-translate-y-0.5 ${s.wrap}`}
+      className={`relative overflow-hidden rounded-lg border p-4 sm:p-5 shadow-[0_12px_26px_-16px_rgba(17,76,60,0.16),inset_0_1px_0_rgba(255,255,255,0.72)] dark:shadow-[0_12px_24px_-16px_rgba(0,0,0,0.6)] transition-transform duration-200 hover:-translate-y-0.5 ${s.wrap}`}
     >
       <div className="relative z-10 flex flex-col justify-between gap-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -263,7 +263,7 @@ export function WalletLoanCard({
         <span className="font-semibold">{footerLeft}</span>
         <Link
           href={footerHref}
-          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold transition"
+          className="inline-flex items-center gap-1 px-3 py-1 rounded-md bg-white/15 hover:bg-white/25 text-white font-bold transition"
         >
           {footerLinkLabel} <ArrowUpRight size={13} />
         </Link>

@@ -141,12 +141,12 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
 
   return (
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-2 sm:p-4 backdrop-blur-sm no-print"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-2 sm:p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-label="Corporate Document Preview and Editor"
     >
-      <div className="flex h-[94dvh] w-full max-w-[1380px] flex-col overflow-hidden rounded-[24px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[var(--bw-ink)] shadow-2xl">
+      <div className="flex h-[94dvh] w-full max-w-[1380px] flex-col overflow-hidden rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[var(--bw-ink)] shadow-2xl">
         {/* Top Studio Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)] px-4 py-3 sm:px-5">
           <div className="flex items-center gap-3 min-w-0">
@@ -533,7 +533,7 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
           </aside>
 
           {/* Right Live Corporate Letterhead Preview */}
-          <div className="relative bg-[#e4efeb] dark:bg-[#0d1714] min-h-0 flex-1 overflow-hidden">
+          <div className="relative bg-[var(--bw-hover)] dark:bg-[var(--bw-card)] min-h-0 flex-1 overflow-hidden">
             <iframe
               title="Live Corporate Letterhead Document Preview"
               srcDoc={previewHtml}

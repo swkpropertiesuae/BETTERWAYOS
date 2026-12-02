@@ -18,7 +18,15 @@ describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
     expect(findNav('/os/master-log/currencies')?.item.label).toBe('Company records');
     expect(findNav('/os/corner', '?tab=approvals')?.section.label).toBe('Owner');
     expect(findNav('/os/sip-calls', '?tab=history')?.item.label).toBe('Call history');
-    expect(findNav('/os/coordinator', '?tab=disbursed')?.section.label).toBe('Mortgage Desk');
+    expect(findNav('/os/operations', '?tab=disbursed')?.section.label).toBe('Cases & Playbook');
+    expect(findNav('/os/cases', '')?.item.label).toBe('Cases Board');
+    expect(findNav('/os/playbook', '')?.item.label).toBe('Editable Playbook');
+    expect(findNav('/os/daily', '')?.item.label).toBe('Today’s Desk');
+    expect(findNav('/os/banks', '')?.section.label).toBe('Mortgage Desk');
+    expect(findNav('/os/deals', '')?.section.label).toBe('Deal Desk');
+    expect(findNav('/os/uae-compliance', '')?.section.label).toBe('UAE Compliance');
+    expect(findNav('/os/hr-records', '')?.section.label).toBe('Team & HR');
+    expect(findNav('/os/registers', '')?.section.label).toBe('Company records');
     expect(findNav('/os/inside', '?tab=bank-desk')?.item.label).toBe('# bank-rm-updates');
     expect(findNav('/os/inside', '?dm=USR-03')?.item.label).toBe('# attendance-checkin');
     expect(findNav('/os/nowhere')).toBeNull();

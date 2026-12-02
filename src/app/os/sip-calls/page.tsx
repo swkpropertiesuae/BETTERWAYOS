@@ -387,7 +387,7 @@ export default function BetterwaySipCallsPage() {
               <GlossyBlackCard className="p-6 space-y-5" accent="emerald">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bw-primary-mid)]/15 border border-[var(--bw-primary-mid)]/40 text-[var(--bw-primary-bright)] text-[10.5px] font-extrabold uppercase tracking-wider">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[var(--bw-primary-mid)]/15 border border-[var(--bw-primary-mid)]/40 text-[var(--bw-primary-bright)] text-[10.5px] font-extrabold uppercase tracking-wider">
                       <span className="size-2 rounded-full bg-[var(--bw-primary-bright)] animate-pulse" />
                       {activeCall.state === 'RINGING'
                         ? 'Incoming SIP Ringing'
@@ -637,7 +637,7 @@ export default function BetterwaySipCallsPage() {
                             caseRef: row.caseRef,
                           })
                         }
-                        className="px-3 py-1 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold text-[11px] hover:brightness-110 cursor-pointer"
+                        className="px-3 py-1 rounded-md bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold text-[11px] cursor-pointer"
                       >
                         Redial
                       </button>
@@ -683,13 +683,13 @@ export default function BetterwaySipCallsPage() {
                         });
                         setTab('dialer');
                       }}
-                      className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-extrabold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Phone size={11} /> Call
                     </button>
                     <Link
                       href={`/os/inside?dm=${encodeURIComponent(ext.userId)}`}
-                      className="size-8 rounded-full border border-[var(--bw-line)] bg-white hover:border-[var(--bw-primary)] flex items-center justify-center text-[var(--bw-ink)]"
+                      className="size-8 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] flex items-center justify-center text-[var(--bw-ink)]"
                       title={`Message ${ext.name} in Betterway Inside`}
                     >
                       <MessagesSquare size={12} />
@@ -734,7 +734,7 @@ export default function BetterwaySipCallsPage() {
               <button
                 type="button"
                 onClick={() => setMaskPdpl((v) => !v)}
-                className="px-3 py-1.5 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-md border border-[var(--bw-line)] bg-[var(--bw-soft)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 {maskPdpl ? <EyeOff size={13} className="text-[var(--bw-primary)]" /> : <Eye size={13} />}
                 {maskPdpl ? 'PDPL Masked' : 'Full Numbers'}
@@ -809,7 +809,7 @@ export default function BetterwaySipCallsPage() {
                           });
                           setTab('dialer');
                         }}
-                        className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-1.5 rounded-md bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Phone size={11} /> Call
                       </button>
@@ -850,7 +850,7 @@ export default function BetterwaySipCallsPage() {
                       stunServer: p.stunServer,
                     }))
                   }
-                  className="px-3 py-1.5 rounded-full bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-[var(--bw-primary-bright)] border border-[var(--bw-line)] font-bold cursor-pointer transition"
+                  className="px-3 py-1.5 rounded-md bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-[var(--bw-primary-bright)] border border-[var(--bw-line)] font-bold cursor-pointer transition"
                 >
                   {p.label}
                 </button>

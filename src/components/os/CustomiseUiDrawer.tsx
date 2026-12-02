@@ -130,7 +130,7 @@ export function CustomiseUiDrawer({
 
       {/* Slide-Over Customise UI Studio */}
       <aside
-        className="w-full max-w-[420px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
+        className="w-full max-w-[420px] h-full bg-[var(--bw-card)] dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
         aria-label="Customise UI Studio"
       >
         {/* Enterprise Drawer Header */}
@@ -181,7 +181,7 @@ export function CustomiseUiDrawer({
                 type="button"
                 onClick={() => setTab(t.id as any)}
                 className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition ${
-                  active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-white/70'
+                  active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-[var(--bw-card)]'
                 }`}
               >
                 <Icon size={13} /> {t.label}
@@ -239,7 +239,7 @@ export function CustomiseUiDrawer({
                         className={`p-2.5 rounded-xl border text-start cursor-pointer transition ${
                           active
                             ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/60 dark:bg-[var(--bw-primary-tint)] ring-1 ring-[var(--bw-primary-mid)]'
-                            : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
+                            : 'border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 mb-1.5">
@@ -262,19 +262,6 @@ export function CustomiseUiDrawer({
               </div>
 
               <div className="rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/45 p-3 space-y-2.5">
-                <label className="flex items-center justify-between gap-2 cursor-pointer">
-                  <div>
-                    <div className="font-bold text-[var(--bw-ink)]">Floating Logo-Color Background</div>
-                    <div className="text-[10.5px] text-[var(--bw-muted)]">
-                      Emerald teal (#1b9474, #119c78) &amp; champagne gold (#c69f42, #e9d7a3) ambient motion
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={config.ambientMotion !== false}
-                    onChange={(e) => update({ ambientMotion: e.target.checked })}
-                  />
-                </label>
                 <button
                   type="button"
                   onClick={() => {
@@ -332,7 +319,7 @@ export function CustomiseUiDrawer({
                             ...(isBg ? { useCustomBgSolid: true } : {}),
                           } as Partial<UiCustomConfig>)
                         }
-                        className="w-20 h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)] font-mono-num text-[11px] text-slate-900 dark:text-white"
+                        className="w-20 h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-card)] font-mono-num text-[11px] text-slate-900 dark:text-white"
                       />
                     </div>
                   </div>
@@ -350,7 +337,7 @@ export function CustomiseUiDrawer({
                 <div className="grid grid-cols-1 gap-2">
                   {(
                     [
-                      ['jakarta', 'Plus Jakarta Sans (Fernly default)'],
+                      ['jakarta', 'IBM Plex Sans (default)'],
                       ['system', 'Operating-system font'],
                       ['serif', 'Serif headings (Georgia)'],
                       ['geometric', 'Segoe / Helvetica'],
@@ -365,7 +352,7 @@ export function CustomiseUiDrawer({
                       className={`px-3.5 py-2.5 rounded-xl border text-start font-bold cursor-pointer flex items-center justify-between ${
                         config.fontFamily === id
                           ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-slate-800 dark:text-slate-100 hover:border-[var(--bw-primary)]'
+                          : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-slate-800 dark:text-slate-100 hover:border-[var(--bw-primary)]'
                       }`}
                     >
                       <span>{label}</span>
@@ -405,7 +392,7 @@ export function CustomiseUiDrawer({
                       className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
                         config.fontSizePct === pct
                           ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                          : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {lbl}
@@ -433,7 +420,7 @@ export function CustomiseUiDrawer({
                       className={`py-2 px-2 rounded-xl border font-bold text-[11px] cursor-pointer ${
                         config.fontStyle === st
                           ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-gold)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                          : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {lbl}
@@ -455,7 +442,7 @@ export function CustomiseUiDrawer({
                       className={`py-2 rounded-xl border font-bold capitalize cursor-pointer ${
                         config.letterSpacing === ls
                           ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                          : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {ls}
@@ -548,7 +535,7 @@ export function CustomiseUiDrawer({
                       className={`py-2 rounded-xl border font-bold capitalize cursor-pointer ${
                         config.density === d
                           ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                          : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                       }`}
                     >
                       {d}
@@ -625,7 +612,7 @@ export function CustomiseUiDrawer({
                         className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
                           pinned
                             ? 'bg-[var(--bw-gold-tint)]/70 dark:bg-[var(--bw-gold-tint)] border-[var(--bw-gold)]'
-                            : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                            : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -723,7 +710,7 @@ export function FloatingPinnedDock({
     <div
       ref={dockRef}
       style={{ left: `${config.dockPos.x}%`, top: `${config.dockPos.y}%` }}
-      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[var(--bw-panel)]/95 backdrop-blur-xl text-white border border-[var(--bw-primary-mid)]/45 shadow-2xl max-w-[92vw] overflow-x-auto"
+      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[var(--bw-panel)]/95 text-white border border-[var(--bw-primary-mid)]/45 shadow-2xl max-w-[92vw] overflow-x-auto"
       aria-label="Pinned Quick Options Dock"
     >
       <button
@@ -745,7 +732,7 @@ export function FloatingPinnedDock({
       {config.pinnedShortcuts.map((sc) => {
         const isApi = sc.href.startsWith('/api/');
         const cls =
-          'px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-white/10 hover:bg-[var(--bw-primary-mid)] hover:text-[var(--bw-panel)] transition shrink-0';
+          'px-3 py-1 rounded-md text-[11px] font-bold whitespace-nowrap bg-white/10 hover:bg-[var(--bw-primary-mid)] hover:text-[var(--bw-panel)] transition shrink-0';
         return isApi ? (
           <a key={sc.id} href={sc.href} className={cls}>
             {sc.label}
