@@ -302,10 +302,10 @@ export default function OsApplicationsLauncherPage() {
               </p>
             </div>
             <Link
-              href="/os/workboard"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/14 hover:bg-white/22 px-3.5 py-2 text-xs font-semibold text-white no-underline transition"
+              href="/os/pipeline"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 px-4 py-2 text-xs font-bold text-white no-underline transition"
             >
-              <KanbanSquare size={14} /> Workboard <ArrowUpRight size={13} />
+              <KanbanSquare size={14} /> Deals Board <ArrowUpRight size={13} />
             </Link>
           </div>
 

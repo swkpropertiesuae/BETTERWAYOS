@@ -106,7 +106,7 @@ export const DEFAULT_UI_CONFIG: UiCustomConfig = {
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 22,
+  cardRadiusPx: 24,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',

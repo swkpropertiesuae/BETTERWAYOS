@@ -141,4 +141,27 @@ describe('Ultimate Features Contract Suite', () => {
     expect(appJson.expo.android.versionCode).toBe(41);
     expect(appJson.expo.ios.buildNumber).toBe('41');
   });
+
+  it('8. Global MortgageUAE Analytics & Cases (Corbel) UI consistency & Case Workboard removal', () => {
+    const root = process.cwd();
+    const globalsCss = fs.readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
+    const shellCss = fs.readFileSync(path.join(root, 'src/app/styles/shell.css'), 'utf8');
+    const uiKit = fs.readFileSync(path.join(root, 'src/components/os/UiKit.tsx'), 'utf8');
+    const officeUi = fs.readFileSync(path.join(root, 'src/components/office/ui.tsx'), 'utf8');
+    const navSrc = fs.readFileSync(path.join(root, 'src/lib/os-nav.ts'), 'utf8');
+
+    expect(globalsCss).toContain('--bw-glass-bg:');
+    expect(globalsCss).toContain('--bw-tile-1: #c3e7dc');
+    expect(globalsCss).toContain('--bw-card-radius: 24px');
+    expect(shellCss).toContain('var(--bw-glass-bg)');
+    expect(shellCss).toContain('var(--bw-cta-shadow)');
+    expect(uiKit).toContain('bg-[var(--bw-tile-1)]');
+    expect(officeUi).toContain('rounded-full');
+
+    // Case workboard & its legacy standalone dashboards are completely removed
+    expect(fs.existsSync(path.join(root, 'src/app/os/workboard'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'src/components/ui/corbel-sales-dashboard.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'src/components/ui/fernly-project-dashboard.tsx'))).toBe(false);
+    expect(navSrc).not.toContain('/os/workboard');
+  });
 });

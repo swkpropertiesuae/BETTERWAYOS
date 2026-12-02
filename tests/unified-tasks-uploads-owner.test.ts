@@ -273,13 +273,15 @@ describe('Corporate Letterhead, Watermark, Footer, View/Hide/Edit & Bank-Name Ma
     expect(joined).not.toMatch(/Emirates NBD|\bADCB\b|\bENBD\b/);
   });
 
-  it('keeps Corbel MortgageUAE dashboard 100% UAE mortgage focused and /login glossy background-free', () => {
-    const corbel = read('src/components/ui/corbel-sales-dashboard.tsx');
-    expect(corbel).toContain('Betterway Mortgages UAE');
-    expect(corbel).toContain('CBUAE');
-    expect(corbel).toContain('EIBOR');
-    expect(corbel).toContain('AED');
-    expect(corbel).not.toMatch(/ceramic mug|bath towel|online store|shipping address/i);
+  it('applies Corbel MortgageUAE design globally, removes Case Workboard, and keeps /login clean', () => {
+    const globalsCss = read('src/app/globals.css');
+    const shellCss = read('src/app/styles/shell.css');
+    expect(globalsCss).toContain('--bw-glass-bg');
+    expect(globalsCss).toContain('--bw-tile-1');
+    expect(shellCss).toContain('border-radius: 9999px');
+    expect(fs.existsSync(path.join(process.cwd(), 'src/app/os/workboard/page.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(process.cwd(), 'src/components/ui/corbel-sales-dashboard.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(process.cwd(), 'src/components/ui/fernly-project-dashboard.tsx'))).toBe(false);
 
     const login = read('src/app/login/page.tsx');
     expect(login).not.toContain('GradientWave');
