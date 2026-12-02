@@ -214,14 +214,14 @@ export function CorporateLetterheadShell({
           style={{ background: 'linear-gradient(90deg, #167D62 0%, #22A885 55%, #C69F42 100%)' }}
         />
 
-        {/* Centered Subtle Corporate Watermark */}
+        {/* Centered Subtle Corporate Watermark (layered above backgrounds, pointer-events-none) */}
         {showWatermark && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center select-none"
+            className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center select-none"
           >
-            <img src="/brand/betterway-icon.svg" alt="" className="w-[290px] h-[290px] opacity-[0.055]" />
-            <div className="mt-2 text-base font-extrabold uppercase tracking-[0.26em] text-[#167D62] opacity-[0.075]">
+            <img src="/brand/betterway-icon.svg" alt="" className="w-[300px] h-[300px] opacity-[0.08]" />
+            <div className="mt-2 -rotate-12 text-lg font-extrabold uppercase tracking-[0.26em] text-[#167D62] opacity-[0.095]">
               {watermarkText}
             </div>
           </div>

@@ -2,7 +2,7 @@
  * Betterway Mortgages LLC — Complete UAE CBUAE Mortgage Calculators & Advisor Math Engine
  * 12 Institutional Calculators:
  * 1. Fixed -> Post-Fixed EMI & Amortization + Insurance
- * 2. CBUAE 50% DBR & Maximum Borrowing Power
+ * 2. CBUAE 50% DBR & Maximum Borrowing Power (via cbuae-math.ts)
  * 3. UAE Upfront Cash-to-Close & Emirate Transfer Fees (Dubai DLD / Abu Dhabi ADM / Sharjah / RAK)
  * 4. Buyout / Refinance & Equity Release Savings + Break-Even
  * 5. Partial Prepayment & Lump-Sum Interest Saver
@@ -10,14 +10,16 @@
  * 7. Off-Plan (50% LTV) vs Ready (80% LTV) Comparison
  * 8. Buy-to-Let Rental Yield, Net Cashflow & DSCR
  * 9. Fixed vs Variable (EIBOR Rate Shock) Simulator
- * 10. Golden Visa AED 2M Property Equity & Age-at-Maturity Tenure Checker
- * 11. Bank DSA Commission, 5% UAE VAT & Advisor / 3rd-Party Split Calculator
+ * 10. Credit Card Limit Optimizer (via credit-desk.ts)
+ * 11. Bank DSA Commission, 5% UAE VAT & Advisor / 3rd-Party Split + Golden Visa + Age Tenure
  * 12. Currency Converter (AED <-> USD / EUR / GBP / INR / SAR)
  */
 
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
+
 export function calcMonthlyEmi(principalAed: number, annualRatePct: number, months: number): number {
   if (principalAed <= 0 || months <= 0) return 0;
-  const r = annualRatePct / 100 / 12;
+  const r = Math.max(0, annualRatePct) / 100 / 12;
   if (r <= 0) return Math.round(principalAed / months);
   return Math.round((principalAed * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1));
 }
@@ -32,14 +34,23 @@ export function calcAmortizationSummary(input: {
   lifeInsAnnualPct: number;
   propInsAnnualPct: number;
 }) {
-  const loanAed = Math.round((input.propertyPriceAed * input.ltvPct) / 100);
-  const downPaymentAed = Math.max(0, input.propertyPriceAed - loanAed);
-  const totalMonths = Math.max(12, Math.round(input.tenureYears * 12));
-  const fixedMonths = Math.min(totalMonths, Math.max(0, Math.round(input.fixedYears * 12)));
+  const price = Math.max(0, Number(input.propertyPriceAed) || 0);
+  const ltv = clamp(Number(input.ltvPct) || 0, 0, 100);
+  const tenureYears = Math.round(clamp(Number(input.tenureYears) || 1, 1, 25));
+  const fixedYears = clamp(Number(input.fixedYears) || 0, 0, tenureYears);
+  const fixedRate = Math.max(0, Number(input.fixedRatePct) || 0);
+  const reversionRate = Math.max(0, Number(input.reversionRatePct) || 0);
+  const lifeInsPct = Math.max(0, Number(input.lifeInsAnnualPct) || 0);
+  const propInsPct = Math.max(0, Number(input.propInsAnnualPct) || 0);
 
-  const fixedEmiAed = calcMonthlyEmi(loanAed, input.fixedRatePct, totalMonths);
-  const monthlyLifeInsAed = Math.round((loanAed * (input.lifeInsAnnualPct / 100)) / 12);
-  const monthlyPropInsAed = Math.round((input.propertyPriceAed * (input.propInsAnnualPct / 100)) / 12);
+  const loanAed = Math.round((price * ltv) / 100);
+  const downPaymentAed = Math.max(0, price - loanAed);
+  const totalMonths = Math.max(12, tenureYears * 12);
+  const fixedMonths = Math.min(totalMonths, Math.max(0, Math.round(fixedYears * 12)));
+
+  const fixedEmiAed = calcMonthlyEmi(loanAed, fixedRate, totalMonths);
+  const monthlyLifeInsAed = Math.round((loanAed * (lifeInsPct / 100)) / 12);
+  const monthlyPropInsAed = Math.round((price * (propInsPct / 100)) / 12);
 
   let balance = loanAed;
   let totalInterestAed = 0;
@@ -53,19 +64,19 @@ export function calcAmortizationSummary(input: {
     endingBalanceAed: number;
   }> = [];
 
-  for (let y = 1; y <= input.tenureYears; y++) {
+  for (let y = 1; y <= tenureYears; y++) {
     let yearPrincipal = 0;
     let yearInterest = 0;
-    let yearRate = input.fixedRatePct;
+    let yearRate = fixedRate;
     let yearEmi = fixedEmiAed;
 
     for (let m = 1; m <= 12; m++) {
       const monthIdx = (y - 1) * 12 + m;
       if (monthIdx > totalMonths || balance <= 0) break;
       const isFixed = monthIdx <= fixedMonths;
-      const activeRate = isFixed ? input.fixedRatePct : input.reversionRatePct;
+      const activeRate = isFixed ? fixedRate : reversionRate;
       if (!isFixed && monthIdx === fixedMonths + 1) {
-        postFixedEmiAed = calcMonthlyEmi(balance, activeRate, totalMonths - fixedMonths);
+        postFixedEmiAed = calcMonthlyEmi(balance, activeRate, Math.max(1, totalMonths - fixedMonths));
       }
       const emi = isFixed ? fixedEmiAed : postFixedEmiAed;
       yearRate = activeRate;
@@ -113,22 +124,30 @@ export function calcUpfrontCashToClose(input: {
   agencyFeePct: number;
   feeFinancePct: number; // e.g. 0 to 6% rolled into mortgage
 }) {
-  const baseLoanAed = Math.round((input.propertyPriceAed * input.ltvPct) / 100);
-  const feeFinanceAddedAed = Math.round((input.propertyPriceAed * input.feeFinancePct) / 100);
+  const price = Math.max(0, Number(input.propertyPriceAed) || 0);
+  const ltv = clamp(Number(input.ltvPct) || 0, 0, 100);
+  const pfPct = Math.max(0, Number(input.processingFeePct) || 0);
+  const valFee = Math.max(0, Number(input.valuationFeeAed) || 0);
+  const agencyPct = Math.max(0, Number(input.agencyFeePct) || 0);
+  const feeFinPct = clamp(Number(input.feeFinancePct) || 0, 0, 10);
+
+  const baseLoanAed = Math.round((price * ltv) / 100);
+  const feeFinanceAddedAed = Math.round((price * feeFinPct) / 100);
   const totalLoanWithFeesAed = baseLoanAed + feeFinanceAddedAed;
-  const downPaymentAed = Math.max(0, input.propertyPriceAed - baseLoanAed);
+  const downPaymentAed = Math.max(0, price - baseLoanAed);
 
   const transferFeeRate = input.emirate === 'Abu Dhabi (ADM)' ? 0.02 : 0.04;
-  const landDeptTransferFeeAed = Math.round(input.propertyPriceAed * transferFeeRate + (input.emirate === 'Dubai (DLD)' ? 580 : 0));
+  const landDeptTransferFeeAed = price > 0 ? Math.round(price * transferFeeRate + (input.emirate === 'Dubai (DLD)' ? 580 : 0)) : 0;
   // Dubai registration trustee (DLD scale, incl. VAT); not a fee in the other emirates.
-  const trusteeFeeAed = input.emirate === 'Dubai (DLD)' ? (input.propertyPriceAed >= 500_000 ? 4200 : 2100) : 0;
+  const trusteeFeeAed = input.emirate === 'Dubai (DLD)' && price > 0 ? (price >= 500_000 ? 4200 : 2100) : 0;
   // Mortgage registration: Dubai 0.25% (DLD); Abu Dhabi 0.1% (ADM); Ras Al Khaimah 0.1% (RAK Municipality); Sharjah 0.25%.
   const mortgageRegRate = input.emirate === 'Abu Dhabi (ADM)' || input.emirate === 'Ras Al Khaimah' ? 0.001 : 0.0025;
-  const mortgageRegFeeAed = Math.round(totalLoanWithFeesAed * mortgageRegRate + (input.emirate === 'Dubai (DLD)' ? 290 : 0));
+  const mortgageRegFeeAed =
+    totalLoanWithFeesAed > 0 ? Math.round(totalLoanWithFeesAed * mortgageRegRate + (input.emirate === 'Dubai (DLD)' ? 290 : 0)) : 0;
 
-  const bankProcessingFeeAed = Math.round(baseLoanAed * (input.processingFeePct / 100) * 1.05); // incl 5% VAT
-  const valuationInclVatAed = Math.round(input.valuationFeeAed);
-  const agencyFeeInclVatAed = Math.round(input.propertyPriceAed * (input.agencyFeePct / 100) * 1.05);
+  const bankProcessingFeeAed = Math.round(baseLoanAed * (pfPct / 100) * 1.05); // incl 5% VAT
+  const valuationInclVatAed = Math.round(valFee);
+  const agencyFeeInclVatAed = Math.round(price * (agencyPct / 100) * 1.05);
 
   const totalFeesAed =
     landDeptTransferFeeAed +
@@ -166,20 +185,29 @@ export function calcBuyoutAndEquityRelease(input: {
   valuationFeeAed: number;
   newProcessingFeePct: number;
 }) {
-  const oldEmiAed = calcMonthlyEmi(input.currentBalanceAed, input.currentRatePct, input.remainingYears * 12);
-  const newLoanAed = input.currentBalanceAed + Math.max(0, input.equityReleaseAed);
-  const newEmiAed = calcMonthlyEmi(newLoanAed, input.newRatePct, input.newTenureYears * 12);
-  const pureBuyoutEmiAed = calcMonthlyEmi(input.currentBalanceAed, input.newRatePct, input.remainingYears * 12);
+  const balance = Math.max(0, Number(input.currentBalanceAed) || 0);
+  const remYears = clamp(Number(input.remainingYears) || 1, 1, 25);
+  const newYears = clamp(Number(input.newTenureYears) || remYears, 1, 25);
+  const equity = Math.max(0, Number(input.equityReleaseAed) || 0);
+  const valFee = Math.max(0, Number(input.valuationFeeAed) || 0);
+  const pfPct = Math.max(0, Number(input.newProcessingFeePct) || 0);
+
+  const oldEmiAed = calcMonthlyEmi(balance, Math.max(0, input.currentRatePct), remYears * 12);
+  const newLoanAed = balance + equity;
+  const newEmiAed = calcMonthlyEmi(newLoanAed, Math.max(0, input.newRatePct), newYears * 12);
+  const pureBuyoutEmiAed = calcMonthlyEmi(balance, Math.max(0, input.newRatePct), remYears * 12);
 
   // CBUAE Early Settlement Cap: 1% of remaining balance OR AED 10,000 whichever is lower (+ 5% VAT)
-  const earlySettlementFeeAed = Math.round(Math.min(input.currentBalanceAed * 0.01, 10_000) * 1.05);
-  const dldMortgageReRegAed = Math.round(newLoanAed * 0.0025 + 290);
-  const newProcessingFeeAed = Math.round(newLoanAed * (input.newProcessingFeePct / 100) * 1.05);
-  const totalSwitchingCostAed = earlySettlementFeeAed + dldMortgageReRegAed + input.valuationFeeAed + newProcessingFeeAed + 4200;
+  const earlySettlementFeeAed = balance > 0 ? Math.round(Math.min(balance * 0.01, 10_000) * 1.05) : 0;
+  const dldMortgageReRegAed = newLoanAed > 0 ? Math.round(newLoanAed * 0.0025 + 290) : 0;
+  const trusteeFeeAed = newLoanAed <= 0 ? 0 : newLoanAed >= 500_000 ? 4200 : 2100;
+  const newProcessingFeeAed = Math.round(newLoanAed * (pfPct / 100) * 1.05);
+  const totalSwitchingCostAed = earlySettlementFeeAed + dldMortgageReRegAed + valFee + newProcessingFeeAed + trusteeFeeAed;
 
   const monthlyPureSavingAed = oldEmiAed - pureBuyoutEmiAed;
   const breakEvenMonths = monthlyPureSavingAed > 0 ? Math.ceil(totalSwitchingCostAed / monthlyPureSavingAed) : 0;
-  const fiveYearNetSavingsAed = monthlyPureSavingAed * 60 - totalSwitchingCostAed;
+  const horizonMonths = Math.min(60, remYears * 12);
+  const fiveYearNetSavingsAed = monthlyPureSavingAed * horizonMonths - totalSwitchingCostAed;
 
   return {
     oldEmiAed,
@@ -188,6 +216,7 @@ export function calcBuyoutAndEquityRelease(input: {
     pureBuyoutEmiAed,
     earlySettlementFeeAed,
     dldMortgageReRegAed,
+    trusteeFeeAed,
     newProcessingFeeAed,
     totalSwitchingCostAed,
     monthlyPureSavingAed,
@@ -204,12 +233,28 @@ export function calcPrepaymentSavings(input: {
   oneTimeLumpSumAed: number;
   lumpSumYear: number;
 }) {
-  const months = input.tenureYears * 12;
-  const r = input.annualRatePct / 100 / 12;
-  const baseEmi = calcMonthlyEmi(input.loanAed, input.annualRatePct, months);
-  const baseTotalInterest = Math.max(0, baseEmi * months - input.loanAed);
+  const loan = Math.max(0, Number(input.loanAed) || 0);
+  const tenureYears = Math.round(clamp(Number(input.tenureYears) || 1, 1, 25));
+  const rate = Math.max(0, Number(input.annualRatePct) || 0);
+  const annualExtra = Math.max(0, Number(input.annualExtraPaymentAed) || 0);
+  const lumpSum = Math.max(0, Number(input.oneTimeLumpSumAed) || 0);
+  const lumpYear = Math.max(1, Math.round(Number(input.lumpSumYear) || 1));
 
-  let bal = input.loanAed;
+  const months = tenureYears * 12;
+  const r = rate / 100 / 12;
+  const baseEmi = calcMonthlyEmi(loan, rate, months);
+
+  // Compute exact baseline total interest via the same amortization loop for 100% consistency.
+  let baseBal = loan;
+  let baseTotalInterest = 0;
+  for (let m = 1; m <= months && baseBal > 0.01; m++) {
+    const intr = baseBal * r;
+    const prin = Math.min(baseBal, Math.max(0, baseEmi - intr));
+    baseBal -= prin;
+    baseTotalInterest += intr;
+  }
+
+  let bal = loan;
   let totalInterestWithExtra = 0;
   let actualMonths = 0;
 
@@ -221,11 +266,11 @@ export function calcPrepaymentSavings(input: {
     totalInterestWithExtra += interest;
 
     // Annual free partial prepayment at month 12, 24, 36...
-    if (m % 12 === 0 && input.annualExtraPaymentAed > 0 && bal > 0) {
-      bal = Math.max(0, bal - input.annualExtraPaymentAed);
+    if (m % 12 === 0 && annualExtra > 0 && bal > 0) {
+      bal = Math.max(0, bal - annualExtra);
     }
-    if (m === input.lumpSumYear * 12 && input.oneTimeLumpSumAed > 0 && bal > 0) {
-      bal = Math.max(0, bal - input.oneTimeLumpSumAed);
+    if (m === lumpYear * 12 && lumpSum > 0 && bal > 0) {
+      bal = Math.max(0, bal - lumpSum);
     }
   }
 
@@ -253,38 +298,49 @@ export function calcRentVsBuyDubai(input: {
   annualAppreciationPct: number;
   horizonYears: number;
 }) {
-  const loanAed = Math.round((input.propertyPriceAed * input.ltvPct) / 100);
-  const emiAed = calcMonthlyEmi(loanAed, input.interestRatePct, input.tenureYears * 12);
-  const upfrontFeesAed = Math.round(input.propertyPriceAed * 0.065);
-  const downPaymentAed = input.propertyPriceAed - loanAed;
+  const price = Math.max(0, Number(input.propertyPriceAed) || 0);
+  const ltv = clamp(Number(input.ltvPct) || 0, 0, 100);
+  const tenureYears = Math.round(clamp(Number(input.tenureYears) || 25, 1, 25));
+  const horizonYears = Math.round(clamp(Number(input.horizonYears) || 5, 1, 25));
+  const rate = Math.max(0, Number(input.interestRatePct) || 0);
+  const rentGrowth = Number(input.annualRentGrowthPct) || 0;
+  const appreciation = Number(input.annualAppreciationPct) || 0;
+  const serviceCharge = Math.max(0, Number(input.annualServiceChargeAed) || 0);
+
+  const loanAed = Math.round((price * ltv) / 100);
+  const emiAed = calcMonthlyEmi(loanAed, rate, tenureYears * 12);
+  const upfrontFeesAed = Math.round(price * 0.065);
+  const downPaymentAed = Math.max(0, price - loanAed);
 
   let totalRentPaid = 0;
-  let currentRent = input.annualRentAed;
+  let currentRent = Math.max(0, Number(input.annualRentAed) || 0);
   let bal = loanAed;
   let totalInterestPaid = 0;
   let breakEvenYear = 0;
 
-  for (let y = 1; y <= input.horizonYears; y++) {
+  for (let y = 1; y <= horizonYears; y++) {
     totalRentPaid += currentRent;
-    currentRent *= 1 + input.annualRentGrowthPct / 100;
+    currentRent *= 1 + rentGrowth / 100;
 
     for (let m = 1; m <= 12; m++) {
-      const intr = bal * (input.interestRatePct / 100 / 12);
+      const intr = bal * (rate / 100 / 12);
       const prin = Math.min(bal, Math.max(0, emiAed - intr));
       bal = Math.max(0, bal - prin);
       totalInterestPaid += intr;
     }
 
-    const futureVal = input.propertyPriceAed * Math.pow(1 + input.annualAppreciationPct / 100, y);
-    const netBuyCost = upfrontFeesAed + totalInterestPaid + input.annualServiceChargeAed * y - (futureVal - input.propertyPriceAed);
+    const futureVal = price * Math.pow(1 + appreciation / 100, y);
+    const netBuyCost = upfrontFeesAed + totalInterestPaid + serviceCharge * y - (futureVal - price);
     if (!breakEvenYear && netBuyCost < totalRentPaid) {
       breakEvenYear = y;
     }
   }
 
-  const futurePropertyValAed = Math.round(input.propertyPriceAed * Math.pow(1 + input.annualAppreciationPct / 100, input.horizonYears));
+  const futurePropertyValAed = Math.round(price * Math.pow(1 + appreciation / 100, horizonYears));
   const netEquityBuiltAed = Math.round(futurePropertyValAed - bal);
-  const buyNetAdvantageAed = Math.round(netEquityBuiltAed - downPaymentAed - upfrontFeesAed + totalRentPaid - (emiAed * 12 + input.annualServiceChargeAed) * input.horizonYears);
+  const buyNetAdvantageAed = Math.round(
+    netEquityBuiltAed - downPaymentAed - upfrontFeesAed + totalRentPaid - (emiAed * 12 + serviceCharge) * horizonYears,
+  );
 
   return {
     emiAed,
@@ -293,8 +349,9 @@ export function calcRentVsBuyDubai(input: {
     remainingLoanAed: Math.round(bal),
     netEquityBuiltAed,
     buyNetAdvantageAed,
-    breakEvenYear: breakEvenYear || input.horizonYears,
-    verdict: buyNetAdvantageAed >= 0 ? 'Buying Builds More Wealth' : 'Renting Costs Less Short-Term',
+    breakEvenYear,
+    breakEvenLabel: breakEvenYear > 0 ? `Year ${breakEvenYear}` : `> ${horizonYears} Years`,
+    verdict: buyNetAdvantageAed >= 0 ? 'Buying Builds More Wealth' : 'Renting Costs Less Over This Horizon',
   };
 }
 
@@ -308,18 +365,26 @@ export function calcBuyToLetYieldAndDscr(input: {
   interestRatePct: number;
   tenureYears: number;
 }) {
-  const annualServiceChargeAed = Math.round(input.sizeSqft * input.serviceChargePerSqftAed);
-  const vacancyMaintAed = Math.round((input.annualRentAed * input.vacancyAndMaintPct) / 100);
-  const netOperatingIncomeAed = Math.max(0, input.annualRentAed - annualServiceChargeAed - vacancyMaintAed);
-  const grossYieldPct = input.propertyPriceAed > 0 ? Number(((input.annualRentAed / input.propertyPriceAed) * 100).toFixed(2)) : 0;
-  const netYieldPct = input.propertyPriceAed > 0 ? Number(((netOperatingIncomeAed / input.propertyPriceAed) * 100).toFixed(2)) : 0;
+  const price = Math.max(0, Number(input.propertyPriceAed) || 0);
+  const annualRent = Math.max(0, Number(input.annualRentAed) || 0);
+  const sqft = Math.max(0, Number(input.sizeSqft) || 0);
+  const scRate = Math.max(0, Number(input.serviceChargePerSqftAed) || 0);
+  const vacPct = clamp(Number(input.vacancyAndMaintPct) || 0, 0, 100);
+  const ltv = clamp(Number(input.ltvPct) || 0, 0, 100);
+  const tenureYears = Math.round(clamp(Number(input.tenureYears) || 25, 1, 25));
 
-  const loanAed = Math.round((input.propertyPriceAed * input.ltvPct) / 100);
-  const monthlyEmiAed = calcMonthlyEmi(loanAed, input.interestRatePct, input.tenureYears * 12);
+  const annualServiceChargeAed = Math.round(sqft * scRate);
+  const vacancyMaintAed = Math.round((annualRent * vacPct) / 100);
+  const netOperatingIncomeAed = Math.max(0, annualRent - annualServiceChargeAed - vacancyMaintAed);
+  const grossYieldPct = price > 0 ? Number(((annualRent / price) * 100).toFixed(2)) : 0;
+  const netYieldPct = price > 0 ? Number(((netOperatingIncomeAed / price) * 100).toFixed(2)) : 0;
+
+  const loanAed = Math.round((price * ltv) / 100);
+  const monthlyEmiAed = calcMonthlyEmi(loanAed, Math.max(0, input.interestRatePct), tenureYears * 12);
   const annualDebtServiceAed = monthlyEmiAed * 12;
   const annualNetCashflowAed = netOperatingIncomeAed - annualDebtServiceAed;
   const monthlyNetCashflowAed = Math.round(annualNetCashflowAed / 12);
-  const totalCashInvestedAed = Math.round(input.propertyPriceAed - loanAed + input.propertyPriceAed * 0.065);
+  const totalCashInvestedAed = Math.round(price - loanAed + price * 0.065);
   const cashOnCashRoiPct = totalCashInvestedAed > 0 ? Number(((annualNetCashflowAed / totalCashInvestedAed) * 100).toFixed(2)) : 0;
   const dscr = annualDebtServiceAed > 0 ? Number((netOperatingIncomeAed / annualDebtServiceAed).toFixed(2)) : 0;
 
@@ -345,9 +410,11 @@ export function calcEiborRateShock(input: {
   eibor3mPct: number;
   bankMarginPct: number;
 }) {
-  const months = input.tenureYears * 12;
-  const fixedEmi = calcMonthlyEmi(input.loanAed, input.fixedRatePct, months);
-  const baseVarRate = input.eibor3mPct + input.bankMarginPct;
+  const loan = Math.max(0, Number(input.loanAed) || 0);
+  const tenureYears = Math.round(clamp(Number(input.tenureYears) || 25, 1, 25));
+  const months = tenureYears * 12;
+  const fixedEmi = calcMonthlyEmi(loan, Math.max(0, input.fixedRatePct), months);
+  const baseVarRate = Math.max(0, input.eibor3mPct) + Math.max(0, input.bankMarginPct);
 
   const scenarios = [
     { label: 'EIBOR Drops -0.75%', ratePct: Math.max(2.5, baseVarRate - 0.75) },
@@ -355,7 +422,7 @@ export function calcEiborRateShock(input: {
     { label: 'EIBOR Rises +1.00%', ratePct: baseVarRate + 1.0 },
     { label: 'CBUAE Stress (+2.00%)', ratePct: baseVarRate + 2.0 },
   ].map((s) => {
-    const emi = calcMonthlyEmi(input.loanAed, s.ratePct, months);
+    const emi = calcMonthlyEmi(loan, s.ratePct, months);
     return {
       label: s.label,
       ratePct: Number(s.ratePct.toFixed(2)),
@@ -378,16 +445,19 @@ export function calcAdvisorTools(input: {
   advisorSplitPct: number;
   thirdPartySplitPct: number;
 }) {
+  const price = Math.max(0, Number(input.propertyPriceAed) || 0);
+  const loan = Math.max(0, Number(input.loanAmountAed) || 0);
+  const age = clamp(Number(input.ageYears) || 35, 18, 85);
   const maxAge = input.employment === 'Self-Employed' || input.isUaeNational ? 70 : 65;
-  const maxTenureByAge = Math.max(0, Math.min(25, maxAge - input.ageYears));
-  const goldenVisaEligible = input.propertyPriceAed >= 2_000_000;
-  const goldenVisaShortfallAed = Math.max(0, 2_000_000 - input.propertyPriceAed);
+  const maxTenureByAge = Math.max(0, Math.min(25, maxAge - age));
+  const goldenVisaEligible = price >= 2_000_000;
+  const goldenVisaShortfallAed = Math.max(0, 2_000_000 - price);
 
-  const grossBankDsaAed = Math.round((input.loanAmountAed * input.bankDsaPct) / 100);
+  const grossBankDsaAed = Math.round((loan * Math.max(0, input.bankDsaPct)) / 100);
   const ftaVat5PctAed = Math.round(grossBankDsaAed * 0.05);
   const totalBankInvoiceAed = grossBankDsaAed + ftaVat5PctAed;
-  const advisorPayoutAed = Math.round((grossBankDsaAed * input.advisorSplitPct) / 100);
-  const thirdPartyPayoutAed = Math.round((grossBankDsaAed * input.thirdPartySplitPct) / 100);
+  const advisorPayoutAed = Math.round((grossBankDsaAed * Math.max(0, input.advisorSplitPct)) / 100);
+  const thirdPartyPayoutAed = Math.round((grossBankDsaAed * Math.max(0, input.thirdPartySplitPct)) / 100);
   const houseNetAed = Math.max(0, grossBankDsaAed - advisorPayoutAed - thirdPartyPayoutAed);
 
   return {

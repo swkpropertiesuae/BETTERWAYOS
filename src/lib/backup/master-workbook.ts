@@ -6,21 +6,24 @@ import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
 import type { SessionUser } from '@/lib/domain/types';
+import {
+  appendExcelCorporateFooter,
+  applyExcelCorporateHeader,
+  styleExcelCorporateTableHeader,
+} from './excel-letterhead';
 
-function styleHeaderRow(ws: ExcelJS.Worksheet, columns: string[]) {
-  ws.addRow(columns);
-  const row = ws.getRow(1);
-  row.height = 24;
-  row.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: 'FFDFC285' }, size: 11 };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0B192C' } };
-    cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
-    cell.border = { bottom: { style: 'medium', color: { argb: 'FFC49A45' } } };
-  });
-  ws.views = [{ state: 'frozen', ySplit: 1 }];
+function styleHeaderRow(wb: ExcelJS.Workbook, ws: ExcelJS.Worksheet, columns: string[], title: string, refCode: string) {
   columns.forEach((col, i) => {
-    ws.getColumn(i + 1).width = Math.min(44, Math.max(15, col.length + 6));
+    ws.getColumn(i + 1).width = Math.min(44, Math.max(18, col.length + 6));
   });
+  applyExcelCorporateHeader(wb, ws, {
+    title,
+    referenceCode: refCode,
+    colCount: Math.max(2, columns.length),
+  });
+  const row = ws.addRow(columns);
+  styleExcelCorporateTableHeader(row, columns.length);
+  ws.views = [{ state: 'frozen', ySplit: row.number }];
 }
 
 function addSafeRow(ws: ExcelJS.Worksheet, cells: unknown[]) {
@@ -155,9 +158,12 @@ export async function buildMasterBackupWorkbook(
     Compliance_Audit: complianceChecks.length + auditEvents.length,
   };
 
+  const refCode = `BW-MASTER-${dubaiDate.replace(/-/g, '')}`;
+  const hdr = (ws: ExcelJS.Worksheet, cols: string[], title: string) => styleHeaderRow(wb, ws, cols, title, refCode);
+
   // 01 Executive Summary
   const ws01 = wb.addWorksheet('01_Executive_Summary');
-  styleHeaderRow(ws01, ['Betterway Mortgages OS v3 — Master Backup Section', 'Live Record Count', 'Notes']);
+  hdr(ws01, ['Betterway Mortgages OS v3 — Master Backup Section', 'Live Record Count', 'Notes'], 'Master Backup — Executive Summary');
   addSafeRow(ws01, ['Backup Generated (Asia/Dubai GST)', generatedAtDubai, 'Al Nasr Plaza, Oud Metha, Dubai, UAE']);
   addSafeRow(ws01, ['CBUAE 3M EIBOR Benchmark', `${EIBOR_SNAPSHOT.latest.threeMonth}%`, `As of ${EIBOR_SNAPSHOT.asOfDate}`]);
   for (const [k, v] of Object.entries(counts)) {
@@ -166,7 +172,7 @@ export async function buildMasterBackupWorkbook(
 
   // 02 Staff
   const ws02 = wb.addWorksheet('02_Staff_and_Roles');
-  styleHeaderRow(ws02, ['Emp Code', 'Name', 'Email', 'Role', 'Designation', 'Department', 'Field Verifier']);
+  hdr(ws02, ['Emp Code', 'Name', 'Email', 'Role', 'Designation', 'Department', 'Field Verifier'], 'Staff Directory & Roles');
   for (const u of users) {
     const isVerifier = ['OWNER', 'OPERATIONS_MANAGER', 'TEAM_MANAGER'].includes(String(u.role || ''));
     addSafeRow(ws02, [u.emp_code, u.name, u.email, u.role, u.designation, u.department, isVerifier ? 'Yes' : 'No']);
@@ -174,7 +180,7 @@ export async function buildMasterBackupWorkbook(
 
   // 03 Daily Leads CRM
   const ws03 = wb.addWorksheet('03_Daily_Leads_CRM');
-  styleHeaderRow(ws03, ['Ref Code', 'Client Name', 'Phone', 'Email', 'Source', 'Community', 'Property Value AED', 'Status', 'Received Date']);
+  hdr(ws03, ['Ref Code', 'Client Name', 'Phone', 'Email', 'Source', 'Community', 'Property Value AED', 'Status', 'Received Date'], 'Daily Leads CRM');
   for (const l of leads) {
     const phone = viewer ? maskPhoneForRole(l.contact_phone, viewer, false) : l.contact_phone;
     addSafeRow(ws03, [l.reference_code, l.contact_name, phone, l.contact_email || '', l.source_channel, l.community || '', l.property_price_aed || 0, l.status, l.received_date_dubai || '']);
@@ -182,21 +188,21 @@ export async function buildMasterBackupWorkbook(
 
   // 04 12-Step Mortgage Cases
   const ws04 = wb.addWorksheet('04_12Step_Mortgage_Cases');
-  styleHeaderRow(ws04, ['Case Code', 'Borrower', 'Type', 'Stage', 'Community', 'Property AED', 'Requested Loan AED', 'LTV %', 'DBR %', 'Next Action']);
+  hdr(ws04, ['Case Code', 'Borrower', 'Type', 'Stage', 'Community', 'Property AED', 'Requested Loan AED', 'LTV %', 'DBR %', 'Next Action'], '12-Step Mortgage Cases');
   for (const c of cases) {
     addSafeRow(ws04, [c.case_code, c.borrower_name, c.mortgage_type, c.stage_code, c.community, c.property_price_aed || 0, c.requested_loan_aed || 0, c.ltv_pct || 0, c.dbr_pct || 0, c.next_action || '']);
   }
 
   // 05 Bank Submissions
   const ws05 = wb.addWorksheet('05_Bank_Submissions');
-  styleHeaderRow(ws05, ['Submission ID', 'Case ID', 'Bank Key', 'Product Type', 'Rate %', 'Status', 'Submitted At']);
+  hdr(ws05, ['Submission ID', 'Case ID', 'Bank Key', 'Product Type', 'Rate %', 'Status', 'Submitted At'], 'Bank Submissions');
   for (const s of submissions) {
     addSafeRow(ws05, [s.id, s.case_id, s.bank_key, s.product_type || '', s.rate_pct ?? s.offered_rate_pct ?? '', s.status, s.submitted_at || s.created_at || '']);
   }
 
   // 06 Valuations & Schedule
   const ws06 = wb.addWorksheet('06_Valuations_Schedule');
-  styleHeaderRow(ws06, ['Record Kind', 'Bank / Event Type', 'Company / Title', 'Contact / Location', 'Fee AED', 'Status', 'Date']);
+  hdr(ws06, ['Record Kind', 'Bank / Event Type', 'Company / Title', 'Contact / Location', 'Fee AED', 'Status', 'Date'], 'Valuations & Schedule');
   for (const v of valuations) {
     addSafeRow(ws06, ['Valuation', v.bank_key, v.valuation_company, v.access_contact, v.fee_aed || 0, v.status, v.booked_date || '']);
   }
@@ -206,56 +212,56 @@ export async function buildMasterBackupWorkbook(
 
   // 07 Mortgage Field Meetings
   const ws07 = wb.addWorksheet('07_Mortgage_Field_Meetings');
-  styleHeaderRow(ws07, ['Report No', 'Date', 'Advisor', 'Meeting Type', 'Facility', 'Location', 'Person Met', 'Valuation AED', 'Loan AED', 'Outcome', 'Verification']);
+  hdr(ws07, ['Report No', 'Date', 'Advisor', 'Meeting Type', 'Facility', 'Location', 'Person Met', 'Valuation AED', 'Loan AED', 'Outcome', 'Verification'], 'Mortgage Field Meetings');
   for (const f of fieldReports) {
     addSafeRow(ws07, [f.report_no, f.visit_date, f.submitted_by_name, f.report_type, f.deal_category, `${f.community || ''} / ${f.building_or_project || ''}`, `${f.met_person_name || ''} (${f.met_person_role || ''})`, f.asking_price_aed || 0, f.final_price_aed || 0, f.outcome, f.verification_status]);
   }
 
   // 08 Pin-to-Pin Disbursals
   const ws08 = wb.addWorksheet('08_PinToPin_Disbursals');
-  styleHeaderRow(ws08, ['Dossier No', 'Track', 'Borrower', 'Community / Project', 'Valuation AED', 'Loan AED', 'Bank DSA AED', 'Status', 'Disbursal Date']);
+  hdr(ws08, ['Dossier No', 'Track', 'Borrower', 'Community / Project', 'Valuation AED', 'Loan AED', 'Bank DSA AED', 'Status', 'Disbursal Date'], 'Pin-to-Pin Disbursals');
   for (const d of closings) {
     addSafeRow(ws08, [d.dossier_no, d.track, d.client_name, `${d.community || ''} / ${d.project_name || ''}`, d.asking_price_aed || 0, d.agreed_price_aed || 0, d.agency_commission_aed || 0, d.status, d.handover_date || '']);
   }
 
   // 09 Manager Cheques Ledger
   const ws09 = wb.addWorksheet('09_Manager_Cheques_Ledger');
-  styleHeaderRow(ws09, ['Dossier ID', 'Purpose', 'Method', 'Cheque / Ref #', 'Bank', 'Amount AED', 'Date', 'Status']);
+  hdr(ws09, ['Dossier ID', 'Purpose', 'Method', 'Cheque / Ref #', 'Bank', 'Amount AED', 'Date', 'Status'], 'Manager Cheques Ledger');
   for (const ch of cheques) {
     addSafeRow(ws09, [ch.dossier_id, ch.purpose, ch.payment_method, ch.cheque_no || '', ch.bank_name || '', ch.amount_aed || 0, ch.cheque_date || '', ch.status]);
   }
 
   // 10 Advisor DSA & Expenses
   const ws10 = wb.addWorksheet('10_Advisor_DSA_Expenses');
-  styleHeaderRow(ws10, ['Entry No', 'Date', 'Type', 'Advisor', 'Case Ref', 'Track', 'Gross AED', 'Split %', 'Net AED', 'Mode', 'Status', 'Partner ORN']);
+  hdr(ws10, ['Entry No', 'Date', 'Type', 'Advisor', 'Case Ref', 'Track', 'Gross AED', 'Split %', 'Net AED', 'Mode', 'Status', 'Partner ORN'], 'Advisor DSA & Expenses');
   for (const cm of commissions) {
     addSafeRow(ws10, [cm.entry_no, cm.entry_date, cm.entry_type, cm.agent_name, cm.deal_ref || '', cm.track || '', cm.gross_amount_aed || 0, cm.split_pct || 0, cm.net_amount_aed || 0, cm.payment_mode, cm.status, cm.third_party_agency || '']);
   }
 
   // 11 Tasks Daily To-Do
   const ws11 = wb.addWorksheet('11_Tasks_Daily_ToDo');
-  styleHeaderRow(ws11, ['Task ID', 'Title', 'Assigned To', 'Priority', 'Status', 'Due Date']);
+  hdr(ws11, ['Task ID', 'Title', 'Assigned To', 'Priority', 'Status', 'Due Date'], 'Tasks Daily To-Do');
   for (const t of tasks) {
     addSafeRow(ws11, [t.id, t.title, t.assigned_to, t.priority, t.status, t.due_date || '']);
   }
 
   // 12 Accounts & VAT Invoices
   const ws12 = wb.addWorksheet('12_Accounts_Invoices_VAT');
-  styleHeaderRow(ws12, ['Invoice No', 'Counterparty', 'Subtotal AED', 'VAT 5% AED', 'Total AED', 'Status', 'Created At']);
+  hdr(ws12, ['Invoice No', 'Counterparty', 'Subtotal AED', 'VAT 5% AED', 'Total AED', 'Status', 'Created At'], 'Accounts & VAT Invoices');
   for (const inv of invoices) {
     addSafeRow(ws12, [inv.invoice_no, inv.counterparty_name, inv.subtotal_aed || 0, inv.vat_amount_aed || 0, inv.total_aed || 0, inv.status, inv.created_at || '']);
   }
 
   // 13 RERA Partners
   const ws13 = wb.addWorksheet('13_RERA_Partners_ORN');
-  styleHeaderRow(ws13, ['Agency Name', 'RERA ORN', 'Commission Split %', 'Corporate Bank Verified', 'Status']);
+  hdr(ws13, ['Agency Name', 'RERA ORN', 'Commission Split %', 'Corporate Bank Verified', 'Status'], 'RERA Partners & ORN');
   for (const r of reraBrokers) {
     addSafeRow(ws13, [r.agency_name, r.orn_number, r.commission_split_pct ?? r.commission_share_pct ?? 0, r.corporate_bank_verified ? 'Yes' : 'No', r.status]);
   }
 
   // 14 Bank APL Catalog
   const ws14 = wb.addWorksheet('14_Bank_APL_Catalog');
-  styleHeaderRow(ws14, ['Entity Type', 'Code', 'Name / Unit', 'Emirate', 'Stage / Details']);
+  hdr(ws14, ['Entity Type', 'Code', 'Name / Unit', 'Emirate', 'Stage / Details'], 'Bank APL Catalog');
   for (const c of communities) addSafeRow(ws14, ['Community', c.code, c.name, c.emirate, `Avg ${c.avg_sqft_aed || 0}/sqft`]);
   for (const d of developers) addSafeRow(ws14, ['Developer', d.code, d.name, d.emirate, `RERA ${d.rera_dev_no || d.rera_no || ''} · Escrow ${d.escrow_banks || d.escrow_bank || ''}`]);
   for (const p of properties) addSafeRow(ws14, ['Project', p.code, p.name, p.emirate, p.completion_status || '']);
@@ -263,13 +269,21 @@ export async function buildMasterBackupWorkbook(
 
   // 15 Audit & Compliance
   const ws15 = wb.addWorksheet('15_Audit_Compliance');
-  styleHeaderRow(ws15, ['Kind', 'Actor / Type', 'Action / Subject', 'Table / Status', 'Timestamp']);
+  hdr(ws15, ['Kind', 'Actor / Type', 'Action / Subject', 'Table / Status', 'Timestamp'], 'Audit & Compliance');
   for (const cc of complianceChecks) {
     addSafeRow(ws15, ['Compliance', cc.check_type, cc.subject_name, cc.status, cc.created_at || '']);
   }
   for (const ae of auditEvents) {
     if (!isOwner && (String(ae.entity_table || '').startsWith('privacy_fast_track') || String(ae.action || '').includes('FAST_TRACK'))) continue;
     addSafeRow(ws15, ['Audit', ae.actor_role, ae.action, ae.entity_table || '', ae.created_at || '']);
+  }
+
+  for (const sheet of wb.worksheets) {
+    appendExcelCorporateFooter(sheet, {
+      title: sheet.name.replace(/_/g, ' '),
+      referenceCode: refCode,
+      colCount: Math.max(2, sheet.columnCount || 3),
+    });
   }
 
   const rawBuf = await wb.xlsx.writeBuffer();

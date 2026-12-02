@@ -5,9 +5,18 @@ import { CheckCircle2, Edit3, FileText, Image as ImageIcon, Printer, Stamp } fro
 import { useOs } from '@/components/os/OsProvider';
 import { StatusPill } from '@/components/os/UiKit';
 import { extractTemplatePlaceholders, fillTemplateText } from '@/lib/workspace/domain';
-import { downloadJpegDocument, downloadWordDocument, printBrandedDocument } from '@/lib/workspace/exporters';
+import { downloadJpegDocument, downloadPngDocument, downloadWordDocument, printBrandedDocument } from '@/lib/workspace/exporters';
 
-const PRIORITY_CODES = ['BW-MANDATE-KFS', 'BW-PREAPP-PACK', 'BW-REFERRAL-DSA', 'BW-NOC-SOA', 'BW-BUYOUT-LIAB', 'BW-FOL-TRUSTEE'];
+const PRIORITY_CODES = [
+  'BW-KYC-SALARIED',
+  'BW-KYC-SELF-EMPLOYED',
+  'BW-MANDATE-KFS',
+  'BW-PREAPP-PACK',
+  'BW-REFERRAL-DSA',
+  'BW-NOC-SOA',
+  'BW-BUYOUT-LIAB',
+  'BW-FOL-TRUSTEE',
+];
 
 export function LegalFormsStudioTab() {
   const { user, toast } = useOs();
@@ -112,6 +121,13 @@ export function LegalFormsStudioTab() {
             className="px-3.5 py-2 rounded-full bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileText size={13} /> Download Word (.DOC)
+          </button>
+          <button
+            type="button"
+            onClick={() => void downloadPngDocument(exportPayload)}
+            className="px-3.5 py-2 rounded-full bg-[var(--bw-primary)] text-white font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <ImageIcon size={13} /> Download .PNG
           </button>
           <button
             type="button"

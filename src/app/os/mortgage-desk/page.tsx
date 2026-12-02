@@ -4,9 +4,10 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   Calculator,
+  Printer,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
-import { fmtAed, PageHeader } from '@/components/os/UiKit';
+import { fmtAed, PageHeader, StatusPill } from '@/components/os/UiKit';
 import Link from 'next/link';
 import { STRESS_ADD_PCT } from '@/lib/domain/eligibility';
 import { averageDailyBalance, calculateBuyoutSavings, calculateCbuaeEligibility, calculateCtoAndAvgBalance, USD_AED_PEG } from '@/lib/domain/cbuae-math';
@@ -17,13 +18,14 @@ import { EligibilityTab } from '@/components/workspace/EligibilityTab';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { useInstantApi } from '@/lib/client-cache';
+import { openDocumentPreviewStudio } from '@/lib/workspace/exporters';
 
 type DeskTab = 'proposal' | 'matcher' | 'statement' | 'schedule';
 
 const inp =
-  'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
+  'w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
 const cell =
-  'w-full h-8 px-2 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-[13px] font-mono-num outline-none focus:border-[var(--bw-primary)]';
+  'w-full h-8 px-2 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-[13px] font-mono-num outline-none focus:border-[var(--bw-primary)]';
 const pos = (v: string) => Math.max(0, Number(v) || 0);
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -45,7 +47,7 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 }
 
 function MortgageDeskInner() {
-  const { toast } = useOs();
+  const { user, toast } = useOs();
   const searchParams = useSearchParams();
   // Tab comes from ?tab= (SWKOS sidebar and workflow stepper); old aliases still open the right tab.
   const q = searchParams?.get('tab') || '';
@@ -163,6 +165,62 @@ function MortgageDeskInner() {
   const cto = calculateCtoAndAvgBalance(ctoNormalized);
   const ccImpact = computeCreditCardDbrImpact(ccCards, stressRatePct);
 
+  const exportStatementReport = () => {
+    openDocumentPreviewStudio(
+      {
+        filename: 'Betterway_CBUAE_DBR_and_Statement_Audit',
+        badge: 'CREDIT DESK · DBR & BANK STATEMENT AUDIT',
+        title: 'CBUAE Eligibility, Handover & 6-Month Statement Audit',
+        subtitle: `Prepared by ${user?.name || 'Betterway Mortgages LLC'} · Status: ${elig.verdictStatus}`,
+        sealedBy: user?.name || 'Betterway Mortgages LLC',
+        metaPairs: [
+          { label: 'Eligibility Verdict', value: elig.verdictStatus },
+          { label: 'Monthly Income', value: fmtAed(calc.monthlyIncomeAed) },
+          { label: 'Property Price', value: fmtAed(calc.propertyPriceAed) },
+          { label: 'Recommended Max Loan', value: `${fmtAed(elig.eligibleLoanAed)} (${elig.actualLtvPct}% LTV · ${elig.maxTenureYears} yrs)` },
+          { label: 'Stressed DBR %', value: `${elig.stressedDbrPct}% (Existing ${elig.existingDbrPct}% · Full LTV ${elig.targetStressedDbrPct}%)` },
+          { label: 'Total Cash at Handover', value: fmtAed(elig.totalCashToCloseAed) },
+        ],
+        sections: [
+          {
+            heading: 'Advisor Remark & CBUAE Assessment',
+            text: elig.advisorRemark + (elig.reasons.length ? `\n\nFlags:\n${elig.reasons.map((r, i) => `${i + 1}. ${r}`).join('\n')}` : ''),
+          },
+          {
+            heading: 'Step-by-Step CBUAE Calculation Breakdown',
+            rows: elig.calculationSteps.map((s) => ({ label: s.step, value: `${s.value} (${s.formula})` })),
+          },
+          {
+            heading: 'Final Handover Cash Summary',
+            rows: [
+              { label: 'Down Payment', value: fmtAed(elig.downPaymentAed) },
+              { label: 'DLD Transfer Fee (4% + 580)', value: fmtAed(elig.closingBreakdown.dldTransferFee) },
+              { label: 'Trustee + Mortgage Reg + Valuation + Arrangement', value: fmtAed(elig.dldClosingCostsAed - elig.closingBreakdown.dldTransferFee) },
+              { label: 'Total Cash Required at Handover', value: fmtAed(elig.totalCashToCloseAed) },
+              { label: 'Estimated Monthly EMI', value: `${fmtAed(elig.monthlyEmiAtRateAed)} / mo @ ${calc.interestRatePct}%` },
+            ],
+          },
+          {
+            heading: `6-Month Statement & CTO Audit (${currency})`,
+            rows: [
+              { label: '6-Month Total Credits (AED)', value: fmtAed(cto.totalCreditsAed) },
+              { label: 'Average Monthly Credits (AED)', value: fmtAed(cto.avgMonthlyCreditsAed) },
+              { label: 'Lowest Month-End Balance (AED)', value: fmtAed(cto.lowestEndBalanceAed) },
+              { label: '6-Month Average Balance (AED)', value: fmtAed(cto.overallAvgBalanceAed) },
+              { label: 'Low-Doc Self-Employed (<=2.0M)', value: cto.qualifiesLowDocSelfEmployed ? 'Meets' : 'Does not meet' },
+              { label: 'Non-Resident (<=2.2M)', value: cto.qualifiesNonResident ? 'Meets' : 'Does not meet' },
+              {
+                label: 'Credit Analyst 7-Point Checklist',
+                value: `${Object.values(analystChecks).filter(Boolean).length} / ${CREDIT_ANALYST_STATEMENT_CHECKLIST.length} verified`,
+              },
+            ],
+          },
+        ],
+      },
+      'preview',
+    );
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -171,6 +229,11 @@ function MortgageDeskInner() {
         subtitle="Proposals, eligibility, statements and valuations."
         actions={
           <div className="flex flex-wrap gap-2">
+            {tab === 'statement' && (
+              <button type="button" onClick={exportStatementReport} className="bw-btn bw-btn-primary text-xs py-2 min-h-[38px]">
+                <Printer size={14} /> Corporate Audit &amp; Handover Report
+              </button>
+            )}
             <Link href="/os/calculators" className="bw-btn bw-btn-outline text-xs py-2 min-h-[38px]">
               <Calculator size={14} /> Calculators
             </Link>
@@ -219,24 +282,44 @@ function MortgageDeskInner() {
               </div>
             </section>
 
-            <section className="bw-card p-5">
-              <h3 className="text-sm font-bold mb-3">Result</h3>
+            <section className="bw-card p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">Result, Remark &amp; Final Handover</h3>
+                <StatusPill
+                  label={elig.verdictStatus}
+                  tone={elig.verdictStatus === 'Eligible' ? 'emerald' : elig.verdictStatus === 'Partially Eligible (DBR Limited)' ? 'gold' : 'red'}
+                />
+              </div>
               <dl className="divide-y divide-[var(--bw-line)] text-[13px]">
                 <Line label="Maximum loan" value={fmtAed(elig.eligibleLoanAed)} strong />
                 <Line label="Limited by" value={elig.maxLoanByDbrAed < elig.maxLoanByLtvAed ? `Debt burden (LTV allows ${fmtAed(elig.maxLoanByLtvAed)})` : `LTV ${elig.maxLtvPct}% (DBR allows ${fmtAed(elig.maxLoanByDbrAed)})`} />
                 <Line label="Tenure" value={`${elig.maxTenureYears} years`} />
                 <Line label="Monthly EMI" value={fmtAed(elig.monthlyEmiAtRateAed)} />
-                <Line label="DBR at stress rate" value={`${elig.stressedDbrPct}% (max 50%)`} />
+                <Line label="DBR at stress rate" value={`${elig.stressedDbrPct}% (existing ${elig.existingDbrPct}% · max 50%)`} />
                 <Line label="Down payment" value={fmtAed(elig.downPaymentAed)} />
                 <Line label="DLD and bank fees" value={fmtAed(elig.dldClosingCostsAed)} />
-                <Line label="Cash needed" value={fmtAed(elig.totalCashToCloseAed)} strong />
+                <Line label="Total cash required at handover" value={fmtAed(elig.totalCashToCloseAed)} strong />
               </dl>
-              {!elig.eligible && elig.reasons.length > 0 && (
-                <ul className="mt-3 list-disc ps-5 text-xs text-[var(--bw-danger)]">
-                  {elig.reasons.map((r) => <li key={r}>{r}</li>)}
-                </ul>
-              )}
-              <h4 className="text-xs font-bold mt-5 mb-1">Buyout at {calc.interestRatePct}% instead of {currentRatePct}%</h4>
+              <div
+                className={`rounded-xl p-3 text-xs border ${
+                  elig.verdictStatus === 'Eligible'
+                    ? 'border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] text-[var(--bw-ink)]'
+                    : elig.verdictStatus === 'Partially Eligible (DBR Limited)'
+                      ? 'border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] text-[var(--bw-ink)]'
+                      : 'border-[var(--bw-danger-line)] bg-[var(--bw-danger-tint)] text-[var(--bw-danger)]'
+                }`}
+              >
+                <div className="font-extrabold mb-1">Advisor Remark</div>
+                <p className="leading-relaxed">{elig.advisorRemark}</p>
+                {elig.reasons.length > 0 && (
+                  <ul className="mt-1.5 list-disc ps-4 space-y-0.5">
+                    {elig.reasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <h4 className="text-xs font-bold pt-2 mb-1">Buyout at {calc.interestRatePct}% instead of {currentRatePct}%</h4>
               <dl className="divide-y divide-[var(--bw-line)] text-[13px]">
                 <Line label="Monthly saving" value={fmtAed(buyout.monthlySavingsAed)} />
                 <Line label="Early settlement fee (incl. VAT)" value={fmtAed(buyout.earlySettlementInclVat)} />

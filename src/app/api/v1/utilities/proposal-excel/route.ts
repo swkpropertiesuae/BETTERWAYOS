@@ -73,6 +73,7 @@ export async function POST(req: Request) {
         mortgageType: body.mortgageType === 'Islamic' ? 'Islamic' : 'Conventional',
         hideBankNames,
         bankAliases,
+        includeLongTermSummary: body.includeLongTermSummary === undefined ? true : Boolean(body.includeLongTermSummary),
       },
       input,
     );

@@ -7,13 +7,30 @@ import {
   type ProposalInput,
 } from '@/lib/domain/proposal-sheet';
 import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
+import {
+  appendExcelCorporateFooter,
+  applyExcelCorporateHeader,
+  applyExcelPrintHeaderFooter,
+  styleExcelCorporateTableHeader,
+} from './excel-letterhead';
 
 const MONEY = '#,##0.00';
-const BOLD = { bold: true };
+const BOLD = { bold: true, color: { argb: 'FF0F3D30' } };
 
-function addRow(ws: ExcelJS.Worksheet, cells: unknown[], opts: { bold?: boolean; money?: boolean } = {}) {
+function addRow(
+  ws: ExcelJS.Worksheet,
+  cells: unknown[],
+  opts: { bold?: boolean; money?: boolean; section?: boolean } = {},
+) {
   const row = ws.addRow(sanitizeSpreadsheetRow(cells));
   if (opts.bold) row.font = BOLD;
+  if (opts.section) {
+    row.font = { bold: true, size: 10.5, color: { argb: 'FF167D62' } };
+    row.eachCell((c) => {
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE9F5F1' } };
+      c.border = { bottom: { style: 'thin', color: { argb: 'FFC69F42' } } };
+    });
+  }
   if (opts.money) row.eachCell((c, i) => i > 1 && typeof c.value === 'number' && (c.numFmt = MONEY));
   row.alignment = { vertical: 'top', wrapText: true };
   return row;
@@ -33,8 +50,8 @@ function maskTextWithAliases(raw: string, hideBankNames: boolean, bankAliases: R
 }
 
 /**
- * Corporate proposal workbook: Betterway Mortgages LLC header, comparison sheet laid out like
- * the original Proposal sheet, one full monthly schedule per option, and the document list.
+ * Corporate proposal workbook: Betterway Mortgages LLC official letterhead (logo, header, watermark, footer),
+ * comparison sheet laid out like the Proposal sheet, one full monthly schedule per option, and the document list.
  * Supports hiding bank names ("Blind Proposal Mode") across labels, terms, and worksheet tabs.
  */
 export async function buildProposalWorkbook(
@@ -45,6 +62,7 @@ export async function buildProposalWorkbook(
     mortgageType: string;
     hideBankNames?: boolean;
     bankAliases?: Record<string, string>;
+    includeLongTermSummary?: boolean;
   },
   input: ProposalInput,
 ) {
@@ -52,6 +70,8 @@ export async function buildProposalWorkbook(
   if (!result.ready) throw new Error(result.problems.join(' '));
   const options = result.outcomes.map((o) => (o?.ok ? o.result : null)).filter((r): r is BankOptionResult => Boolean(r));
   const hideBanks = Boolean(meta.hideBankNames);
+  const includeLongTerm = meta.includeLongTermSummary !== false;
+  const refCode = `BW-PROP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
 
   const aliasMap: Record<string, string> = { ...(meta.bankAliases ?? {}) };
   options.forEach((r, i) => {
@@ -67,12 +87,23 @@ export async function buildProposalWorkbook(
   wb.creator = 'Betterway Mortgages LLC';
   wb.created = new Date();
 
+  const proposalCols = Math.max(2, options.length + 1);
   const ws = wb.addWorksheet('Proposal');
   ws.columns = [{ width: 34 }, ...options.map(() => ({ width: 40 }))];
-  addRow(ws, ['BETTERWAY MORTGAGES LLC — UAE MORTGAGE PROPOSAL'], { bold: true });
-  addRow(ws, ['Office', 'Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates · betterwaymortgages.com']);
+
+  applyExcelCorporateHeader(wb, ws, {
+    title: 'UAE Mortgage Proposal',
+    subtitle: `Client: ${meta.clientName} · Advisor: ${meta.advisorName}`,
+    referenceCode: refCode,
+    colCount: proposalCols,
+    watermarkText: hideBanks ? 'BETTERWAY MORTGAGES LLC — BLIND PROPOSAL' : 'BETTERWAY MORTGAGES LLC',
+    confidentialTag: hideBanks
+      ? 'OFFICIAL CORPORATE PROPOSAL · PARTNER BANK NAMES MASKED PRIOR TO MANDATE CONFIRMATION'
+      : undefined,
+  });
+
   addRow(ws, ['Client', meta.clientName]);
-  addRow(ws, ['Date', new Date().toLocaleDateString('en-GB')]);
+  addRow(ws, ['Date', new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai' })]);
   addRow(ws, ['Advisor', meta.advisorName]);
   addRow(ws, ['Property value', input.propertyValueAed], { money: true });
   addRow(ws, ['Employment / residency', `${input.employment} · ${input.residency}`]);
@@ -83,7 +114,8 @@ export async function buildProposalWorkbook(
   const line = (label: string, fn: (r: BankOptionResult, i: number) => unknown, o: { bold?: boolean; money?: boolean } = {}) =>
     addRow(ws, [label, ...options.map((r, i) => fn(r, i))], o);
 
-  line('Lender / Option', (r, i) => displayBank(r, i), { bold: true });
+  const headerRow = line('Lender / Option', (r, i) => displayBank(r, i), { bold: true });
+  styleExcelCorporateTableHeader(headerRow, proposalCols);
   line('Loan profile', (r) => LOAN_PROFILE_LABELS[r.input.loanProfile]);
   line('Finance %', (r) => `${r.input.financePct}%`);
   line('Loan amount', (r) => r.loanAmountAed, { money: true });
@@ -94,18 +126,22 @@ export async function buildProposalWorkbook(
   line('Life insurance (monthly)', (r) => r.first.lifeInsurance, { money: true });
   line('Property insurance (monthly)', (r) => r.first.propertyInsurance, { money: true });
   line('Total monthly payment', (r) => r.first.total, { bold: true, money: true });
-  line('After fixed period', (r) => (r.afterFixed ? `${r.afterFixed.total.toFixed(2)} from month ${r.afterFixed.month}` : 'Fixed for full tenure'));
   if (input.otherLoanEmiAed > 0) line('Incl. other loan EMI', (r) => r.withOtherLoan, { money: true });
-  line('Total interest over tenure', (r) => r.totals.interest, { money: true });
   addRow(ws, []);
-  addRow(ws, ['Upfront cost'], { bold: true });
+  addRow(ws, ['Upfront cost'], { section: true });
   const keys: { key: string; label: string }[] = [];
   for (const r of options) for (const l of r.costLines) if (!keys.some((k) => k.key === l.key)) keys.push({ key: l.key, label: l.label });
   for (const k of keys) line(k.label, (r) => r.costLines.find((l) => l.key === k.key)?.amountAed ?? '', { money: true });
   line('Total paid by customer', (r) => r.customerPaysAed, { bold: true, money: true });
   line('Paid by bank (loan)', (r) => r.bankPaysAed, { money: true });
+  if (includeLongTerm) {
+    addRow(ws, []);
+    addRow(ws, ['Optional long-term tenure summary'], { section: true });
+    line('After fixed period', (r) => (r.afterFixed ? `${r.afterFixed.total.toFixed(2)} from month ${r.afterFixed.month}` : 'Fixed for full tenure'));
+    line('Total interest over tenure', (r) => r.totals.interest, { money: true });
+  }
   addRow(ws, []);
-  addRow(ws, ['Lender terms as quoted'], { bold: true });
+  addRow(ws, ['Lender terms as quoted'], { section: true });
   line('Rate terms', (r) => scrub(r.terms.rateTermsText));
   line('Follow-on rate', (r) => scrub(r.terms.followOnText));
   line('Processing fee', (r) => scrub(r.terms.processingText));
@@ -114,20 +150,25 @@ export async function buildProposalWorkbook(
   line('Property insurance', (r) => scrub(r.bank.propertyInsuranceText));
   line('Early settlement', (r) => scrub(r.bank.earlySettlementText));
   line('Partial payment', (r) => scrub(r.bank.partialPaymentText));
-  addRow(ws, []);
-  addRow(ws, [
-    'Betterway Mortgages LLC · AED 0 Client Broker Fee · Figures are indicative and subject to final lender approval & CBUAE regulations.',
-  ]);
 
+  appendExcelCorporateFooter(ws, {
+    title: 'UAE Mortgage Proposal',
+    referenceCode: refCode,
+    colCount: proposalCols,
+  });
+
+  // Repayment schedule tabs (exact rowCount = tenureMonths + 1 preserved for data/audit contracts;
+  // full corporate emerald/gold column header + corporate print header/watermark/footer applied)
   options.forEach((r, i) => {
     const tabCode = hideBanks ? `Bank ${OPTION_LETTERS[i] ?? i + 1}` : r.bank.code;
     const s = wb.addWorksheet(`Option ${i + 1} - ${tabCode}`.slice(0, 31));
     s.columns = [10, 9, 16, 16, 16, 16, 14, 14, 14, 16, 18].map((width) => ({ width }));
-    addRow(
+    const shRow = addRow(
       s,
       ['Month', 'Rate %', 'Opening balance', 'EMI', 'Interest', 'Principal', 'Part payment', 'Life ins.', 'Property ins.', 'Total monthly', 'Closing balance'],
       { bold: true },
     );
+    styleExcelCorporateTableHeader(shRow, 11);
     for (const m of r.schedule) {
       const row = addRow(s, [
         m.month,
@@ -145,12 +186,31 @@ export async function buildProposalWorkbook(
       for (let c = 3; c <= 11; c++) row.getCell(c).numFmt = MONEY;
     }
     s.views = [{ state: 'frozen', ySplit: 1 }];
+    applyExcelPrintHeaderFooter(s, {
+      title: `Repayment Schedule — ${displayBank(r, i)}`,
+      referenceCode: refCode,
+      colCount: 11,
+      watermarkText: hideBanks ? 'BETTERWAY MORTGAGES LLC — BLIND PROPOSAL' : 'BETTERWAY MORTGAGES LLC',
+    });
   });
 
   const ds = wb.addWorksheet('Documents');
-  ds.columns = [{ width: 70 }];
-  addRow(ds, [`Documents required (${input.employment})`], { bold: true });
-  PROPOSAL_DOCUMENTS[input.employment].forEach((d, n) => addRow(ds, [`${n + 1}. ${d}`]));
+  ds.columns = [{ width: 32 }, { width: 62 }];
+  applyExcelCorporateHeader(wb, ds, {
+    title: `Documents Required (${input.employment})`,
+    subtitle: `Client: ${meta.clientName}`,
+    referenceCode: refCode,
+    colCount: 2,
+    landscape: false,
+  });
+  const docHdr = addRow(ds, ['Item #', `Required Documentation — ${input.employment}`], { bold: true });
+  styleExcelCorporateTableHeader(docHdr, 2);
+  PROPOSAL_DOCUMENTS[input.employment].forEach((d, n) => addRow(ds, [`${n + 1}`, d]));
+  appendExcelCorporateFooter(ds, {
+    title: 'Documents Required',
+    referenceCode: refCode,
+    colCount: 2,
+  });
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

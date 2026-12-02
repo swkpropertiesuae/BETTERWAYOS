@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
 import { scrubPiiForLlm } from '@/lib/ai/pii-shield';
 import { clampString } from '@/lib/security/guards';
+import { BUILTIN_KYC_TEMPLATES } from '@/lib/domain/kyc-templates';
 
 const MORTGAGE_GLOSSARY: Record<string, Record<string, string>> = {
   ar: { 'Pre-Approval': 'الموافقة المبدئية', 'Down Payment': 'الدفعة المقدمة', 'Title Deed': 'سند الملكية', 'Valuation': 'تقييم العقار', 'Zero Broker Fee': 'بدون عمولة وسيط' },
@@ -31,7 +32,13 @@ export async function GET() {
     docsQ,
     db.from('document_templates').select('*').eq('status', 'Active').order('code', { ascending: true }),
   ]);
-  return NextResponse.json({ docs: docs ?? [], templates: templates ?? [] });
+  const dbTemplates = templates ?? [];
+  const existingCodes = new Set(dbTemplates.map((t: { code?: string }) => t.code));
+  const mergedTemplates = [
+    ...dbTemplates,
+    ...BUILTIN_KYC_TEMPLATES.filter((t) => !existingCodes.has(t.code)),
+  ];
+  return NextResponse.json({ docs: docs ?? [], templates: mergedTemplates });
 }
 
 export async function POST(req: Request) {

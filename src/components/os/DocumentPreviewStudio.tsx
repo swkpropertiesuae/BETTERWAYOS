@@ -17,6 +17,7 @@ import {
 import {
   buildBrandedDocumentHtml,
   downloadJpegDocument,
+  downloadPngDocument,
   downloadWordDocument,
   printBrandedDocument,
   registerDocumentPreviewListener,
@@ -182,6 +183,13 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
               className={`bw-btn min-h-[34px] px-3 py-1.5 text-xs ${preferredFormat === 'word' ? 'bw-btn-primary' : 'bw-btn-outline'}`}
             >
               <FileText size={13} /> Word (.DOC)
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadPngDocument(finalPayload())}
+              className={`bw-btn min-h-[34px] px-3 py-1.5 text-xs ${preferredFormat === 'png' ? 'bw-btn-primary' : 'bw-btn-outline'}`}
+            >
+              <ImageIcon size={13} /> .PNG
             </button>
             <button
               type="button"

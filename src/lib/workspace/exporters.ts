@@ -1,6 +1,12 @@
 'use client';
 
 import { DEFAULT_BROCHURE_THEME, normalizeBrochureTheme, type BrochureThemeConfig } from './domain';
+import {
+  BETTERWAY_ICON_ASSET_PATH,
+  BETTERWAY_ICON_DATA_URI,
+  BETTERWAY_LOGO_ASSET_PATH,
+  BETTERWAY_LOGO_DATA_URI,
+} from './brand-assets';
 
 export interface DocumentBrandingOptions {
   showLetterhead?: boolean;
@@ -37,7 +43,7 @@ export interface ExportDocumentPayload {
   branding?: DocumentBrandingOptions;
 }
 
-export type DocumentExportFormat = 'pdf' | 'word' | 'jpeg' | 'preview';
+export type DocumentExportFormat = 'pdf' | 'word' | 'jpeg' | 'png' | 'preview';
 
 export interface DocumentPreviewRequest {
   payload: ExportDocumentPayload;
@@ -60,9 +66,9 @@ export function openDocumentPreviewStudio(payload: ExportDocumentPayload, prefer
   // Fallback if invoked outside OsProvider
   if (preferredFormat === 'word') downloadWordDocument({ ...payload, branding: { ...payload.branding, bypassPreview: true } });
   else if (preferredFormat === 'jpeg') void downloadJpegDocument({ ...payload, branding: { ...payload.branding, bypassPreview: true } });
+  else if (preferredFormat === 'png') void downloadPngDocument({ ...payload, branding: { ...payload.branding, bypassPreview: true } });
   else printBrandedDocument({ ...payload, branding: { ...payload.branding, bypassPreview: true } });
 }
-
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -105,12 +111,13 @@ const UAE_BANK_PATTERNS: Array<{ pattern: RegExp; defaultAlias: string }> = [
   { pattern: /\bStandard\s+Chartered(?:\s+Bank)?\b/gi, defaultAlias: 'International Partner Bank' },
   { pattern: /\bHSBC(?:\s+Middle\s+East)?\b/gi, defaultAlias: 'International Partner Bank' },
   { pattern: /\bMashreq(?:\s+Bank|\s+Neo)?\b/gi, defaultAlias: 'UAE Partner Bank' },
-  { pattern: /\bSharjah\s+Islamic\s+Bank\b/gi, defaultAlias: 'UAE Islamic Partner Bank' },
+  { pattern: /\bSharjah\s+Islamic(?:\s+Bank)?\b/gi, defaultAlias: 'UAE Islamic Partner Bank' },
   { pattern: /\bNational\s+Bank\s+of\s+Fujairah\b/gi, defaultAlias: 'UAE Partner Bank' },
   { pattern: /\bRAK\s*Bank\b/gi, defaultAlias: 'UAE Partner Bank' },
   { pattern: /\bAjman\s+Bank\b/gi, defaultAlias: 'UAE Islamic Partner Bank' },
+  { pattern: /\bArab\s+Bank\b/gi, defaultAlias: 'UAE Partner Bank' },
   { pattern: /\bWio\s+Bank\b/gi, defaultAlias: 'UAE Digital Partner Bank' },
-  { pattern: /\b(ENBD|ADIB|ADCB|FAB|DIB|CBD|EIB|SIB|SCB|NBF)\b/g, defaultAlias: 'Partner Bank' },
+  { pattern: /\b(ENBD|ADIB|ADCB|FAB|DIB|CBD|EIB|SIB|SCB|NBF|ARAB)\b/g, defaultAlias: 'Partner Bank' },
 ];
 
 /**
@@ -135,7 +142,7 @@ export function maskBankNamesInText(text: string, bankAliases?: Record<string, s
   return out;
 }
 
-/** Applies view/hide filters and optional bank-name masking to a payload before HTML/Word/JPEG rendering. */
+/** Applies view/hide filters and optional bank-name masking to a payload before HTML/Word/Image rendering. */
 export function resolveDocumentPayload(payload: ExportDocumentPayload): ExportDocumentPayload {
   const b = payload.branding ?? {};
   const hideBanks = Boolean(b.hideBankNames);
@@ -180,7 +187,8 @@ export function resolveDocumentPayload(payload: ExportDocumentPayload): ExportDo
 
 /**
  * Builds a corporate-grade A4 letterhead HTML document using the official Betterway Mortgages LLC
- * new horizontal logo, icon watermark, structured metadata, and statutory UAE footer.
+ * inline-embedded horizontal logo, centered crest + diagonal corporate watermark, structured metadata,
+ * and statutory UAE footer. Self-contained so offline Word (.doc) and PDF print always render cleanly.
  */
 export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): string {
   const payload = resolveDocumentPayload(rawPayload);
@@ -190,7 +198,7 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
   const showFooter = b.showFooter !== false;
   const showSeal = b.showSeal !== false && Boolean(payload.sealedBy);
 
-  const norm = normalizeBrochureTheme(payload.theme);
+  const norm = normalizeBrochureTheme(payload.theme ?? DEFAULT_BROCHURE_THEME);
   const theme: BrochureThemeConfig = {
     ...norm,
     primaryHex: safeHex(norm.primaryHex, '#146B53'),
@@ -199,18 +207,19 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
     inkHex: safeHex(norm.inkHex, '#12221D'),
   };
   const brandTeal = '#167D62';
-  const brandTealLight = '#E9F5F1';
+  const brandTealLight = 'rgba(233, 245, 241, 0.78)';
   const brandGold = '#C69F42';
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const logoSrc = `${origin}/brand/betterway-logo-horizontal-light-transparent.svg`;
-  const iconSrc = `${origin}/brand/betterway-icon.svg`;
+  // Inline Base64 data URIs guarantee 100% rendering offline in MS Word, print iframes & PDF without network latency.
+  const logoSrc = BETTERWAY_LOGO_DATA_URI;
+  const iconSrc = BETTERWAY_ICON_DATA_URI;
 
   const refCode = b.referenceCode || `BW-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
   const dubaiDate = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: '2-digit', month: 'short', year: 'numeric' });
   const dubaiTimestamp = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' });
   const address = b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates';
-  const contact = b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com · +971 4 000 0000';
+  const contact = b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com';
+  const watermarkLabel = b.watermarkText || 'BETTERWAY MORTGAGES LLC';
   const footerNote =
     b.footerNote ||
     'Betterway Mortgages LLC · UAE Mortgage Advisory · AED 0 Client Broker Fee · Subject to CBUAE regulations & PDPL confidentiality.';
@@ -222,7 +231,7 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
             .map(
               (m) => `<tr>
                 <td style="padding:8px 12px;border:1px solid #dce9e4;background:${brandTealLight};font-weight:700;width:32%;color:#0f3d30;">${escHtml(m.label)}</td>
-                <td style="padding:8px 12px;border:1px solid #dce9e4;color:#12221d;background:#ffffff;">${escHtml(m.value)}</td>
+                <td style="padding:8px 12px;border:1px solid #dce9e4;color:#12221d;background:rgba(255,255,255,0.72);">${escHtml(m.value)}</td>
               </tr>`,
             )
             .join('')}
@@ -241,8 +250,8 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
                 ${sec.rows
                   .map(
                     (r, idx) => `<tr>
-                      <td style="padding:7px 11px;border:1px solid #e1ece8;background:${idx % 2 === 0 ? '#f6fbf9' : '#ffffff'};font-weight:700;width:36%;color:#163b30;">${escHtml(r.label)}</td>
-                      <td style="padding:7px 11px;border:1px solid #e1ece8;background:#ffffff;color:#12221d;">${escHtml(r.value)}</td>
+                      <td style="padding:7px 11px;border:1px solid #e1ece8;background:${idx % 2 === 0 ? 'rgba(246,251,249,0.76)' : 'rgba(255,255,255,0.68)'};font-weight:700;width:36%;color:#163b30;">${escHtml(r.label)}</td>
+                      <td style="padding:7px 11px;border:1px solid #e1ece8;background:rgba(255,255,255,0.68);color:#12221d;white-space:pre-line;">${escHtml(r.value)}</td>
                     </tr>`,
                   )
                   .join('')}
@@ -254,12 +263,12 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
     .join('');
 
   const bodyHtml = payload.bodyText
-    ? `<div style="margin:18px 0;padding:18px 20px;border:1px solid #dce9e4;border-radius:10px;background:rgba(255,255,255,0.92);white-space:pre-wrap;font-size:12.5px;line-height:1.72;color:#12221d;">${escHtml(payload.bodyText)}</div>`
+    ? `<div style="margin:18px 0;padding:18px 20px;border:1px solid #dce9e4;border-radius:10px;background:rgba(255,255,255,0.74);white-space:pre-wrap;font-size:12.5px;line-height:1.72;color:#12221d;">${escHtml(payload.bodyText)}</div>`
     : '';
 
   const sealHtml = showSeal
-    ? `<div style="margin-top:26px;padding:14px 18px;border:1.5px solid ${brandGold};background:#fcfaf2;border-radius:12px;display:inline-flex;align-items:center;gap:14px;page-break-inside:avoid;">
-        <img src="${iconSrc}" alt="" style="width:38px;height:38px;object-fit:contain;" />
+    ? `<div style="margin-top:26px;padding:14px 18px;border:1.5px solid ${brandGold};background:rgba(252,250,242,0.88);border-radius:12px;display:inline-flex;align-items:center;gap:14px;page-break-inside:avoid;">
+        <img src="${iconSrc}" data-asset="${BETTERWAY_ICON_ASSET_PATH}" alt="" style="width:38px;height:38px;object-fit:contain;" />
         <div>
           <div style="font-size:9.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:${brandTeal};">BETTERWAY MORTGAGES LLC — OFFICIAL CORPORATE SEAL</div>
           <div style="font-size:12.5px;font-weight:700;color:#12221d;margin-top:3px;">Authorised &amp; Signed by ${escHtml(payload.sealedBy || '')}</div>
@@ -273,25 +282,26 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
         <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,${brandTeal} 0%,#22a885 55%,${brandGold} 100%);"></div>
         <table style="width:100%;border-collapse:collapse;">
           <tr>
-            <td style="vertical-align:middle;width:58%;">
-              <img src="${logoSrc}" alt="Betterway Mortgages LLC" style="height:46px;width:auto;display:block;" />
+            <td style="vertical-align:middle;width:54%;">
+              <img src="${logoSrc}" data-asset="${BETTERWAY_LOGO_ASSET_PATH}" alt="Betterway Mortgages LLC" style="height:48px;width:auto;display:block;" />
             </td>
-            <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.5;color:#445952;">
-              <div style="font-weight:800;color:#0f3d30;font-size:11.5px;letter-spacing:0.04em;">BETTERWAY MORTGAGES LLC</div>
+            <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.55;color:#445952;">
+              <div style="font-weight:800;color:#0f3d30;font-size:12px;letter-spacing:0.05em;">BETTERWAY MORTGAGES LLC</div>
               <div>${escHtml(address)}</div>
               <div>${escHtml(contact)}</div>
+              <div style="color:${brandTeal};font-weight:700;font-size:9.5px;margin-top:2px;">UAE CBUAE-Aligned Mortgage Advisory · AED 0 Broker Fee</div>
             </td>
           </tr>
         </table>
       </header>`
     : '';
 
-  const titleBandHtml = `<div style="padding:20px 32px 14px 32px;border-bottom:1px solid #e1ece8;background:rgba(244,250,247,0.65);">
+  const titleBandHtml = `<div style="padding:20px 32px 14px 32px;border-bottom:1.5px solid #d5e6df;background:rgba(244,250,247,0.75);">
       <table style="width:100%;border-collapse:collapse;">
         <tr>
           <td style="vertical-align:top;">
-            ${payload.badge ? `<div style="display:inline-block;padding:3px 10px;border-radius:999px;background:${brandTealLight};border:1px solid #bfe0d4;font-size:9.5px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${brandTeal};margin-bottom:6px;">${escHtml(payload.badge)}</div>` : ''}
-            <h1 style="margin:0;font-size:21px;line-height:1.22;color:#0e2e24;font-weight:800;letter-spacing:-0.02em;">${escHtml(payload.title)}</h1>
+            ${payload.badge ? `<div style="display:inline-block;padding:3px 10px;border-radius:999px;background:#e9f5f1;border:1px solid #bfe0d4;font-size:9.5px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:${brandTeal};margin-bottom:6px;">${escHtml(payload.badge)}</div>` : ''}
+            <h1 style="margin:0;font-size:21px;line-height:1.22;color:${theme.inkHex};font-weight:800;letter-spacing:-0.02em;">${escHtml(payload.title)}</h1>
             ${payload.subtitle ? `<p style="margin:5px 0 0 0;font-size:12px;color:#4c615a;">${escHtml(payload.subtitle)}</p>` : ''}
           </td>
           <td style="vertical-align:top;text-align:right;white-space:nowrap;font-size:11px;color:#4c615a;">
@@ -305,21 +315,24 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
 
   const watermarkHtml = showWatermark
     ? `<div class="bw-watermark" aria-hidden="true">
-        <img src="${iconSrc}" alt="" style="width:310px;height:310px;opacity:0.055;display:block;margin:0 auto;" />
-        <div style="margin-top:8px;font-size:18px;font-weight:800;letter-spacing:0.28em;text-transform:uppercase;color:${brandTeal};opacity:0.075;">${escHtml(b.watermarkText || 'BETTERWAY MORTGAGES LLC')}</div>
+        <img src="${iconSrc}" data-asset="${BETTERWAY_ICON_ASSET_PATH}" alt="" style="width:320px;height:320px;opacity:0.085;display:block;margin:0 auto;" />
+        <div style="margin-top:10px;font-size:20px;font-weight:800;letter-spacing:0.28em;text-transform:uppercase;color:${brandTeal};opacity:0.095;transform:rotate(-18deg);">${escHtml(watermarkLabel)}</div>
       </div>`
     : '';
 
   const footerHtml = showFooter
-    ? `<footer style="margin-top:28px;padding:14px 32px 18px 32px;border-top:2px solid ${brandTeal};background:linear-gradient(180deg,#f7fbf9 0%,#eef7f3 100%);font-size:10px;color:#4c615a;">
+    ? `<footer style="margin-top:28px;padding:14px 32px 18px 32px;border-top:2.5px solid ${brandTeal};background:linear-gradient(180deg,#f7fbf9 0%,#eef7f3 100%);font-size:10px;color:#4c615a;page-break-inside:avoid;">
         <table style="width:100%;border-collapse:collapse;">
           <tr>
             <td style="vertical-align:middle;width:30px;">
-              <img src="${iconSrc}" alt="" style="width:22px;height:22px;display:block;" />
+              <img src="${iconSrc}" data-asset="${BETTERWAY_ICON_ASSET_PATH}" alt="" style="width:24px;height:24px;display:block;" />
             </td>
             <td style="vertical-align:middle;padding-left:8px;line-height:1.45;">
               <div style="font-weight:700;color:#0f3d30;">${escHtml(footerNote)}</div>
               <div>Generated ${escHtml(dubaiTimestamp)} GST · Ref ${escHtml(refCode)} · ${escHtml(address)}</div>
+            </td>
+            <td style="vertical-align:middle;text-align:right;white-space:nowrap;font-weight:700;color:${brandTeal};font-size:9.5px;">
+              betterwaymortgages.com
             </td>
           </tr>
         </table>
@@ -330,18 +343,19 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="en">
 <head>
 <meta charset="utf-8" />
+<meta name="bw-corporate-letterhead" content="${BETTERWAY_LOGO_ASSET_PATH};${BETTERWAY_ICON_ASSET_PATH}" />
 <title>${escHtml(payload.title)}</title>
 <style>
   @page { size: A4; margin: 10mm; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
   body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Calibri, Arial, sans-serif; margin: 0; padding: 20px; background: #edf5f2; color: #12221d; }
   .bw-doc-sheet { position: relative; max-width: 820px; margin: 0 auto; background: #ffffff; border: 1px solid #d5e6df; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(14, 46, 36, 0.22); }
-  .bw-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 0; text-align: center; }
+  .bw-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 2; text-align: center; }
   .bw-doc-content { position: relative; z-index: 1; }
   @media print {
     body { padding: 0; background: #ffffff; }
-    .bw-doc-sheet { border: 0; border-radius: 0; box-shadow: none; max-width: 100%; }
-    .bw-watermark { position: fixed; inset: 0; }
+    .bw-doc-sheet { border: 0; border-radius: 0; box-shadow: none; max-width: 100%; overflow: visible; }
+    .bw-watermark { position: fixed; inset: 0; z-index: 2; }
   }
 </style>
 </head>
@@ -372,11 +386,11 @@ export function downloadWordDocument(payload: ExportDocumentPayload) {
   }
   const html = buildBrandedDocumentHtml(payload);
   const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
-  const cleanName = payload.filename.replace(/\.(docx?|html|pdf|jpe?g)$/i, '');
+  const cleanName = payload.filename.replace(/\.(docx?|html|pdf|jpe?g|png)$/i, '');
   triggerDownload(blob, `${cleanName}.doc`);
 }
 
-/** Opens a crisp printable view for Save-as-PDF / Print via isolated hidden iframe. */
+/** Opens a crisp printable view for Save-as-PDF / Print via isolated hidden iframe (awaits image decode). */
 export function printBrandedDocument(payload: ExportDocumentPayload) {
   if (!payload.branding?.bypassPreview && previewListener) {
     openDocumentPreviewStudio(payload, 'pdf');
@@ -393,12 +407,20 @@ export function printBrandedDocument(payload: ExportDocumentPayload) {
   iframe.setAttribute('aria-hidden', 'true');
   iframe.srcdoc = html;
   iframe.onload = () => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      setTimeout(() => iframe.remove(), 2000);
-    }
+    const win = iframe.contentWindow;
+    const doc = iframe.contentDocument;
+    const imgs = doc ? Array.from(doc.querySelectorAll('img')) : [];
+    const waitImgs = Promise.all(
+      imgs.map((img) => (typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve())),
+    );
+    void waitImgs.finally(() => {
+      try {
+        win?.focus();
+        win?.print();
+      } finally {
+        setTimeout(() => iframe.remove(), 60_000);
+      }
+    });
   };
   document.body.appendChild(iframe);
 }
@@ -437,12 +459,12 @@ async function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-/** Renders a crisp high-resolution A4-proportioned JPEG (.jpg) with official Betterway corporate letterhead, icon watermark & footer. */
-export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
-  if (!rawPayload.branding?.bypassPreview && previewListener) {
-    openDocumentPreviewStudio(rawPayload, 'jpeg');
-    return;
-  }
+/**
+ * Shared high-resolution corporate letterhead Canvas renderer for PNG and JPEG image downloads.
+ * Guarantees crisp Betterway logo header, full word-wrapped content, visible corporate crest & diagonal
+ * watermark layered cleanly without obscuring text, optional corporate seal, and statutory UAE footer.
+ */
+async function renderBrandedImage(rawPayload: ExportDocumentPayload, format: 'image/jpeg' | 'image/png') {
   const payload = resolveDocumentPayload(rawPayload);
   const b = payload.branding ?? {};
   const showLetterhead = b.showLetterhead !== false;
@@ -455,6 +477,8 @@ export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
   const width = 1240;
   const padX = 72;
   const contentW = width - padX * 2;
+  const kvLabelW = 340;
+  const kvValueW = contentW - kvLabelW - 36;
 
   const measureCanvas = document.createElement('canvas');
   const mctx = measureCanvas.getContext('2d');
@@ -462,26 +486,34 @@ export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
 
   type DrawOp =
     | { kind: 'heading'; text: string }
-    | { kind: 'kv'; label: string; value: string }
+    | { kind: 'kv'; labelLines: string[]; valueLines: string[]; rowH: number; alt: boolean }
     | { kind: 'line'; text: string }
     | { kind: 'spacer'; h: number };
 
   const ops: DrawOp[] = [];
+  const pushKv = (label: string, value: string, idx: number) => {
+    mctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+    const labelLines = wrapCanvasLines(mctx, label || '—', kvLabelW);
+    mctx.font = '600 17px "Segoe UI", Arial, sans-serif';
+    const valueLines = wrapCanvasLines(mctx, String(value || '—'), kvValueW);
+    const maxLines = Math.max(1, labelLines.length, valueLines.length);
+    const rowH = Math.max(42, maxLines * 24 + 18);
+    ops.push({ kind: 'kv', labelLines, valueLines, rowH, alt: idx % 2 === 0 });
+  };
+
   if (payload.metaPairs?.length) {
     ops.push({ kind: 'heading', text: 'KEY SUMMARY & DETAILS' });
-    for (const m of payload.metaPairs) {
-      ops.push({ kind: 'kv', label: m.label, value: m.value });
-    }
+    payload.metaPairs.forEach((m, idx) => pushKv(m.label, m.value, idx));
     ops.push({ kind: 'spacer', h: 18 });
   }
 
   for (const sec of payload.sections ?? []) {
     ops.push({ kind: 'heading', text: sec.heading.toUpperCase() });
     if (sec.rows?.length) {
-      for (const r of sec.rows) ops.push({ kind: 'kv', label: r.label, value: r.value });
+      sec.rows.forEach((r, idx) => pushKv(r.label, r.value, idx));
     }
     if (sec.text) {
-      mctx.font = '400 22px "Segoe UI", Arial, sans-serif';
+      mctx.font = '400 20px "Segoe UI", Arial, sans-serif';
       for (const ln of wrapCanvasLines(mctx, sec.text, contentW - 24)) {
         ops.push({ kind: 'line', text: ln });
       }
@@ -491,23 +523,23 @@ export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
 
   if (payload.bodyText) {
     ops.push({ kind: 'heading', text: 'DOCUMENT CONTENT' });
-    mctx.font = '400 22px "Segoe UI", Arial, sans-serif';
+    mctx.font = '400 20px "Segoe UI", Arial, sans-serif';
     for (const ln of wrapCanvasLines(mctx, payload.bodyText, contentW - 24)) {
       ops.push({ kind: 'line', text: ln });
     }
   }
 
-  const headerH = showLetterhead ? 280 : 140;
-  const footerH = showSeal ? 230 : showFooter ? 140 : 60;
+  const headerH = showLetterhead ? 292 : 148;
+  const footerH = showSeal ? 245 : showFooter ? 148 : 64;
   let bodyH = 44;
   for (const op of ops) {
-    if (op.kind === 'heading') bodyH += 50;
-    else if (op.kind === 'kv') bodyH += 44;
-    else if (op.kind === 'line') bodyH += 32;
+    if (op.kind === 'heading') bodyH += 52;
+    else if (op.kind === 'kv') bodyH += op.rowH + 4;
+    else if (op.kind === 'line') bodyH += 30;
     else bodyH += op.h;
   }
 
-  const height = Math.min(12_000, Math.max(1754, headerH + bodyH + footerH));
+  const height = Math.min(14_000, Math.max(1754, headerH + bodyH + footerH));
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -526,84 +558,92 @@ export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, width, 12);
 
-  // Centered Subtle Corporate Icon Watermark
-  const icon = await loadImageSafe('/brand/betterway-icon.svg');
-  if (showWatermark && icon) {
-    ctx.save();
-    ctx.globalAlpha = 0.055;
-    const wmSize = 460;
-    ctx.drawImage(icon, (width - wmSize) / 2, (height - wmSize) / 2, wmSize, wmSize);
-    ctx.restore();
-  }
+  // Load embedded inline brand assets (always instant & zero-fail)
+  const icon = (await loadImageSafe(BETTERWAY_ICON_DATA_URI)) ?? (await loadImageSafe(BETTERWAY_ICON_ASSET_PATH));
+  const logo = (await loadImageSafe(BETTERWAY_LOGO_DATA_URI)) ?? (await loadImageSafe(BETTERWAY_LOGO_ASSET_PATH));
+
+  const refCode = b.referenceCode || `BW-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
+  const dubaiDate = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: '2-digit', month: 'short', year: 'numeric' });
+  const dubaiTimestamp = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' });
 
   // Corporate Letterhead Band
   if (showLetterhead) {
     ctx.fillStyle = '#F5FBF8';
-    ctx.fillRect(0, 12, width, 134);
-    const logo = await loadImageSafe('/brand/betterway-logo-horizontal-light-transparent.svg');
+    ctx.fillRect(0, 12, width, 138);
     if (logo) {
       const targetH = 68;
       const targetW = (logo.width / Math.max(1, logo.height)) * targetH;
-      ctx.drawImage(logo, padX, 44, targetW, targetH);
+      ctx.drawImage(logo, padX, 46, targetW, targetH);
     } else {
       ctx.fillStyle = '#0F3D30';
       ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
-      ctx.fillText('BETTERWAY MORTGAGES LLC', padX, 88);
+      ctx.fillText('BETTERWAY MORTGAGES LLC', padX, 90);
     }
     ctx.fillStyle = '#0F3D30';
     ctx.textAlign = 'right';
     ctx.font = '800 18px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('BETTERWAY MORTGAGES LLC', width - padX, 62);
+    ctx.fillText('BETTERWAY MORTGAGES LLC', width - padX, 58);
     ctx.fillStyle = '#4C615A';
-    ctx.font = '400 16px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, UAE', width - padX, 88);
-    ctx.fillText(b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com', width - padX, 112);
+    ctx.font = '400 15px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, UAE', width - padX, 84);
+    ctx.fillText(b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com', width - padX, 108);
+    ctx.fillStyle = brandTeal;
+    ctx.font = '700 14px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`Ref: ${refCode} · ${dubaiDate} (GST)`, width - padX, 132);
     ctx.textAlign = 'left';
 
     ctx.fillStyle = brandTeal;
-    ctx.fillRect(0, 146, width, 4);
+    ctx.fillRect(0, 150, width, 4);
   }
 
   // Title Band
-  const titleY = showLetterhead ? 186 : 58;
+  const titleY = showLetterhead ? 192 : 60;
   ctx.fillStyle = brandTeal;
-  ctx.font = '800 16px "Segoe UI", Arial, sans-serif';
+  ctx.font = '800 15px "Segoe UI", Arial, sans-serif';
   ctx.fillText((payload.badge || 'BETTERWAY MORTGAGES LLC · CORPORATE DOCUMENT').toUpperCase(), padX, titleY);
 
   ctx.fillStyle = '#0E2E24';
-  ctx.font = '800 34px "Segoe UI", Arial, sans-serif';
+  ctx.font = '800 32px "Segoe UI", Arial, sans-serif';
   const titleLines = wrapCanvasLines(ctx, payload.title, contentW);
-  ctx.fillText(titleLines[0] || payload.title, padX, titleY + 42);
+  ctx.fillText(titleLines[0] || payload.title, padX, titleY + 40);
   if (payload.subtitle) {
     ctx.fillStyle = '#4C615A';
-    ctx.font = '400 19px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(payload.subtitle.slice(0, 95), padX, titleY + 74);
+    ctx.font = '400 18px "Segoe UI", Arial, sans-serif';
+    const subLines = wrapCanvasLines(ctx, payload.subtitle, contentW);
+    ctx.fillText(subLines[0] || payload.subtitle, padX, titleY + 72);
   }
 
-  let y = headerH + 40;
+  // Content Body (using semi-transparent row fills so watermark always shines cleanly)
+  let y = headerH + 34;
   for (const op of ops) {
     if (op.kind === 'heading') {
       ctx.fillStyle = brandTeal;
-      ctx.font = '800 20px "Segoe UI", Arial, sans-serif';
+      ctx.font = '800 19px "Segoe UI", Arial, sans-serif';
       ctx.fillText(op.text, padX, y);
       ctx.fillStyle = brandGold;
-      ctx.fillRect(padX, y + 10, contentW, 2);
-      y += 46;
+      ctx.fillRect(padX, y + 10, contentW, 2.5);
+      y += 48;
     } else if (op.kind === 'kv') {
-      ctx.fillStyle = '#F5FBF8';
-      ctx.fillRect(padX, y - 26, contentW, 38);
+      ctx.fillStyle = op.alt ? 'rgba(242, 250, 246, 0.78)' : 'rgba(255, 255, 255, 0.72)';
+      ctx.fillRect(padX, y - 24, contentW, op.rowH);
+      ctx.strokeStyle = '#E1ECE8';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(padX, y - 24, contentW, op.rowH);
+
       ctx.fillStyle = '#163B30';
-      ctx.font = '700 18px "Segoe UI", Arial, sans-serif';
-      ctx.fillText(op.label.slice(0, 34), padX + 14, y);
+      ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+      op.labelLines.forEach((ln, idx) => ctx.fillText(ln, padX + 14, y + idx * 24));
+
       ctx.fillStyle = '#12221D';
-      ctx.font = '600 18px "Segoe UI", Arial, sans-serif';
-      ctx.fillText(String(op.value || '—').slice(0, 62), padX + 370, y);
-      y += 44;
+      ctx.font = '600 17px "Segoe UI", Arial, sans-serif';
+      op.valueLines.forEach((ln, idx) => ctx.fillText(ln, padX + kvLabelW + 24, y + idx * 24));
+
+      y += op.rowH + 4;
     } else if (op.kind === 'line') {
       ctx.fillStyle = '#12221D';
-      ctx.font = '400 21px "Segoe UI", Arial, sans-serif';
+      ctx.font = '400 20px "Segoe UI", Arial, sans-serif';
       if (op.text) ctx.fillText(op.text, padX + 8, y);
-      y += 32;
+      y += 30;
     } else {
       y += op.h;
     }
@@ -611,63 +651,117 @@ export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
 
   // Corporate Seal
   if (showSeal) {
-    const sealY = height - (showFooter ? 210 : 120);
+    const sealY = height - (showFooter ? 218 : 124);
     ctx.strokeStyle = brandGold;
     ctx.lineWidth = 2.5;
     ctx.fillStyle = '#FCFAF2';
-    ctx.fillRect(padX, sealY, 560, 86);
-    ctx.strokeRect(padX, sealY, 560, 86);
-    if (icon) ctx.drawImage(icon, padX + 16, sealY + 18, 50, 50);
+    ctx.fillRect(padX, sealY, 590, 90);
+    ctx.strokeRect(padX, sealY, 590, 90);
+    if (icon) ctx.drawImage(icon, padX + 16, sealY + 18, 54, 54);
     ctx.fillStyle = brandTeal;
     ctx.font = '800 14px "Segoe UI", Arial, sans-serif';
-    ctx.fillText('BETTERWAY MORTGAGES LLC · OFFICIAL CORPORATE SEAL', padX + 82, sealY + 34);
+    ctx.fillText('BETTERWAY MORTGAGES LLC · OFFICIAL CORPORATE SEAL', padX + 84, sealY + 34);
     ctx.fillStyle = '#12221D';
     ctx.font = '700 19px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(`Authorised & Signed by ${payload.sealedBy}`, padX + 82, sealY + 64);
+    ctx.fillText(`Authorised & Signed by ${payload.sealedBy}`, padX + 84, sealY + 62);
+    ctx.fillStyle = '#5A6B65';
+    ctx.font = '400 13px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`Ref: ${refCode} · ${dubaiDate} (GST)`, padX + 84, sealY + 82);
   }
 
   // Corporate Footer
   if (showFooter) {
     ctx.fillStyle = '#EEF7F3';
-    ctx.fillRect(0, height - 96, width, 96);
+    ctx.fillRect(0, height - 104, width, 104);
     ctx.fillStyle = brandTeal;
-    ctx.fillRect(0, height - 96, width, 3);
-    if (icon) ctx.drawImage(icon, padX, height - 68, 36, 36);
+    ctx.fillRect(0, height - 104, width, 3.5);
+    if (icon) ctx.drawImage(icon, padX, height - 72, 40, 40);
     ctx.fillStyle = '#0F3D30';
-    ctx.font = '700 16px "Segoe UI", Arial, sans-serif';
+    ctx.font = '700 15px "Segoe UI", Arial, sans-serif';
     ctx.fillText(
-      (b.footerNote || 'Betterway Mortgages LLC · UAE Mortgage Advisory · AED 0 Client Broker Fee · CBUAE & PDPL Compliant').slice(0, 108),
-      padX + 48,
-      height - 54,
+      (b.footerNote || 'Betterway Mortgages LLC · UAE Mortgage Advisory · AED 0 Client Broker Fee · CBUAE & PDPL Compliant').slice(0, 114),
+      padX + 52,
+      height - 58,
     );
     ctx.fillStyle = '#4C615A';
     ctx.font = '400 14px "Segoe UI", Arial, sans-serif';
     ctx.fillText(
-      `Generated ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })} GST · ${b.companyAddress || 'Al Nasr Plaza, Oud Metha, Dubai, UAE'}`,
-      padX + 48,
-      height - 30,
+      `Generated ${dubaiTimestamp} GST · Ref ${refCode} · ${b.companyAddress || 'Al Nasr Plaza, Oud Metha, Dubai, UAE'}`,
+      padX + 52,
+      height - 32,
     );
   }
 
+  // Corporate Watermark Layer (rendered cleanly on top with crisp low-alpha so table fills NEVER hide it!)
+  if (showWatermark) {
+    const wmLabel = (b.watermarkText || 'BETTERWAY MORTGAGES LLC').toUpperCase();
+    const usableStart = headerH + 60;
+    const usableEnd = height - footerH - 40;
+    const span = Math.max(400, usableEnd - usableStart);
+    const repeatCount = Math.max(1, Math.round(span / 1200));
+
+    for (let i = 0; i < repeatCount; i++) {
+      const cy = usableStart + ((i + 0.5) * span) / repeatCount;
+      ctx.save();
+      if (icon) {
+        ctx.globalAlpha = 0.075;
+        const wmSize = 420;
+        ctx.drawImage(icon, (width - wmSize) / 2, cy - wmSize / 2, wmSize, wmSize);
+      }
+      ctx.translate(width / 2, cy + 210);
+      ctx.rotate((-16 * Math.PI) / 180);
+      ctx.globalAlpha = 0.085;
+      ctx.fillStyle = brandTeal;
+      ctx.textAlign = 'center';
+      ctx.font = '800 34px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(wmLabel, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  const ext = format === 'image/png' ? 'png' : 'jpeg';
   canvas.toBlob(
     (blob) => {
       if (!blob) return;
-      const cleanName = payload.filename.replace(/\.(docx?|html|pdf|jpe?g)$/i, '');
-      triggerDownload(blob, `${cleanName}.jpeg`);
+      const cleanName = payload.filename.replace(/\.(docx?|html|pdf|jpe?g|png)$/i, '');
+      triggerDownload(blob, `${cleanName}.${ext}`);
     },
-    'image/jpeg',
-    0.94,
+    format,
+    format === 'image/jpeg' ? 0.95 : undefined,
   );
 }
 
-/** Downloads clean UTF-8 CSV for Excel/Accounting export with DDE/formula neutralization. */
+/** Renders a crisp high-resolution A4-proportioned JPEG (.jpeg) with official Betterway corporate letterhead, watermark & footer. */
+export async function downloadJpegDocument(rawPayload: ExportDocumentPayload) {
+  if (!rawPayload.branding?.bypassPreview && previewListener) {
+    openDocumentPreviewStudio(rawPayload, 'jpeg');
+    return;
+  }
+  await renderBrandedImage(rawPayload, 'image/jpeg');
+}
+
+/** Renders a crisp lossless high-resolution A4-proportioned PNG (.png) with official Betterway corporate letterhead, watermark & footer. */
+export async function downloadPngDocument(rawPayload: ExportDocumentPayload) {
+  if (!rawPayload.branding?.bypassPreview && previewListener) {
+    openDocumentPreviewStudio(rawPayload, 'png');
+    return;
+  }
+  await renderBrandedImage(rawPayload, 'image/png');
+}
+
+/** Downloads clean UTF-8 CSV for Excel/Accounting export with corporate metadata header & DDE/formula neutralization. */
 export function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
   const esc = (v: string | number) => {
     const raw = String(v ?? '');
     const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     return `"${safe.replace(/"/g, '""')}"`;
   };
-  const csv = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');
+  const headerBanner = [
+    ['BETTERWAY MORTGAGES LLC — CORPORATE EXPORT', `Generated ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })} GST`].map(esc).join(','),
+    ['Al Nasr Plaza, Oud Metha, Dubai, UAE · betterwaymortgages.com · CBUAE & PDPL Compliant'].map(esc).join(','),
+    '',
+  ];
+  const csv = [...headerBanner, headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');
   const blob = new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' });
   const cleanName = filename.replace(/\.csv$/i, '');
   triggerDownload(blob, `${cleanName}.csv`);
