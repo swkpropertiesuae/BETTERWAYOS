@@ -12,66 +12,27 @@ import {
 const root = process.cwd();
 
 describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
-  it('renames Clients module to CRM and maps all 19 built-in sections cleanly across 6 enterprise categories', () => {
-    const clientsSection = NAV.find((s) => s.key === 'clients');
-    expect(clientsSection).toBeDefined();
-    expect(clientsSection?.label).toBe('CRM');
-
-    expect(LAUNCHER_CATEGORIES.map((c) => c.id)).toEqual([
-      'internal',
-      'crm',
-      'erp',
-      'hrm',
-      'social',
-      'tools',
-    ]);
-
+  it('groups the eight pipeline-first sections into three launcher categories with no gaps or duplicates', () => {
+    expect(NAV.find((s) => s.key === 'clients')?.label).toBe('Clients');
+    expect(LAUNCHER_CATEGORIES.map((c) => c.id)).toEqual(['work', 'office', 'setup']);
     const allCategoryKeys = LAUNCHER_CATEGORIES.flatMap((c) => c.keys);
     const navKeys = NAV.map((s) => s.key);
-    expect(allCategoryKeys.length).toBe(navKeys.length);
-    expect(new Set(allCategoryKeys).size).toBe(navKeys.length);
+    expect(new Set(allCategoryKeys).size).toBe(allCategoryKeys.length);
     expect([...allCategoryKeys].sort()).toEqual([...navKeys].sort());
   });
 
-  it('places Owner Vault, Docs/KYC, APL, Records, Live Bank Rates & CTO/Avg Balance inside one single grouped Owner sidebar', () => {
-    const ownerSection = NAV.find((s) => s.key === 'shabib_corner');
-    expect(ownerSection).toBeDefined();
-
-    const groups = Array.from(new Set(ownerSection!.items.map((i) => i.group)));
-    expect(groups).toEqual([
-      '1. Owner Overview',
-      '2. Daily Team & Field',
-      '3. Private Deals & Disbursals',
-      '4. Vault, Docs & APL',
-      '5. Live Rates & Credit Tools',
-      '6. Finance & Accounts',
-    ]);
-
-    const routes = ownerSection!.items.map((i) => i.to);
+  it('keeps the Owner tools in one Owner section', () => {
+    const routes = NAV.find((s) => s.key === 'owner')!.items.map((i) => i.to);
+    expect(routes).toContain('/os/place');
     expect(routes).toContain('/os/place?tab=vault');
-    expect(routes).toContain('/os/place?tab=legal');
-    expect(routes).toContain('/os/place?tab=catalog');
-    expect(routes).toContain('/os/place?tab=records');
     expect(routes).toContain('/os/place?tab=rates');
-    expect(routes).toContain('/os/place?tab=credit-tools');
+    expect(routes).toContain('/os/corner?tab=approvals');
   });
 
-  it('removes duplicate top stepper and duplicate inner sub-tabs inside Owner workspace', () => {
+  it('has no duplicate stepper or numbered badges over the sidebar', () => {
     const shellSrc = fs.readFileSync(path.join(root, 'src/components/os/OsShell.tsx'), 'utf8');
-    expect(shellSrc).toContain('isOwnerWorkspace');
-    expect(shellSrc).toContain('!isOwnerWorkspace && <WorkflowStepper');
+    expect(shellSrc).not.toContain('<WorkflowStepper');
     expect(shellSrc).toContain('swk-sidebar-group');
-
-    const ownerViewSrc = fs.readFileSync(
-      path.join(root, 'src/components/workspace/OwnerSectionView.tsx'),
-      'utf8',
-    );
-    expect(ownerViewSrc).not.toContain('placeTabItems');
-    expect(ownerViewSrc).not.toContain('cornerTabItems');
-    expect(ownerViewSrc).toContain("activeTab === 'vault'");
-    expect(ownerViewSrc).toContain("activeTab === 'records'");
-    expect(ownerViewSrc).toContain("activeTab === 'rates'");
-    expect(ownerViewSrc).toContain("activeTab === 'credit-tools'");
   });
 
   it('enforces solid non-transparent forms, dropdowns, menus and cards across globals.css and shell.css', () => {

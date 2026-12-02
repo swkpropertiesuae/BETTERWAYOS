@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from '@/components/ui/icons';
 import type { CustomField } from '@/lib/office/types';
 
@@ -88,12 +89,16 @@ export function Btn({
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+  // Rendered on <body> so the shell's sidebar and sticky bars can never sit on top of it.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.body), []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, [onClose]);
-  return (
+  if (!host) return null;
+  return createPortal(
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-black/35 backdrop-blur-sm border-0" />
       <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[28px] border border-[var(--bw-glass-border)] bg-[var(--bw-bg)]/95 backdrop-blur-xl p-5 sm:p-6 shadow-[0_28px_72px_-20px_rgba(10,36,28,0.42)]`}>
@@ -110,7 +115,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    host,
   );
 }
 

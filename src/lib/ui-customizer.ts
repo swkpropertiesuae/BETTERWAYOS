@@ -56,7 +56,7 @@ export const ALL_QUICK_SHORTCUTS: PinnedShortcutItem[] = [
   { id: 'sc-proposal', label: '3-Bank Proposal Maker', href: '/os/mortgage-desk?tab=proposal', accent: 'emerald' },
   { id: 'sc-calcs', label: '12 UAE Calculators', href: '/os/calculators', accent: 'emerald' },
   { id: 'sc-coord', label: 'Coordinator & Logins', href: '/os/coordinator', accent: 'navy' },
-  { id: 'sc-pipeline', label: '12-Step Pipeline', href: '/os/pipeline', accent: 'emerald' },
+  { id: 'sc-pipeline', label: 'Cases board', href: '/os/cases', accent: 'emerald' },
   { id: 'sc-excel', label: 'Full 15-Sheet Excel', href: '/api/v1/utilities/master-backup-excel', accent: 'gold' },
   { id: 'sc-qr', label: 'Oud Metha QR Check-In', href: '/os/employees', accent: 'navy' },
   { id: 'sc-inside', label: 'Betterway Inside', href: '/os/inside', accent: 'emerald' },

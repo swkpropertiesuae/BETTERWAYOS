@@ -343,7 +343,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                   Track every stage from 01 Enquiry to 12 Client Care alongside Privacy Fast Track cash deals.
                 </p>
               </div>
-              <Link href="/os/pipeline" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
+              <Link href="/os/cases" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
                 Open Full Pipeline →
               </Link>
             </div>

@@ -180,7 +180,7 @@ export default function SalesAndServicesPage() {
           <div className="bw-card p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-sm font-extrabold">Active Mortgage Deal Files ({data.cases.length})</h3>
-              <Link href="/os/pipeline" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open 12-Step Pipeline →</Link>
+              <Link href="/os/cases" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open cases board →</Link>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {data.cases.map((c) => (

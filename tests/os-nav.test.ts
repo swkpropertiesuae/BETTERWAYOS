@@ -1,26 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { NAV, canSee, findNav, launcherApps } from '@/lib/os-nav';
 
-describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
-  it('keeps the SWKOS section order and names', () => {
-    expect(NAV.map((s) => s.key)).toEqual([
-      'messages', 'phone', 'shabib_corner', 'command', 'dashboard', 'master_log', 'pipeline', 'clients', 'mortgage_desk',
-      'sales', 'vault', 'finance', 'compliance', 'website', 'team', 'field', 'ai_lab', 'tools', 'admin',
-    ]);
-    expect(NAV.find((s) => s.key === 'shabib_corner')!.items.slice(0, 2).map((i) => i.label)).toEqual(['Owner Home', 'Decisions']);
+describe('Navigation (src/lib/os-nav.ts)', () => {
+  it('keeps the pipeline-first section order', () => {
+    expect(NAV.map((s) => s.key)).toEqual(['cases', 'clients', 'home', 'messages', 'finance', 'team', 'owner', 'admin']);
+    expect(NAV[0]!.items.slice(0, 2).map((i) => i.to)).toEqual(['/os/cases', '/os/cases?new=1']);
   });
 
   it('matches ?tab= items exactly and falls back to the page item', () => {
-    expect(findNav('/os/crm', '?tab=vault')?.item.label).toBe('Client vault');
-    expect(findNav('/os/crm', '')?.item.label).toBe('Leads & Enquiries');
-    expect(findNav('/os/crm', '?tab=unknown')?.item.label).toBe('Leads & Enquiries');
-    expect(findNav('/os/master-log/banks')?.item.label).toBe('Partner banks & APL');
+    expect(findNav('/os/crm', '?tab=whatsapp')?.item.label).toBe('WhatsApp');
+    expect(findNav('/os/crm', '')?.item.label).toBe('Leads & enquiries');
+    expect(findNav('/os/crm', '?tab=unknown')?.item.label).toBe('Leads & enquiries');
     expect(findNav('/os/master-log/currencies')?.item.label).toBe('Company records');
     expect(findNav('/os/corner', '?tab=approvals')?.section.label).toBe('Owner');
-    expect(findNav('/os/sip-calls', '?tab=history')?.item.label).toBe('Call history');
-    expect(findNav('/os/coordinator', '?tab=disbursed')?.section.label).toBe('Mortgage Desk');
-    expect(findNav('/os/inside', '?tab=bank-desk')?.item.label).toBe('# bank-rm-updates');
-    expect(findNav('/os/inside', '?dm=USR-03')?.item.label).toBe('# attendance-checkin');
+    expect(findNav('/os/playbook', '?tab=banks')?.item.label).toBe('Playbook & templates');
+    expect(findNav('/os/inside', '?tab=bank-desk')?.item.label).toBe('Team chat');
     expect(findNav('/os/nowhere')).toBeNull();
   });
 
@@ -32,10 +26,9 @@ describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
     expect(canSee(undefined, null)).toBe(false);
     const hr = launcherApps({ role: 'HR_MANAGER', isOwner: false }).map((a) => a.key);
     expect(hr).toContain('team');
-    expect(hr).not.toContain('shabib_corner');
-    expect(hr).not.toContain('pipeline');
-    const advisorInside = launcherApps({ role: 'ADVISOR', isOwner: false }).find((a) => a.key === 'messages')!;
-    expect(advisorInside.items.map((i) => i.to)).not.toContain('/os/inside?tab=owners-private');
+    expect(hr).not.toContain('owner');
+    expect(hr).not.toContain('cases');
+    expect(launcherApps({ role: 'ADVISOR', isOwner: false }).map((a) => a.key)).not.toContain('owner');
     expect(launcherApps({ role: 'OWNER', isOwner: true })).toHaveLength(NAV.length);
   });
 

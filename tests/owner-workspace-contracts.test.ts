@@ -661,7 +661,6 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     // Confirm AttachmentPicker wired across all operational forms
     for (const formScreen of [
-      'src/app/os/pipeline/page.tsx',
       'src/app/os/coordinator/page.tsx',
       'src/components/workspace/DailyPlanAndReportTab.tsx',
       'src/components/workspace/OwnerSectionView.tsx',

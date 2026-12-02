@@ -302,10 +302,10 @@ export default function OsApplicationsLauncherPage() {
               </p>
             </div>
             <Link
-              href="/os/pipeline"
+              href="/os/cases"
               className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 px-4 py-2 text-xs font-bold text-white no-underline transition"
             >
-              <KanbanSquare size={14} /> Deals Board <ArrowUpRight size={13} />
+              <KanbanSquare size={14} /> Cases <ArrowUpRight size={13} />
             </Link>
           </div>
 
@@ -502,7 +502,7 @@ export default function OsApplicationsLauncherPage() {
                       <span className="truncate font-display text-[14.5px] font-semibold tracking-[-0.015em] text-[var(--bw-ink)]">
                         {a.label}
                       </span>
-                      {a.key === 'shabib_corner' && (
+                      {a.key === 'owner' && (
                         <span className="rounded-full bg-[var(--bw-gold)] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-panel)]">
                           Owner
                         </span>

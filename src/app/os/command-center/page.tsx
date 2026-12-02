@@ -78,7 +78,7 @@ export default function CommandCenterPage() {
               <h2 className="text-sm font-extrabold flex items-center gap-2">
                 <Radar size={15} className="text-[var(--bw-primary)]" /> Live Lead &amp; Deal Distribution Across All 12 Pipeline Stages
               </h2>
-              <Link href="/os/pipeline" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
+              <Link href="/os/cases" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
                 Open 12-Step Kanban →
               </Link>
             </div>
@@ -199,7 +199,7 @@ export default function CommandCenterPage() {
             <div className="grid sm:grid-cols-2 gap-3">
               {[
                 { title: 'Coordinator & Logins (32-Col)', desc: 'Track Docs Full/Incomplete, Valuation, FOL, Disbursed & Payouts', href: '/os/coordinator' },
-                { title: '12-Step Mortgage Pipeline', desc: 'Move active borrower files from Step 01 Enquiry to Step 12 Care', href: '/os/pipeline' },
+                { title: 'Cases board', desc: 'Every lead and case from first message to commission', href: '/os/cases' },
                 { title: 'Mortgage Desk', desc: '3-bank proposals, eligibility, statements & valuations', href: '/os/mortgage-desk' },
                 { title: 'Daily Master Excel Backup', desc: '15-sheet live OS snapshot & midnight Dubai GST automated archives', href: '/os/utilities' },
               ].map((op) => (

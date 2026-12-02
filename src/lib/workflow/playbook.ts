@@ -1,0 +1,794 @@
+/**
+ * Betterway mortgage playbook — the single, editable source of truth for how a case moves.
+ *
+ *   Lead → where is the property? → resident / national / non-resident? → salaried / self-employed?
+ *        → profile rules (LTV, pre-approval fee, statements, CTO) → document list + WhatsApp template
+ *        → proposal from 2–4 banks (best payout first) → bank login & pre-approval → valuation → FOL
+ *        → trustee & transfer → disbursal → commission.
+ *
+ * Every list here (profiles, documents, templates, stages, tasks, banks, custom fields) is data. The Owner
+ * edits, adds, reorders and deletes them on the Playbook page; DEFAULT_PLAYBOOK is only the starting point
+ * and the "reset to default". Pure functions only — no React, no database.
+ */
+import { PROPOSAL_BANKS, type LoanProfile } from '@/lib/domain/proposal-rates';
+
+export type Residency = 'expat' | 'national' | 'non_resident';
+export type Employment = 'salaried' | 'self_employed';
+export type Transaction = 'resale' | 'handover' | 'off_plan' | 'buyout' | 'equity' | 'buyout_equity';
+
+/** Conditions a task, document or rule can be limited to. Empty list = applies to every case. */
+export type Condition = Residency | Employment | 'purchase' | 'refinance' | 'off_plan_or_handover' | 'first_property' | 'second_property';
+
+export const RESIDENCY_LABEL: Record<Residency, string> = { expat: 'UAE resident (expat)', national: 'UAE national', non_resident: 'Non-resident' };
+export const EMPLOYMENT_LABEL: Record<Employment, string> = { salaried: 'Salaried', self_employed: 'Self-employed' };
+export const TRANSACTION_LABEL: Record<Transaction, string> = {
+  resale: 'Resale (ready property)',
+  handover: 'Handover payment',
+  off_plan: 'Off-plan',
+  buyout: 'Buyout',
+  equity: 'Equity release',
+  buyout_equity: 'Buyout + equity',
+};
+export const CONDITION_LABEL: Record<Condition, string> = {
+  ...RESIDENCY_LABEL,
+  ...EMPLOYMENT_LABEL,
+  purchase: 'Purchase',
+  refinance: 'Buyout / equity',
+  off_plan_or_handover: 'Off-plan / handover',
+  first_property: 'First property',
+  second_property: 'Second property',
+};
+export const EMIRATES = ['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Ras Al Khaimah', 'Umm Al Quwain', 'Fujairah'] as const;
+export const LEAD_SOURCES = ['WhatsApp', 'Website', 'Phone call', 'Referral', 'Property Finder', 'Bayut', 'Social media', 'Walk-in', 'Agent partner'] as const;
+
+export interface DocItem {
+  id: string;
+  label: string;
+  required: boolean;
+}
+
+export interface ProfileRule {
+  id: string;
+  label: string;
+  residency: Residency;
+  employment: Employment;
+  /** Rate sheet column used for the proposal (STL, SE_FULL, NR …). */
+  loanProfile: LoanProfile;
+  /** Max LTV for a first property up to AED 5M / above AED 5M, and for a second property. */
+  ltvFirstPct: number;
+  ltvAbove5mPct: number;
+  ltvSecondPct: number;
+  /** Bank pre-approval fee the client pays at login (0 = none). */
+  preApprovalFeeAed: number;
+  /** Months of personal bank statements needed. */
+  personalStatementMonths: number;
+  /** Months of company statements needed (self-employed), 0 = not needed. */
+  companyStatementMonths: number;
+  /** Credit turnover (CTO) and average balance check on statements. */
+  ctoCheck: boolean;
+  /** Message template sent to ask for documents. */
+  docsTemplateId: string;
+  documents: DocItem[];
+  notes: string;
+}
+
+export interface MessageTemplate {
+  id: string;
+  name: string;
+  body: string;
+}
+
+export interface StageTask {
+  id: string;
+  label: string;
+  /** Only shown when the case matches all of these. */
+  only: Condition[];
+}
+
+export interface Stage {
+  id: string;
+  label: string;
+  /** Hours before the case is flagged as stuck in this stage (0 = no limit). */
+  slaHours: number;
+  color: string;
+  tasks: StageTask[];
+}
+
+export interface PlaybookBank {
+  code: string;
+  name: string;
+  active: boolean;
+  /** Our payout from the bank, % of the loan amount. null = not entered yet. */
+  payoutPct: number | null;
+  /** Lowest loan amount the bank accepts. */
+  minLoanAed: number;
+  emirates: string[];
+  notes: string;
+}
+
+export type CustomFieldType = 'text' | 'number' | 'date' | 'select' | 'textarea';
+export interface CustomField {
+  id: string;
+  label: string;
+  type: CustomFieldType;
+  options: string[];
+}
+
+export interface Company {
+  name: string;
+  email: string;
+  phone: string;
+  defaultBanksInProposal: number;
+}
+
+export interface Playbook {
+  version: number;
+  updatedAt: string;
+  company: Company;
+  profiles: ProfileRule[];
+  templates: MessageTemplate[];
+  stages: Stage[];
+  banks: PlaybookBank[];
+  customFields: CustomField[];
+}
+
+// -------------------------------------------------------------------------------------------------
+// Default playbook — the document lists and messages are copied word for word from the advisor scripts.
+// -------------------------------------------------------------------------------------------------
+
+const d = (id: string, label: string, required = true): DocItem => ({ id, label, required });
+
+const SALARIED_DOCS: DocItem[] = [
+  d('passport_visa_eid', 'Passport copy, visa page, Emirates ID front/back'),
+  d('salary_certificate', 'Recent date salary certificate'),
+  d('payslips_6m', 'Last 6 months payslips'),
+  d('bank_statements_6m', "Last 6 months' bank statements"),
+];
+
+const SELF_EMPLOYED_DOCS: DocItem[] = [
+  d('passport_visa_eid', 'Copy of passport, visa page, Emirates ID'),
+  d('trade_license', 'Copy of trade license (all pages)'),
+  d('mou_amendments', 'Copy of MOU and all amendments'),
+  d('personal_statements_6m', 'Copy of latest 6 months personal statements'),
+  d('company_statements_12m', 'Copy of latest 12 months company statements'),
+  d('audit_report_2y', 'Copy of last 2 years audit report', false),
+  d('vat_4q', 'Copy of last 4 quarter VAT'),
+  d('office_ejari', 'Copy of office Ejari'),
+  d('liabilities', 'Liabilities: total credit card limit and monthly instalments of any loans'),
+];
+
+const NR_SALARIED_DOCS: DocItem[] = [
+  d('passport_national_id', 'Copy of passport (all colour pages) and national ID copy'),
+  d('personal_statements_6m_en', 'Copy of latest 6 months personal statements in English (all accounts)'),
+  d('salary_certificate', 'Latest salary certificate'),
+  d('payslips_6m', 'Last 6 months payslips'),
+  d('residence_proof', 'Residence proof (electricity bill)'),
+  d('credit_report', 'Credit report copy, recent date'),
+  d('liabilities', 'Liabilities: total credit card limit and monthly instalments of any loans'),
+];
+
+const NR_SELF_EMPLOYED_DOCS: DocItem[] = [
+  d('passport_national_id', 'Copy of passport (all colour pages) and national ID copy'),
+  d('incorporation_certificate', 'Copy of company incorporation certificate'),
+  d('personal_statements_6m', 'Last 6 months personal bank statements'),
+  d('residence_proof', 'Residence proof (electricity bill)'),
+  d('credit_report', 'Credit report copy, recent date'),
+  d('liabilities', 'Liabilities: total credit card limit and monthly instalments of any loans'),
+];
+
+const NOTE = 'Note: Documents can share by WhatsApp or by email: {{companyEmail}}';
+const LIABILITIES = `Liabilities details
+1) Total credit card limit?
+2) If any personal/Auto/Mortgage loan, Monthly instalment?`;
+
+export const DEFAULT_TEMPLATES: MessageTemplate[] = [
+  {
+    id: 'greeting',
+    name: 'First reply to a new lead',
+    body: `Thank you for contacting {{companyName}}.
+
+My name is {{advisorName}}, and I am a {{advisorTitle}} at {{companyName}}.
+
+We work directly with multiple banks across the UAE to help you obtain mortgage pre-approval and compare the best available options based on your profile and requirements.
+
+May I know your requirements so I can guide you with the most suitable mortgage options?
+
+Looking forward to assisting you. Thank you!`,
+  },
+  {
+    id: 'docs_salaried',
+    name: 'Documents — Salaried',
+    body: `Kindly share your documents to process the Mortgage loan
+
+1) Passport copy, Visa page, Emirates id front/ back copies,
+2) Recent date salary certificate,
+3) Last 6 months payslips,
+4) Last 6 months' bank statements.
+
+${NOTE}`,
+  },
+  {
+    id: 'docs_self_employed',
+    name: 'Documents — Self-employed',
+    body: `Kindly find the list of below Document required to process of Mortgage loan,
+
+• Copy of passport, Visa page, Emirates id.
+• Copy of trade license (all pages),
+• Copy of MOU and all Amendments.
+• Copy of latest 6 months personal statements.
+• Copy of latest 12 months company statements.
+• Copy of Last 2 years Audit report (Optional)
+• Copy of last 4 quarter Vat.
+• Copy of Office Ejari.
+
+${LIABILITIES}
+
+${NOTE}`,
+  },
+  {
+    id: 'docs_nr_salaried',
+    name: 'Documents — Non-resident salaried',
+    body: `Kindly find the list of below Document required to process of Mortgage loan,
+
+For "Salaried" Non-Resident:
+
+• Copy of passport, (all colour pages.) and National Id copy,
+• Copy of latest 6 months personal statements in English (All Accounts)
+• Latest Salary Certificate
+• Last 6 Months payslips
+• Residence proof (Electricity bill)
+• Credit Report copy Recent Date.
+
+${LIABILITIES}
+
+${NOTE}`,
+  },
+  {
+    id: 'docs_nr_self_employed',
+    name: 'Documents — Non-resident self-employed',
+    body: `For "Self Employed" Non-Resident:
+
+Kindly find the list of below Document required to process of Mortgage loan,
+
+• Copy of passport, (all color pages.) and National Id copy,
+• Copy of company incorporation certificate
+• Last 6 months personal bank statements.
+• Residence proof (Electricity bill)
+• Credit Report copy Recent Date.
+
+${LIABILITIES}
+
+${NOTE}`,
+  },
+  {
+    id: 'preapproval_fee',
+    name: 'Pre-approval fee request',
+    body: `Dear {{clientName}},
+
+To log in your file with {{bankName}} for pre-approval, the bank charges a pre-approval fee of AED {{preApprovalFee}}. Kindly arrange the payment and share the confirmation so we can submit your application today.
+
+Thank you.`,
+  },
+  {
+    id: 'proposal_cover',
+    name: 'Proposal cover message',
+    body: `Dear {{clientName}},
+
+As discussed, please find the mortgage comparison for your property in {{location}} from {{bankCount}} banks. The recommended option is {{bankName}}.
+
+Let me know a suitable time to go through it together.
+
+Thank you.`,
+  },
+];
+
+const t = (id: string, label: string, only: Condition[] = []): StageTask => ({ id, label, only });
+
+export const DEFAULT_STAGES: Stage[] = [
+  {
+    id: 'lead',
+    label: 'New lead',
+    slaHours: 2,
+    color: '#56736a',
+    tasks: [
+      t('greet', 'Send first reply message'),
+      t('ask_location', 'Ask where the property is (emirate & community)'),
+      t('ask_profile', 'Ask residency and employment (salaried / self-employed)'),
+      t('ask_property', 'Ask property value, ready or off-plan, purchase or buyout'),
+      t('ask_liabilities', 'Ask credit card limit and loan instalments'),
+    ],
+  },
+  {
+    id: 'documents',
+    label: 'Documents',
+    slaHours: 48,
+    color: '#226b80',
+    tasks: [t('send_doc_list', 'Send the document list for this profile'), t('docs_received', 'All required documents received')],
+  },
+  {
+    id: 'eligibility',
+    label: 'Eligibility & CTO',
+    slaHours: 24,
+    color: '#1d4ed8',
+    tasks: [
+      t('dbr_ltv', 'Check DBR (50%) and LTV for the profile'),
+      t('cto_avg', '6-month credit turnover and average balance', ['self_employed']),
+      t('cto_avg_nr', 'Minimum 6 months balances and transactions', ['non_resident']),
+      t('credit_report', 'Review credit report / AECB'),
+    ],
+  },
+  {
+    id: 'proposal',
+    label: 'Proposal sent',
+    slaHours: 24,
+    color: '#7c3aed',
+    tasks: [
+      t('pick_banks', 'Pick 2–4 banks (best payout first)'),
+      t('send_proposal', 'Send proposal to client'),
+      t('client_choice', 'Client confirms the bank'),
+    ],
+  },
+  {
+    id: 'login',
+    label: 'Bank login',
+    slaHours: 24,
+    color: '#b06d0a',
+    tasks: [
+      t('fee_paid', 'Pre-approval fee paid (AED 1,050)', ['self_employed']),
+      t('fee_paid_nr', 'Pre-approval fee paid (AED 1,050)', ['non_resident']),
+      t('bank_docs', 'Documents submitted as per the bank list'),
+      t('sign_forms', 'Bank application form, KFS and consent forms signed'),
+      t('logged_in', 'File logged in with the bank — reference noted'),
+    ],
+  },
+  {
+    id: 'pre_approval',
+    label: 'Pre-approval',
+    slaHours: 96,
+    color: '#0d8a6a',
+    tasks: [t('pa_received', 'Pre-approval letter received'), t('pa_expiry', 'Expiry date noted'), t('pa_shared', 'Pre-approval shared with client')],
+  },
+  {
+    id: 'valuation',
+    label: 'Valuation',
+    slaHours: 72,
+    color: '#c2410c',
+    tasks: [
+      t('form_f', 'MOU / Form F signed', ['purchase']),
+      t('val_applied', 'Valuation applied & fee paid'),
+      t('val_report', 'Valuation report received'),
+    ],
+  },
+  {
+    id: 'fol',
+    label: 'FOL',
+    slaHours: 72,
+    color: '#9333ea',
+    tasks: [t('fol_applied', 'Final offer letter applied'), t('fol_issued', 'FOL issued'), t('fol_signed', 'Client signed FOL and KFS')],
+  },
+  {
+    id: 'transfer',
+    label: 'Trustee & transfer',
+    slaHours: 120,
+    color: '#15803d',
+    tasks: [
+      t('noc', 'Developer NOC / liability letter', ['off_plan_or_handover']),
+      t('trustee_booked', 'Trustee appointment booked'),
+      t('cheques', "Manager's cheques ready"),
+      t('transfer_done', 'Transfer done, mortgage registered'),
+    ],
+  },
+  {
+    id: 'disbursed',
+    label: 'Disbursed',
+    slaHours: 0,
+    color: '#136e56',
+    tasks: [t('disbursal_confirmed', 'Bank disbursal confirmed')],
+  },
+  {
+    id: 'commission',
+    label: 'Commission',
+    slaHours: 0,
+    color: '#8a681c',
+    tasks: [t('invoice_bank', 'Invoice sent to bank'), t('payout_received', 'Payout received'), t('advisor_paid', 'Advisor share paid')],
+  },
+];
+
+function profile(
+  id: string,
+  label: string,
+  residency: Residency,
+  employment: Employment,
+  extra: Partial<ProfileRule> & Pick<ProfileRule, 'docsTemplateId' | 'documents' | 'loanProfile'>,
+): ProfileRule {
+  const national = residency === 'national';
+  const nr = residency === 'non_resident';
+  return {
+    id,
+    label,
+    residency,
+    employment,
+    ltvFirstPct: nr ? 60 : national ? 85 : 80,
+    ltvAbove5mPct: nr ? 60 : national ? 75 : 70,
+    ltvSecondPct: nr ? 60 : national ? 65 : 60,
+    preApprovalFeeAed: employment === 'self_employed' || nr ? 1050 : 0,
+    personalStatementMonths: 6,
+    companyStatementMonths: employment === 'self_employed' && !nr ? 12 : 0,
+    ctoCheck: employment === 'self_employed' || nr,
+    notes: '',
+    ...extra,
+  };
+}
+
+export const DEFAULT_PROFILES: ProfileRule[] = [
+  profile('expat_salaried', 'Salaried — UAE resident', 'expat', 'salaried', { loanProfile: 'STL', docsTemplateId: 'docs_salaried', documents: SALARIED_DOCS }),
+  profile('expat_self_employed', 'Self-employed — UAE resident', 'expat', 'self_employed', {
+    loanProfile: 'SE_FULL',
+    docsTemplateId: 'docs_self_employed',
+    documents: SELF_EMPLOYED_DOCS,
+  }),
+  profile('national_salaried', 'Salaried — UAE national', 'national', 'salaried', { loanProfile: 'STL', docsTemplateId: 'docs_salaried', documents: SALARIED_DOCS }),
+  profile('national_self_employed', 'Self-employed — UAE national', 'national', 'self_employed', {
+    loanProfile: 'SE_FULL',
+    docsTemplateId: 'docs_self_employed',
+    documents: SELF_EMPLOYED_DOCS,
+  }),
+  profile('nr_salaried', 'Salaried — non-resident', 'non_resident', 'salaried', {
+    loanProfile: 'NR',
+    docsTemplateId: 'docs_nr_salaried',
+    documents: NR_SALARIED_DOCS,
+    notes: 'Minimum 6 months balances and transactions on all personal accounts.',
+  }),
+  profile('nr_self_employed', 'Self-employed — non-resident', 'non_resident', 'self_employed', {
+    loanProfile: 'NR',
+    docsTemplateId: 'docs_nr_self_employed',
+    documents: NR_SELF_EMPLOYED_DOCS,
+    notes: 'Minimum 6 months balances and transactions on all personal accounts.',
+  }),
+];
+
+export const DEFAULT_BANKS: PlaybookBank[] = PROPOSAL_BANKS.map((b) => ({
+  code: b.code,
+  name: b.name,
+  active: true,
+  payoutPct: null,
+  minLoanAed: 0,
+  emirates: b.locationsText
+    .split('/')
+    .map((s) => s.trim())
+    .filter((s) => (EMIRATES as readonly string[]).includes(s)),
+  notes: '',
+}));
+
+export function defaultPlaybook(): Playbook {
+  return structuredClone({
+    version: 1,
+    updatedAt: '',
+    company: { name: 'Betterway Mortgage', email: 'info@betterwaymortgages.com', phone: '', defaultBanksInProposal: 3 },
+    profiles: DEFAULT_PROFILES,
+    templates: DEFAULT_TEMPLATES,
+    stages: DEFAULT_STAGES,
+    banks: DEFAULT_BANKS,
+    customFields: [],
+  });
+}
+
+/** Fill gaps in a stored playbook (older versions, hand edits) so the UI never meets a missing list. */
+export function normalizePlaybook(raw: unknown): Playbook {
+  const base = defaultPlaybook();
+  if (!raw || typeof raw !== 'object') return base;
+  const p = raw as Partial<Playbook>;
+  const arr = <T>(v: unknown, fallback: T[]): T[] => (Array.isArray(v) ? (v as T[]) : fallback);
+  return {
+    version: typeof p.version === 'number' ? p.version : base.version,
+    updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : '',
+    company: { ...base.company, ...(p.company ?? {}) },
+    profiles: arr<ProfileRule>(p.profiles, base.profiles).map((r) => ({ ...base.profiles[0]!, ...r, documents: arr<DocItem>(r.documents, []) })),
+    templates: arr(p.templates, base.templates),
+    stages: arr<Stage>(p.stages, base.stages).map((s) => ({ ...s, tasks: arr<StageTask>(s.tasks, []).map((x) => ({ ...x, only: arr(x.only, []) })) })),
+    banks: arr(p.banks, base.banks),
+    customFields: arr(p.customFields, []),
+  };
+}
+
+// -------------------------------------------------------------------------------------------------
+// Cases
+// -------------------------------------------------------------------------------------------------
+
+export type CaseStatus = 'active' | 'on_hold' | 'lost' | 'closed';
+
+export interface CaseNote {
+  at: string;
+  by: string;
+  text: string;
+}
+
+export interface MortgageCase {
+  id: string;
+  ref: string;
+  clientName: string;
+  phone: string;
+  email: string;
+  nationality: string;
+  source: string;
+  advisor: string;
+  emirate: string;
+  community: string;
+  residency: Residency | '';
+  employment: Employment | '';
+  transaction: Transaction;
+  firstProperty: boolean;
+  propertyValueAed: number;
+  loanAmountAed: number;
+  monthlyIncomeAed: number;
+  cardLimitAed: number;
+  otherEmiAed: number;
+  tenureMonths: number;
+  stageId: string;
+  stageEnteredAt: string;
+  status: CaseStatus;
+  /** Task id → ISO time it was ticked. */
+  tasksDone: Record<string, string>;
+  /** Document id → ISO time it was received. */
+  docsReceived: Record<string, string>;
+  /** Banks in the proposal, in the order shown to the client. */
+  proposalBanks: string[];
+  chosenBank: string;
+  bankRef: string;
+  preApprovalExpiry: string;
+  custom: Record<string, string>;
+  notes: CaseNote[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function newCase(pb: Playbook, partial: Partial<MortgageCase> = {}, now = new Date()): MortgageCase {
+  const iso = now.toISOString();
+  const id = `case_${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id,
+    ref: `BW-${iso.slice(2, 4)}${iso.slice(5, 7)}-${id.slice(-4).toUpperCase()}`,
+    clientName: '',
+    phone: '',
+    email: '',
+    nationality: '',
+    source: 'WhatsApp',
+    advisor: '',
+    emirate: 'Dubai',
+    community: '',
+    residency: '',
+    employment: '',
+    transaction: 'resale',
+    firstProperty: true,
+    propertyValueAed: 0,
+    loanAmountAed: 0,
+    monthlyIncomeAed: 0,
+    cardLimitAed: 0,
+    otherEmiAed: 0,
+    tenureMonths: 300,
+    stageId: pb.stages[0]?.id ?? 'lead',
+    stageEnteredAt: iso,
+    status: 'active',
+    tasksDone: {},
+    docsReceived: {},
+    proposalBanks: [],
+    chosenBank: '',
+    bankRef: '',
+    preApprovalExpiry: '',
+    custom: {},
+    notes: [],
+    createdAt: iso,
+    updatedAt: iso,
+    ...partial,
+  };
+}
+
+/** The profile rule for a case, or null until residency and employment are known. */
+export function profileFor(pb: Playbook, c: Pick<MortgageCase, 'residency' | 'employment'>): ProfileRule | null {
+  if (!c.residency || !c.employment) return null;
+  return pb.profiles.find((p) => p.residency === c.residency && p.employment === c.employment) ?? null;
+}
+
+export function isPurchase(tx: Transaction): boolean {
+  return tx === 'resale' || tx === 'handover' || tx === 'off_plan';
+}
+
+/** Does the case meet every condition? Unknown residency/employment never matches a condition on it. */
+export function matches(c: Pick<MortgageCase, 'residency' | 'employment' | 'transaction' | 'firstProperty'>, only: Condition[]): boolean {
+  return only.every((cond) => {
+    switch (cond) {
+      case 'expat':
+      case 'national':
+      case 'non_resident':
+        return c.residency === cond;
+      case 'salaried':
+      case 'self_employed':
+        return c.employment === cond;
+      case 'purchase':
+        return isPurchase(c.transaction);
+      case 'refinance':
+        return !isPurchase(c.transaction);
+      case 'off_plan_or_handover':
+        return c.transaction === 'off_plan' || c.transaction === 'handover';
+      case 'first_property':
+        return c.firstProperty;
+      case 'second_property':
+        return !c.firstProperty;
+      default:
+        return false;
+    }
+  });
+}
+
+export function tasksFor(stage: Stage, c: MortgageCase): StageTask[] {
+  return stage.tasks.filter((x) => matches(c, x.only));
+}
+
+/** Max LTV % for this case under its profile rule. */
+export function maxLtvFor(rule: ProfileRule, c: Pick<MortgageCase, 'propertyValueAed' | 'firstProperty'>): number {
+  if (!c.firstProperty) return rule.ltvSecondPct;
+  return c.propertyValueAed > 5_000_000 ? rule.ltvAbove5mPct : rule.ltvFirstPct;
+}
+
+export interface CaseRules {
+  rule: ProfileRule;
+  maxLtvPct: number;
+  maxLoanAed: number;
+  requestedLtvPct: number | null;
+  ltvOk: boolean;
+  /** Indicative DBR at the 50% cap: room left for a new EMI after cards (5% of limit) and loans. */
+  dbrRoomAed: number | null;
+  warnings: string[];
+}
+
+export const DBR_CAP_PCT = 50;
+export const CARD_LIMIT_FACTOR_PCT = 5;
+
+export function rulesFor(pb: Playbook, c: MortgageCase): CaseRules | null {
+  const rule = profileFor(pb, c);
+  if (!rule) return null;
+  const maxLtvPct = maxLtvFor(rule, c);
+  const maxLoanAed = Math.floor((c.propertyValueAed * maxLtvPct) / 100);
+  const requestedLtvPct = c.propertyValueAed > 0 && c.loanAmountAed > 0 ? Math.round((c.loanAmountAed / c.propertyValueAed) * 10000) / 100 : null;
+  const ltvOk = requestedLtvPct == null || requestedLtvPct <= maxLtvPct;
+  const dbrRoomAed =
+    c.monthlyIncomeAed > 0
+      ? Math.round((c.monthlyIncomeAed * DBR_CAP_PCT) / 100 - (c.cardLimitAed * CARD_LIMIT_FACTOR_PCT) / 100 - c.otherEmiAed)
+      : null;
+  const warnings: string[] = [];
+  if (!ltvOk) warnings.push(`Requested loan is ${requestedLtvPct}% of value — above the ${maxLtvPct}% maximum for this profile.`);
+  if (dbrRoomAed != null && dbrRoomAed <= 0) warnings.push('No room left under the 50% DBR after cards and loans.');
+  if (rule.preApprovalFeeAed > 0) warnings.push(`Client pays a pre-approval fee of AED ${rule.preApprovalFeeAed.toLocaleString('en-US')} at bank login.`);
+  if (rule.ctoCheck) warnings.push(`Check ${rule.personalStatementMonths}-month balances, credit turnover and average balance.`);
+  return { rule, maxLtvPct, maxLoanAed, requestedLtvPct, ltvOk, dbrRoomAed, warnings };
+}
+
+export interface BankPick {
+  bank: PlaybookBank;
+  offersProfile: boolean;
+  payoutAed: number | null;
+  /** Reasons the bank is not a fit for this case. */
+  blockers: string[];
+}
+
+/**
+ * Banks for the proposal, best payout first. Banks that do not offer the client's rate-sheet profile,
+ * do not cover the emirate, are switched off or sit above the loan amount are listed last with the reason.
+ */
+export function rankBanks(pb: Playbook, c: MortgageCase): BankPick[] {
+  const rule = profileFor(pb, c);
+  const loan = c.loanAmountAed || (rule ? maxLoanFromRule(rule, c) : 0);
+  const picks = pb.banks.map((bank): BankPick => {
+    const sheet = PROPOSAL_BANKS.find((b) => b.code === bank.code);
+    const offersProfile = !rule || !sheet ? true : sheet.profiles[rule.loanProfile] != null;
+    const blockers: string[] = [];
+    if (!bank.active) blockers.push('Switched off');
+    if (rule && sheet && !offersProfile) blockers.push(`No ${rule.label.toLowerCase()} product`);
+    if (bank.emirates.length && c.emirate && !bank.emirates.includes(c.emirate)) blockers.push(`Does not lend in ${c.emirate}`);
+    if (bank.minLoanAed > 0 && loan > 0 && loan < bank.minLoanAed) blockers.push(`Minimum loan AED ${bank.minLoanAed.toLocaleString('en-US')}`);
+    return { bank, offersProfile, payoutAed: bank.payoutPct != null && loan > 0 ? Math.round((loan * bank.payoutPct) / 100) : null, blockers };
+  });
+  return picks.sort((a, b) => {
+    if (!a.blockers.length !== !b.blockers.length) return a.blockers.length ? 1 : -1;
+    return (b.bank.payoutPct ?? -1) - (a.bank.payoutPct ?? -1);
+  });
+}
+
+function maxLoanFromRule(rule: ProfileRule, c: MortgageCase): number {
+  return Math.floor((c.propertyValueAed * maxLtvFor(rule, c)) / 100);
+}
+
+/** The first N fitting banks — the default proposal. */
+export function suggestBanks(pb: Playbook, c: MortgageCase, count = pb.company.defaultBanksInProposal): string[] {
+  return rankBanks(pb, c)
+    .filter((p) => !p.blockers.length)
+    .slice(0, Math.max(1, Math.min(4, count)))
+    .map((p) => p.bank.code);
+}
+
+export interface StageProgress {
+  done: number;
+  total: number;
+  open: StageTask[];
+}
+
+export function stageProgress(pb: Playbook, c: MortgageCase, stageId = c.stageId): StageProgress {
+  const stage = pb.stages.find((s) => s.id === stageId);
+  if (!stage) return { done: 0, total: 0, open: [] };
+  const tasks = tasksFor(stage, c);
+  const open = tasks.filter((x) => !c.tasksDone[`${stage.id}:${x.id}`]);
+  return { done: tasks.length - open.length, total: tasks.length, open };
+}
+
+export function docsProgress(pb: Playbook, c: MortgageCase): { received: number; required: number; missing: DocItem[] } {
+  const rule = profileFor(pb, c);
+  if (!rule) return { received: 0, required: 0, missing: [] };
+  const req = rule.documents.filter((x) => x.required);
+  const missing = req.filter((x) => !c.docsReceived[x.id]);
+  return { received: req.length - missing.length, required: req.length, missing };
+}
+
+export function isOverdue(pb: Playbook, c: MortgageCase, now = new Date()): boolean {
+  const stage = pb.stages.find((s) => s.id === c.stageId);
+  if (!stage || !stage.slaHours || c.status !== 'active') return false;
+  return now.getTime() - new Date(c.stageEnteredAt).getTime() > stage.slaHours * 3_600_000;
+}
+
+/** Move a case to another stage (used by drag & drop and the Next button). */
+export function moveCase(c: MortgageCase, stageId: string, now = new Date()): MortgageCase {
+  if (c.stageId === stageId) return c;
+  const iso = now.toISOString();
+  return { ...c, stageId, stageEnteredAt: iso, updatedAt: iso };
+}
+
+export function nextStageId(pb: Playbook, c: MortgageCase): string | null {
+  const i = pb.stages.findIndex((s) => s.id === c.stageId);
+  return i >= 0 && i < pb.stages.length - 1 ? pb.stages[i + 1]!.id : null;
+}
+
+/** Fill {{placeholders}} in a message template. Unknown placeholders are left as they are. */
+export function fillTemplate(body: string, vars: Record<string, string | number | undefined | null>): string {
+  return body.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k: string) => {
+    const v = vars[k];
+    return v == null || v === '' ? m : String(v);
+  });
+}
+
+export function templateVars(pb: Playbook, c: MortgageCase, advisor: { name?: string; title?: string } = {}): Record<string, string | number> {
+  const rule = profileFor(pb, c);
+  const bank = pb.banks.find((b) => b.code === (c.chosenBank || c.proposalBanks[0]));
+  return {
+    companyName: pb.company.name,
+    companyEmail: pb.company.email,
+    companyPhone: pb.company.phone,
+    advisorName: advisor.name || c.advisor || '',
+    advisorTitle: advisor.title || 'Senior Advisor',
+    clientName: c.clientName,
+    location: [c.community, c.emirate].filter(Boolean).join(', '),
+    bankName: bank?.name ?? '',
+    bankCount: c.proposalBanks.length || pb.company.defaultBanksInProposal,
+    preApprovalFee: (rule?.preApprovalFeeAed ?? 1050).toLocaleString('en-US'),
+    ref: c.ref,
+  };
+}
+
+/** Generic list helpers for the editors. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || from >= list.length) return list;
+  const next = list.slice();
+  const [it] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(next.length, to)), 0, it!);
+  return next;
+}
+
+export function slugId(label: string, taken: string[] = []): string {
+  const base =
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 40) || 'item';
+  let id = base;
+  for (let i = 2; taken.includes(id); i++) id = `${base}_${i}`;
+  return id;
+}
