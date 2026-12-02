@@ -3,6 +3,11 @@ import { NextResponse } from 'next/server';
 import { ingestDailyEnquiry } from '@/lib/pipeline/service';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
+  findSubmissionByEventId,
+  sanitizeAttribution,
+  storeWebsiteFormSubmission,
+} from '@/lib/cms/website-forms';
+import {
   checkRateLimit,
   clampString,
   extractTrustedClientIp,
@@ -13,8 +18,10 @@ import {
 const MAX_BODY_BYTES = 64 * 1024;
 
 /**
- * 100% backwards-compatible public website intake endpoint for betterwaymortgages.com (/api/os/leads).
+ * 100% backwards-compatible public website intake endpoint for betterwaymortgages.com (/api/os/leads)
+ * from https://github.com/swkpropertiesuae/BETTERWAYMORTGAGES.
  * Enforces mandatory HMAC-SHA256 verification in production (fail-closed) and per-IP rate limiting.
+ * Stores every form submission + attribution permanently and logs the CRM lead automatically.
  */
 export async function POST(req: Request) {
   try {
@@ -54,21 +61,88 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'contactName and contactPhone are required.' }, { status: 400 });
     }
 
+    const eventId = clampString(b.eventId ?? '', 64);
+    if (eventId) {
+      const dup = await findSubmissionByEventId(eventId).catch(() => null);
+      if (dup) {
+        return NextResponse.json(
+          {
+            ok: true,
+            syncedToOs: true,
+            duplicate: true,
+            leadId: dup.leadId,
+            formSubmissionId: dup.id,
+            referenceCode: dup.referenceCode,
+            assignedAdvisor: {
+              name: dup.assignedAdvisorName || 'Betterway Advisory Desk',
+              designation: 'Mortgage Advisor',
+              email: 'hello@betterwaymortgages.com',
+            },
+          },
+          { status: 200 },
+        );
+      }
+    }
+
+    const attribution = sanitizeAttribution(b.attribution);
+    const formId = clampString(b.formId ?? 'website-enquiry', 64) || 'website-enquiry';
+    const source = clampString(b.source ?? 'betterway-web', 64) || 'betterway-web';
+    const sourcePage = clampString(b.sourcePage ?? '/contact', 160) || '/contact';
+    const pageUrl = clampString(b.pageUrl ?? '', 400);
+    const pageTitle = clampString(b.pageTitle ?? '', 200);
+    const goal = clampString(b.goal ?? b.topic ?? 'Resale Purchase (Secondary)', 120);
+    const topic = clampString(b.topic ?? '', 120);
+    const slot = clampString(b.slot ?? b.preferredSlot ?? '', 64);
+    const reraOrn = clampString(b.reraOrn ?? '', 48);
+    const reraBrn = clampString(b.reraBrn ?? '', 40);
+    const partnerRef = clampString(b.partnerRef ?? '', 80);
+    const agencyName = clampString(b.agencyName ?? '', 120);
+    const advisorHint = clampString(b.advisor ?? '', 120);
+    const locale = clampString(b.locale ?? 'en', 12);
+    const country = clampString(b.country ?? '', 8);
+    const propertyPriceAed = parseFiniteNumber(b.propertyPriceAed ?? b.propertyValue ?? b.price, {
+      fallback: 2_500_000,
+      min: 0,
+      max: 500_000_000,
+    });
+    const downPaymentPct = parseFiniteNumber(b.downPaymentPct, { fallback: 20, min: 0, max: 100 });
+    const monthlyIncomeAed = parseFiniteNumber(b.monthlyIncomeAed ?? b.income, {
+      fallback: 45_000,
+      min: 0,
+      max: 50_000_000,
+    });
+
+    const noteParts = [
+      clampString(b.notes ?? topic ?? '', 1200),
+      formId ? `[Form: ${formId}]` : '',
+      slot ? `[Slot: ${slot}]` : '',
+      advisorHint ? `[Requested Advisor: ${advisorHint}]` : '',
+      reraOrn ? `[RERA ORN: ${reraOrn}]` : '',
+      partnerRef ? `[Partner Ref: ${partnerRef}]` : '',
+      pageTitle ? `[Page: ${pageTitle}]` : '',
+    ].filter(Boolean);
+
+    const campaignUtm = clampString(
+      attribution?.utm_campaign || attribution?.utm_source || (b.campaignUtm ? String(b.campaignUtm) : ''),
+      120,
+    );
+
     const lead = await ingestDailyEnquiry({
       contactName,
       contactPhone,
       contactEmail: clampString(b.contactEmail ?? b.email ?? '', 160),
       residency: clampString(b.residency ?? 'Expat resident', 60),
-      goal: clampString(b.goal ?? b.topic ?? 'Resale Purchase (Secondary)', 120),
-      propertyPriceAed: parseFiniteNumber(b.propertyPriceAed ?? b.price, { fallback: 2_500_000, min: 0, max: 500_000_000 }),
-      downPaymentPct: parseFiniteNumber(b.downPaymentPct, { fallback: 20, min: 0, max: 100 }),
-      monthlyIncomeAed: parseFiniteNumber(b.monthlyIncomeAed ?? b.income, { fallback: 45_000, min: 0, max: 50_000_000 }),
+      goal,
+      propertyPriceAed,
+      downPaymentPct,
+      monthlyIncomeAed,
       community: clampString(b.community ?? '', 120),
-      sourceChannel: b.agencyName ? 'Partner Hub' : clampString(b.source ?? 'Website', 60),
-      sourcePage: clampString(b.sourcePage ?? '/contact', 160),
-      partnerAgency: clampString(b.agencyName ?? '', 120),
-      partnerBrn: clampString(b.reraBrn ?? '', 40),
-      notes: clampString(b.notes ?? b.topic ?? '', 1500),
+      sourceChannel: agencyName ? 'Partner Hub' : source,
+      sourcePage,
+      campaignUtm,
+      partnerAgency: agencyName,
+      partnerBrn: reraBrn,
+      notes: noteParts.join(' · ').slice(0, 1500),
     });
 
     const db = await getSupabaseAdmin();
@@ -78,11 +152,47 @@ export async function POST(req: Request) {
       .eq('id', lead.assigned_to)
       .maybeSingle();
 
+    // Persist full structured website form submission permanently for Website Studio & audit archive
+    const submission = await storeWebsiteFormSubmission({
+      eventId: eventId || undefined,
+      leadId: lead.id,
+      referenceCode: lead.reference_code,
+      formId,
+      source,
+      sourcePage,
+      pageUrl: pageUrl || undefined,
+      pageTitle: pageTitle || undefined,
+      contactName,
+      contactPhone,
+      contactEmail: clampString(b.contactEmail ?? b.email ?? '', 160) || undefined,
+      residency: clampString(b.residency ?? 'Expat resident', 60),
+      goal,
+      topic: topic || undefined,
+      advisor: advisorHint || undefined,
+      community: clampString(b.community ?? '', 120) || undefined,
+      propertyPriceAed,
+      monthlyIncomeAed,
+      downPaymentPct,
+      agencyName: agencyName || undefined,
+      reraOrn: reraOrn || undefined,
+      reraBrn: reraBrn || undefined,
+      partnerRef: partnerRef || undefined,
+      slot: slot || undefined,
+      notes: clampString(b.notes ?? '', 1200) || undefined,
+      locale: locale || undefined,
+      country: country || undefined,
+      consent: b.consent === true,
+      attribution,
+      assignedAdvisorName: adv?.name || 'Betterway Advisory Desk',
+      receivedAt: clampString(b.receivedAt ?? '', 40) || new Date().toISOString(),
+    }).catch(() => null);
+
     return NextResponse.json(
       {
         ok: true,
         syncedToOs: true,
         leadId: lead.id,
+        formSubmissionId: submission?.id,
         referenceCode: lead.reference_code,
         assignedAdvisor: adv || {
           name: 'Betterway Advisory Desk',

@@ -1,16 +1,22 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
   ArrowRight,
   BellRing,
   CalendarClock,
   Check,
   CheckCircle2,
+  EyeOff,
+  GripVertical,
   MessageSquarePlus,
   Paperclip,
+  Pin,
+  PinOff,
   Plus,
+  RotateCcw,
   Trash2,
   Trophy,
 } from '@/components/ui/icons';
@@ -19,12 +25,13 @@ import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPic
 import { TaskFollowUpDrawer, type FollowUpTaskItem } from '@/components/os/TaskFollowUpDrawer';
 import { invalidateApiCache, useInstantApi } from '@/lib/client-cache';
 import { fmtMoney, useFormLayout, useOffice } from '@/lib/office/client';
-import { dubaiToday, type BoardPayload, type BoardTask, type OfficeNote } from '@/lib/office/types';
+import { dubaiToday, type BoardPayload, type BoardTask, type OfficeNote, type PinnedStickyBoardItem, type StickyBoardState } from '@/lib/office/types';
 import { canAssignTaskToOthers } from '@/lib/tasks/unified';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { ExtraTd, ExtraTh, useCustomRecords } from './CustomColumns';
 import { FormCustomiser } from './FormCustomiser';
 import { NOTE_BG, NoteComposer } from './NoteComposer';
+import { STICKY_BOARD_UPDATED } from './PageSections';
 import { Btn, Empty, Field, Modal, Text, inputCls } from './ui';
 
 const DEPT_BG = ['#fdf3c4', '#d9f0de', '#dbe7fb'];
@@ -85,6 +92,154 @@ export function HomeStickyBoard() {
   const [assign, setAssign] = useState(false);
   const [activeTask, setActiveTask] = useState<BoardTask | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [pinnedBoard, setPinnedBoard] = useState<PinnedStickyBoardItem[]>([]);
+  const [slotOrder, setSlotOrder] = useState<string[]>(['dept:sales', 'dept:operations', 'dept:support']);
+  const [hiddenDepts, setHiddenDepts] = useState<string[]>([]);
+  const [dragSlotId, setDragSlotId] = useState<string | null>(null);
+  const [dragOfficeNote, setDragOfficeNote] = useState<OfficeNote | null>(null);
+  const [dropHoverId, setDropHoverId] = useState<string | null>(null);
+
+  const applyBoardState = useCallback((d: { items?: PinnedStickyBoardItem[]; state?: StickyBoardState }) => {
+    if (d.state) {
+      setPinnedBoard(Array.isArray(d.state.items) ? d.state.items : []);
+      setSlotOrder(Array.isArray(d.state.slotOrder) && d.state.slotOrder.length > 0 ? d.state.slotOrder : ['dept:sales', 'dept:operations', 'dept:support']);
+      setHiddenDepts(Array.isArray(d.state.hiddenDepts) ? d.state.hiddenDepts : []);
+    } else if (Array.isArray(d.items)) {
+      setPinnedBoard(d.items);
+    }
+  }, []);
+
+  const loadPinnedBoard = useCallback(async () => {
+    try {
+      const r = await fetch('/api/v1/office/sticky-board', { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = (await r.json()) as { items?: PinnedStickyBoardItem[]; state?: StickyBoardState };
+      applyBoardState(d);
+    } catch {
+      /* ignore */
+    }
+  }, [applyBoardState]);
+
+  useEffect(() => {
+    void loadPinnedBoard();
+    const onUpd = () => void loadPinnedBoard();
+    window.addEventListener(STICKY_BOARD_UPDATED, onUpd);
+    return () => window.removeEventListener(STICKY_BOARD_UPDATED, onUpd);
+  }, [loadPinnedBoard]);
+
+  const moveOfficeNoteToBoard = async (n: OfficeNote, opts?: { replaceDeptKey?: string; insertBeforeSlotId?: string }) => {
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: opts?.replaceDeptKey ? 'replace_dept' : 'upsert',
+        deptKey: opts?.replaceDeptKey,
+        insertBeforeSlotId: opts?.insertBeforeSlotId,
+        item: {
+          id: `pin_office_${n.id}`,
+          sourcePage: '/os',
+          sourceOfficeNoteId: n.id,
+          title: n.title,
+          body: n.body,
+          color: n.color,
+        },
+      }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[]; state?: StickyBoardState };
+      applyBoardState(d);
+      toast(opts?.replaceDeptKey ? 'Replaced slot with your sticky note!' : 'Pasted sticky note onto the board!');
+    } else {
+      toast('Could not move sticky note', 'err');
+    }
+  };
+
+  const removePinnedFromBoard = async (id: string) => {
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'remove', id }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[]; state?: StickyBoardState };
+      applyBoardState(d);
+      toast('Removed sticky note from board');
+    }
+  };
+
+  const saveSlotOrder = async (nextOrder: string[]) => {
+    setSlotOrder(nextOrder);
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'reorder_slots', slotOrder: nextOrder }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[]; state?: StickyBoardState };
+      applyBoardState(d);
+    }
+  };
+
+  const moveSlot = (slotId: string, dir: -1 | 1) => {
+    const copy = [...slotOrder];
+    const idx = copy.indexOf(slotId);
+    const nextIdx = idx + dir;
+    if (idx < 0 || nextIdx < 0 || nextIdx >= copy.length) return;
+    [copy[idx], copy[nextIdx]] = [copy[nextIdx], copy[idx]];
+    void saveSlotOrder(copy);
+  };
+
+  const toggleDeptSlot = async (deptKey: string) => {
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'toggle_dept', deptKey }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[]; state?: StickyBoardState };
+      applyBoardState(d);
+      toast('Updated board sticky slots');
+    }
+  };
+
+  const restoreDeptSlots = async () => {
+    const res = await fetch('/api/v1/office/sticky-board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'restore_depts' }),
+    }).catch(() => null);
+    if (res?.ok) {
+      const d = (await res.json()) as { items?: PinnedStickyBoardItem[]; state?: StickyBoardState };
+      applyBoardState(d);
+      toast('Restored all 3 department sticky notes');
+    }
+  };
+
+  const handleDropOnSlot = (targetSlotId: string, replaceIfDept = false) => {
+    setDropHoverId(null);
+    if (dragOfficeNote) {
+      const dragged = dragOfficeNote;
+      setDragOfficeNote(null);
+      if (replaceIfDept && targetSlotId.startsWith('dept:')) {
+        void moveOfficeNoteToBoard(dragged, { replaceDeptKey: targetSlotId.slice(5) });
+      } else {
+        void moveOfficeNoteToBoard(dragged, { insertBeforeSlotId: targetSlotId });
+      }
+      return;
+    }
+    if (!dragSlotId || dragSlotId === targetSlotId) return;
+    const copy = [...slotOrder];
+    if (!copy.includes(dragSlotId)) copy.push(dragSlotId);
+    if (!copy.includes(targetSlotId)) copy.push(targetSlotId);
+    const from = copy.indexOf(dragSlotId);
+    const to = copy.indexOf(targetSlotId);
+    if (from < 0 || to < 0) return;
+    const [moved] = copy.splice(from, 1);
+    copy.splice(to, 0, moved);
+    setDragSlotId(null);
+    void saveSlotOrder(copy);
+    toast('Sticky board position saved across all devices');
+  };
 
   const staff = useMemo(
     () => (board?.departments ?? []).flatMap((d) => d.staff.map((s) => ({ id: s.id, name: s.name }))),
@@ -150,75 +305,259 @@ export function HomeStickyBoard() {
         </div>
       </div>
 
-      {/* Department sticky notes */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        {(board?.departments ?? []).map((d, i) => (
-          <article
-            key={d.key}
-            className="relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)]"
-            style={{ background: DEPT_BG[i % DEPT_BG.length], transform: `rotate(${[-0.5, 0.35, -0.25][i % 3]}deg)` }}
-          >
-            <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-16 -translate-x-1/2 rounded-sm bg-white/60 shadow-sm" />
-            <h3 className="m-0 text-[15px] font-bold tracking-[-0.01em]">{d.label}</h3>
-            <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-              {[
-                { l: 'Daily', v: d.totals.dailyTasks },
-                { l: 'Done', v: d.totals.completedToday },
-                { l: 'Closings', v: `${d.totals.closingsToday}/${d.totals.closingsMonth}` },
-              ].map((x) => (
-                <div key={x.l} className="rounded-2xl bg-white/60 px-2 py-1.5">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.06em] opacity-70">{x.l}</div>
-                  <div className="font-mono text-[18px] font-bold leading-tight">{x.v}</div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full border-collapse text-[12px]">
-                <thead>
-                  <tr className="text-left opacity-70">
-                    <th className="py-1 pe-2 font-semibold">Staff</th>
-                    {cols.map((c) => (
-                      <th key={c.key} className="px-1 py-1 text-right font-semibold whitespace-nowrap">
-                        {c.label.replace(' (month)', ' mo.')}
-                      </th>
-                    ))}
-                    <ExtraTh c={boardExtras} className="px-1 py-1 text-right font-semibold whitespace-nowrap" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.staff.map((s) => (
-                    <tr key={s.id} className="border-t border-black/10">
-                      <td className="py-1.5 pe-2">
-                        <b className="block leading-tight">{s.name}</b>
-                        <span className="block text-[10.5px] opacity-70">{s.designation}</span>
-                      </td>
-                      {cols.map((c) => (
-                        <td
-                          key={c.key}
-                          className={`px-1 py-1.5 text-right font-mono ${c.key === 'openOverdue' && s.openOverdue ? 'font-bold text-[#a3261e]' : ''}`}
+      {/* Unified Drag-and-Drop Sticky Notes Board (drag any sticky to reorder, swap, or paste from notes below!) */}
+      {hiddenDepts.length > 0 && user?.role === 'OWNER' && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3.5 py-2 text-xs">
+          <span className="text-[var(--bw-muted)]">{hiddenDepts.length} department sticky note slot(s) hidden or replaced.</span>
+          <Btn small onClick={() => void restoreDeptSlots()}>
+            <RotateCcw size={12} /> Restore all 3 department stickies
+          </Btn>
+        </div>
+      )}
+      <div
+        onDragOver={(e) => {
+          if (dragOfficeNote || dragSlotId) e.preventDefault();
+        }}
+        onDrop={(e) => {
+          if (dragOfficeNote && e.target === e.currentTarget) {
+            const dragged = dragOfficeNote;
+            setDragOfficeNote(null);
+            setDropHoverId(null);
+            void moveOfficeNoteToBoard(dragged);
+          }
+        }}
+        className={`grid gap-4 lg:grid-cols-3 rounded-[24px] transition ${
+          dragOfficeNote ? 'ring-2 ring-dashed ring-[#119C78] p-2 bg-[#119C78]/5' : ''
+        }`}
+      >
+        {(() => {
+          const deptByKey = new Map((board?.departments ?? []).map((d, i) => [d.key, { d, i }]));
+          const itemById = new Map(pinnedBoard.map((p) => [p.id, p]));
+          const orderedIds = Array.from(
+            new Set([
+              ...slotOrder,
+              ...(board?.departments ?? []).map((d) => `dept:${d.key}`),
+              ...pinnedBoard.map((p) => p.id),
+            ]),
+          );
+
+          return orderedIds.map((slotId, visualIdx) => {
+            if (slotId.startsWith('dept:')) {
+              const dk = slotId.slice(5);
+              if (hiddenDepts.includes(dk)) return null;
+              const entry = deptByKey.get(dk);
+              if (!entry) return null;
+              const { d, i } = entry;
+              return (
+                <article
+                  key={slotId}
+                  draggable
+                  onDragStart={() => setDragSlotId(slotId)}
+                  onDragEnd={() => {
+                    setDragSlotId(null);
+                    setDropHoverId(null);
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDropHoverId(slotId);
+                  }}
+                  onDragLeave={() => setDropHoverId((cur) => (cur === slotId ? null : cur))}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleDropOnSlot(slotId, e.shiftKey);
+                  }}
+                  className={`relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] transition ${
+                    dropHoverId === slotId ? 'ring-2 ring-[#119C78] scale-[1.01]' : ''
+                  }`}
+                  style={{ background: DEPT_BG[i % DEPT_BG.length], transform: `rotate(${[-0.5, 0.35, -0.25][visualIdx % 3]}deg)` }}
+                >
+                  <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-16 -translate-x-1/2 rounded-sm bg-white/60 shadow-sm" />
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="m-0 text-[15px] font-bold tracking-[-0.01em] flex items-center gap-1.5">
+                      <span className="cursor-grab opacity-55 hover:opacity-100" title="Drag to reorder or swap sticky note">
+                        <GripVertical size={13} />
+                      </span>
+                      {d.label}
+                    </h3>
+                    {user?.role === 'OWNER' && (
+                      <div className="flex items-center gap-1 shrink-0 no-print">
+                        <button
+                          type="button"
+                          onClick={() => moveSlot(slotId, -1)}
+                          title="Move left"
+                          className="grid size-6 place-items-center rounded-full border-0 bg-white/55 hover:bg-white/85 text-[#2b2414] cursor-pointer"
                         >
-                          {c.key === 'closingsMonthAmount'
-                            ? s.closingsMonthAmount
-                              ? fmtMoney(s.closingsMonthAmount).replace('.00', '')
-                              : '—'
-                            : s[c.key]}
-                        </td>
+                          <ArrowLeft size={10} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSlot(slotId, 1)}
+                          title="Move right"
+                          className="grid size-6 place-items-center rounded-full border-0 bg-white/55 hover:bg-white/85 text-[#2b2414] cursor-pointer"
+                        >
+                          <ArrowRight size={10} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void toggleDeptSlot(dk)}
+                          title="Hide / replace this sticky slot"
+                          className="grid size-6 place-items-center rounded-full border-0 bg-white/55 hover:bg-white/85 text-[#2b2414] cursor-pointer"
+                        >
+                          <EyeOff size={10} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                    {[
+                      { l: 'Daily', v: d.totals.dailyTasks },
+                      { l: 'Done', v: d.totals.completedToday },
+                      { l: 'Closings', v: `${d.totals.closingsToday}/${d.totals.closingsMonth}` },
+                    ].map((x) => (
+                      <div key={x.l} className="rounded-2xl bg-white/60 px-2 py-1.5">
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.06em] opacity-70">{x.l}</div>
+                        <div className="font-mono text-[18px] font-bold leading-tight">{x.v}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full border-collapse text-[12px]">
+                      <thead>
+                        <tr className="text-left opacity-70">
+                          <th className="py-1 pe-2 font-semibold">Staff</th>
+                          {cols.map((c) => (
+                            <th key={c.key} className="px-1 py-1 text-right font-semibold whitespace-nowrap">
+                              {c.label.replace(' (month)', ' mo.')}
+                            </th>
+                          ))}
+                          <ExtraTh c={boardExtras} className="px-1 py-1 text-right font-semibold whitespace-nowrap" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {d.staff.map((s) => (
+                          <tr key={s.id} className="border-t border-black/10">
+                            <td className="py-1.5 pe-2">
+                              <b className="block leading-tight">{s.name}</b>
+                              <span className="block text-[10.5px] opacity-70">{s.designation}</span>
+                            </td>
+                            {cols.map((c) => (
+                              <td
+                                key={c.key}
+                                className={`px-1 py-1.5 text-right font-mono ${c.key === 'openOverdue' && s.openOverdue ? 'font-bold text-[#a3261e]' : ''}`}
+                              >
+                                {c.key === 'closingsMonthAmount'
+                                  ? s.closingsMonthAmount
+                                    ? fmtMoney(s.closingsMonthAmount).replace('.00', '')
+                                    : '—'
+                                  : s[c.key]}
+                              </td>
+                            ))}
+                            <ExtraTd c={boardExtras} id={s.id} className="px-1 py-1.5 text-right font-mono" />
+                          </tr>
+                        ))}
+                        {d.staff.length === 0 && (
+                          <tr>
+                            <td colSpan={cols.length + 1 + boardExtras.layout.fields.length} className="py-2 opacity-70">
+                              No staff in this department.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </article>
+              );
+            }
+
+            const p = itemById.get(slotId);
+            if (!p) return null;
+            return (
+              <article
+                key={p.id}
+                draggable
+                onDragStart={() => setDragSlotId(p.id)}
+                onDragEnd={() => {
+                  setDragSlotId(null);
+                  setDropHoverId(null);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDropHoverId(p.id);
+                }}
+                onDragLeave={() => setDropHoverId((cur) => (cur === p.id ? null : cur))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleDropOnSlot(p.id, false);
+                }}
+                className={`relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.05),0_12px_24px_-14px_rgb(0_0_0/.25)] flex flex-col justify-between gap-2 transition ${
+                  dropHoverId === p.id ? 'ring-2 ring-[#119C78] scale-[1.01]' : ''
+                }`}
+                style={{
+                  background: NOTE_BG[p.color] ?? NOTE_BG.yellow,
+                  transform: `rotate(${[0.4, -0.35, 0.25][visualIdx % 3]}deg)`,
+                }}
+              >
+                <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-16 -translate-x-1/2 rounded-sm bg-white/60 shadow-sm" />
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.06em] cursor-grab">
+                        <GripVertical size={10} /> Draggable Sticky
+                      </span>
+                      <h3 className="m-0 mt-1 text-[15px] font-bold tracking-[-0.01em] leading-snug">{p.title}</h3>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0 no-print">
+                      <button
+                        type="button"
+                        onClick={() => moveSlot(p.id, -1)}
+                        title="Move left"
+                        aria-label="Move sticky note left"
+                        className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#2b2414] cursor-pointer"
+                      >
+                        <ArrowLeft size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveSlot(p.id, 1)}
+                        title="Move right"
+                        aria-label="Move sticky note right"
+                        className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#2b2414] cursor-pointer"
+                      >
+                        <ArrowRight size={11} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void removePinnedFromBoard(p.id)}
+                        title="Unpin from sticky board"
+                        aria-label="Unpin from sticky board"
+                        className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#2b2414] cursor-pointer"
+                      >
+                        <PinOff size={11} />
+                      </button>
+                    </div>
+                  </div>
+                  {p.body && <p className="m-0 mt-2 whitespace-pre-wrap text-[12.5px] leading-relaxed opacity-90">{p.body}</p>}
+                  {(p.checklist ?? []).length > 0 && (
+                    <ul className="m-0 mt-2.5 list-none p-0 space-y-1 text-[12px]">
+                      {(p.checklist ?? []).map((item) => (
+                        <li key={item.id} className="flex items-center gap-1.5">
+                          <span className={`inline-block size-2 rounded-full ${item.done ? 'bg-[#119C78]' : 'bg-black/30'}`} />
+                          <span className={item.done ? 'line-through opacity-60' : ''}>{item.text}</span>
+                        </li>
                       ))}
-                      <ExtraTd c={boardExtras} id={s.id} className="px-1 py-1.5 text-right font-mono" />
-                    </tr>
-                  ))}
-                  {d.staff.length === 0 && (
-                    <tr>
-                      <td colSpan={cols.length + 1 + boardExtras.layout.fields.length} className="py-2 opacity-70">
-                        No staff in this department.
-                      </td>
-                    </tr>
+                    </ul>
                   )}
-                </tbody>
-              </table>
-            </div>
-          </article>
-        ))}
+                </div>
+                <div className="pt-2 border-t border-black/10 text-[10.5px] opacity-65 flex items-center justify-between">
+                  <span>From {p.sourcePage}</span>
+                  <span>Drag anywhere · Saved in DB</span>
+                </div>
+              </article>
+            );
+          });
+        })()}
         {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-[20px]" style={{ background: DEPT_BG[i] }} />)}
       </div>
 
@@ -286,13 +625,25 @@ export function HomeStickyBoard() {
           </div>
           <div className="grid max-h-[460px] gap-2.5 overflow-y-auto pe-1 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
             {live.slice(0, 12).map((n) => (
-              <StickyNote
+              <div
                 key={n.id}
-                n={n}
-                canDelete={n.createdBy === user?.id || user?.role === 'OWNER'}
-                onDone={() => notes.act(n.id, 'done').catch((e: Error) => toast(e.message, 'err'))}
-                onDelete={() => notes.remove(n.id).catch((e: Error) => toast(e.message, 'err'))}
-              />
+                draggable
+                onDragStart={() => setDragOfficeNote(n)}
+                onDragEnd={() => {
+                  setDragOfficeNote(null);
+                  setDropHoverId(null);
+                }}
+                title="Drag this sticky note onto the 3-sticky-note board above (hold Shift while dropping on a dept card to replace it)"
+                className="cursor-grab active:cursor-grabbing"
+              >
+                <StickyNote
+                  n={n}
+                  canDelete={n.createdBy === user?.id || user?.role === 'OWNER'}
+                  onMoveToBoard={() => void moveOfficeNoteToBoard(n)}
+                  onDone={() => notes.act(n.id, 'done').catch((e: Error) => toast(e.message, 'err'))}
+                  onDelete={() => notes.remove(n.id).catch((e: Error) => toast(e.message, 'err'))}
+                />
+              </div>
             ))}
             {!notes.loading && live.length === 0 && <Empty>No notes yet. Add one with “Note / alert / alarm”.</Empty>}
           </div>
@@ -439,11 +790,13 @@ export function StickyNote({
   n,
   onDone,
   onDelete,
+  onMoveToBoard,
   canDelete,
 }: {
   n: OfficeNote;
   onDone: () => void;
   onDelete: () => void;
+  onMoveToBoard?: () => void;
   canDelete: boolean;
 }) {
   return (
@@ -458,6 +811,17 @@ export function StickyNote({
           </span>
         )}
         <span className="ms-auto flex gap-1">
+          {onMoveToBoard && (
+            <button
+              type="button"
+              onClick={onMoveToBoard}
+              title="Move to 3-sticky-note board"
+              aria-label="Move to 3-sticky-note board"
+              className="grid size-6 place-items-center rounded-full border-0 bg-white/60 hover:bg-white/90 text-[#095E4A] cursor-pointer"
+            >
+              <Pin size={12} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onDone}

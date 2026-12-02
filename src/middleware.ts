@@ -7,6 +7,7 @@ const PUBLIC_EXACT = new Set([
   '/api/v1/auth/login',
   '/api/v1/auth/me',
   '/api/v1/auth/demo-switch',
+  '/api/v1/auth/qr-session',
   '/api/v1/attendance/hikvision',
   '/api/v1/utilities/daily-backup',
   '/manifest.webmanifest',
@@ -18,6 +19,7 @@ const PUBLIC_EXACT = new Set([
 // Public directory prefixes (static assets + signed webhooks). Each ends with '/'.
 const PUBLIC_PREFIXES = [
   '/api/v1/intake/',
+  '/api/v1/live-chat/',
   '/api/v1/public/',
   '/brand/',
   '/banks/',

@@ -4,16 +4,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Activity,
-  ArrowRight,
   Building2,
   Calculator,
   CheckCircle2,
   Crown,
-  Eye,
-  EyeOff,
   Landmark,
-  Lock,
-  LogIn,
   Mail,
   Phone,
   ShieldCheck,
@@ -22,6 +17,8 @@ import {
   UserPlus,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { LogoAmbientBackground } from '@/components/os/LogoAmbientBackground';
+import { QrCodeScanLogin } from '@/components/ui/qr-code-scan-login';
 import { fmtAed, StaffAvatar } from '@/components/os/UiKit';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { PROPOSAL_BANKS } from '@/lib/domain/proposal-rates';
@@ -69,11 +66,7 @@ export default function LoginPage() {
   const { demoMode, demoAccounts, switchDemoAccount, toast } = useOs();
 
   const [authTab, setAuthTab] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
   // Access Request mailto builder state (honest handoff — never claims DB write without auth)
   const [reqName, setReqName] = useState('');
@@ -129,30 +122,6 @@ export default function LoginPage() {
     return { ltvPct: Math.round(ltv * 100), loan, downPayment, dldFee, emi };
   }, [propPrice, residency, bestRate]);
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const res = await fetch('/api/v1/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Invalid credentials');
-        toast(data.error || 'Invalid credentials', 'err');
-      } else {
-        window.location.href = '/os';
-      }
-    } catch {
-      setError('Unable to reach Betterway authentication server. Please retry.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const seatMailtoHref = useMemo(() => {
     const subject = `Betterway OS Seat Request — ${reqName.trim() || 'New Staff'} (${reqRole})`;
     const body = [
@@ -176,8 +145,9 @@ export default function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* Clean, background-free pure light glossy canvas */}
-      <div className="relative min-h-[100dvh] flex flex-col bg-[#f5faf8] text-[#112a22] selection:bg-[#1b9474] selection:text-white">
+      {/* Glossy canvas with floating Betterway logo-icon emerald & gold background animation */}
+      <div className="relative min-h-[100dvh] flex flex-col bg-[#f5faf8] text-[#112a22] selection:bg-[#1b9474] selection:text-white overflow-x-hidden">
+        <LogoAmbientBackground variant="login" enabled />
         {/* Crisp Glossy UAE Mortgage Rate Ribbon */}
         <div
           className="relative z-10 w-full border-b border-[#1b9474]/12 overflow-hidden py-2.5"
@@ -468,105 +438,45 @@ export default function LoginPage() {
 
               <AnimatePresence mode="wait" initial={false}>
                 {authTab === 'signin' ? (
-                  <motion.form
+                  <motion.div
                     key="signin"
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 10 }}
                     transition={{ duration: 0.22, ease: EASE_OUT }}
-                    onSubmit={onSubmit}
-                    className="space-y-4"
-                    aria-labelledby="bw-signin-heading"
                   >
-                    <div>
-                      <h2
-                        id="bw-signin-heading"
-                        className="font-display text-[22px] font-extrabold tracking-[-0.03em] text-[#0f2921]"
-                      >
-                        Welcome back
-                      </h2>
-                      <p className="text-xs text-[#4f6d63] mt-0.5">
-                        Sign in to your Betterway MortgageUAE workspace on web or mobile.
-                      </p>
-                    </div>
-
-                    {error && (
-                      <div
-                        role="alert"
-                        className="px-3.5 py-2.5 rounded-2xl bg-[#fdeeee] border border-[#f5c2c2] text-[#a52828] text-xs font-semibold"
-                      >
-                        {error}
-                      </div>
-                    )}
-
-                    <div className="space-y-1.5">
-                      <label htmlFor="bw-email" className="block text-xs font-semibold text-[#23443a]">
-                        Work Email
-                      </label>
-                      <div className="relative">
-                        <Mail
-                          size={15}
-                          aria-hidden
-                          className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[#5b7a70]"
-                        />
-                        <input
-                          id="bw-email"
-                          type="email"
-                          required
-                          autoComplete="username"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="name@betterwaymortgages.com"
-                          className="w-full h-11 ps-10 pe-3.5 rounded-full bg-white/90 border border-[#1b9474]/20 text-sm text-[#112a22] shadow-[inset_0_1px_2px_rgba(17,42,34,0.04)] outline-none transition focus:bg-white focus:border-[#1b9474] focus:shadow-[0_0_0_3px_rgba(27,148,116,0.16)]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label htmlFor="bw-password" className="block text-xs font-semibold text-[#23443a]">
-                        Password
-                      </label>
-                      <div className="relative">
-                        <Lock
-                          size={15}
-                          aria-hidden
-                          className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-[#5b7a70]"
-                        />
-                        <input
-                          id="bw-password"
-                          type={showPw ? 'text' : 'password'}
-                          required
-                          autoComplete="current-password"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Enter your password"
-                          className="w-full h-11 ps-10 pe-11 rounded-full bg-white/90 border border-[#1b9474]/20 text-sm text-[#112a22] shadow-[inset_0_1px_2px_rgba(17,42,34,0.04)] outline-none transition focus:bg-white focus:border-[#1b9474] focus:shadow-[0_0_0_3px_rgba(27,148,116,0.16)]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPw((s) => !s)}
-                          aria-label={showPw ? 'Hide password' : 'Show password'}
-                          className="absolute end-2 top-1/2 -translate-y-1/2 size-8 rounded-full hover:bg-[#1b9474]/10 text-[#527067] flex items-center justify-center cursor-pointer transition"
-                        >
-                          {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
-                        </button>
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full min-h-[46px] rounded-full text-[13.5px] font-bold tracking-[-0.01em] text-white inline-flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.99] disabled:opacity-60"
-                      style={{
-                        background: 'linear-gradient(135deg, #21a683 0%, #167c61 100%)',
-                        boxShadow: '0 14px 28px -12px rgba(27,148,116,0.65), inset 0 1px 0 rgba(255,255,255,0.35)',
+                    <QrCodeScanLogin
+                      mode="signin"
+                      externalError={error}
+                      onQrConfirmed={() => {
+                        toast('QR Check-In verified! Starting OS screen-time tracker…');
+                        window.location.href = '/os';
                       }}
-                    >
-                      <LogIn size={16} />
-                      <span>{busy ? 'Signing in…' : 'Open Betterway OS'}</span>
-                      <ArrowRight size={15} className="ms-0.5" />
-                    </button>
-                  </motion.form>
+                      onPasswordSubmit={async (em, pw) => {
+                        setError('');
+                        try {
+                          const res = await fetch('/api/v1/auth/login', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: em, password: pw }),
+                          });
+                          const data = await res.json();
+                          if (!res.ok) {
+                            const msg = data.error || 'Invalid credentials';
+                            setError(msg);
+                            toast(msg, 'err');
+                            return msg;
+                          }
+                          window.location.href = '/os';
+                          return null;
+                        } catch {
+                          const msg = 'Unable to reach Betterway authentication server. Please retry.';
+                          setError(msg);
+                          return msg;
+                        }
+                      }}
+                    />
+                  </motion.div>
                 ) : (
                   <motion.form
                     key="signup"

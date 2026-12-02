@@ -1,0 +1,212 @@
+import crypto from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { requireSession } from '@/lib/auth/session';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { readSetting, writeSetting } from '@/lib/office/store';
+import { sanitizeHeaderFileName } from '@/lib/security/guards';
+import type { CustomStorageFile } from '@/lib/office/types';
+
+interface StoredCustomFile extends CustomStorageFile {
+  storagePath?: string | null;
+  dataUrl?: string | null;
+}
+
+const MAX_BYTES = 25 * 1024 * 1024;
+const INLINE_FALLBACK_MAX = 1_200_000;
+const BLOCKED_EXT = /\.(exe|bat|cmd|com|msi|scr|ps1|sh|bash|vbs|js|mjs|cjs|jar|dll|so|dylib|php|phtml|asp|aspx|jsp|svg|html|htm)$/i;
+const MIME_BY_EXT: Record<string, string> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  xls: 'application/vnd.ms-excel',
+  csv: 'text/csv',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain',
+  json: 'application/json',
+  zip: 'application/zip',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+};
+
+const safeScope = (raw: string) => raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'default';
+const keyFor = (scopeKey: string) => `office:custom_storage:${safeScope(scopeKey)}`;
+
+function inferMime(fileName: string): string | null {
+  if (BLOCKED_EXT.test(fileName)) return null;
+  const ext = fileName.split('.').pop()?.toLowerCase() || '';
+  return MIME_BY_EXT[ext] || 'application/octet-stream';
+}
+
+/**
+ * Lifelong Cloud File Storage for Owner-created custom modules, sections, sub-pages & sub-sections.
+ * Stored in Supabase Storage (`client-vault` bucket) with DB metadata in `app_settings` (`office:custom_storage:<scopeKey>`).
+ * No backend business logic or forced backup hooks — accessible on every device until explicitly deleted.
+ */
+export async function GET(req: Request) {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+
+  const url = new URL(req.url);
+  const scopeKey = safeScope(url.searchParams.get('scopeKey') || 'default');
+  const id = url.searchParams.get('id')?.trim();
+  const download = url.searchParams.get('download') === '1';
+
+  const list = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
+
+  if (download && id) {
+    const target = list.find((f) => f.id === id);
+    if (!target) return NextResponse.json({ error: 'File not found' }, { status: 404 });
+
+    if (target.storagePath) {
+      const db = await getSupabaseAdmin();
+      const { data, error } = await db.storage.from('client-vault').download(target.storagePath);
+      if (!error && data) {
+        const buf = Buffer.from(await data.arrayBuffer());
+        return new NextResponse(buf, {
+          status: 200,
+          headers: {
+            'Content-Type': target.mimeType || 'application/octet-stream',
+            'Content-Disposition': `attachment; filename="${sanitizeHeaderFileName(target.name, 'file')}"`,
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+    }
+
+    if (target.dataUrl) {
+      const m = /^data:([^;]+);base64,(.+)$/.exec(target.dataUrl);
+      if (m) {
+        const buf = Buffer.from(m[2], 'base64');
+        return new NextResponse(buf, {
+          status: 200,
+          headers: {
+            'Content-Type': m[1] || target.mimeType || 'application/octet-stream',
+            'Content-Disposition': `attachment; filename="${sanitizeHeaderFileName(target.name, 'file')}"`,
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      }
+    }
+    return NextResponse.json({ error: 'Stored file content unavailable.' }, { status: 404 });
+  }
+
+  return NextResponse.json({
+    files: list.map(({ storagePath: _sp, dataUrl: _du, ...rest }) => rest),
+  });
+}
+
+export async function POST(req: Request) {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  if (auth.user.role !== 'OWNER') {
+    return NextResponse.json({ error: 'Only the Owner can upload files into custom workspace storage.' }, { status: 403 });
+  }
+
+  try {
+    const formData = await req.formData();
+    const scopeKey = safeScope(String(formData.get('scopeKey') || 'default'));
+    const rawFiles = [...formData.getAll('files'), ...formData.getAll('file')].filter(
+      (f): f is File => f instanceof File && f.size > 0,
+    );
+    if (rawFiles.length === 0) {
+      return NextResponse.json({ error: 'Select at least one file to store.' }, { status: 400 });
+    }
+
+    const db = await getSupabaseAdmin();
+    const existing = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
+    const added: StoredCustomFile[] = [];
+    const now = new Date().toISOString();
+
+    for (const file of rawFiles.slice(0, 12)) {
+      if (file.size > MAX_BYTES) {
+        return NextResponse.json({ error: `${file.name} exceeds 25 MB limit.` }, { status: 400 });
+      }
+      const mimeType = inferMime(file.name);
+      if (!mimeType) {
+        return NextResponse.json({ error: `Executable file type blocked: ${file.name}` }, { status: 400 });
+      }
+
+      const id = `cfile_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 100);
+      const storagePath = `custom-workspace/${scopeKey}/${Date.now()}-${safeName}`;
+      const buf = Buffer.from(await file.arrayBuffer());
+
+      let savedStoragePath: string | null = null;
+      let savedDataUrl: string | null = null;
+
+      const { error: upErr } = await db.storage.from('client-vault').upload(storagePath, buf, {
+        contentType: mimeType,
+        upsert: false,
+      });
+
+      if (!upErr) {
+        savedStoragePath = storagePath;
+      } else if (file.size <= INLINE_FALLBACK_MAX) {
+        savedDataUrl = `data:${mimeType};base64,${buf.toString('base64')}`;
+      } else {
+        throw new Error(`Cloud storage upload failed for ${safeName}: ${upErr.message}`);
+      }
+
+      added.push({
+        id,
+        name: sanitizeHeaderFileName(file.name, 'file'),
+        mimeType,
+        sizeBytes: file.size,
+        storagePath: savedStoragePath,
+        dataUrl: savedDataUrl,
+        downloadUrl: `/api/v1/office/custom-storage?scopeKey=${encodeURIComponent(scopeKey)}&id=${encodeURIComponent(id)}&download=1`,
+        uploadedByName: auth.user.name,
+        uploadedAt: now,
+      });
+    }
+
+    const next = [...existing, ...added].slice(-200);
+    await writeSetting(keyFor(scopeKey), next, auth.user.id);
+
+    return NextResponse.json(
+      {
+        ok: true,
+        added: added.map(({ storagePath: _sp, dataUrl: _du, ...rest }) => rest),
+        files: next.map(({ storagePath: _sp, dataUrl: _du, ...rest }) => rest),
+      },
+      { status: 201 },
+    );
+  } catch (err: unknown) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : 'Storage upload failed' }, { status: 400 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  if (auth.user.role !== 'OWNER') {
+    return NextResponse.json({ error: 'Only the Owner can delete custom workspace files.' }, { status: 403 });
+  }
+
+  const url = new URL(req.url);
+  const scopeKey = safeScope(url.searchParams.get('scopeKey') || 'default');
+  const id = url.searchParams.get('id')?.trim();
+  if (!id) return NextResponse.json({ error: 'File id required.' }, { status: 400 });
+
+  const existing = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
+  const target = existing.find((f) => f.id === id);
+  if (target?.storagePath) {
+    const db = await getSupabaseAdmin();
+    await db.storage.from('client-vault').remove([target.storagePath]).catch(() => undefined);
+  }
+  const next = existing.filter((f) => f.id !== id);
+  await writeSetting(keyFor(scopeKey), next, auth.user.id);
+
+  return NextResponse.json({
+    ok: true,
+    files: next.map(({ storagePath: _sp, dataUrl: _du, ...rest }) => rest),
+  });
+}

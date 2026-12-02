@@ -63,6 +63,7 @@ import {
   Trophy,
   UserPlus,
   Users,
+  Video,
   Wallet,
   Wrench,
   Zap,
@@ -97,6 +98,7 @@ export const NAV: NavSection[] = [
     label: 'Betterway Phone',
     items: [
       { label: 'Betterway Phone & Dialer', to: '/os/sip-calls', icon: PhoneCall, desc: 'Softphone and live dialer with masked calling' },
+      { label: 'Video & Team Meetings', to: '/os/meetings', icon: Video, desc: 'In-house network video calls, team meetings, Google Meet & Zoom' },
       { label: 'Extensions & bank RMs', to: '/os/sip-calls?tab=directory', icon: Users, desc: 'Staff extensions and direct bank RM numbers' },
       { label: 'Call history', to: '/os/sip-calls?tab=history', icon: History, desc: 'Call log and recordings' },
       { label: 'SIP trunk & PBX', to: '/os/sip-calls?tab=trunk', icon: Settings2, desc: 'Trunk and PBX settings' },

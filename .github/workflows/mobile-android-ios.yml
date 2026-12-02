@@ -2,11 +2,20 @@ name: Betterway Mobile (native Android & iOS)
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Betterway OS v3 CI']
+    types: [completed]
+    branches: [main]
   push:
     branches: [main, 'claude/**']
     paths:
       - 'mobile/**'
+      - 'src/**'
       - '.github/workflows/mobile-android-ios.yml'
+
+concurrency:
+  group: mobile-build-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -17,12 +26,15 @@ env:
 jobs:
   verify:
     name: Typecheck, lint & bundle
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -38,8 +50,11 @@ jobs:
     name: Android APK & Play Store AAB
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -85,8 +100,11 @@ jobs:
     name: iOS IPA (unsigned) & Simulator app
     needs: verify
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -123,9 +141,13 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Publish to mobile-latest release
-    if: github.ref == 'refs/heads/main'
-    needs: [build-android, build-ios]
+    name: Publish to mobile-latest release & notify Betterway OS
+    if: >-
+      always() &&
+      needs.verify.result == 'success' &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') &&
+      (needs.build-android.result == 'success' || needs.build-ios.result == 'success')
+    needs: [verify, build-android, build-ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -134,20 +156,94 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - env:
+      - name: Publish Android APK/AAB & iOS IPA to mobile-latest release
+        id: release
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ANDROID_STATUS: ${{ needs.build-android.result }}
+          IOS_STATUS: ${{ needs.build-ios.result }}
+          COMMIT_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -e
-          TAG=mobile-latest; REPO="${{ github.repository }}"
-          TITLE="Betterway Mortgages app v${APP_VERSION} (Android APK/AAB & iOS)"
-          NOTES="Native React Native (Expo) app for owners and staff: Command dashboard, biometric owner approvals, 12-stage pipeline, team tasks, Inside chat, geofenced office check-in, field duty & SOS, 12 calculators, scan-to-PDF, letters and Excel reports."
+          TAG=mobile-latest
+          REPO="${{ github.repository }}"
+          SHORT_SHA="${COMMIT_SHA:0:7}"
+          PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          TITLE="Betterway Mortgages app v${APP_VERSION} (Android APK/AAB & iOS · ${SHORT_SHA})"
+          NOTES="Native React Native (Expo) app automatically rebuilt on verified merge (${SHORT_SHA}) at ${PUBLISHED_AT}. Android build: ${ANDROID_STATUS} · iOS build: ${IOS_STATUS}. Includes Command dashboard, QR scan check-in, biometric owner approvals, 12-stage pipeline, team tasks, Inside chat, geofenced office check-in, field duty & SOS, 12 calculators, scan-to-PDF, letters and Excel reports."
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes "$NOTES"
           else
             gh release create "$TAG" out/* --repo "$REPO" --title "$TITLE" --notes "$NOTES"
           fi
-          # Remove files from older builds so staff can only download the current version.
+          # Remove older versioned files for platforms that succeeded in this run.
           gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name' | while read -r NAME; do
-            [ -f "out/$NAME" ] || gh release delete-asset "$TAG" "$NAME" --repo "$REPO" --yes
+            if [ "$ANDROID_STATUS" = "success" ] && [[ "$NAME" == *Android* ]] && [ ! -f "out/$NAME" ]; then
+              gh release delete-asset "$TAG" "$NAME" --repo "$REPO" --yes
+            fi
+            if [ "$IOS_STATUS" = "success" ] && [[ "$NAME" == *iOS* ]] && [ ! -f "out/$NAME" ]; then
+              gh release delete-asset "$TAG" "$NAME" --repo "$REPO" --yes
+            fi
           done
+          echo "published_at=${PUBLISHED_AT}" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+      - name: Notify Betterway OS of new mobile build
+        env:
+          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://betterwayos.vercel.app' }}
+          WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
+          REPO: ${{ github.repository }}
+          PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
+          COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -e
+          if [ -z "$WEBHOOK_SECRET" ]; then
+            echo "::notice::BW_CMS_REVALIDATE_SECRET / BW_INTAKE_HMAC_SECRET not configured — Betterway OS will still auto-detect the new release via GitHub Releases API."
+            exit 0
+          fi
+          export BASE_DL="https://github.com/${REPO}/releases/download/mobile-latest"
+          export APK_FILE=$(ls out/*.apk 2>/dev/null | head -n1 || true)
+          export AAB_FILE=$(ls out/*.aab 2>/dev/null | head -n1 || true)
+          export IPA_FILE=$(ls out/*.ipa 2>/dev/null | head -n1 || true)
+          export SIM_FILE=$(ls out/*Simulator*.zip 2>/dev/null | head -n1 || true)
+
+          export PAYLOAD=$(node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const base = process.env.BASE_DL;
+            const mk = (f) => {
+              if (!f) return null;
+              const name = path.basename(f);
+              const sizeBytes = fs.statSync(f).size;
+              return { name, url: `${base}/${encodeURIComponent(name)}`, sizeBytes };
+            };
+            const body = {
+              version: process.env.APP_VERSION,
+              tag: "mobile-latest",
+              title: `Betterway Mortgages app v${process.env.APP_VERSION} (Android APK/AAB & iOS · ${process.env.COMMIT_SHA})`,
+              notes: "Auto-published after green-tick CI merge to main.",
+              publishedAt: process.env.PUBLISHED_AT,
+              releaseUrl: `https://github.com/${process.env.REPO}/releases/tag/mobile-latest`,
+              commitSha: process.env.COMMIT_SHA,
+              workflowRunUrl: process.env.RUN_URL,
+              assets: {
+                androidApk: mk(process.env.APK_FILE),
+                androidAab: mk(process.env.AAB_FILE),
+                iosIpa: mk(process.env.IPA_FILE),
+                iosSim: mk(process.env.SIM_FILE),
+              },
+            };
+            process.stdout.write(JSON.stringify(body));
+          ')
+
+          SIG=$(node -e '
+            const crypto = require("crypto");
+            const h = crypto.createHmac("sha256", process.env.WEBHOOK_SECRET).update(process.env.PAYLOAD).digest("hex");
+            process.stdout.write("sha256=" + h);
+          ')
+
+          curl -fsS -X POST "${BW_OS_URL%/}/api/v1/public/mobile-release" \
+            -H "Content-Type: application/json" \
+            -H "x-betterway-signature: ${SIG}" \
+            -d "${PAYLOAD}" || echo "::warning::Webhook notification failed (OS will still detect release via GitHub Releases API)."

@@ -1,0 +1,283 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Clock, Lock, ShieldCheck } from '@/components/ui/icons';
+import { QrCodeScanLogin } from '@/components/ui/qr-code-scan-login';
+import { LogoAmbientBackground } from './LogoAmbientBackground';
+import type { SessionUser } from '@/lib/domain/types';
+
+export const LOCK_OS_EVENT = 'bw:lock-os';
+export const SCREEN_TIME_UPDATE_EVENT = 'bw:screen-time-update';
+
+export interface LiveScreenTimeState {
+  activeSeconds: number;
+  unlockCount: number;
+  qrScanCount: number;
+  locked: boolean;
+}
+
+export function formatShortDuration(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  return `${m}m`;
+}
+
+/**
+ * Global OS Screen-Time Tracker & QR Lock/Unlock Gate.
+ * - Sends active foreground heartbeats every 60s when unlocked & tab is visible.
+ * - Lets users lock the OS anytime (via top bar Lock button or idle timeout) and unlock via QR Code Scan (or password fallback).
+ * - Persists every check-in, unlock, lock & screen-time total in the database across all devices.
+ */
+export function ScreenLockGate({ user }: { user: SessionUser | null }) {
+  const pathname = usePathname() || '/os';
+  const [locked, setLocked] = useState(false);
+  const [activeSeconds, setActiveSeconds] = useState(0);
+  const [unlockCount, setUnlockCount] = useState(1);
+  const [qrScanCount, setQrScanCount] = useState(0);
+  const [idleLimitMin, setIdleLimitMin] = useState<number>(30); // 0 = disabled
+  const lastActivityRef = useRef<number>(Date.now());
+  const lockedRef = useRef(false);
+
+  useEffect(() => {
+    lockedRef.current = locked;
+  }, [locked]);
+
+  const broadcast = useCallback((next: LiveScreenTimeState) => {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new CustomEvent<LiveScreenTimeState>(SCREEN_TIME_UPDATE_EVENT, { detail: next }));
+  }, []);
+
+  const syncFromServer = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await fetch('/api/v1/attendance/screen-time', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        today?: { activeSeconds?: number; unlockCount?: number; qrScanCount?: number } | null;
+      };
+      const secs = Number(data.today?.activeSeconds ?? 0);
+      const unlocks = Number(data.today?.unlockCount ?? 1);
+      const qrs = Number(data.today?.qrScanCount ?? 0);
+      setActiveSeconds(secs);
+      setUnlockCount(unlocks);
+      setQrScanCount(qrs);
+      broadcast({ activeSeconds: secs, unlockCount: unlocks, qrScanCount: qrs, locked: lockedRef.current });
+    } catch {
+      /* ignore */
+    }
+  }, [user, broadcast]);
+
+  // Initial load & restore persisted lock state
+  useEffect(() => {
+    if (!user) {
+      setLocked(false);
+      return;
+    }
+    try {
+      if (window.sessionStorage.getItem('bw_os_screen_locked') === '1') {
+        setLocked(true);
+      }
+      const savedIdle = Number(window.localStorage.getItem('bw_os_idle_lock_min') ?? '30');
+      if (Number.isFinite(savedIdle) && savedIdle >= 0) setIdleLimitMin(savedIdle);
+    } catch {
+      /* ignore */
+    }
+    void syncFromServer();
+  }, [user, syncFromServer]);
+
+  const triggerLock = useCallback(
+    async (method: 'manual' | 'idle' = 'manual') => {
+      if (!user || lockedRef.current) return;
+      setLocked(true);
+      try {
+        window.sessionStorage.setItem('bw_os_screen_locked', '1');
+      } catch {
+        /* ignore */
+      }
+      broadcast({ activeSeconds, unlockCount, qrScanCount, locked: true });
+      await fetch('/api/v1/attendance/screen-time', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'lock', method, page: pathname }),
+      }).catch(() => undefined);
+    },
+    [user, activeSeconds, unlockCount, qrScanCount, pathname, broadcast],
+  );
+
+  const completeUnlock = useCallback(
+    async (method: 'qr' | 'password') => {
+      if (!user) return;
+      setLocked(false);
+      lastActivityRef.current = Date.now();
+      try {
+        window.sessionStorage.removeItem('bw_os_screen_locked');
+      } catch {
+        /* ignore */
+      }
+      const res = await fetch('/api/v1/attendance/screen-time', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'unlock', method, page: pathname }),
+      }).catch(() => null);
+      if (res?.ok) {
+        const d = (await res.json()) as { record?: { activeSeconds?: number; unlockCount?: number; qrScanCount?: number } };
+        const secs = Number(d.record?.activeSeconds ?? activeSeconds);
+        const unlocks = Number(d.record?.unlockCount ?? unlockCount + 1);
+        const qrs = Number(d.record?.qrScanCount ?? qrScanCount);
+        setActiveSeconds(secs);
+        setUnlockCount(unlocks);
+        setQrScanCount(qrs);
+        broadcast({ activeSeconds: secs, unlockCount: unlocks, qrScanCount: qrs, locked: false });
+      } else {
+        broadcast({ activeSeconds, unlockCount: unlockCount + 1, qrScanCount, locked: false });
+      }
+    },
+    [user, pathname, activeSeconds, unlockCount, qrScanCount, broadcast],
+  );
+
+  // Listen for manual lock button events from OsShell
+  useEffect(() => {
+    const h = () => void triggerLock('manual');
+    window.addEventListener(LOCK_OS_EVENT, h);
+    return () => window.removeEventListener(LOCK_OS_EVENT, h);
+  }, [triggerLock]);
+
+  // Track user pointer/keyboard activity for idle auto-lock
+  useEffect(() => {
+    if (!user) return;
+    const mark = () => {
+      lastActivityRef.current = Date.now();
+    };
+    const evs = ['pointerdown', 'keydown', 'scroll'] as const;
+    evs.forEach((ev) => window.addEventListener(ev, mark, { passive: true }));
+    return () => evs.forEach((ev) => window.removeEventListener(ev, mark));
+  }, [user]);
+
+  // 1-second local UI ticker + 60-second persisted DB heartbeat + idle check
+  useEffect(() => {
+    if (!user) return;
+    let accumulated = 0;
+    const iv = setInterval(() => {
+      if (lockedRef.current) return;
+      if (document.visibilityState !== 'visible') return;
+
+      if (idleLimitMin > 0 && Date.now() - lastActivityRef.current > idleLimitMin * 60_000) {
+        void triggerLock('idle');
+        return;
+      }
+
+      accumulated += 1;
+      setActiveSeconds((prev) => {
+        const next = prev + 1;
+        if (next % 15 === 0) {
+          broadcast({ activeSeconds: next, unlockCount, qrScanCount, locked: false });
+        }
+        return next;
+      });
+
+      if (accumulated >= 60) {
+        const delta = accumulated;
+        accumulated = 0;
+        void fetch('/api/v1/attendance/screen-time', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: 'heartbeat', method: 'auto', page: pathname, deltaSec: delta }),
+        }).catch(() => undefined);
+      }
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [user, pathname, idleLimitMin, triggerLock, broadcast, unlockCount, qrScanCount]);
+
+  if (!user || !locked) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Betterway OS Screen Lock"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#eaf4f0]/92 dark:bg-[#081310]/94 backdrop-blur-xl no-print"
+    >
+      <LogoAmbientBackground variant="login" enabled />
+      <div className="relative z-10 w-full max-w-[460px] rounded-[28px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)]/92 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_28px_70px_-24px_rgba(9,94,74,0.35)] space-y-4">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[28px]"
+          style={{ background: 'linear-gradient(90deg, #22E2AD 0%, #119C78 52%, #D4AE52 100%)' }}
+        />
+
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
+          <div className="flex items-center gap-2.5">
+            <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain" />
+            <div>
+              <div className="font-display text-sm font-extrabold text-[var(--bw-ink)]">Betterway OS Locked</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">{user.name} · {user.designation}</div>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-gold-tint)] border border-[var(--bw-gold-line)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--bw-gold-deep)]">
+            <Lock size={11} /> Screen Paused
+          </span>
+        </div>
+
+        <QrCodeScanLogin
+          mode="unlock"
+          lockedUserEmail={user.email}
+          lockedUserName={user.name}
+          screenTimeSummary={formatShortDuration(activeSeconds)}
+          unlockCountToday={unlockCount}
+          onQrConfirmed={() => {
+            void completeUnlock('qr');
+          }}
+          onQuickSelfUnlock={async () => {
+            await completeUnlock('qr');
+          }}
+          onPasswordSubmit={async (em, pw) => {
+            try {
+              const res = await fetch('/api/v1/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: em, password: pw }),
+              });
+              const data = await res.json();
+              if (!res.ok) return data.error || 'Incorrect password';
+              await completeUnlock('password');
+              return null;
+            } catch {
+              return 'Unable to verify password right now.';
+            }
+          }}
+        />
+
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--bw-line)] text-[11px] text-[var(--bw-muted)]">
+          <label className="inline-flex items-center gap-1.5">
+            <Clock size={12} /> Auto-lock idle:
+            <select
+              value={idleLimitMin}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setIdleLimitMin(v);
+                try {
+                  window.localStorage.setItem('bw_os_idle_lock_min', String(v));
+                } catch {
+                  /* ignore */
+                }
+              }}
+              className="rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--bw-ink)]"
+            >
+              <option value={10}>10 min</option>
+              <option value={15}>15 min</option>
+              <option value={30}>30 min</option>
+              <option value={60}>60 min</option>
+              <option value={0}>Off</option>
+            </select>
+          </label>
+          <span className="inline-flex items-center gap-1 text-[var(--bw-primary)] font-semibold">
+            <ShieldCheck size={12} /> Usage Audited
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

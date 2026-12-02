@@ -4,6 +4,7 @@ import { dummyVerifyPassword, verifyPassword } from '@/lib/auth/password';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
 import { logAudit } from '@/lib/auth/approvals';
+import { recordScreenTimeEvent } from '@/lib/attendance/screen-time';
 import {
   checkLoginLockout,
   checkRateLimit,
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
     const sessionUser = toSessionUser(user);
     const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
     await logAudit(sessionUser, 'users', sessionUser.id, 'LOGIN_SUCCESS', { email, clientIp });
+    await recordScreenTimeEvent(sessionUser, { kind: 'checkin', method: 'password', page: '/os' }).catch(() => {});
 
     // Native app (no cookie jar) opts in to receive the signed token for its Authorization header.
     const isNative = req.headers.get('x-bw-client') === 'native';

@@ -24,6 +24,7 @@ import {
   KanbanSquare,
   Languages,
   LayoutGrid,
+  Lock,
   LogOut,
   Menu,
   MessagesSquare,
@@ -35,11 +36,15 @@ import {
   QrCode,
   Search,
   Sun,
+  Timer,
   UserRound,
   Users,
+  Video,
   X,
 } from '@/components/ui/icons';
 import { useOs } from './OsProvider';
+import { LogoAmbientBackground } from './LogoAmbientBackground';
+import { formatShortDuration, LOCK_OS_EVENT, SCREEN_TIME_UPDATE_EVENT, type LiveScreenTimeState } from './ScreenLockGate';
 import { PageSections, TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { StaffAvatar } from './UiKit';
 import { QUICK_CREATE, canSee, findNav, hiddenFor, type NavItem } from '@/lib/os-nav';
@@ -350,7 +355,19 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   const [userMenu, setUserMenu] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [screenTimeSec, setScreenTimeSec] = useState(0);
   const userRef = useClickOutside<HTMLDivElement>(() => setUserMenu(false));
+
+  useEffect(() => {
+    const onSt = (e: Event) => {
+      const detail = (e as CustomEvent<LiveScreenTimeState>).detail;
+      if (detail && typeof detail.activeSeconds === 'number') {
+        setScreenTimeSec(detail.activeSeconds);
+      }
+    };
+    window.addEventListener(SCREEN_TIME_UPDATE_EVENT, onSt);
+    return () => window.removeEventListener(SCREEN_TIME_UPDATE_EVENT, onSt);
+  }, []);
 
   useEffect(() => {
     try {
@@ -417,6 +434,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="swk-app h-[100dvh] overflow-hidden text-[var(--bw-ink)]">
+      <LogoAmbientBackground variant="os" enabled={uiConfig.ambientMotion !== false} />
       <div className="swk-main-col">
         <header className="swk-top no-print">
           {showSidebar && (
@@ -452,6 +470,17 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="hidden md:block flex-1" />
           <DubaiClock />
+          <button
+            type="button"
+            className="swk-tbtn swk-hide-md !w-auto !flex items-center px-2.5 gap-1.5"
+            onClick={() => window.dispatchEvent(new Event(LOCK_OS_EVENT))}
+            title="Today's active OS screen time — click to lock screen & require QR unlock"
+            aria-label="Lock Betterway OS screen"
+          >
+            <Timer size={14} className="text-[var(--bw-primary)]" />
+            <span className="font-mono-num text-[11.5px] font-bold">{formatShortDuration(screenTimeSec)}</span>
+            <Lock size={12} className="opacity-70" />
+          </button>
           <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
             <Search size={15} />
             <span className="swk-hide-sm">Search clients, cases, banks…</span>
@@ -464,7 +493,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             </button>
           )}
           {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit this page for everyone (Owner only) — hide, show or add sections">
+            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Ultimate UI Customizer — edit this page, add nested sub-pages, Excel sheets, tables, dashboards & movable sticky notes">
               <Edit3 size={16} />
               <span className="hidden xl:inline text-[12px] font-semibold">Edit page</span>
             </button>
@@ -472,6 +501,9 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <button type="button" className="swk-tbtn swk-hide-sm" onClick={toggleDark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
+          <Link href="/os/meetings" className="swk-tbtn swk-hide-sm" title="Video Calls & Team Meetings (In-House, Meet & Zoom)" aria-label="Video Calls & Team Meetings">
+            <Video size={17} />
+          </Link>
           <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
             <MessagesSquare size={17} />
           </Link>
@@ -490,8 +522,14 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
                 <div className="sep" />
+                <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(LOCK_OS_EVENT)); }}>
+                  <span className="ic"><Lock size={16} /></span>Lock OS (QR Unlock · {formatShortDuration(screenTimeSec)})
+                </button>
+                <Link href="/os/meetings" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><Video size={16} /></span>Video &amp; Team Meetings
+                </Link>
                 <Link href="/os/employees?tab=qr_desk" onClick={() => setUserMenu(false)}>
-                  <span className="ic"><QrCode size={16} /></span>Office check-in
+                  <span className="ic"><QrCode size={16} /></span>Office check-in &amp; Screen time
                 </Link>
                 <Link href="/os/sip-calls" onClick={() => setUserMenu(false)}>
                   <span className="ic"><PhoneCall size={16} /></span>Betterway Phone
@@ -512,7 +550,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 )}
                 {canCustomise && (
                   <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT)); }}>
-                    <span className="ic"><Edit3 size={16} /></span>Edit this page (hide / add sections)
+                    <span className="ic"><Edit3 size={16} /></span>Edit this page (Ultimate Customizer)
                   </button>
                 )}
                 <Link href={START} onClick={() => setUserMenu(false)}>

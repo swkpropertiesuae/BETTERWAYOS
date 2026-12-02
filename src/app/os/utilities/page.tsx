@@ -101,6 +101,62 @@ export default function UtilitiesPage() {
   const [excelFilter, setExcelFilter] = useState('');
   const [selectedLetter, setSelectedLetter] = useState(LETTER_TEMPLATES[0]);
 
+  // Live Mobile App Release (Android APK/AAB & iOS IPA)
+  const [mobileRelease, setMobileRelease] = useState<{
+    version: string;
+    tag: string;
+    title: string;
+    notes: string;
+    publishedAt: string;
+    releaseUrl: string;
+    commitSha?: string;
+    source: string;
+    assets: {
+      androidApk: { name: string; url: string; sizeBytes?: number } | null;
+      androidAab: { name: string; url: string; sizeBytes?: number } | null;
+      iosIpa: { name: string; url: string; sizeBytes?: number } | null;
+      iosSim: { name: string; url: string; sizeBytes?: number } | null;
+    };
+  } | null>(null);
+  const [checkingMobile, setCheckingMobile] = useState(false);
+  const [notifyingMobile, setNotifyingMobile] = useState(false);
+
+  const loadMobileRelease = async (forceRefresh = false) => {
+    setCheckingMobile(true);
+    try {
+      const r = await fetch(`/api/v1/public/mobile-release${forceRefresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+      if (r.ok) {
+        const j = await r.json();
+        if (j?.release) setMobileRelease(j.release);
+        if (forceRefresh) toast(`Checked latest mobile build: v${j?.release?.version || '4.0.0'}`);
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setCheckingMobile(false);
+    }
+  };
+
+  const broadcastMobileUpdate = async () => {
+    if (!mobileRelease) return;
+    setNotifyingMobile(true);
+    try {
+      const r = await fetch('/api/v1/public/mobile-release', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mobileRelease),
+      });
+      const j = await r.json();
+      if (!r.ok) {
+        toast(j.error || 'Could not notify staff', 'err');
+        return;
+      }
+      toast(`Mobile update notice sent to ${j.notifiedUsers ?? 'all'} active staff accounts!`);
+    } finally {
+      setNotifyingMobile(false);
+    }
+  };
+
   const loadBackupStatus = async () => {
     try {
       const r = await fetch('/api/v1/utilities/daily-backup', { cache: 'no-store' });
@@ -112,6 +168,7 @@ export default function UtilitiesPage() {
 
   useEffect(() => {
     void loadBackupStatus();
+    void loadMobileRelease(false);
   }, []);
 
   const triggerBackupNow = async () => {
@@ -466,23 +523,88 @@ export default function UtilitiesPage() {
       {tab === 'mobile' && (
         <div className="grid md:grid-cols-2 gap-5 text-xs">
           <GlossyBlackCard className="p-6 space-y-4" accent="dual">
-            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">Betterway Mortgages OS v3.2 · Android &amp; iOS</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">
+                Betterway Mortgages Mobile · v{mobileRelease?.version || '4.0.0'} · Auto-Updated on Green CI Merge
+              </div>
+              <button
+                type="button"
+                disabled={checkingMobile}
+                onClick={() => void loadMobileRelease(true)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-[11px] font-bold transition cursor-pointer"
+              >
+                <RefreshCw size={11} className={checkingMobile ? 'animate-spin' : ''} /> {checkingMobile ? 'Checking…' : 'Check for Update'}
+              </button>
+            </div>
             <h3 className="font-display text-xl font-extrabold text-white">Native Betterway Mobile Apps (Android &amp; iOS)</h3>
             <ul className="space-y-2 text-slate-300 leading-relaxed">
-              <li>• <strong className="text-white">Android (APK + AAB):</strong> Direct-install APK &amp; Google Play AAB built automatically via GitHub Actions (<code className="text-[var(--bw-gold-soft)]">mobile-android-ios.yml</code>) with Fernly UI, biometric approvals, office geofencing &amp; all-format file attachments.</li>
-              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">betterwayos.vercel.app</code> API.</li>
-              <li>• <strong className="text-white">Instant PWA Install:</strong> Open on iPhone Safari (Share → <em>Add to Home Screen</em>) or Android Chrome (<em>Install App</em>) for immediate full-screen access.</li>
+              <li>• <strong className="text-white">Android (APK + Play AAB):</strong> Direct-install APK &amp; Google Play AAB automatically rebuilt and published to <code className="text-[var(--bw-gold-soft)]">mobile-latest</code> after every green-tick merge to <code className="text-white">main</code>.</li>
+              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, custom modules, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">betterwayos.vercel.app</code> API.</li>
+              <li>• <strong className="text-white">Live In-OS Update Alerts:</strong> Every new published build automatically pushes an in-OS notification banner &amp; bell alert so staff always stay on the latest APK/IPA.</li>
             </ul>
+
+            <div className="rounded-2xl bg-white/[0.06] border border-white/10 p-3.5 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-white">{mobileRelease?.title || 'Betterway Mortgages app v4.0.0 (Android APK/AAB & iOS)'}</span>
+                {mobileRelease?.commitSha && (
+                  <span className="font-mono-num text-[10.5px] px-2 py-0.5 rounded-full bg-[var(--bw-primary)]/25 text-[var(--bw-primary-bright)]">
+                    #{mobileRelease.commitSha}
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {mobileRelease?.publishedAt && mobileRelease.source !== 'fallback'
+                  ? `Published ${new Date(mobileRelease.publishedAt).toLocaleString()} · Source: ${mobileRelease.source}`
+                  : 'Connected to GitHub Releases (mobile-latest) — builds automatically on every green-tick merge to main.'}
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-2 pt-1">
-              <span className="px-3.5 py-2 rounded-full bg-[var(--bw-primary)] text-white text-xs font-bold inline-flex items-center gap-1.5">
-                <Download size={13} /> Android APK &amp; Play AAB (v4.0.0)
-              </span>
-              <span className="px-3.5 py-2 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5">
-                <Smartphone size={13} /> iOS IPA &amp; Simulator (v4.0.0)
-              </span>
+              <a
+                href={mobileRelease?.assets?.androidApk?.url || mobileRelease?.releaseUrl || 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/tag/mobile-latest'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-mid)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+              >
+                <Download size={13} />
+                {mobileRelease?.assets?.androidApk
+                  ? `Download Android APK (${(mobileRelease.assets.androidApk.sizeBytes ? `${(mobileRelease.assets.androidApk.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : `v${mobileRelease.version}`)})`
+                  : `Android APK (v${mobileRelease?.version || '4.0.0'})`}
+              </a>
+              {mobileRelease?.assets?.androidAab && (
+                <a
+                  href={mobileRelease.assets.androidAab.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                >
+                  <Download size={13} /> Play Store AAB
+                </a>
+              )}
+              <a
+                href={mobileRelease?.assets?.iosIpa?.url || mobileRelease?.releaseUrl || 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/tag/mobile-latest'}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition"
+              >
+                <Smartphone size={13} />
+                {mobileRelease?.assets?.iosIpa
+                  ? `Download iOS IPA (${(mobileRelease.assets.iosIpa.sizeBytes ? `${(mobileRelease.assets.iosIpa.sizeBytes / (1024 * 1024)).toFixed(1)} MB` : `v${mobileRelease.version}`)})`
+                  : `iOS IPA & Simulator (v${mobileRelease?.version || '4.0.0'})`}
+              </a>
+              {canCustomise && (
+                <button
+                  type="button"
+                  disabled={notifyingMobile || !mobileRelease}
+                  onClick={() => void broadcastMobileUpdate()}
+                  className="px-3.5 py-2 rounded-full border border-[var(--bw-gold)]/50 text-[var(--bw-gold-soft)] hover:bg-[var(--bw-gold)]/15 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  {notifyingMobile ? 'Notifying…' : 'Notify All Staff in OS'}
+                </button>
+              )}
             </div>
             <p className="text-[11px] text-slate-400">
-              Request signed production install links directly from Betterway IT &amp; Executive Administration (Al Nasr Plaza, Oud Metha).
+              Instant PWA option: Open on iPhone Safari (Share → <em>Add to Home Screen</em>) or Android Chrome (<em>Install App</em>) for immediate full-screen access.
             </p>
           </GlossyBlackCard>
           <div className="bw-card p-6 space-y-3">
@@ -496,7 +618,7 @@ export default function UtilitiesPage() {
                 'All-Format File Attachments',
                 '12 UAE Calculators',
                 'Owner Theme & Menu Sync',
-                'Android APK + iOS IPA',
+                'Auto-Build APK/IPA on Merge',
               ].map((f) => (
                 <div key={f} className="p-3 rounded-2xl bg-[var(--bw-soft)] border border-[var(--bw-line)] font-semibold flex items-center gap-2">
                   <CheckCircle2 size={13} className="text-[var(--bw-primary)] shrink-0" /> {f}
