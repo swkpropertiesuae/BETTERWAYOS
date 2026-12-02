@@ -141,7 +141,7 @@ export default function SalesAndServicesPage() {
                   <select
                     value={trackerCaseIdx}
                     onChange={(e) => setTrackerCaseIdx(Number(e.target.value))}
-                    className="h-9 px-3 rounded-full bg-white/10 border border-white/15 text-xs text-white font-bold"
+                    className="h-9 px-3 rounded-md bg-white/10 border border-white/15 text-xs text-white font-bold"
                   >
                     {data.cases.slice(0, 20).map((c, idx) => (
                       <option key={c.id} value={idx} className="text-black">

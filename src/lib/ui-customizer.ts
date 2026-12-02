@@ -92,21 +92,21 @@ export const DEFAULT_APP_ORDER: string[] = [
 ];
 
 export const DEFAULT_UI_CONFIG: UiCustomConfig = {
-  presetId: 'corbel-betterway',
-  bgColor: '#edf5f2',
+  presetId: 'betterway-standard',
+  bgColor: '#f1f2f4',
   useCustomBgSolid: false,
   cardBgColor: '#ffffff',
-  heroBgColor: '#165a48',
-  textColor: '#10261f',
-  mutedColor: '#56736a',
-  highlightColor: '#1b9474',
-  goldColor: '#c69f42',
-  borderColor: '#dce9e4',
+  heroBgColor: '#0a3a2e',
+  textColor: '#1a1e23',
+  mutedColor: '#68717b',
+  highlightColor: '#0b6b53',
+  goldColor: '#b0842c',
+  borderColor: '#dfe2e6',
   fontFamily: 'jakarta',
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 24,
+  cardRadiusPx: 8,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',
@@ -131,26 +131,6 @@ export interface UiPreset {
 }
 
 export const UI_PRESETS: UiPreset[] = [
-  {
-    id: 'corbel-betterway',
-    name: 'Betterway Logo Light (default)',
-    swatch: ['#edf5f2', '#165a48', '#1b9474'],
-    patch: {
-      bgColor: '#edf5f2', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#165a48',
-      textColor: '#10261f', mutedColor: '#56736a', highlightColor: '#1b9474', goldColor: '#c69f42', borderColor: '#dce9e4',
-      cardRadiusPx: 22, fontFamily: 'jakarta',
-    },
-  },
-  {
-    id: 'fernly',
-    name: 'Fernly Forest',
-    swatch: ['#e9ebe9', '#0d3520', '#1d7347'],
-    patch: {
-      bgColor: '#e9ebe9', useCustomBgSolid: false, cardBgColor: '#fdfdfc', heroBgColor: '#0d3520',
-      textColor: '#131a15', mutedColor: '#646d67', highlightColor: '#1d7347', goldColor: '#b0842c', borderColor: '#e3e7e4',
-      cardRadiusPx: 20, fontFamily: 'jakarta',
-    },
-  },
   {
     id: 'betterway-standard',
     name: 'Betterway Standard',
@@ -199,8 +179,9 @@ export const UI_PRESETS: UiPreset[] = [
 ];
 
 // v6: Fernly redesign — colours and radius reset, fonts and pinned layout migrate from v5.
-const STORAGE_KEY = 'bw_customise_ui_v6';
-const LEGACY_STORAGE_KEY = 'bw_customise_ui_v5';
+// v7: return to the Betterway Standard palette — colours reset, layout and hidden nav migrate from v6.
+const STORAGE_KEY = 'bw_customise_ui_v7';
+const LEGACY_STORAGE_KEY = 'bw_customise_ui_v6';
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -226,7 +207,16 @@ function sanitizeShortcuts(raw: unknown): PinnedShortcutItem[] {
   return clean.length > 0 ? clean : DEFAULT_UI_CONFIG.pinnedShortcuts;
 }
 
-export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
+// Retired glass-era presets (and published company themes still carrying them) fall back to Betterway Standard
+// colours and radius; layout, pins and hidden menus are kept.
+const RETIRED_PRESETS = new Set(['corbel-betterway', 'fernly', 'sovereign-corporate']);
+const PALETTE_KEYS = ['presetId', 'bgColor', 'cardBgColor', 'heroBgColor', 'textColor', 'mutedColor', 'highlightColor', 'goldColor', 'borderColor', 'cardRadiusPx'] as const;
+
+export function sanitizeUiConfig(input: Partial<UiCustomConfig>): UiCustomConfig {
+  const raw: Partial<UiCustomConfig> = { ...input };
+  if (raw.presetId && RETIRED_PRESETS.has(raw.presetId)) {
+    for (const k of PALETTE_KEYS) delete raw[k];
+  }
   const fontSize = Number(raw.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
   const radius = Number(raw.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
   return {
@@ -276,6 +266,7 @@ export function loadUiCustomConfig(): UiCustomConfig {
         pinnedShortcuts: legacy.pinnedShortcuts,
         dockMode: legacy.dockMode ?? DEFAULT_UI_CONFIG.dockMode,
         dockPos: legacy.dockPos,
+        hiddenNav: legacy.hiddenNav,
       });
     }
     return DEFAULT_UI_CONFIG;
@@ -294,9 +285,8 @@ export function saveUiCustomConfig(cfg: UiCustomConfig): void {
 }
 
 const PLEX = "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif";
-const JAKARTA = "'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_STACKS: Record<FontFamilyChoice, { sans: string; display: string }> = {
-  jakarta: { sans: JAKARTA, display: JAKARTA },
+  jakarta: { sans: PLEX, display: PLEX }, // id kept for saved configs; IBM Plex
   system: {
     sans: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
     display: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",

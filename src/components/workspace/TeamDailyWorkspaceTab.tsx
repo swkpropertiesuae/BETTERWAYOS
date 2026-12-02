@@ -313,7 +313,7 @@ export function TeamDailyWorkspaceTab() {
             onChange={setTaskFiles}
             label="Task Attachments (PDF, Image, Excel, Word)"
           />
-          <button type="submit" className="w-full h-10 rounded-full bg-[var(--bw-primary-hover)] hover:bg-[var(--bw-primary-hover)] text-white font-extrabold cursor-pointer">
+          <button type="submit" className="w-full h-10 rounded-md bg-[var(--bw-primary-hover)] hover:bg-[var(--bw-primary-hover)] text-white font-extrabold cursor-pointer">
             {taskScope === 'team' ? 'Assign To All Active Staff' : 'Add to Individual To-Do List'}
           </button>
         </form>

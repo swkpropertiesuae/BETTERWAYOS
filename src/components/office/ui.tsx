@@ -7,7 +7,7 @@ import type { CustomField } from '@/lib/office/types';
 /* Corbel MortgageUAE frosted glass & pill primitives shared across all OS screens. */
 
 export const inputCls =
-  'h-10 w-full rounded-xl border border-[var(--bw-glass-rim)] bg-white/80 dark:bg-white/[0.06] px-3 text-[13px] text-[var(--bw-ink)] outline-none backdrop-blur-sm transition-[border-color,box-shadow,background-color] focus:border-[var(--bw-primary)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--bw-primary)_18%,transparent)]';
+  'h-10 w-full rounded-xl border border-[var(--bw-glass-rim)] bg-[var(--bw-card)] dark:bg-white/[0.06] px-3 text-[13px] text-[var(--bw-ink)] outline-none transition-[border-color,box-shadow,background-color] focus:border-[var(--bw-primary)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--bw-primary)_18%,transparent)]';
 
 export function Field({ label, children, hint, className = '' }: { label: string; children: React.ReactNode; hint?: string; className?: string }) {
   return (
@@ -70,17 +70,17 @@ export function Btn({
 }) {
   const t =
     tone === 'primary'
-      ? 'text-white bg-[linear-gradient(135deg,var(--bw-primary),var(--bw-primary-hover))] shadow-[var(--bw-cta-shadow)] hover:brightness-105 hover:-translate-y-px'
+      ? 'text-white bg-[var(--bw-primary)] hover:-translate-y-px'
       : tone === 'danger'
-        ? 'text-[#8f2626] dark:text-[#f39191] bg-[rgba(180,62,62,0.13)] border border-[rgba(180,62,62,0.22)] hover:brightness-95'
-        : 'text-[var(--bw-ink)] bg-[var(--bw-glass-btn-bg)] border border-[var(--bw-glass-rim)] backdrop-blur-md hover:bg-[var(--bw-primary-tint)] hover:border-[var(--bw-primary)] hover:text-[var(--bw-primary-ink)] dark:hover:text-[var(--fy-400)]';
+        ? 'text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)] bg-[rgba(180,62,62,0.13)] border border-[rgba(180,62,62,0.22)]'
+        : 'text-[var(--bw-ink)] bg-[var(--bw-glass-btn-bg)] border border-[var(--bw-glass-rim)] hover:bg-[var(--bw-primary-tint)] hover:border-[var(--bw-primary)] hover:text-[var(--bw-primary-ink)] dark:hover:text-[var(--fy-400)]';
   return (
     <button
       type={type}
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-bold transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50 ${small ? 'h-8 px-3.5 text-[11.5px]' : 'h-9 px-4 text-[12.5px]'} ${t}`}
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-bold transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50 ${small ? 'h-8 px-3.5 text-[11.5px]' : 'h-9 px-4 text-[12.5px]'} ${t}`}
     >
       {children}
     </button>
@@ -95,8 +95,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-black/35 backdrop-blur-sm border-0" />
-      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[28px] border border-[var(--bw-glass-border)] bg-[var(--bw-bg)]/95 backdrop-blur-xl p-5 sm:p-6 shadow-[0_28px_72px_-20px_rgba(10,36,28,0.42)]`}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-black/35 border-0" />
+      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-lg border border-[var(--bw-glass-border)] bg-[var(--bw-bg)]/95 p-5 sm:p-6 shadow-[0_28px_72px_-20px_rgba(10,36,28,0.42)]`}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-[var(--bw-ink)]">{title}</h2>
           <button
@@ -153,11 +153,11 @@ export function Empty({ children }: { children: React.ReactNode }) {
 
 export function Pill({ children, tone = 'slate' }: { children: React.ReactNode; tone?: 'green' | 'amber' | 'red' | 'blue' | 'slate' }) {
   const c = {
-    green: 'text-[#136e56] bg-[rgba(27,148,116,0.12)] dark:text-[#8fe2c6] dark:bg-[rgba(82,184,154,0.16)]',
-    amber: 'text-[#7d5d14] bg-[rgba(198,159,66,0.16)] dark:text-[#e9d7a3] dark:bg-[rgba(212,174,82,0.18)]',
-    red: 'text-[#8f2626] bg-[rgba(180,62,62,0.13)] dark:text-[#f39191] dark:bg-[rgba(243,145,145,0.14)]',
+    green: 'text-[var(--bw-primary-hover)] bg-[rgba(27,148,116,0.12)] dark:text-[var(--bw-primary-bright)] dark:bg-[rgba(82,184,154,0.16)]',
+    amber: 'text-[var(--bw-gold-deep)] bg-[rgba(198,159,66,0.16)] dark:text-[var(--bw-gold-soft)] dark:bg-[rgba(212,174,82,0.18)]',
+    red: 'text-[var(--bw-danger)] bg-[rgba(180,62,62,0.13)] dark:text-[var(--bw-danger-soft)] dark:bg-[rgba(243,145,145,0.14)]',
     blue: 'text-[var(--bw-info)] bg-[var(--bw-info-tint)] dark:text-[var(--bw-info-soft)]',
-    slate: 'text-[var(--bw-body)] bg-white/75 dark:bg-white/[0.08] border border-[var(--bw-glass-rim)]',
+    slate: 'text-[var(--bw-body)] bg-[var(--bw-card)] dark:bg-white/[0.08] border border-[var(--bw-glass-rim)]',
   }[tone];
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${c}`}>{children}</span>;
 }

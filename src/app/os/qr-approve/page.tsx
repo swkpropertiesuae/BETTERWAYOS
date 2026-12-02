@@ -98,7 +98,7 @@ export default function QrApprovePage() {
               onClick={() => void confirmCheckIn()}
               className="w-full min-h-[46px] rounded-full text-sm font-bold text-white cursor-pointer transition"
               style={{
-                background: 'linear-gradient(135deg, #119C78 0%, #095E4A 100%)',
+                background: 'var(--bw-primary)',
                 boxShadow: '0 14px 26px -12px rgba(17,156,120,0.65)',
               }}
             >

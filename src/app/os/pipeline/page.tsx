@@ -136,14 +136,14 @@ export default function PipelinePage() {
               <button
                 type="button"
                 onClick={() => setView('kanban')}
-                className={`px-3 py-1.5 rounded-full cursor-pointer ${view === 'kanban' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : ''}`}
+                className={`px-3 py-1.5 rounded-md cursor-pointer ${view === 'kanban' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : ''}`}
               >
                 12-Stage Kanban
               </button>
               <button
                 type="button"
                 onClick={() => setView('table')}
-                className={`px-3 py-1.5 rounded-full cursor-pointer ${view === 'table' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : ''}`}
+                className={`px-3 py-1.5 rounded-md cursor-pointer ${view === 'table' ? 'bg-[var(--bw-primary-hover)] text-[var(--bw-gold-bright)]' : ''}`}
               >
                 Table View
               </button>
@@ -151,7 +151,7 @@ export default function PipelinePage() {
             <button
               type="button"
               onClick={() => setNewOpen(true)}
-              className="h-9 px-4 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 rounded-md bg-[var(--bw-primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Plus size={14} /> Open Mortgage Case
             </button>
@@ -270,7 +270,7 @@ export default function PipelinePage() {
 
       {/* Case 360° Drawer */}
       {selected && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end">
+        <div className="fixed inset-0 z-50 bg-black/50 flex justify-end">
           <div className="w-full max-w-lg bg-[var(--bw-card)] h-full p-6 overflow-y-auto space-y-5 border-s border-[var(--bw-line)]">
             <div className="flex items-start justify-between border-b border-[var(--bw-line)] pb-3">
               <div>
@@ -383,7 +383,7 @@ export default function PipelinePage() {
 
       {/* New Case Modal */}
       {newOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <form onSubmit={createCase} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-3">
               <h3 className="text-base font-extrabold">Open 12-Step Mortgage Case (Auto-Spawns Client Vault)</h3>
@@ -448,8 +448,8 @@ export default function PipelinePage() {
               </div>}
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[var(--bw-line)]">
-              <button type="button" onClick={() => setNewOpen(false)} className="px-4 py-2 rounded-full border border-[var(--bw-line)] text-xs font-bold cursor-pointer">Cancel</button>
-              <button type="submit" className="px-5 py-2 rounded-full bg-[var(--bw-primary-hover)] text-white text-xs font-bold cursor-pointer">Create Case &amp; Vault</button>
+              <button type="button" onClick={() => setNewOpen(false)} className="px-4 py-2 rounded-md border border-[var(--bw-line)] text-xs font-bold cursor-pointer">Cancel</button>
+              <button type="submit" className="px-5 py-2 rounded-md bg-[var(--bw-primary-hover)] text-white text-xs font-bold cursor-pointer">Create Case &amp; Vault</button>
             </div>
           </form>
         </div>

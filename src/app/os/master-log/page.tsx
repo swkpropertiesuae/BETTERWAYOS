@@ -57,7 +57,7 @@ export default function MasterLogPage() {
             {user?.isOwner && pendingProposals > 0 && (
               <Link
                 href="/os/executive?tab=approvals"
-                className="px-4 py-2 rounded-full bg-[var(--bw-warning)] text-[var(--bw-primary-hover)] text-xs font-extrabold inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-md bg-[var(--bw-warning)] text-[var(--bw-primary-hover)] text-xs font-extrabold inline-flex items-center gap-1.5"
               >
                 <Crown size={13} /> {pendingProposals} Admin Proposal{pendingProposals > 1 ? 's' : ''} Waiting
               </Link>

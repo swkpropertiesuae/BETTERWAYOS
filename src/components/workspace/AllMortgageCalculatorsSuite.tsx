@@ -333,7 +333,7 @@ export function AllMortgageCalculatorsSuite() {
               className={`p-3 rounded-2xl border text-start cursor-pointer transition flex flex-col justify-between gap-2 ${
                 isAct
                   ? 'bg-[var(--bw-panel)] text-white border-[var(--bw-primary-mid)]/60 shadow-lg ring-1 ring-[var(--bw-primary-mid)]/40'
-                  : 'bg-white dark:bg-[var(--bw-card)] text-[var(--bw-ink)] border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
+                  : 'bg-[var(--bw-card)] dark:bg-[var(--bw-card)] text-[var(--bw-ink)] border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
               }`}
             >
               <div className="flex items-center justify-between gap-1">
@@ -702,10 +702,10 @@ export function AllMortgageCalculatorsSuite() {
               <div
                 className={`rounded-xl p-3.5 text-xs border ${
                   dbrOut.verdictStatus === 'Eligible'
-                    ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-100'
+                    ? 'bg-[var(--bw-primary-tint)]/50 border-[var(--bw-primary-line)]/40 text-[var(--bw-primary-bright)]'
                     : dbrOut.verdictStatus === 'Partially Eligible (DBR Limited)'
-                      ? 'bg-amber-950/50 border-amber-500/40 text-amber-100'
-                      : 'bg-rose-950/60 border-rose-500/50 text-rose-100'
+                      ? 'bg-[var(--bw-warning-tint)]/50 border-[var(--bw-warning-line)]/40 text-[var(--bw-warning-soft)]'
+                      : 'bg-[var(--bw-danger-tint)]/60 border-[var(--bw-danger-line)]/50 text-[var(--bw-danger-soft)]'
                 }`}
               >
                 <div className="font-extrabold uppercase tracking-wider text-[10px] mb-1">Advisor Remark &amp; Fix Guidance</div>

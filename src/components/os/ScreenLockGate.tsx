@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Clock, Lock, ShieldCheck } from '@/components/ui/icons';
 import { QrCodeScanLogin } from '@/components/ui/qr-code-scan-login';
-import { LogoAmbientBackground } from './LogoAmbientBackground';
 import type { SessionUser } from '@/lib/domain/types';
 
 export const LOCK_OS_EVENT = 'bw:lock-os';
@@ -198,14 +197,13 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       role="dialog"
       aria-modal="true"
       aria-label="Betterway OS Screen Lock"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#eaf4f0]/92 dark:bg-[#081310]/94 backdrop-blur-xl no-print"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[var(--bw-primary-tint)]/92 dark:bg-[var(--bw-card)]/94 no-print"
     >
-      <LogoAmbientBackground variant="login" enabled />
-      <div className="relative z-10 w-full max-w-[460px] rounded-[28px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)]/92 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_28px_70px_-24px_rgba(9,94,74,0.35)] space-y-4">
+      <div className="relative z-10 w-full max-w-[460px] rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)]/92 p-6 sm:p-7 shadow-[0_28px_70px_-24px_rgba(9,94,74,0.35)] space-y-4">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[28px]"
-          style={{ background: 'linear-gradient(90deg, #22E2AD 0%, #119C78 52%, #D4AE52 100%)' }}
+          style={{ background: 'var(--bw-primary-bright)' }}
         />
 
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">

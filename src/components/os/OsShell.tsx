@@ -43,7 +43,6 @@ import {
   X,
 } from '@/components/ui/icons';
 import { useOs } from './OsProvider';
-import { LogoAmbientBackground } from './LogoAmbientBackground';
 import { formatShortDuration, LOCK_OS_EVENT, SCREEN_TIME_UPDATE_EVENT, type LiveScreenTimeState } from './ScreenLockGate';
 import { PageSections, TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { StaffAvatar } from './UiKit';
@@ -324,7 +323,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-sm flex items-start justify-center pt-20 px-4 no-print" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-black/35 flex items-start justify-center pt-20 px-4 no-print" onClick={onClose}>
       <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-glass-rim)]">
           <Search size={16} className="text-[var(--bw-primary)]" />
@@ -349,7 +348,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
                   <div className="font-semibold text-[var(--bw-ink)]">{r.title}</div>
                   <div className="text-[var(--bw-muted)]">{r.subtitle}</div>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] dark:text-[#8fe2c6] text-[10px] font-bold uppercase tracking-wide">{r.type}</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] text-[10px] font-bold uppercase tracking-wide">{r.type}</span>
               </Link>
             ))
           )}
@@ -450,7 +449,6 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="swk-app h-[100dvh] overflow-hidden text-[var(--bw-ink)]">
-      <LogoAmbientBackground variant="os" enabled={uiConfig.ambientMotion !== false} />
       <div className="swk-main-col">
         <header className="swk-top no-print">
           {showSidebar && (

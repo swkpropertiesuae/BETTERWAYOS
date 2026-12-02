@@ -291,8 +291,8 @@ export default function OsApplicationsLauncherPage() {
         <div className="bw-glossy-black lg:col-span-8 flex flex-col justify-between gap-5 p-6 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#cde8d8]">
-                <span className="size-1.5 rounded-full bg-[#6ee7a8]" /> Betterway Mortgages · Dubai
+              <span className="inline-flex items-center gap-2 rounded-md bg-white/12 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--bw-on-panel)]">
+                <span className="size-1.5 rounded-full bg-[var(--bw-primary-bright)]" /> Betterway Mortgages · Dubai
               </span>
               <h1 className="mt-3.5 m-0 font-display text-[26px] sm:text-[32px] font-semibold tracking-[-0.035em] text-white leading-[1.08]">
                 {greeting()}, {user?.name?.split(' ')[0] ?? 'team'}
@@ -303,7 +303,7 @@ export default function OsApplicationsLauncherPage() {
             </div>
             <Link
               href="/os/pipeline"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 px-4 py-2 text-xs font-bold text-white no-underline transition"
+              className="inline-flex items-center gap-1.5 rounded-md bg-white/15 hover:bg-white/25 border border-white/15 px-4 py-2 text-xs font-bold text-white no-underline transition"
             >
               <KanbanSquare size={14} /> Deals Board <ArrowUpRight size={13} />
             </Link>
@@ -328,7 +328,7 @@ export default function OsApplicationsLauncherPage() {
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search apps and screens…"
                 aria-label="Search apps and screens"
-                className="h-11 w-full rounded-full border border-white/15 bg-[var(--bw-card)] ps-11 pe-10 text-[13.5px] text-[var(--bw-ink)] outline-none placeholder:text-[var(--bw-muted)] focus:ring-2 focus:ring-white/40"
+                className="h-11 w-full rounded-md border border-white/15 bg-[var(--bw-card)] ps-11 pe-10 text-[13.5px] text-[var(--bw-ink)] outline-none placeholder:text-[var(--bw-muted)] focus:ring-2 focus:ring-white/40"
               />
               {q && (
                 <button
@@ -349,7 +349,7 @@ export default function OsApplicationsLauncherPage() {
                 <li key={f.to}>
                   <Link
                     href={f.to}
-                    className="group flex items-center gap-3 rounded-[16px] bg-white/10 hover:bg-white/18 px-3.5 py-2.5 text-white no-underline transition"
+                    className="group flex items-center gap-3 rounded-lg bg-white/10 hover:bg-white/18 px-3.5 py-2.5 text-white no-underline transition"
                   >
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white">
                       <f.icon size={16} />
@@ -388,16 +388,16 @@ export default function OsApplicationsLauncherPage() {
               { label: 'Checked in', value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—' },
               { label: 'Approvals', value: k?.pendingApprovalsCount ?? '—' },
             ].map((s) => (
-              <div key={s.label} className="swk-tint-row p-3 rounded-[16px]">
+              <div key={s.label} className="swk-tint-row p-3 rounded-lg">
                 <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--bw-muted)]">{s.label}</div>
-                <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums leading-none swk-tone-ink">
+                <div className="mt-1 font-mono-num text-[20px] font-semibold tabular-nums leading-none swk-tone-ink">
                   {s.value}
                 </div>
               </div>
             ))}
           </div>
           {user?.isOwner && (
-            <Link href="/os/corner?tab=approvals" className="swk-tint-row flex items-center gap-3 px-3.5 py-2.5 rounded-[16px] no-underline">
+            <Link href="/os/corner?tab=approvals" className="swk-tint-row flex items-center gap-3 px-3.5 py-2.5 rounded-lg no-underline">
               <span className="min-w-0 flex-1">
                 <span className="block text-[12.5px] font-semibold text-[var(--bw-ink)]">Owner Decisions</span>
                 <span className="block truncate text-[11.5px] text-[var(--bw-muted)]">
@@ -453,7 +453,7 @@ export default function OsApplicationsLauncherPage() {
                   <button
                     type="button"
                     onClick={openAddModule}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 text-[11.5px] font-bold cursor-pointer border-0"
+                    className="inline-flex items-center gap-1 rounded-md bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 text-[11.5px] font-bold cursor-pointer border-0"
                   >
                     <Plus size={13} /> Add Module
                   </button>
@@ -470,7 +470,7 @@ export default function OsApplicationsLauncherPage() {
                   </button>
                 </>
               )}
-              <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--bw-muted)]">
+              <span className="rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1 font-mono-num text-[11px] font-medium text-[var(--bw-muted)]">
                 {shown.length} {shown.length === 1 ? 'module' : 'modules'}
               </span>
             </div>
@@ -523,7 +523,7 @@ export default function OsApplicationsLauncherPage() {
                     </span>
                     <span className="line-clamp-1 text-[12px] text-[var(--bw-muted)]">{a.blurb}</span>
                     {a.items.length > 1 && (
-                      <span className="swk-tone-ink mt-0.5 inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em]">
+                      <span className="swk-tone-ink mt-0.5 inline-flex items-center gap-1.5 font-mono-num text-[10px] font-medium uppercase tracking-[0.06em]">
                         <span className="swk-tone-bar inline-block size-[4px] rounded-full" aria-hidden />
                         {a.items.length} screens
                       </span>
@@ -639,7 +639,7 @@ export default function OsApplicationsLauncherPage() {
                 {categoryBlocks.map((cat) => (
                   <div
                     key={cat.id}
-                    className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-xs)]"
+                    className="rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-xs)]"
                   >
                     <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bw-line)] pb-3">
                       <div className="min-w-0">
@@ -648,7 +648,7 @@ export default function OsApplicationsLauncherPage() {
                         </h3>
                         <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-muted)]">{cat.subtitle}</p>
                       </div>
-                      <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--bw-muted)]">
+                      <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 font-mono-num text-[10.5px] font-semibold text-[var(--bw-muted)]">
                         {cat.items.length} {cat.items.length === 1 ? 'module' : 'modules'}
                       </span>
                     </div>
@@ -659,7 +659,7 @@ export default function OsApplicationsLauncherPage() {
                 ))}
 
                 {(customModules.length > 0 || (editModules && canCustomise)) && (
-                  <div className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-xs)]">
+                  <div className="rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 sm:p-5 shadow-[var(--bw-shadow-xs)]">
                     <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bw-line)] pb-3">
                       <div className="min-w-0">
                         <h3 className="m-0 font-display text-[15px] font-bold tracking-[-0.015em] text-[var(--bw-ink)]">
@@ -669,7 +669,7 @@ export default function OsApplicationsLauncherPage() {
                           Your custom workspaces, Excel sheets and reference pages synced lifelong across all devices
                         </p>
                       </div>
-                      <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--bw-muted)]">
+                      <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 font-mono-num text-[10.5px] font-semibold text-[var(--bw-muted)]">
                         {customModules.length} custom
                       </span>
                     </div>

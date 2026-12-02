@@ -502,7 +502,7 @@ export default function UtilitiesPage() {
       {tab === 'search' && (
         <div className="bw-card p-5 space-y-4">
           <form onSubmit={runSearch} className="flex gap-2">
-            <input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Search Leads, Cases, Banks, Communities, Case Precedents..." className="flex-1 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-4 py-2.5 text-xs" required />
+            <input value={searchQ} onChange={(e) => setSearchQ(e.target.value)} placeholder="Search Leads, Cases, Banks, Communities, Case Precedents..." className="flex-1 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-4 py-2.5 text-xs" required />
             <button className="bw-btn bw-btn-obsidian text-xs">Search OS</button>
           </form>
           <div className="space-y-2">
@@ -531,7 +531,7 @@ export default function UtilitiesPage() {
                 type="button"
                 disabled={checkingMobile}
                 onClick={() => void loadMobileRelease(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-[11px] font-bold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-[11px] font-bold transition cursor-pointer"
               >
                 <RefreshCw size={11} className={checkingMobile ? 'animate-spin' : ''} /> {checkingMobile ? 'Checking…' : 'Check for Update'}
               </button>
@@ -564,7 +564,7 @@ export default function UtilitiesPage() {
                 href={mobileRelease?.assets?.androidApk?.url || mobileRelease?.releaseUrl || 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/tag/mobile-latest'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-mid)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                className="px-3.5 py-2 rounded-md bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-mid)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
               >
                 <Download size={13} />
                 {mobileRelease?.assets?.androidApk
@@ -576,7 +576,7 @@ export default function UtilitiesPage() {
                   href={mobileRelease.assets.androidAab.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
+                  className="px-3.5 py-2 rounded-md bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 transition"
                 >
                   <Download size={13} /> Play Store AAB
                 </a>
@@ -585,7 +585,7 @@ export default function UtilitiesPage() {
                 href={mobileRelease?.assets?.iosIpa?.url || mobileRelease?.releaseUrl || 'https://github.com/swkpropertiesuae/BETTERWAYOS/releases/tag/mobile-latest'}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3.5 py-2 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition"
+                className="px-3.5 py-2 rounded-md bg-[var(--bw-gold)] text-[var(--bw-panel)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition"
               >
                 <Smartphone size={13} />
                 {mobileRelease?.assets?.iosIpa
@@ -597,7 +597,7 @@ export default function UtilitiesPage() {
                   type="button"
                   disabled={notifyingMobile || !mobileRelease}
                   onClick={() => void broadcastMobileUpdate()}
-                  className="px-3.5 py-2 rounded-full border border-[var(--bw-gold)]/50 text-[var(--bw-gold-soft)] hover:bg-[var(--bw-gold)]/15 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3.5 py-2 rounded-md border border-[var(--bw-gold)]/50 text-[var(--bw-gold-soft)] hover:bg-[var(--bw-gold)]/15 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
                 >
                   {notifyingMobile ? 'Notifying…' : 'Notify All Staff in OS'}
                 </button>
@@ -642,7 +642,7 @@ export default function UtilitiesPage() {
                 <Palette size={14} className="text-[var(--bw-primary-bright)]" /> Open Full Customise UI Drawer
               </button>
             ) : (
-              <span className="px-3 py-1 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-muted)]">
+              <span className="px-3 py-1 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[11px] font-semibold text-[var(--bw-muted)]">
                 Locked to Owner (Warda Kapadia &amp; Shabib Siraj)
               </span>
             )}

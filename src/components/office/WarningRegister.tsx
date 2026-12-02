@@ -84,11 +84,11 @@ export function WarningRegister() {
     <div className="grid gap-4">
       {owner && byEmployee.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" aria-pressed={!who} onClick={() => setWho('')} className={`rounded-full border-0 px-3 py-1.5 text-[12px] font-semibold ${!who ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-card)] text-[var(--bw-muted)]'}`}>
+          <button type="button" aria-pressed={!who} onClick={() => setWho('')} className={`rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${!who ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-card)] text-[var(--bw-muted)]'}`}>
             All ({w.rows.length})
           </button>
           {byEmployee.map(([id, x]) => (
-            <button key={id} type="button" aria-pressed={who === id} onClick={() => setWho(id)} className={`rounded-full border-0 px-3 py-1.5 text-[12px] font-semibold ${who === id ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-card)] text-[var(--bw-muted)]'}`}>
+            <button key={id} type="button" aria-pressed={who === id} onClick={() => setWho(id)} className={`rounded-md border-0 px-3 py-1.5 text-[12px] font-semibold ${who === id ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-card)] text-[var(--bw-muted)]'}`}>
               {x.name} · {x.count}
               {x.open ? ` (${x.open} open)` : ''}
             </button>
@@ -114,7 +114,7 @@ export function WarningRegister() {
         ) : (
           <ul className="m-0 grid list-none gap-2 p-0">
             {shown.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-[14px] px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--bw-line)]">
+              <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--bw-line)]">
                 <span className="grid size-9 place-items-center rounded-full bg-[var(--bw-danger-tint)] text-[var(--bw-danger)]">
                   <ShieldAlert size={17} />
                 </span>
@@ -250,7 +250,7 @@ function WarningLetter({ r, canAck, onAck, onClose }: { r: WarningRecord; canAck
   const row = (label: string, value: string) =>
     value ? (
       <div>
-        <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#167D62]">{label}</div>
+        <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#0b6b53]">{label}</div>
         <p className="m-0 mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed">{value}</p>
       </div>
     ) : null;
@@ -269,12 +269,12 @@ function WarningLetter({ r, canAck, onAck, onClose }: { r: WarningRecord; canAck
         ]}
       >
         {({ visible }) => (
-          <div className="grid gap-4 text-[#12221d]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d6e7e1] pb-3">
-              <div className="text-[18px] font-extrabold uppercase text-[#b83227]">{r.level}</div>
-              <div className="text-right text-[12px] text-[#445952]">
-                <span>Ref: <b className="font-mono text-[#12221d]">{r.refNo}</b></span>
-                <span className="ms-3">Issued: <b className="text-[#12221d]">{r.issuedDate}</b></span>
+          <div className="grid gap-4 text-[#1a1e23]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dfe2e6] pb-3">
+              <div className="text-[18px] font-extrabold uppercase text-[#b3261e]">{r.level}</div>
+              <div className="text-right text-[12px] text-[#68717b]">
+                <span>Ref: <b className="font-mono-num text-[#1a1e23]">{r.refNo}</b></span>
+                <span className="ms-3">Issued: <b className="text-[#1a1e23]">{r.issuedDate}</b></span>
               </div>
             </div>
             <div className="grid gap-1 text-[13px] sm:grid-cols-2">
@@ -294,10 +294,10 @@ function WarningLetter({ r, canAck, onAck, onClose }: { r: WarningRecord; canAck
             {layout.fields.filter((f) => r.extra?.[f.key]).map((f) => row(f.label, r.extra[f.key]))}
             {r.employeeResponse && row('Employee response', r.employeeResponse)}
             {visible('signatures') && (
-              <div className="mt-6 grid grid-cols-1 gap-8 text-[11.5px] text-[#5b6d66] sm:grid-cols-3">
-                <div className="border-t border-[#12221d] pt-1">Issued by: {r.issuedByName}</div>
-                {!isHidden('witness') && <div className="border-t border-[#12221d] pt-1">Witness: {r.witness || ''}</div>}
-                <div className="border-t border-[#12221d] pt-1">
+              <div className="mt-6 grid grid-cols-1 gap-8 text-[11.5px] text-[#68717b] sm:grid-cols-3">
+                <div className="border-t border-[#1a1e23] pt-1">Issued by: {r.issuedByName}</div>
+                {!isHidden('witness') && <div className="border-t border-[#1a1e23] pt-1">Witness: {r.witness || ''}</div>}
+                <div className="border-t border-[#1a1e23] pt-1">
                   Employee acknowledgement: {r.acknowledged ? `acknowledged ${r.acknowledgedAt.slice(0, 16).replace('T', ' ')}` : ''}
                 </div>
               </div>

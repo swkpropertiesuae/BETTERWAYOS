@@ -348,7 +348,7 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
 <style>
   @page { size: A4; margin: 10mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-  body { font-family: 'Plus Jakarta Sans', 'Segoe UI', Calibri, Arial, sans-serif; margin: 0; padding: 20px; background: #edf5f2; color: #12221d; }
+  body { font-family: 'IBM Plex Sans', 'Segoe UI', Calibri, Arial, sans-serif; margin: 0; padding: 20px; background: #f1f2f4; color: #1a1e23; }
   .bw-doc-sheet { position: relative; max-width: 820px; margin: 0 auto; background: #ffffff; border: 1px solid #d5e6df; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px -24px rgba(14, 46, 36, 0.22); }
   .bw-watermark { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 2; text-align: center; }
   .bw-doc-content { position: relative; z-index: 1; }

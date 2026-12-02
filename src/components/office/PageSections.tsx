@@ -86,7 +86,7 @@ function scan(root: HTMLElement): Found[] {
 }
 
 const TONE_CLS: Record<AddedSection['tone'], string> = {
-  plain: 'bg-[var(--bw-card)]/92 backdrop-blur-md',
+  plain: 'bg-[var(--bw-card)]/92',
   green: 'bg-[var(--bw-primary-tint)]/90',
   gold: 'bg-[var(--bw-gold-tint)]/92',
   note: 'bg-[#fdf3c4] text-[#2b2414]',
@@ -547,7 +547,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                 <Layers size={10} /> Custom Section
               </span>
               {savingState === 'saving' && <span className="text-[10.5px] text-[var(--bw-muted)]">Saving to DB…</span>}
-              {savingState === 'saved' && <span className="text-[10.5px] font-semibold text-[#119C78]">Saved across all devices</span>}
+              {savingState === 'saved' && <span className="text-[10.5px] font-semibold text-[var(--bw-primary)]">Saved across all devices</span>}
             </div>
             {a.title && <h3 className="m-0 mt-1 font-display text-[17px] font-bold tracking-[-0.02em]">{a.title}</h3>}
             {a.body && <p className="m-0 mt-1 whitespace-pre-wrap text-[13px] leading-relaxed opacity-90">{a.body}</p>}
@@ -619,7 +619,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                           type="button"
                           onClick={() => deleteSubPage(pg.id)}
                           title="Delete sub-page"
-                          className="bg-transparent border-0 p-1 text-white/85 hover:text-red-200 cursor-pointer"
+                          className="bg-transparent border-0 p-1 text-white/85 hover:text-[var(--bw-danger-soft)] cursor-pointer"
                         >
                           <X size={10} />
                         </button>
@@ -633,7 +633,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={addSubPage}
-                className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/60 hover:bg-[var(--bw-primary-tint)] px-3 py-1 text-[11px] font-bold text-[var(--bw-primary-ink)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/60 hover:bg-[var(--bw-primary-tint)] px-3 py-1 text-[11px] font-bold text-[var(--bw-primary-ink)] cursor-pointer"
               >
                 <FilePlus size={12} /> Add Sub-Page
               </button>
@@ -648,42 +648,42 @@ export function PageSections({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => addBlockToPage('spreadsheet')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#119C78] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
             >
-              <FileSpreadsheet size={12} className="text-[#119C78]" /> Excel Sheet
+              <FileSpreadsheet size={12} className="text-[var(--bw-primary)]" /> Excel Sheet
             </button>
             <button
               type="button"
               onClick={() => addBlockToPage('table')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#119C78] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
             >
-              <Table size={12} className="text-[#165a48]" /> Data Table
+              <Table size={12} className="text-[var(--bw-ink)]" /> Data Table
             </button>
             <button
               type="button"
               onClick={() => addBlockToPage('dashboard')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#D4AE52] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-gold)] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
             >
-              <BarChart3 size={12} className="text-[#c69f42]" /> Dashboard
+              <BarChart3 size={12} className="text-[var(--bw-gold)]" /> Dashboard
             </button>
             <button
               type="button"
               onClick={() => addBlockToPage('template')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#226b80] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-info)] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
             >
-              <LayoutTemplate size={12} className="text-[#226b80]" /> Template
+              <LayoutTemplate size={12} className="text-[var(--bw-info)]" /> Template
             </button>
             <button
               type="button"
               onClick={() => addBlockToPage('files')}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[#119C78] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] px-2.5 py-1 font-bold text-[var(--bw-ink)] cursor-pointer"
             >
-              <Paperclip size={12} className="text-[#119C78]" /> Cloud Files
+              <Paperclip size={12} className="text-[var(--bw-primary)]" /> Cloud Files
             </button>
             <button
               type="button"
               onClick={() => addBlockToPage('sticky_note')}
-              className="inline-flex items-center gap-1 rounded-full border border-[#D4AE52]/50 bg-[#fdf3c4] hover:brightness-95 px-2.5 py-1 font-bold text-[#2b2414] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-gold)]/50 bg-[#fdf3c4] px-2.5 py-1 font-bold text-[#2b2414] cursor-pointer"
             >
               <StickyNoteIcon size={12} /> Sticky Note
             </button>
@@ -815,14 +815,14 @@ export function PageSections({ children }: { children: React.ReactNode }) {
         <article
           key={fs.id}
           data-bw-free-sticky
-          className="absolute z-[45] w-[260px] max-w-[85vw] rounded-[18px] p-3.5 text-[#2b2414] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.35)] border border-black/10 space-y-2"
+          className="absolute z-[45] w-[260px] max-w-[85vw] rounded-lg p-3.5 text-[#2b2414] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.35)] border border-black/10 space-y-2"
           style={{
             left: `${fs.xPct}%`,
             top: `${fs.yPx}px`,
             background: NOTE_BG[fs.color] ?? NOTE_BG.yellow,
           }}
         >
-          <span aria-hidden className="absolute -top-2 left-1/2 h-3.5 w-12 -translate-x-1/2 rounded-sm bg-white/65 shadow-xs" />
+          <span aria-hidden className="absolute -top-2 left-1/2 h-3.5 w-12 -translate-x-1/2 rounded-sm bg-[var(--bw-card)] shadow-xs" />
           <div className="flex items-center justify-between gap-1">
             {canCustomise ? (
               <button
@@ -837,7 +837,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                     origYPx: fs.yPx,
                   });
                 }}
-                className="inline-flex items-center gap-1 rounded-full bg-white/65 hover:bg-white/90 px-2 py-0.5 text-[10px] font-bold text-[#2b2414] cursor-grab active:cursor-grabbing border-0"
+                className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-card)] hover:bg-[var(--bw-card)] px-2 py-0.5 text-[10px] font-bold text-[#2b2414] cursor-grab active:cursor-grabbing border-0"
                 title="Drag to move anywhere on this page"
               >
                 <Move size={11} /> Drag
@@ -863,7 +863,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                     className="size-3.5 rounded-full border-0 cursor-pointer"
                     style={{
                       background: NOTE_BG[c],
-                      boxShadow: fs.color === c ? '0 0 0 1.5px #095E4A' : 'inset 0 0 0 1px rgba(0,0,0,0.2)',
+                      boxShadow: fs.color === c ? '0 0 0 1.5px var(--bw-primary-hover)' : 'inset 0 0 0 1px rgba(0,0,0,0.2)',
                     }}
                     aria-label={`Color ${c}`}
                   />
@@ -872,7 +872,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => void sendFreeStickyToHomeBoard(fs)}
                   title="Move to Home 3-Sticky-Note Board"
-                  className="grid size-6 place-items-center rounded-full border-0 bg-white/65 hover:bg-white/95 text-[#095E4A] cursor-pointer"
+                  className="grid size-6 place-items-center rounded-full border-0 bg-[var(--bw-card)] hover:bg-[var(--bw-card)] text-[var(--bw-primary-hover)] cursor-pointer"
                 >
                   <Pin size={11} />
                 </button>
@@ -883,7 +883,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                     save({ ...layout, freeStickies: (layout.freeStickies ?? []).filter((x) => x.id !== fs.id) }, true)
                   }
                   title="Delete sticky note"
-                  className="grid size-6 place-items-center rounded-full border-0 bg-white/65 hover:bg-white/95 text-red-700 cursor-pointer"
+                  className="grid size-6 place-items-center rounded-full border-0 bg-[var(--bw-card)] hover:bg-[var(--bw-card)] text-[var(--bw-danger)] cursor-pointer"
                 >
                   <Trash2 size={11} />
                 </button>
@@ -962,28 +962,28 @@ export function PageSections({ children }: { children: React.ReactNode }) {
               );
             })}
           </div>
-          <div className="fixed bottom-5 left-1/2 z-[85] flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-full bg-[var(--bw-panel)] px-4 py-2 text-[12px] font-semibold text-white shadow-xl no-print">
+          <div className="fixed bottom-5 left-1/2 z-[85] flex -translate-x-1/2 flex-wrap items-center gap-2 rounded-md bg-[var(--bw-panel)] px-4 py-2 text-[12px] font-semibold text-white shadow-xl no-print">
             <span>
               God-Level Customizer ({page}) · {layout.hidden.length} hidden · {layout.added.length} sections · {(layout.freeStickies ?? []).length} stickies
             </span>
             <button
               type="button"
               onClick={() => openNewSectionModal('top')}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#1b9474] px-3 py-1 text-white font-bold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border-0 bg-[var(--bw-primary)] px-3 py-1 text-white font-bold cursor-pointer"
             >
               <Plus size={12} /> Add Section
             </button>
             <button
               type="button"
               onClick={pasteFreeStickyAnywhere}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#e9d7a3] px-3 py-1 text-[#0f2921] font-bold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border-0 bg-[var(--bw-gold-soft)] px-3 py-1 text-[var(--bw-panel-deep)] font-bold cursor-pointer"
             >
               <StickyNoteIcon size={12} /> Paste Sticky
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-white/15 px-3 py-1 text-white cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border-0 bg-white/15 px-3 py-1 text-white cursor-pointer"
             >
               <X size={13} /> Done
             </button>
@@ -1076,7 +1076,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
                       className="size-7 rounded-full border-0 cursor-pointer"
                       style={{
                         background: NOTE_BG[c],
-                        boxShadow: (draft.stickyColor ?? 'yellow') === c ? '0 0 0 2px #095E4A' : 'inset 0 0 0 1px rgba(0,0,0,0.15)',
+                        boxShadow: (draft.stickyColor ?? 'yellow') === c ? '0 0 0 2px var(--bw-primary-hover)' : 'inset 0 0 0 1px rgba(0,0,0,0.15)',
                       }}
                     />
                   ))}

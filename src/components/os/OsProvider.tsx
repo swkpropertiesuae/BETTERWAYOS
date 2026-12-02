@@ -291,7 +291,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border backdrop-blur-md ${
+            className={`px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border ${
               t.tone === 'err'
                 ? 'bg-[var(--bw-danger)] text-white border-[var(--bw-danger)]'
                 : t.tone === 'info'
