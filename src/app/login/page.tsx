@@ -55,14 +55,17 @@ const DUBAI_PRESETS = [
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 const SOVEREIGN_CARD_STYLE: React.CSSProperties = {
-  background: '#ffffff',
-  border: '1px solid #dedad0',
-  boxShadow: '0 24px 60px -28px rgba(7, 14, 26, 0.22), 0 1px 3px rgba(7, 14, 26, 0.05)',
+  background: 'rgba(255, 255, 255, 0.97)',
+  border: '1px solid rgba(215, 177, 88, 0.34)',
+  boxShadow:
+    '0 32px 76px -24px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95)',
+  backdropFilter: 'blur(18px)',
 };
 
 const SOVEREIGN_SUBTILE_STYLE: React.CSSProperties = {
-  background: '#fbfaf7',
+  background: 'linear-gradient(155deg, #fbfaf7 0%, #f4f1e8 100%)',
   border: '1px solid #dedad0',
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.9)',
 };
 
 export default function LoginPage() {
@@ -164,19 +167,19 @@ export default function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* Sovereign DIFC Alabaster & Midnight Navy institutional stage */}
-      <div className="relative min-h-[100dvh] flex flex-col bg-[#f1efe9] text-[#0b1320] selection:bg-[#070e1a] selection:text-[#ecd9a2] overflow-x-hidden">
-        <LogoAmbientBackground variant="login" enabled={false} />
+      {/* Sovereign DIFC Animated Midnight Navy, Sculpted Emerald & Brushed Gold Corporate Stage */}
+      <div className="relative min-h-[100dvh] flex flex-col bg-[#050b16] text-[#0b1320] selection:bg-[#070e1a] selection:text-[#ecd9a2] overflow-x-hidden">
+        <LogoAmbientBackground variant="login" enabled />
 
-        {/* Midnight Banking Navy Live UAE Rate Ribbon */}
-        <div className="relative z-10 w-full bg-[#070e1a] border-b border-[#d7b158]/30 overflow-hidden py-2.5 text-white">
+        {/* Frosted Midnight Banking Navy Live UAE Rate Ribbon */}
+        <div className="relative z-10 w-full bg-[#050b16]/85 backdrop-blur-md border-b border-[#d7b158]/30 overflow-hidden py-2.5 text-white">
           <div className="bw-ticker-track items-center gap-6 px-4" style={{ animationDuration: '76s' }}>
             {[...LIVE_DUBAI_TICKER, ...LIVE_DUBAI_TICKER].map((item, i) => (
               <div key={`${item.label}-${i}`} className="inline-flex items-center gap-2 text-[11px] whitespace-nowrap">
                 <span className="size-1.5 rounded-full bg-[#d7b158]" />
-                <span className="font-semibold text-slate-300">{item.label}</span>
+                <span className="font-semibold text-slate-300 tracking-[0.04em]">{item.label}</span>
                 <span className="font-mono-num font-bold text-[#ecd9a2]">{item.value}</span>
-                <span className="px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-bold text-[#8adbc4] tracking-wider border border-white/10">
+                <span className="px-2 py-0.5 rounded-full bg-[#0e6954]/25 text-[9px] font-bold text-[#8adbc4] tracking-wider border border-[#179373]/35">
                   {item.tag}
                 </span>
               </div>
@@ -184,7 +187,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {/* Main Split Sovereign Stage */}
+        {/* Main Split Sovereign Corporate Stage */}
         <div className="relative z-10 flex-1 px-4 py-6 sm:p-6 lg:p-8 grid lg:grid-cols-[1.12fr_0.95fr] gap-6 max-w-[1380px] w-full mx-auto items-stretch">
           {/* Left Sovereign DIFC Institutional Advisory Showcase */}
           <motion.section
@@ -195,12 +198,14 @@ export default function LoginPage() {
             className="hidden lg:flex flex-col justify-between rounded-[24px] p-8 xl:p-10 overflow-hidden relative"
             style={SOVEREIGN_CARD_STYLE}
           >
-            {/* Sovereign Gold hairline accent bar */}
+            {/* 21st.dev Animated Emerald -> Gold -> Navy Perimeter Top Specular Beam */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
               style={{
-                background: 'linear-gradient(90deg, #070e1a 0%, #d7b158 55%, #0e6954 100%)',
+                background: 'linear-gradient(90deg, #0e6954 0%, #179373 26%, #d7b158 55%, #070e1a 100%)',
+                backgroundSize: '200% 100%',
+                animation: 'bwWelcomeBeamSweep 12s ease-in-out infinite',
               }}
             />
 
@@ -212,22 +217,24 @@ export default function LoginPage() {
                   alt="Betterway Mortgages"
                   className="h-10 w-auto object-contain"
                 />
-                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fbfaf7] border border-[#dedad0] text-[11px] font-mono-num font-semibold text-[#0b1320]">
-                  <span className="size-2 rounded-full bg-[#0e6954]" />
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#070e1a] border border-[#d7b158]/35 text-[11px] font-mono-num font-semibold text-[#ecd9a2]">
+                  <span className="size-1.5 rounded-full bg-[#179373]" />
                   {dubaiClock}
                 </div>
               </div>
 
-              {/* Headline */}
+              {/* Corporate Headline (Switzer Display + Editorial Serif Accent) */}
               <div className="space-y-2.5">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#faf5e8] border border-[#e6d6aa] text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#8a6518]">
-                  <Activity size={13} className="text-[#8a6518]" /> DET Licence #{BETTERWAY_CORPORATE_IDENTITY.detLicenceNumber} · Sovereign DIFC Base v{LOCKED_BASE_VERSION}
+                <div className="flex items-center gap-2.5 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[#8a6518]">
+                  <span className="inline-block h-3.5 w-[2.5px] rounded-full bg-[#d7b158]" aria-hidden />
+                  <Activity size={13} className="text-[#0e6954]" />
+                  <span>DET Licence #{BETTERWAY_CORPORATE_IDENTITY.detLicenceNumber} · DUL {BETTERWAY_CORPORATE_IDENTITY.dulNumber} · v{LOCKED_BASE_VERSION}</span>
                 </div>
-                <h1 className="font-display text-[#070e1a] text-3xl xl:text-[38px] font-extrabold leading-[1.09] tracking-[-0.035em]">
+                <h1 className="font-display text-[#070e1a] text-3xl xl:text-[39px] font-bold leading-[1.07] tracking-[-0.035em]">
                   Dubai mortgage operations,{' '}
-                  <span className="text-[#0e6954]">built for private-banking precision.</span>
+                  <span className="font-editorial italic font-normal text-[#0e6954]">built for private-banking precision.</span>
                 </h1>
-                <p className="text-[13.5px] text-[#516075] leading-relaxed max-w-xl">
+                <p className="text-[13.5px] text-[#475569] leading-relaxed max-w-xl">
                   Structured lifecycle from <strong>1. Leads → 2. Enquiry (CBUAE DBR &amp; Proposals) → 3. Client (Case Login)</strong> with mandatory Co-Borrower parity, creator-only file isolation, day-by-day Owner command, and isolated Client Portal.
                 </p>
               </div>
@@ -386,7 +393,9 @@ export default function LoginPage() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
                 style={{
-                  background: 'linear-gradient(90deg, #070e1a 0%, #d7b158 58%, #0e6954 100%)',
+                  background: 'linear-gradient(90deg, #0e6954 0%, #179373 26%, #d7b158 55%, #070e1a 100%)',
+                  backgroundSize: '200% 100%',
+                  animation: 'bwWelcomeBeamSweep 12s ease-in-out infinite',
                 }}
               />
 
@@ -653,6 +662,28 @@ export default function LoginPage() {
             </motion.div>
           </section>
         </div>
+
+        {/* Institutional Dark-Glass Footer Bar on Animated Corporate Stage */}
+        <footer className="relative z-10 border-t border-white/10 bg-[#050b16]/75 backdrop-blur-md px-4 sm:px-8 py-3">
+          <div className="max-w-[1380px] mx-auto flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-300/85">
+            <div className="inline-flex items-center gap-2.5">
+              <img
+                src={BETTERWAY_SOVEREIGN_ASSETS.headerDark}
+                alt="Betterway Mortgages"
+                className="h-4 w-auto object-contain opacity-90"
+              />
+              <span className="text-white/20">|</span>
+              <span>{BETTERWAY_CORPORATE_IDENTITY.legalName} · {BETTERWAY_CORPORATE_IDENTITY.authority}</span>
+            </div>
+            <div className="inline-flex items-center gap-3 font-mono-num text-[10.5px] text-[#ecd9a2]/85">
+              <span>DET #{BETTERWAY_CORPORATE_IDENTITY.detLicenceNumber}</span>
+              <span className="text-white/25">·</span>
+              <span>DUL {BETTERWAY_CORPORATE_IDENTITY.dulNumber}</span>
+              <span className="text-white/25">·</span>
+              <span className="text-[#8adbc4]">AES-256 Encrypted</span>
+            </div>
+          </div>
+        </footer>
       </div>
     </MotionConfig>
   );

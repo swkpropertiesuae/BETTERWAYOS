@@ -220,6 +220,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
     await fetch('/api/v1/auth/logout', { method: 'POST' });
     invalidateApiCache();
     clearSipSessionData();
+    try {
+      window.sessionStorage.removeItem('bw_os_screen_locked');
+    } catch {
+      /* ignore */
+    }
     setUser(null);
     window.location.href = '/login';
   }, []);
@@ -238,6 +243,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       }
       invalidateApiCache();
       clearSipSessionData();
+      try {
+        window.sessionStorage.removeItem('bw_os_screen_locked');
+      } catch {
+        /* ignore */
+      }
       await refreshUser();
       toast(`Switched workspace to ${email}`);
       window.location.href = '/os';

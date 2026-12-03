@@ -77,10 +77,10 @@ function DubaiClock() {
   const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: true }).format(t).toUpperCase();
   const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: '2-digit', month: 'short' }).format(t);
   return (
-    <span className="swk-chip swk-hide-md" title="Gulf Standard Time (GST, UTC+4)">
+    <span className="swk-chip swk-hide-md" title={`Dubai · ${time} · ${day} (GST, UTC+4)`}>
       <span className="dot" />
       Dubai <b>{time}</b>
-      <span className="text-[var(--bw-muted)]">· {day}</span>
+      <span className="hidden 2xl:inline text-[var(--bw-muted)]">· {day}</span>
     </span>
   );
 }
@@ -473,18 +473,18 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="swk-top-title">
             <div className="crumb">
-              <Link href={START}>Betterway OS</Link>
+              <Link href={START} className={here ? 'hidden 2xl:inline' : ''}>Betterway OS</Link>
               {here && (
                 <>
-                  <ChevronRight size={12} />
-                  <span>{here.section.label}</span>
+                  <ChevronRight size={12} className="hidden 2xl:inline shrink-0" />
+                  <span className="truncate">{here.section.label}</span>
                 </>
               )}
-              <ChevronRight size={12} />
-              <b>{pageTitle}</b>
+              <ChevronRight size={12} className="shrink-0" />
+              <b className="truncate">{pageTitle}</b>
             </div>
           </div>
-          <div className="hidden md:block flex-1" />
+          <div className="hidden md:block flex-1 min-w-[4px]" />
           <DubaiClock />
           <button
             type="button"
@@ -499,7 +499,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </button>
           <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
             <Search size={15} />
-            <span className="swk-hide-sm">Search clients, cases, banks…</span>
+            <span className="swk-hide-sm">Search OS…</span>
             <kbd>Ctrl K</kbd>
           </button>
           {canCustomise && (

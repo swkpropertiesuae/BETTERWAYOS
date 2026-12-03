@@ -256,15 +256,17 @@ export function PageSections({ children }: { children: React.ReactNode }) {
       }
       f.el.style.opacity = off && editing ? '0.4' : '';
 
-      // Apply Owner/Admin custom heading rename if configured
+      // Apply Owner/Admin custom heading rename if configured (never clobber dynamic React child spans unless overridden)
       const hEl = f.el.querySelector<HTMLElement>('h1, h2, h3, h4');
       if (hEl) {
-        if (!hEl.dataset.bwOrigHeading) hEl.dataset.bwOrigHeading = hEl.textContent ?? '';
         const customTitle = renamedMap[f.key]?.title;
-        if (customTitle && hEl.textContent !== customTitle) {
-          hEl.textContent = customTitle;
-        } else if (!customTitle && hEl.dataset.bwOrigHeading && hEl.textContent !== hEl.dataset.bwOrigHeading) {
-          hEl.textContent = hEl.dataset.bwOrigHeading;
+        if (customTitle) {
+          if (!hEl.dataset.bwOrigHeading) hEl.dataset.bwOrigHeading = hEl.textContent ?? '';
+          if (hEl.textContent !== customTitle) hEl.textContent = customTitle;
+          hEl.dataset.bwCustomTitleApplied = '1';
+        } else if (hEl.dataset.bwCustomTitleApplied === '1') {
+          if (hEl.dataset.bwOrigHeading) hEl.textContent = hEl.dataset.bwOrigHeading;
+          delete hEl.dataset.bwCustomTitleApplied;
         }
       }
 

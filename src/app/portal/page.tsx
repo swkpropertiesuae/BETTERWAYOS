@@ -20,6 +20,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import { LogoAmbientBackground } from '@/components/os/LogoAmbientBackground';
 import { PIPELINE_STAGES, STAGE_ORDER_MAP } from '@/lib/domain/workflow';
 import type { ApplicantProfile, CaseLoginDocument, ClientSafeCaseLogin } from '@/lib/case-logins/types';
 
@@ -428,9 +429,11 @@ export default function ClientApplicationPortalPage() {
         : docStats.prop;
 
   return (
-    <div className="min-h-screen bg-[#F1EFE9] text-[#070E1A]">
+    <div className={`relative min-h-screen overflow-x-hidden ${application ? 'bg-[#F1EFE9] text-[#070E1A]' : 'bg-[#050b16] text-[#070E1A]'}`}>
+      <LogoAmbientBackground variant={application ? 'os' : 'login'} enabled />
+
       {/* Sovereign DIFC Midnight Navy Top Navigation */}
-      <header className="border-b border-[#16263F] bg-[#070E1A] text-white">
+      <header className="relative z-10 border-b border-[#d7b158]/25 bg-[#050b16]/85 backdrop-blur-md text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <div className="flex items-center gap-4">
             <img
@@ -466,7 +469,7 @@ export default function ClientApplicationPortalPage() {
             ) : (
               <Link
                 href="/login"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-semibold text-white/90 transition hover:bg-white/15"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#d7b158]/40 bg-white/5 px-4 py-2 text-xs font-semibold text-white/95 transition hover:bg-white/15"
               >
                 Staff OS Login
                 <ArrowRight className="h-3.5 w-3.5 text-[#D7B158]" />
@@ -476,28 +479,30 @@ export default function ClientApplicationPortalPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <main className="relative z-10 mx-auto max-w-7xl px-5 py-8 sm:px-8">
         {!application ? (
           /* ===================== UNAUTHENTICATED PORTAL SIGNUP / LOGIN ===================== */
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-            {/* Left Executive Sovereign Guarantee Card */}
-            <section className="lg:col-span-6 rounded-2xl border border-[#16263F] bg-[#070E1A] p-7 sm:p-9 text-white shadow-[0_12px_32px_rgba(7,14,26,0.16)]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#D7B158]/40 bg-[#D7B158]/10 px-3.5 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#D7B158]">
-                <ShieldCheck className="h-3.5 w-3.5" />
+            {/* Left 21st.dev Sovereign Guarantee Hero Card */}
+            <section className="lg:col-span-6 bw-welcome-hero p-7 sm:p-9 text-white">
+              <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#ecd9a2]">
+                <span className="inline-block h-3.5 w-[2px] rounded-full bg-[#d7b158]" aria-hidden />
+                <ShieldCheck className="h-3.5 w-3.5 text-[#8adbc4]" />
                 UAE CBUAE · DIFC Sovereign Standard
               </div>
 
-              <h1 className="mt-5 font-serif text-3xl font-bold leading-tight text-white sm:text-4xl">
-                Track Your Dubai Mortgage Application in Real Time
+              <h1 className="mt-4 font-display text-3xl font-bold tracking-[-0.032em] leading-tight text-white sm:text-[38px]">
+                Track Your Dubai Mortgage{' '}
+                <span className="font-editorial italic font-normal text-[#ecd9a2]">in Real Time</span>
               </h1>
-              <p className="mt-3 text-sm leading-relaxed text-white/75">
+              <p className="mt-3 text-sm leading-relaxed text-slate-300/90">
                 Created automatically the moment your Betterway Advisor or Coordinator opens your official Case Login.
                 Activate once with your Case Reference ID and one-time Temporary Password to upload documents, verify
                 Main Applicant &amp; Co-Borrower records, and monitor every bank milestone.
               </p>
 
               <div className="mt-7 space-y-4">
-                <div className="flex items-start gap-3.5 rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                <div className="bw-welcome-kpi flex items-start gap-3.5 p-4">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D7B158]/15 text-[#D7B158]">
                     <Lock className="h-4 w-4" />
                   </div>
@@ -510,8 +515,8 @@ export default function ClientApplicationPortalPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3.5 rounded-xl border border-white/10 bg-white/[0.04] p-4">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#179373]/20 text-[#5EEAD4]">
+                <div className="bw-welcome-kpi flex items-start gap-3.5 p-4">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#179373]/20 text-[#8adbc4]">
                     <Users className="h-4 w-4" />
                   </div>
                   <div>
@@ -523,7 +528,7 @@ export default function ClientApplicationPortalPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3.5 rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                <div className="bw-welcome-kpi flex items-start gap-3.5 p-4">
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#D7B158]/15 text-[#D7B158]">
                     <Building2 className="h-4 w-4" />
                   </div>
@@ -544,8 +549,17 @@ export default function ClientApplicationPortalPage() {
               </div>
             </section>
 
-            {/* Right Crisp Pure White Signup / Sign-In Card */}
-            <section className="lg:col-span-6 rounded-2xl border border-[#DDD9CF] bg-white p-7 sm:p-9 shadow-[0_6px_24px_rgba(7,14,26,0.06)]">
+            {/* Right Sovereign Porcelain Signup / Sign-In Card */}
+            <section className="relative overflow-hidden lg:col-span-6 rounded-[24px] border border-[#d7b158]/35 bg-white/97 p-7 sm:p-9 shadow-[0_32px_76px_-24px_rgba(0,0,0,0.62)] backdrop-blur-xl">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                style={{
+                  background: 'linear-gradient(90deg, #0e6954 0%, #179373 26%, #d7b158 55%, #070e1a 100%)',
+                  backgroundSize: '200% 100%',
+                  animation: 'bwWelcomeBeamSweep 12s ease-in-out infinite',
+                }}
+              />
               <div className="flex rounded-xl border border-[#DDD9CF] bg-[#F1EFE9] p-1">
                 <button
                   type="button"

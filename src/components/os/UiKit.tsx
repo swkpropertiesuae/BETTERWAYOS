@@ -133,19 +133,39 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-[var(--bw-line)]">
-      <div className="space-y-1 max-w-3xl">
-        <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-          <span className="size-1.5 rounded-full bg-[var(--bw-gold)]" />
-          {eyebrow}
+    <div className="bw-page-header-card p-5 sm:p-6">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5 max-w-3xl min-w-0">
+          <div
+            className="hidden sm:grid size-11 shrink-0 place-items-center rounded-[13px] border border-[#d7b158]/40 shadow-[0_8px_20px_-12px_rgba(7,14,26,0.45)]"
+            style={{
+              background: 'linear-gradient(145deg, #0b1627 0%, #050b16 68%, #0a2420 100%)',
+            }}
+          >
+            <img
+              src="/brand/betterway-icon.svg"
+              alt="Betterway"
+              className="size-6 object-contain"
+            />
+          </div>
+          <div className="space-y-1 min-w-0">
+            <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+              <span className="inline-block h-3 w-[2px] rounded-full bg-[var(--bw-gold)]" aria-hidden />
+              {eyebrow}
+            </div>
+            <h1 className="m-0 font-display text-2xl sm:text-[29px] font-bold tracking-[-0.032em] leading-[1.12] text-[var(--bw-ink)]">
+              {title}{' '}
+              {accent && (
+                <span className="font-editorial italic font-normal text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">
+                  {accent}
+                </span>
+              )}
+            </h1>
+            <p className="m-0 text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
+          </div>
         </div>
-        <h1 className="font-display text-2xl sm:text-[30px] font-extrabold tracking-[-0.03em] leading-[1.12] text-[var(--bw-ink)]">
-          {title}{' '}
-          {accent && <span className="text-[var(--bw-primary)] dark:text-[var(--bw-primary-bright)]">{accent}</span>}
-        </h1>
-        <p className="text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
+        {actions && <div className="flex flex-wrap items-center gap-2 no-print shrink-0">{actions}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
     </div>
   );
 }
@@ -163,9 +183,10 @@ export function MetricTile({
   tone?: 'default' | 'navy' | 'emerald' | 'gold' | 'red';
 }) {
   const isHero = tone === 'navy';
-  const styles: Record<string, { wrap: string; dot: string; val: string; sub: string; lbl: string }> = {
+  const styles: Record<string, { wrap: string; bar: string; dot: string; val: string; sub: string; lbl: string }> = {
     navy: {
-      wrap: 'bw-glossy-black border-[rgba(215,177,88,0.32)]',
+      wrap: 'bw-glossy-black border-[rgba(215,177,88,0.34)]',
+      bar: 'bg-[linear-gradient(90deg,#0e6954,#d7b158)]',
       dot: 'bg-[#d7b158]',
       lbl: 'text-[#ecd9a2]',
       val: 'text-white',
@@ -173,6 +194,7 @@ export function MetricTile({
     },
     emerald: {
       wrap: 'bg-[var(--bw-tile-4)] border-[#c5e4da] dark:bg-[var(--bw-tile-4)] dark:border-[var(--bw-primary-line)]',
+      bar: 'bg-[var(--bw-primary)]',
       dot: 'bg-[var(--bw-primary)]',
       lbl: 'text-[#0a4a3e] dark:text-[#8adbc4]',
       val: 'text-[#0b1320] dark:text-white',
@@ -180,6 +202,7 @@ export function MetricTile({
     },
     gold: {
       wrap: 'bg-[var(--bw-tile-3)] border-[#e6d6aa] dark:bg-[var(--bw-tile-3)] dark:border-[var(--bw-gold-line)]',
+      bar: 'bg-[var(--bw-gold)]',
       dot: 'bg-[var(--bw-gold)]',
       lbl: 'text-[#8a6518] dark:text-[#ecd9a2]',
       val: 'text-[#0b1320] dark:text-white',
@@ -187,6 +210,7 @@ export function MetricTile({
     },
     red: {
       wrap: 'bg-[var(--bw-danger-tint)] border-[var(--bw-danger-line)]',
+      bar: 'bg-[var(--bw-danger)]',
       dot: 'bg-[var(--bw-danger)]',
       lbl: 'text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)]',
       val: 'text-[var(--bw-danger)] dark:text-[var(--bw-danger-soft)]',
@@ -194,6 +218,7 @@ export function MetricTile({
     },
     default: {
       wrap: 'bg-[var(--bw-tile-1)] border-[var(--bw-line)] dark:bg-[var(--bw-card)] dark:border-[var(--bw-line)]',
+      bar: 'bg-[var(--bw-panel)] dark:bg-[var(--bw-gold)]',
       dot: 'bg-[var(--bw-panel)] dark:bg-[var(--bw-gold)]',
       lbl: 'text-[var(--bw-muted)]',
       val: 'text-[var(--bw-ink)]',
@@ -204,8 +229,9 @@ export function MetricTile({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[18px] border p-4 sm:p-5 shadow-[0_10px_24px_-18px_rgba(7,14,26,0.16)] dark:shadow-[0_12px_24px_-16px_rgba(0,0,0,0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--bw-gold)] ${s.wrap}`}
+      className={`relative overflow-hidden rounded-[18px] border p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_12px_28px_-20px_rgba(7,14,26,0.18)] dark:shadow-[0_14px_28px_-18px_rgba(0,0,0,0.68)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--bw-gold)] ${s.wrap}`}
     >
+      <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[2.5px] ${s.bar}`} />
       <div className="relative z-10 flex flex-col justify-between gap-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className={`text-[10.5px] font-bold uppercase tracking-[0.12em] ${s.lbl}`}>
@@ -213,7 +239,7 @@ export function MetricTile({
           </span>
           <span className={`size-2 rounded-full ${s.dot}`} aria-hidden />
         </div>
-        <div className={`font-display text-2xl sm:text-[28px] font-extrabold font-mono-num tracking-[-0.03em] leading-none ${s.val}`}>
+        <div className={`font-display text-2xl sm:text-[28px] font-bold font-mono-num tracking-[-0.03em] leading-none ${s.val}`}>
           {value}
         </div>
         {hint && (

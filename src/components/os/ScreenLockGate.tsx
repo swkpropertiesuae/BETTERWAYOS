@@ -33,6 +33,7 @@ export function formatShortDuration(sec: number): string {
  */
 export function ScreenLockGate({ user }: { user: SessionUser | null }) {
   const pathname = usePathname() || '/os';
+  const isOsWorkspace = pathname.startsWith('/os') && !pathname.startsWith('/os/qr-approve');
   const [locked, setLocked] = useState(false);
   const [activeSeconds, setActiveSeconds] = useState(0);
   const [unlockCount, setUnlockCount] = useState(1);
@@ -51,7 +52,7 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
   }, []);
 
   const syncFromServer = useCallback(async () => {
-    if (!user) return;
+    if (!user || !isOsWorkspace) return;
     try {
       const res = await fetch('/api/v1/attendance/screen-time', { cache: 'no-store' });
       if (!res.ok) return;
@@ -68,11 +69,11 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
     } catch {
       /* ignore */
     }
-  }, [user, broadcast]);
+  }, [user, isOsWorkspace, broadcast]);
 
   // Initial load & restore persisted lock state
   useEffect(() => {
-    if (!user) {
+    if (!user || !isOsWorkspace) {
       setLocked(false);
       return;
     }
@@ -86,11 +87,11 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       /* ignore */
     }
     void syncFromServer();
-  }, [user, syncFromServer]);
+  }, [user, isOsWorkspace, syncFromServer]);
 
   const triggerLock = useCallback(
     async (method: 'manual' | 'idle' = 'manual') => {
-      if (!user || lockedRef.current) return;
+      if (!user || !isOsWorkspace || lockedRef.current) return;
       setLocked(true);
       try {
         window.sessionStorage.setItem('bw_os_screen_locked', '1');
@@ -104,7 +105,7 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
         body: JSON.stringify({ kind: 'lock', method, page: pathname }),
       }).catch(() => undefined);
     },
-    [user, activeSeconds, unlockCount, qrScanCount, pathname, broadcast],
+    [user, isOsWorkspace, activeSeconds, unlockCount, qrScanCount, pathname, broadcast],
   );
 
   const completeUnlock = useCallback(
@@ -147,18 +148,18 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
 
   // Track user pointer/keyboard activity for idle auto-lock
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isOsWorkspace) return;
     const mark = () => {
       lastActivityRef.current = Date.now();
     };
     const evs = ['pointerdown', 'keydown', 'scroll'] as const;
     evs.forEach((ev) => window.addEventListener(ev, mark, { passive: true }));
     return () => evs.forEach((ev) => window.removeEventListener(ev, mark));
-  }, [user]);
+  }, [user, isOsWorkspace]);
 
   // 1-second local UI ticker + 60-second persisted DB heartbeat + idle check
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isOsWorkspace) return;
     let accumulated = 0;
     const iv = setInterval(() => {
       if (lockedRef.current) return;
@@ -189,23 +190,27 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       }
     }, 1000);
     return () => clearInterval(iv);
-  }, [user, pathname, idleLimitMin, triggerLock, broadcast, unlockCount, qrScanCount]);
+  }, [user, isOsWorkspace, pathname, idleLimitMin, triggerLock, broadcast, unlockCount, qrScanCount]);
 
-  if (!user || !locked) return null;
+  if (!user || !locked || !isOsWorkspace) return null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Betterway OS Screen Lock"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#eaf4f0]/92 dark:bg-[#081310]/94 backdrop-blur-xl no-print"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#050b16]/94 backdrop-blur-xl no-print"
     >
       <LogoAmbientBackground variant="login" enabled />
-      <div className="relative z-10 w-full max-w-[460px] rounded-[28px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)]/92 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_28px_70px_-24px_rgba(9,94,74,0.35)] space-y-4">
+      <div className="relative z-10 w-full max-w-[460px] overflow-hidden rounded-[24px] border border-[#d7b158]/35 bg-white/97 dark:bg-[#0d192b]/95 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_32px_76px_-24px_rgba(0,0,0,0.65)] space-y-4">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[28px]"
-          style={{ background: 'linear-gradient(90deg, #22E2AD 0%, #119C78 52%, #D4AE52 100%)' }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+          style={{
+            background: 'linear-gradient(90deg, #0e6954 0%, #179373 34%, #d7b158 68%, #070e1a 100%)',
+            backgroundSize: '200% 100%',
+            animation: 'bwWelcomeBeamSweep 12s ease-in-out infinite',
+          }}
         />
 
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">

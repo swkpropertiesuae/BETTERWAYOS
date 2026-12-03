@@ -42,8 +42,11 @@ export function Pick<T extends string>({ value, onChange, options }: { value: T;
 export function Section({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <section className="bw-card p-5">
-      <div className="mb-3.5 flex items-center justify-between gap-2">
-        <h3 className="m-0 text-[14px] font-extrabold tracking-[-0.01em] text-[var(--bw-ink)]">{title}</h3>
+      <div className="mb-3.5 pb-2.5 border-b border-[var(--bw-line)]/80 flex items-center justify-between gap-2">
+        <h3 className="m-0 font-display text-[14.5px] font-bold tracking-[-0.02em] text-[var(--bw-ink)] flex items-center gap-2">
+          <span className="inline-block h-3.5 w-[2.5px] rounded-full bg-[var(--bw-gold)]" aria-hidden />
+          {title}
+        </h3>
         {actions}
       </div>
       {children}
@@ -95,10 +98,11 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#070e1a]/50 backdrop-blur-sm border-0" />
-      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-[0_28px_72px_-20px_rgba(7,14,26,0.45)]`}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#050b16]/60 backdrop-blur-sm border-0" />
+      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-[0_32px_76px_-22px_rgba(5,11,22,0.58)]`}>
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[22px] bg-[linear-gradient(90deg,var(--bw-primary),var(--bw-gold),var(--bw-panel))]" />
         <div className="mb-4 flex items-center justify-between gap-3 pb-3 border-b border-[var(--bw-line)]">
-          <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-[var(--bw-ink)]">{title}</h2>
+          <h2 className="m-0 font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">{title}</h2>
           <button
             type="button"
             onClick={onClose}

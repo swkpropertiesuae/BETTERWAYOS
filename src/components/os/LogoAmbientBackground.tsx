@@ -3,13 +3,13 @@
 import React from 'react';
 
 /**
- * Floating ambient background animation using the exact gradient palette of the
- * Betterway Mortgages logo icon (public/brand/betterway-icon.svg):
- *   - Emerald Teal stem & arch: #22E2AD, #119C78, #095E4A, #34F0BC
- *   - Metallic Champagne Gold bowl & roof: #D4AE52, #FBE8A4, #CFA547
- *   - Deep Midnight Teal depth: #053B2E, #12233D
+ * Sovereign DIFC Corporate Animated Architectural Background.
+ * Strictly calibrated to the Betterway Mortgages canonical logo palette:
+ *   - Sculpted Sovereign Emerald: #0e6954 / #179373 / #0a4a3e
+ *   - Brushed Sovereign Champagne Gold: #d7b158 / #ecd9a2 / #8a6518
+ *   - Glossy Midnight Banking Navy: #050b16 / #070e1a / #0c182c
  *
- * Pure GPU-composited transforms (translate3d / scale), pointer-events-none,
+ * Pure GPU-composited transforms (translate3d / scale / rotate), pointer-events-none,
  * automatically suppressed for print and prefers-reduced-motion.
  */
 export function LogoAmbientBackground({
@@ -21,112 +21,134 @@ export function LogoAmbientBackground({
 }) {
   if (!enabled) return null;
 
-  const isLogin = variant === 'login';
+  if (variant === 'login') {
+    return (
+      <div
+        aria-hidden="true"
+        className="bw-login-ambient no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      >
+        {/* Deep Midnight Banking Navy architectural base */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(125% 90% at 12% 8%, #0c2329 0%, #070e1a 46%, #040914 100%)',
+          }}
+        />
 
+        {/* Slow-drifting Sculpted Emerald-Teal aurora wash (top-left) */}
+        <div
+          className="bw-sovereign-orb bw-sovereign-drift-a"
+          style={{
+            width: '54vmax',
+            height: '54vmax',
+            top: '-18vmax',
+            left: '-14vmax',
+            background:
+              'radial-gradient(circle at 42% 42%, rgba(23, 147, 115, 0.34) 0%, rgba(14, 105, 84, 0.16) 44%, rgba(7, 14, 26, 0) 72%)',
+          }}
+        />
+
+        {/* Slow-drifting Brushed Sovereign Gold aurora wash (top-right) */}
+        <div
+          className="bw-sovereign-orb bw-sovereign-drift-b"
+          style={{
+            width: '48vmax',
+            height: '48vmax',
+            top: '-14vmax',
+            right: '-12vmax',
+            background:
+              'radial-gradient(circle at 54% 46%, rgba(215, 177, 88, 0.28) 0%, rgba(138, 101, 24, 0.12) 48%, rgba(7, 14, 26, 0) 74%)',
+          }}
+        />
+
+        {/* Lower Sovereign Emerald-Gold confluence glow */}
+        <div
+          className="bw-sovereign-orb bw-sovereign-drift-c"
+          style={{
+            width: '52vmax',
+            height: '46vmax',
+            bottom: '-22vmax',
+            left: '26%',
+            background:
+              'radial-gradient(circle at 50% 50%, rgba(14, 105, 84, 0.26) 0%, rgba(215, 177, 88, 0.12) 46%, rgba(4, 9, 20, 0) 75%)',
+          }}
+        />
+
+        {/* 21st.dev Diagonal Brushed-Gold & Emerald Architectural Light Beams */}
+        <div className="bw-sovereign-beam bw-sovereign-beam-1" />
+        <div className="bw-sovereign-beam bw-sovereign-beam-2" />
+
+        {/* Architectural DIFC Concentric Compass Hairline Rings (SVG, ultra-subtle) */}
+        <svg
+          className="bw-sovereign-arcs absolute -right-[14vmax] -bottom-[18vmax] w-[62vmax] h-[62vmax] opacity-[0.16]"
+          viewBox="0 0 600 600"
+          fill="none"
+        >
+          <circle cx="300" cy="300" r="260" stroke="#d7b158" strokeWidth="0.9" strokeDasharray="4 10" />
+          <circle cx="300" cy="300" r="205" stroke="#179373" strokeWidth="0.8" strokeDasharray="2 8" />
+          <circle cx="300" cy="300" r="145" stroke="#d7b158" strokeWidth="0.7" opacity="0.65" />
+          <path d="M40 300 H560 M300 40 V560" stroke="#d7b158" strokeWidth="0.5" opacity="0.35" />
+        </svg>
+
+        <svg
+          className="bw-sovereign-arcs-rev absolute -left-[16vmax] top-[12vh] w-[46vmax] h-[46vmax] opacity-[0.12]"
+          viewBox="0 0 500 500"
+          fill="none"
+        >
+          <circle cx="250" cy="250" r="210" stroke="#179373" strokeWidth="0.9" strokeDasharray="6 14" />
+          <circle cx="250" cy="250" r="150" stroke="#ecd9a2" strokeWidth="0.75" opacity="0.7" />
+        </svg>
+
+        {/* Subtle Top Horizon Brushed-Gold Specular Line */}
+        <div
+          className="absolute inset-x-0 top-[42px] h-px opacity-40"
+          style={{
+            background:
+              'linear-gradient(90deg, transparent 0%, rgba(23, 147, 115, 0.55) 28%, rgba(215, 177, 88, 0.72) 52%, rgba(23, 147, 115, 0.45) 78%, transparent 100%)',
+          }}
+        />
+      </div>
+    );
+  }
+
+  /* Inside OS: calm, refined corporate brand-matched silk washes that never distract from financial tables */
   return (
     <div
       aria-hidden="true"
       className="bw-logo-ambient no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
     >
-      {/* Top-left luminous emerald-teal orb (#22E2AD -> #119C78) */}
       <div
-        className="bw-float-orb bw-float-orb-1"
+        className="bw-sovereign-orb bw-sovereign-drift-a"
         style={{
-          width: isLogin ? '46vmax' : '40vmax',
-          height: isLogin ? '46vmax' : '40vmax',
+          width: '44vmax',
+          height: '44vmax',
+          top: '-18vmax',
+          left: '-12vmax',
+          background:
+            'radial-gradient(circle at 40% 40%, rgba(14, 105, 84, 0.12) 0%, rgba(23, 147, 115, 0.06) 46%, rgba(14, 105, 84, 0) 74%)',
+        }}
+      />
+      <div
+        className="bw-sovereign-orb bw-sovereign-drift-b"
+        style={{
+          width: '40vmax',
+          height: '40vmax',
           top: '-14vmax',
-          left: '-10vmax',
+          right: '-10vmax',
           background:
-            'radial-gradient(circle at 38% 38%, rgba(34, 226, 173, 0.32) 0%, rgba(17, 156, 120, 0.18) 46%, rgba(9, 94, 74, 0) 74%)',
+            'radial-gradient(circle at 55% 42%, rgba(215, 177, 88, 0.14) 0%, rgba(236, 217, 162, 0.06) 48%, rgba(138, 101, 24, 0) 74%)',
         }}
       />
-
-      {/* Top-right champagne gold orb (#FBE8A4 -> #D4AE52) */}
       <div
-        className="bw-float-orb bw-float-orb-2"
+        className="bw-sovereign-orb bw-sovereign-drift-c"
         style={{
-          width: isLogin ? '42vmax' : '36vmax',
-          height: isLogin ? '42vmax' : '36vmax',
-          top: '-10vmax',
-          right: '-8vmax',
+          width: '42vmax',
+          height: '38vmax',
+          bottom: '-18vmax',
+          left: '30%',
           background:
-            'radial-gradient(circle at 55% 42%, rgba(251, 232, 164, 0.36) 0%, rgba(212, 174, 82, 0.20) 48%, rgba(140, 101, 29, 0) 74%)',
-        }}
-      />
-
-      {/* Bottom-center deep Betterway emerald-gold confluence orb */}
-      <div
-        className="bw-float-orb bw-float-orb-3"
-        style={{
-          width: isLogin ? '44vmax' : '38vmax',
-          height: isLogin ? '44vmax' : '38vmax',
-          bottom: '-16vmax',
-          left: '28%',
-          background:
-            'radial-gradient(circle at 50% 50%, rgba(52, 240, 188, 0.22) 0%, rgba(17, 156, 120, 0.14) 44%, rgba(5, 59, 46, 0) 75%)',
-        }}
-      />
-
-      {/* Bottom-right warm metallic gold glow (#CFA547 -> #FBE8A4) */}
-      <div
-        className="bw-float-orb bw-float-orb-4"
-        style={{
-          width: isLogin ? '34vmax' : '30vmax',
-          height: isLogin ? '34vmax' : '30vmax',
-          bottom: '-10vmax',
-          right: '6%',
-          background:
-            'radial-gradient(circle at 50% 50%, rgba(212, 174, 82, 0.26) 0%, rgba(251, 232, 164, 0.14) 50%, rgba(207, 165, 71, 0) 76%)',
-        }}
-      />
-
-      {/* Floating translucent logo-inspired geometric ribbons & bokeh motes */}
-      <div
-        className="bw-float-mote bw-float-mote-a"
-        style={{
-          top: '18%',
-          left: '12%',
-          width: 140,
-          height: 140,
-          borderRadius: '38% 62% 58% 42% / 44% 38% 62% 56%',
-          background: 'linear-gradient(135deg, rgba(34, 226, 173, 0.14), rgba(212, 174, 82, 0.10))',
-          border: '1px solid rgba(34, 226, 173, 0.18)',
-        }}
-      />
-      <div
-        className="bw-float-mote bw-float-mote-b"
-        style={{
-          top: '56%',
-          right: '14%',
-          width: 112,
-          height: 112,
-          borderRadius: '60% 40% 45% 55% / 52% 60% 40% 48%',
-          background: 'linear-gradient(145deg, rgba(251, 232, 164, 0.18), rgba(212, 174, 82, 0.10))',
-          border: '1px solid rgba(212, 174, 82, 0.22)',
-        }}
-      />
-      <div
-        className="bw-float-mote bw-float-mote-c"
-        style={{
-          bottom: '22%',
-          left: '7%',
-          width: 84,
-          height: 84,
-          borderRadius: '50%',
-          background: 'linear-gradient(135deg, rgba(17, 156, 120, 0.15), rgba(52, 240, 188, 0.08))',
-          border: '1px solid rgba(17, 156, 120, 0.18)',
-        }}
-      />
-      <div
-        className="bw-float-mote bw-float-mote-d"
-        style={{
-          top: '32%',
-          left: '58%',
-          width: 66,
-          height: 66,
-          borderRadius: '44% 56% 52% 48% / 58% 42% 58% 42%',
-          background: 'linear-gradient(135deg, rgba(212, 174, 82, 0.16), rgba(34, 226, 173, 0.10))',
-          border: '1px solid rgba(212, 174, 82, 0.16)',
+            'radial-gradient(circle at 50% 50%, rgba(14, 105, 84, 0.09) 0%, rgba(215, 177, 88, 0.06) 46%, rgba(7, 14, 26, 0) 75%)',
         }}
       />
     </div>

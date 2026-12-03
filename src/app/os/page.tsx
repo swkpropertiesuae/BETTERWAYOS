@@ -40,7 +40,9 @@ import {
   type LucideIcon,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
 import { useInstantApi } from '@/lib/client-cache';
+import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
 import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
 import { TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
@@ -287,28 +289,61 @@ export default function OsApplicationsLauncherPage() {
   return (
     <div className="mx-auto max-w-[1360px] space-y-6 pb-10">
       <section className="grid gap-4 lg:grid-cols-12 items-stretch">
-        {/* Fernly Hero Greeting & Universal Search Panel */}
-        <div className="bw-glossy-black lg:col-span-8 flex flex-col justify-between gap-5 p-6 sm:p-7">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/12 px-3 py-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[#cde8d8]">
-                <span className="size-1.5 rounded-full bg-[#6ee7a8]" /> Betterway Mortgages · Dubai
-              </span>
-              <h1 className="mt-3.5 m-0 font-display text-[26px] sm:text-[32px] font-semibold tracking-[-0.035em] text-white leading-[1.08]">
-                {greeting()}, {user?.name?.split(' ')[0] ?? 'team'}
-              </h1>
-              <p className="mt-1.5 mb-0 text-[13.5px] text-white/75 leading-relaxed">
-                Pick a workspace, manage today&apos;s assigned tasks, or search for any screen.
-              </p>
+        {/* 21st.dev Brand-Matched Sovereign Welcome Hero Card & Universal Search */}
+        <SovereignWelcomeBanner
+          className="lg:col-span-8 flex flex-col justify-between"
+          eyebrow="Betterway Mortgages · Dubai OS"
+          roleBadge={user?.designation ?? 'Executive Workspace'}
+          title={`${greeting()},`}
+          accentText={user?.name?.split(' ')[0] ?? 'team'}
+          subtitle="Pick a workspace, track today’s assigned tasks & sticky boards, or search instantly across every desk."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/os/dashboard"
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 px-3.5 py-2 text-xs font-bold text-white no-underline transition"
+              >
+                <LayoutDashboard size={13} className="text-[#8adbc4]" /> Dashboard
+              </Link>
+              <Link
+                href="/os/pipeline"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#d7b158]/20 hover:bg-[#d7b158]/30 border border-[#d7b158]/50 px-3.5 py-2 text-xs font-bold text-[#ecd9a2] no-underline transition"
+              >
+                <KanbanSquare size={13} /> Deals Board <ArrowUpRight size={13} />
+              </Link>
             </div>
-            <Link
-              href="/os/pipeline"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/15 px-4 py-2 text-xs font-bold text-white no-underline transition"
-            >
-              <KanbanSquare size={14} /> Deals Board <ArrowUpRight size={13} />
-            </Link>
-          </div>
-
+          }
+          metrics={[
+            {
+              label: '3M EIBOR Live',
+              value: `${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%`,
+              sub: 'CBUAE Benchmark',
+              tone: 'gold',
+              href: '/os/mortgage-desk',
+            },
+            {
+              label: 'Today Enquiries',
+              value: k?.todayEnquiriesCount ?? '—',
+              sub: 'Active advisory desk',
+              tone: 'emerald',
+              href: '/os/crm',
+            },
+            {
+              label: 'Team Checked In',
+              value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—',
+              sub: 'Oud Metha HQ · QR',
+              tone: 'neutral',
+              href: '/os/employees?tab=qr_desk',
+            },
+            {
+              label: 'Approvals Queue',
+              value: k?.pendingApprovalsCount ?? '—',
+              sub: user?.isOwner ? 'Owner decisions' : 'SLA governance',
+              tone: 'gold',
+              href: user?.isOwner ? '/os/corner?tab=approvals' : '/os/dashboard',
+            },
+          ]}
+        >
           <form
             className="relative flex items-center gap-2"
             role="search"
@@ -321,21 +356,21 @@ export default function OsApplicationsLauncherPage() {
               <Search
                 size={16}
                 aria-hidden
-                className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]"
+                className="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2 text-[#516075]"
               />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Search apps and screens…"
+                placeholder="Search apps, calculators, pipeline stages, or screens…"
                 aria-label="Search apps and screens"
-                className="h-11 w-full rounded-full border border-white/15 bg-[var(--bw-card)] ps-11 pe-10 text-[13.5px] text-[var(--bw-ink)] outline-none placeholder:text-[var(--bw-muted)] focus:ring-2 focus:ring-white/40"
+                className="h-11 w-full rounded-full border border-[#d7b158]/35 bg-white ps-11 pe-10 text-[13.5px] text-[#0b1320] outline-none placeholder:text-[#64748b] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] focus:ring-2 focus:ring-[#d7b158]/60"
               />
               {q && (
                 <button
                   type="button"
                   onClick={() => setQ('')}
                   aria-label="Clear search"
-                  className="absolute end-2.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer border-0"
+                  className="absolute end-2.5 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-[#f1efe9] text-[#0b1320] cursor-pointer border-0"
                 >
                   <X size={13} />
                 </button>
@@ -349,35 +384,39 @@ export default function OsApplicationsLauncherPage() {
                 <li key={f.to}>
                   <Link
                     href={f.to}
-                    className="group flex items-center gap-3 rounded-[16px] bg-white/10 hover:bg-white/18 px-3.5 py-2.5 text-white no-underline transition"
+                    className="group flex items-center gap-3 rounded-[14px] bg-white/8 hover:bg-white/15 border border-white/10 hover:border-[#d7b158]/40 px-3.5 py-2.5 text-white no-underline transition"
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0e6954]/30 border border-[#179373]/40 text-[#8adbc4]">
                       <f.icon size={16} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <b className="block text-[13.5px] font-semibold text-white truncate">{f.label}</b>
-                      <small className="block text-[11.5px] text-white/70 truncate">{f.desc ?? f.app}</small>
+                      <b className="block text-[13px] font-semibold text-white truncate">{f.label}</b>
+                      <small className="block text-[11px] text-slate-300 truncate">{f.desc ?? f.app}</small>
                     </span>
-                    <span className="rounded-full bg-white/14 px-2.5 py-0.5 text-[10px] font-medium text-white/90 shrink-0">
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-medium text-[#ecd9a2] shrink-0">
                       {f.app}
                     </span>
-                    <ArrowUpRight size={14} className="text-white/70 shrink-0" />
+                    <ArrowUpRight size={14} className="text-[#ecd9a2]/80 shrink-0" />
                   </Link>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </SovereignWelcomeBanner>
 
-        {/* Today At A Glance Fernly Card */}
-        <div data-tone="emerald" className="swk-tone swk-tint-panel lg:col-span-4 p-5 sm:p-6 flex flex-col justify-between gap-4">
+        {/* Today At A Glance Corporate Panel */}
+        <div data-tone="emerald" className="swk-tone swk-tint-panel relative overflow-hidden lg:col-span-4 p-5 sm:p-6 flex flex-col justify-between gap-4 border border-[var(--bw-line)]">
+          <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(90deg,var(--bw-primary),var(--bw-gold),var(--bw-panel))]" />
           <div className="flex items-start gap-3">
-            <span className="swk-tone-icon grid h-10 w-10 shrink-0 place-items-center rounded-full">
+            <span className="swk-tone-icon grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--bw-primary-line)]">
               <LayoutDashboard size={18} />
             </span>
             <div>
-              <div className="swk-tone-ink text-[10.5px] font-semibold uppercase tracking-[0.1em]">Today</div>
-              <h2 className="m-0 mt-0.5 text-[18px] font-semibold tracking-[-0.02em] text-[var(--bw-ink)] leading-snug">
+              <div className="swk-tone-ink text-[10.5px] font-bold uppercase tracking-[0.14em] flex items-center gap-1.5">
+                <span className="inline-block h-2.5 w-[2px] rounded-full bg-[var(--bw-gold)]" aria-hidden />
+                Today · Live Pulse
+              </div>
+              <h2 className="m-0 mt-0.5 font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] leading-snug">
                 At a glance
               </h2>
             </div>
@@ -388,23 +427,23 @@ export default function OsApplicationsLauncherPage() {
               { label: 'Checked in', value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—' },
               { label: 'Approvals', value: k?.pendingApprovalsCount ?? '—' },
             ].map((s) => (
-              <div key={s.label} className="swk-tint-row p-3 rounded-[16px]">
-                <div className="text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--bw-muted)]">{s.label}</div>
-                <div className="mt-1 font-mono text-[20px] font-semibold tabular-nums leading-none swk-tone-ink">
+              <div key={s.label} className="swk-tint-row p-3 rounded-[14px] border border-[var(--bw-line)]/80">
+                <div className="text-[10px] font-bold uppercase tracking-[0.07em] text-[var(--bw-muted)]">{s.label}</div>
+                <div suppressHydrationWarning className="mt-1.5 font-display font-mono-num text-[21px] font-bold tabular-nums leading-none swk-tone-ink">
                   {s.value}
                 </div>
               </div>
             ))}
           </div>
           {user?.isOwner && (
-            <Link href="/os/corner?tab=approvals" className="swk-tint-row flex items-center gap-3 px-3.5 py-2.5 rounded-[16px] no-underline">
+            <Link href="/os/corner?tab=approvals" className="swk-tint-row flex items-center gap-3 px-3.5 py-2.5 rounded-[14px] border border-[var(--bw-gold-line)] no-underline hover:border-[var(--bw-gold)] transition">
               <span className="min-w-0 flex-1">
-                <span className="block text-[12.5px] font-semibold text-[var(--bw-ink)]">Owner Decisions</span>
-                <span className="block truncate text-[11.5px] text-[var(--bw-muted)]">
+                <span className="block text-[12.5px] font-bold text-[var(--bw-ink)]">Owner Decisions</span>
+                <span suppressHydrationWarning className="block truncate text-[11.5px] text-[var(--bw-muted)]">
                   {k?.pendingApprovalsCount ? `${k.pendingApprovalsCount} waiting for you` : 'Nothing waiting'}
                 </span>
               </span>
-              <ArrowRight size={14} className="shrink-0 text-[var(--bw-ink)]" />
+              <ArrowRight size={14} className="shrink-0 text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" />
             </Link>
           )}
           <div className="flex flex-wrap gap-1.5 pt-3 border-t border-[var(--bw-line)]">

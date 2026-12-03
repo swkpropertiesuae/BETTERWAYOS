@@ -20,6 +20,7 @@ import {
   UserPlus,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
 import { fmtAed, GlossyBlackCard, MetricTile, ShineLink, StaffAvatar, StatusPill, WalletLoanCard } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { TaskFollowUpDrawer, type FollowUpTaskItem } from '@/components/os/TaskFollowUpDrawer';
@@ -184,76 +185,123 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Sovereign Executive Command Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-[var(--bw-line)]">
-        <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] mb-1">
-            <span className="size-1.5 rounded-full bg-[var(--bw-gold)]" />
-            {user?.isOwner
-              ? 'Owner Global Command · Exact Day-by-Day Intelligence'
-              : 'Personal Creator Desk · Creator-Isolated Clients & Logins'}
-          </div>
-          <h1 className="font-display text-2xl sm:text-[34px] font-extrabold tracking-[-0.03em] text-[var(--bw-ink)]">
-            {user?.isOwner ? 'Executive Mortgage Command Dashboard' : 'Your Daily Mortgage Desk'}
-          </h1>
-          <p className="text-[13.5px] text-[var(--bw-muted)] mt-1 max-w-[70ch]">
-            {firstName ? `Welcome, ${firstName}. ` : ''}Live command across <strong>1. Leads → 2. Enquiry (Calc &amp; DBR) → 3. Client (Case Login)</strong> with day-by-day pipeline progression &amp; Client Portal status.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 no-print">
-          <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-outline text-xs">
-            <Download size={14} className="text-[var(--bw-primary)]" /> Export Excel
-          </a>
-          <ShineLink href="/os/coordinator" variant="gold">
-            Create Case Login
-          </ShineLink>
-          <ShineLink href="/os/mortgage-desk" variant="obsidian">
-            24-Bank &amp; Proposals
-          </ShineLink>
-          {user?.isOwner && (
-            <ShineLink href="/os/executive" variant="emerald">
-              {user.executiveAppTitle || "Warda's Place"}
+      {/* 21st.dev Brand-Matched Sovereign Executive Welcome Hero Card */}
+      <SovereignWelcomeBanner
+        eyebrow={
+          user?.isOwner
+            ? 'Owner Global Command · Day-by-Day'
+            : 'Personal Creator Desk · Creator-Isolated'
+        }
+        roleBadge={user?.designation ?? 'Betterway Dubai'}
+        title={user?.isOwner ? 'Executive Mortgage Command' : 'Your Daily Mortgage'}
+        accentText={user?.isOwner ? 'Dashboard' : 'Desk'}
+        subtitle={
+          <>
+            {firstName ? `Welcome back, ${firstName}. ` : ''}Live command across{' '}
+            <strong className="text-white">1. Leads → 2. Enquiry (Calc &amp; DBR) → 3. Client (Case Login)</strong> with day-by-day pipeline progression &amp; Client Portal status.
+          </>
+        }
+        metrics={[
+          {
+            label: 'Active Loan Book',
+            value: fmtAed(data.kpis?.loanBookAed ?? 0, true),
+            sub: `Expected DSA ${fmtAed(data.kpis?.expectedDsaAed ?? 0, true)}`,
+            tone: 'gold',
+            href: '/os/pipeline',
+          },
+          {
+            label: 'Client Case Logins',
+            value: lc.totalClientsLogins,
+            sub: `+${lc.todayClientsLogins} logged today · ${lc.activatedPortalsCount} portals`,
+            tone: 'emerald',
+            href: '/os/coordinator',
+          },
+          {
+            label: 'Leads & Enquiries',
+            value: `${lc.totalLeads} / ${lc.totalEnquiries}`,
+            sub: `+${lc.todayLeads} leads · +${lc.todayEnquiries} enquiries today`,
+            tone: 'neutral',
+            href: '/os/crm',
+          },
+          {
+            label: '3M EIBOR Benchmark',
+            value: `${Number(data.kpis?.eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth).toFixed(3)}%`,
+            sub: `Team ${data.kpis?.checkedInCount ?? 0}/${data.kpis?.totalStaffCount ?? 9} checked in`,
+            tone: 'gold',
+            href: '/os/mortgage-desk',
+          },
+        ]}
+        actions={
+          <>
+            <a
+              href="/api/v1/utilities/master-backup-excel"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 px-3.5 py-2 text-xs font-bold text-white no-underline transition"
+            >
+              <Download size={13} className="text-[#8adbc4]" /> Export Excel
+            </a>
+            <ShineLink href="/os/coordinator" variant="gold">
+              Create Case Login
             </ShineLink>
-          )}
-        </div>
-      </header>
+            <ShineLink href="/os/mortgage-desk" variant="emerald">
+              24-Bank &amp; Proposals
+            </ShineLink>
+            {user?.isOwner && (
+              <Link
+                href="/os/executive"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#d7b158]/20 hover:bg-[#d7b158]/30 border border-[#d7b158]/50 px-3.5 py-2 text-xs font-bold text-[#ecd9a2] no-underline transition"
+              >
+                {user.executiveAppTitle || "Warda's Place"} <ArrowRight size={13} />
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* 3-Stage Betterway Mortgage Lifecycle Architecture Strip (1. Leads -> 2. Enquiry -> 3. Client) */}
       <section className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
-        <Link href="/os/crm" className="bw-card p-4 border-t-2 border-t-[var(--bw-panel)] hover:-translate-y-0.5 transition no-underline space-y-2">
+        <Link href="/os/crm" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-panel)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">01 · Inbound Capture</span>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-muted)]">
+              <span className="grid size-5 place-items-center rounded-md bg-[var(--bw-panel)] text-[#ecd9a2] font-mono-num text-[10px]">01</span>
+              Inbound Capture
+            </span>
             <StatusPill label={`+${lc.todayLeads} Today`} tone="navy" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-lg font-extrabold text-[var(--bw-ink)]">1. Leads</h2>
-            <span className="font-mono-num text-2xl font-extrabold text-[var(--bw-ink)]">{lc.totalLeads}</span>
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-primary)] transition-colors">1. Leads</h2>
+            <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-ink)]">{lc.totalLeads}</span>
           </div>
-          <p className="text-[11.5px] text-[var(--bw-muted)]">All incoming customer prospects across Website, Portals, WhatsApp &amp; Referrals.</p>
+          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">All incoming customer prospects across Website, Portals, WhatsApp &amp; Referrals.</p>
         </Link>
 
-        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-4 border-t-2 border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition no-underline space-y-2">
+        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">02 · Advisory &amp; Structuring</span>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+              <span className="grid size-5 place-items-center rounded-md bg-[#faf5e8] border border-[#e6d6aa] text-[#8a6518] font-mono-num text-[10px]">02</span>
+              Advisory &amp; Structuring
+            </span>
             <StatusPill label={`+${lc.todayEnquiries} Today`} tone="gold" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-lg font-extrabold text-[var(--bw-ink)]">2. Enquiry</h2>
-            <span className="font-mono-num text-2xl font-extrabold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{lc.totalEnquiries}</span>
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-gold-deep)] transition-colors">2. Enquiry</h2>
+            <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{lc.totalEnquiries}</span>
           </div>
-          <p className="text-[11.5px] text-[var(--bw-muted)]">Interested leads in CBUAE DBR, Self-Employed CTO &amp; 3-bank product proposals.</p>
+          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Interested leads in CBUAE DBR, Self-Employed CTO &amp; 3-bank product proposals.</p>
         </Link>
 
-        <Link href="/os/coordinator" className="bw-card p-4 border-t-2 border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition no-underline space-y-2">
+        <Link href="/os/coordinator" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">03 · Main Target Application</span>
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+              <span className="grid size-5 place-items-center rounded-md bg-[#edf7f4] border border-[#c5e4da] text-[#0e6954] font-mono-num text-[10px]">03</span>
+              Main Target Application
+            </span>
             <StatusPill label={`+${lc.todayClientsLogins} Logins Today`} tone="emerald" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-lg font-extrabold text-[var(--bw-ink)]">3. Client (Case Logins)</h2>
-            <span className="font-mono-num text-2xl font-extrabold text-[var(--bw-primary)]">{lc.totalClientsLogins}</span>
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-primary)] transition-colors">3. Client (Case Logins)</h2>
+            <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-primary)]">{lc.totalClientsLogins}</span>
           </div>
-          <p className="text-[11.5px] text-[var(--bw-muted)]">
+          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">
             Active bank applications with Co-Borrower parity · {lc.activatedPortalsCount} Client Portals active.
           </p>
         </Link>

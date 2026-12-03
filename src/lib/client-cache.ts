@@ -83,14 +83,22 @@ export function prefetchApi(url: string): void {
     .catch(() => {});
 }
 
+export function readMemCachedJson<T>(key: string, maxAgeMs = 120_000): T | null {
+  const hit = memCache.get(key);
+  if (hit && Date.now() - hit.ts <= maxAgeMs) {
+    return hit.data as T;
+  }
+  return null;
+}
+
 /**
  * Zero-loading stale-while-revalidate hook (SSR hydration-safe):
- * - Matches SSR HTML on hard reload (zero React #418 hydration mismatch)
- * - Reads memory/session cache synchronously at 0ms on every in-app route switch
- * - Refreshes live Supabase data silently in the background
+ * - Matches SSR HTML on hard reload (memCache is always empty on reload -> zero React #418 hydration mismatch)
+ * - Reads in-memory cache synchronously at 0ms on every in-app route switch
+ * - Hydrates sessionStorage cache immediately on mount and refreshes live data silently in the background
  */
 export function useInstantApi<T>(url: string | null) {
-  const [data, setData] = useState<T | null>(() => (clientHydrated && url ? readCachedJson<T>(url) : null));
+  const [data, setData] = useState<T | null>(() => (clientHydrated && url ? readMemCachedJson<T>(url) : null));
   const [refreshing, setRefreshing] = useState(false);
 
   const reload = useCallback(async () => {

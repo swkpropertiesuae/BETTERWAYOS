@@ -33,15 +33,23 @@ describe('Ultimate Features Contract Suite', () => {
     expect(mw).toContain('/api/v1/auth/qr-session');
   });
 
-  it('2. Floating logo-color ambient background matches Betterway icon SVG palette', () => {
+  it('2. Animated corporate brand background, 21st.dev Sovereign Welcome Hero & Switzer/IBM Plex typography match Betterway logo palette', () => {
     const root = process.cwd();
     const bgSrc = fs.readFileSync(path.join(root, 'src/components/os/LogoAmbientBackground.tsx'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
-    expect(bgSrc).toContain('rgba(34, 226, 173'); // #22E2AD
-    expect(bgSrc).toContain('rgba(17, 156, 120'); // #119C78
-    expect(bgSrc).toContain('rgba(212, 174, 82'); // #D4AE52
-    expect(bgSrc).toContain('rgba(251, 232, 164'); // #FBE8A4
-    expect(cssSrc).toContain('@keyframes bwFloatOrb1');
+    const welcomeSrc = fs.readFileSync(path.join(root, 'src/components/os/SovereignWelcomeBanner.tsx'), 'utf8');
+    const loginSrc = fs.readFileSync(path.join(root, 'src/app/login/page.tsx'), 'utf8');
+    expect(bgSrc).toContain('rgba(23, 147, 115'); // Sovereign Emerald Mid #179373
+    expect(bgSrc).toContain('rgba(14, 105, 84'); // Sovereign Emerald #0e6954
+    expect(bgSrc).toContain('rgba(215, 177, 88'); // Sovereign Champagne Gold #d7b158
+    expect(bgSrc).toContain('bw-sovereign-beam');
+    expect(loginSrc).toContain('<LogoAmbientBackground variant="login" enabled />');
+    expect(welcomeSrc).toContain('bw-welcome-hero');
+    expect(welcomeSrc).toContain('BETTERWAY_SOVEREIGN_ASSETS.iconMark');
+    expect(cssSrc).toContain("--font-display: 'Switzer'");
+    expect(cssSrc).toContain("--font-sans: 'IBM Plex Sans'");
+    expect(cssSrc).toContain('@keyframes bwSovereignDriftA');
+    expect(cssSrc).toContain('@keyframes bwWelcomeBeamSweep');
     expect(cssSrc).toContain('@keyframes bwQrScanLine');
   });
 
