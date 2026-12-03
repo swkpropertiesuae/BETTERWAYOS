@@ -91,22 +91,31 @@ export const DEFAULT_APP_ORDER: string[] = [
   'settings',
 ];
 
+import {
+  BETTERWAY_OS_LOCKED_BASELINE,
+  BETTERWAY_SOVEREIGN_TOKENS,
+  LOCKED_BASE_VERSION,
+  UI_BASELINE_LOCKED,
+} from '@/lib/domain/brand-baseline';
+
+export { BETTERWAY_OS_LOCKED_BASELINE, LOCKED_BASE_VERSION, UI_BASELINE_LOCKED };
+
 export const DEFAULT_UI_CONFIG: UiCustomConfig = {
-  presetId: 'corbel-betterway',
-  bgColor: '#edf5f2',
+  presetId: 'sovereign-difc',
+  bgColor: BETTERWAY_SOVEREIGN_TOKENS.canvasAlabaster,
   useCustomBgSolid: false,
-  cardBgColor: '#ffffff',
-  heroBgColor: '#165a48',
-  textColor: '#10261f',
-  mutedColor: '#56736a',
-  highlightColor: '#1b9474',
-  goldColor: '#c69f42',
-  borderColor: '#dce9e4',
+  cardBgColor: BETTERWAY_SOVEREIGN_TOKENS.cardPureWhite,
+  heroBgColor: BETTERWAY_SOVEREIGN_TOKENS.midnightNavy,
+  textColor: BETTERWAY_SOVEREIGN_TOKENS.inkPrimary,
+  mutedColor: BETTERWAY_SOVEREIGN_TOKENS.inkMuted,
+  highlightColor: BETTERWAY_SOVEREIGN_TOKENS.emeraldAccessible,
+  goldColor: BETTERWAY_SOVEREIGN_TOKENS.sovereignGold,
+  borderColor: BETTERWAY_SOVEREIGN_TOKENS.hairlineLight,
   fontFamily: 'jakarta',
   fontSizePct: 100,
   fontStyle: 'normal',
   letterSpacing: 'normal',
-  cardRadiusPx: 24,
+  cardRadiusPx: 18,
   density: 'balanced',
   highlightEnabled: false,
   highlightStyle: 'gold-ring',
@@ -132,75 +141,66 @@ export interface UiPreset {
 
 export const UI_PRESETS: UiPreset[] = [
   {
-    id: 'corbel-betterway',
-    name: 'Betterway Logo Light (default)',
-    swatch: ['#edf5f2', '#165a48', '#1b9474'],
+    id: 'sovereign-difc',
+    name: 'Sovereign DIFC (Locked Base)',
+    swatch: ['#f1efe9', '#070e1a', '#d7b158'],
     patch: {
-      bgColor: '#edf5f2', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#165a48',
-      textColor: '#10261f', mutedColor: '#56736a', highlightColor: '#1b9474', goldColor: '#c69f42', borderColor: '#dce9e4',
-      cardRadiusPx: 22, fontFamily: 'jakarta',
+      bgColor: '#f1efe9', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#070e1a',
+      textColor: '#0b1320', mutedColor: '#516075', highlightColor: '#0e6954', goldColor: '#d7b158', borderColor: '#dedad0',
+      cardRadiusPx: 18, fontFamily: 'jakarta',
     },
   },
   {
-    id: 'fernly',
-    name: 'Fernly Forest',
-    swatch: ['#e9ebe9', '#0d3520', '#1d7347'],
+    id: 'betterway-daylight',
+    name: 'Editorial Alabaster',
+    swatch: ['#fbfaf7', '#021125', '#0e6954'],
     patch: {
-      bgColor: '#e9ebe9', useCustomBgSolid: false, cardBgColor: '#fdfdfc', heroBgColor: '#0d3520',
-      textColor: '#131a15', mutedColor: '#646d67', highlightColor: '#1d7347', goldColor: '#b0842c', borderColor: '#e3e7e4',
-      cardRadiusPx: 20, fontFamily: 'jakarta',
+      bgColor: '#fbfaf7', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#021125',
+      textColor: '#0b1320', mutedColor: '#516075', highlightColor: '#0e6954', goldColor: '#d7b04e', borderColor: '#dedad0',
+      cardRadiusPx: 18, fontFamily: 'jakarta',
     },
   },
   {
     id: 'betterway-standard',
-    name: 'Betterway Standard',
-    swatch: ['#f1f2f4', '#0a3a2e', '#0b6b53'],
+    name: 'DIFC Stone & Navy',
+    swatch: ['#f7f8fa', '#0c1524', '#0e6954'],
     patch: {
-      bgColor: '#f1f2f4', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#0a3a2e',
-      textColor: '#1a1e23', mutedColor: '#68717b', highlightColor: '#0b6b53', goldColor: '#b0842c', borderColor: '#dfe2e6',
+      bgColor: '#f7f8fa', useCustomBgSolid: false, cardBgColor: '#ffffff', heroBgColor: '#0c1524',
+      textColor: '#0b1320', mutedColor: '#516075', highlightColor: '#0e6954', goldColor: '#8a6518', borderColor: '#e2e6ec',
     },
   },
   {
     id: 'paper-white',
     name: 'Paper White',
-    swatch: ['#ffffff', '#1f2a2c', '#0b6b53'],
+    swatch: ['#ffffff', '#070e1a', '#0e6954'],
     patch: {
-      bgColor: '#ffffff', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#1f2a2c',
-      textColor: '#16191c', mutedColor: '#646c75', highlightColor: '#0b6b53', goldColor: '#a87d29', borderColor: '#e3e6ea',
+      bgColor: '#ffffff', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#070e1a',
+      textColor: '#0b1320', mutedColor: '#516075', highlightColor: '#0e6954', goldColor: '#8a6518', borderColor: '#e3e6ea',
     },
   },
   {
     id: 'mayfair-limestone',
-    name: 'Limestone & Pine',
-    swatch: ['#f4f2ed', '#0d3b31', '#8a6a2a'],
+    name: 'Limestone & Sovereign Gold',
+    swatch: ['#f4f2ed', '#070e1a', '#8a6518'],
     patch: {
-      bgColor: '#f4f2ed', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#0d3b31',
-      textColor: '#1b201e', mutedColor: '#5f6763', highlightColor: '#0e5243', goldColor: '#8a6a2a', borderColor: '#e0dbd0',
-    },
-  },
-  {
-    id: 'graphite-slate',
-    name: 'Graphite Slate',
-    swatch: ['#eef0f2', '#22282d', '#2f6f8f'],
-    patch: {
-      bgColor: '#eef0f2', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#22282d',
-      textColor: '#171b1f', mutedColor: '#5f6870', highlightColor: '#2f6f8f', goldColor: '#a07a30', borderColor: '#d9dde2',
+      bgColor: '#f4f2ed', useCustomBgSolid: true, cardBgColor: '#ffffff', heroBgColor: '#070e1a',
+      textColor: '#0b1320', mutedColor: '#516075', highlightColor: '#0e6954', goldColor: '#8a6518', borderColor: '#dedad0',
     },
   },
   {
     id: 'night-desk',
-    name: 'Night Desk',
-    swatch: ['#0f1213', '#171b1d', '#3aab88'],
+    name: 'Midnight Sovereign',
+    swatch: ['#070e1a', '#0c1524', '#d7b158'],
     patch: {
-      bgColor: '#0f1213', useCustomBgSolid: true, cardBgColor: '#171b1d', heroBgColor: '#0d2b23',
-      textColor: '#eceff0', mutedColor: '#8a9399', highlightColor: '#3aab88', goldColor: '#d4ae52', borderColor: '#2a3033',
+      bgColor: '#070e1a', useCustomBgSolid: true, cardBgColor: '#0c1524', heroBgColor: '#021125',
+      textColor: '#f4f6f9', mutedColor: '#98a6bb', highlightColor: '#179373', goldColor: '#d7b158', borderColor: '#1d2d45',
     },
   },
 ];
 
-// v6: Fernly redesign — colours and radius reset, fonts and pinned layout migrate from v5.
-const STORAGE_KEY = 'bw_customise_ui_v6';
-const LEGACY_STORAGE_KEY = 'bw_customise_ui_v5';
+// v7: Locked Sovereign DIFC Base Record — colours, typography & geometry are hardcoded to the canonical baseline.
+const STORAGE_KEY = 'bw_customise_ui_v7_sovereign_locked';
+const LEGACY_STORAGE_KEY = 'bw_customise_ui_v6';
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -229,7 +229,7 @@ function sanitizeShortcuts(raw: unknown): PinnedShortcutItem[] {
 export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
   const fontSize = Number(raw.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
   const radius = Number(raw.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
-  return {
+  const base: UiCustomConfig = {
     ...DEFAULT_UI_CONFIG,
     ...raw,
     bgColor: safeHex(raw.bgColor, DEFAULT_UI_CONFIG.bgColor),
@@ -251,6 +251,24 @@ export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
         ? { x: Math.min(90, Math.max(0, raw.dockPos.x)), y: Math.min(92, Math.max(0, raw.dockPos.y)) }
         : DEFAULT_UI_CONFIG.dockPos,
   };
+  if (UI_BASELINE_LOCKED) {
+    return {
+      ...base,
+      presetId: DEFAULT_UI_CONFIG.presetId,
+      bgColor: DEFAULT_UI_CONFIG.bgColor,
+      useCustomBgSolid: DEFAULT_UI_CONFIG.useCustomBgSolid,
+      cardBgColor: DEFAULT_UI_CONFIG.cardBgColor,
+      heroBgColor: DEFAULT_UI_CONFIG.heroBgColor,
+      textColor: DEFAULT_UI_CONFIG.textColor,
+      mutedColor: DEFAULT_UI_CONFIG.mutedColor,
+      highlightColor: DEFAULT_UI_CONFIG.highlightColor,
+      goldColor: DEFAULT_UI_CONFIG.goldColor,
+      borderColor: DEFAULT_UI_CONFIG.borderColor,
+      fontFamily: DEFAULT_UI_CONFIG.fontFamily,
+      cardRadiusPx: DEFAULT_UI_CONFIG.cardRadiusPx,
+    };
+  }
+  return base;
 }
 
 export function loadUiCustomConfig(): UiCustomConfig {
@@ -265,17 +283,12 @@ export function loadUiCustomConfig(): UiCustomConfig {
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw) as Partial<UiCustomConfig>;
       return sanitizeUiConfig({
-        fontFamily: legacy.fontFamily ?? DEFAULT_UI_CONFIG.fontFamily,
-        fontSizePct: legacy.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct,
-        fontStyle: legacy.fontStyle ?? DEFAULT_UI_CONFIG.fontStyle,
-        letterSpacing: legacy.letterSpacing ?? DEFAULT_UI_CONFIG.letterSpacing,
-        cardRadiusPx: DEFAULT_UI_CONFIG.cardRadiusPx,
-        density: legacy.density ?? DEFAULT_UI_CONFIG.density,
         pinnedAppKeys: legacy.pinnedAppKeys,
         appOrder: legacy.appOrder,
         pinnedShortcuts: legacy.pinnedShortcuts,
         dockMode: legacy.dockMode ?? DEFAULT_UI_CONFIG.dockMode,
         dockPos: legacy.dockPos,
+        hiddenNav: legacy.hiddenNav,
       });
     }
     return DEFAULT_UI_CONFIG;

@@ -277,19 +277,57 @@ export default function CrmPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Step 01 · 100% Exact Daily Enquiry Ledger · UAE Mortgage CRM"
-        title="CRM & Daily"
-        accent="Enquiry Control"
-        subtitle="Capture every daily borrower enquiry across Website, Chat, WhatsApp, Portals & Referrals with 5-minute SLA routing, PDPL collateral vault masking, and 1-click SIP dialing."
+        eyebrow="Mortgage Lifecycle · 1. Leads → 2. Enquiry (DBR & Proposals) → 3. Client (Case Login)"
+        title="CRM: Leads,"
+        accent="Enquiries & Clients"
+        subtitle="1. Capture every raw Lead from all channels · 2. Convert interested Leads into Enquiries (CBUAE DBR, Self-Employed CTO & 3-bank proposals) · 3. Convert committed Enquiries into Clients via Case Logins."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link href="/os/mortgage-desk?tab=matcher" className="bw-btn bw-btn-gold text-xs min-h-[34px]">
+              Stage 2: Enquiry DBR &amp; Banks <ArrowRight size={13} />
+            </Link>
+            <Link href="/os/coordinator" className="bw-btn bw-btn-obsidian text-xs min-h-[34px]">
+              Stage 3: Create Client Case Login <ArrowRight size={13} />
+            </Link>
+          </div>
+        }
       />
+
+      {/* Interactive 3-Stage Betterway Mortgage Lifecycle Architecture Bar */}
+      <div className="grid md:grid-cols-3 gap-3">
+        <div className="bw-card p-3.5 border-s-4 border-s-[var(--bw-panel)] flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">Stage 01 · Inbound Capture</div>
+            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">1. Leads</div>
+            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Customer prospects from Portals, Website, WhatsApp, Social &amp; Referrals.</div>
+          </div>
+          <StatusPill label={`${data.leads.length} Leads`} tone="navy" />
+        </div>
+        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-gold)] flex items-start justify-between gap-2 no-underline hover:-translate-y-0.5">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">Stage 02 · Advisory &amp; Structuring</div>
+            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">2. Enquiry (Calc, DBR &amp; Suggestions)</div>
+            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Interested lead moving into CBUAE DBR, Self-Employed CTO &amp; 3-bank proposals.</div>
+          </div>
+          <StatusPill label="Run DBR →" tone="gold" />
+        </Link>
+        <Link href="/os/coordinator" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-primary)] flex items-start justify-between gap-2 no-underline hover:-translate-y-0.5">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Stage 03 · Main Target Application</div>
+            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">3. Client (Case Login + Portal)</div>
+            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Committed borrower applying with Ref ID, Co-Borrower + Work Email &amp; Client Portal.</div>
+          </div>
+          <StatusPill label={`${cases.length} Active`} tone="emerald" />
+        </Link>
+      </div>
 
       <SubFeatureTabs sectionTitle="CRM" items={CRM_SUB_TABS} activeId={subTab} onSelect={setSubTab} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <MetricTile label={`Today's Enquiries (${data.todayDubai || 'GST'})`} value={data.todayCount} hint="100% daily reconciliation" tone="emerald" />
-        <MetricTile label="Total Active Enquiries" value={data.leads.length} hint="Scoped by RBAC role" tone="navy" />
+        <MetricTile label={`Today's New Leads (${data.todayDubai || 'GST'})`} value={data.todayCount} hint="100% daily reconciliation" tone="emerald" />
+        <MetricTile label="Total Leads & Enquiries" value={data.leads.length} hint="Scoped by RBAC role" tone="navy" />
         <MetricTile label="Protected Collateral Vault" value={data.vaultLeads.length} hint="Hard-masked PDPL outreach" tone="gold" />
-        <MetricTile label="Active Mortgage Deals" value={cases.length} hint="Live in 12-Step Pipeline" />
+        <MetricTile label="Active Client Deals" value={cases.length} hint="Live in 12-Step Pipeline" />
       </div>
 
       {/* 01 LEADS & ENQUIRIES */}

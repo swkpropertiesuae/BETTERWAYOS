@@ -90,8 +90,69 @@ export const CORE_DOCUMENT_CHECKLIST: readonly CoreDocRequirement[] = [
   { category: 'International', name: 'Home Country National ID, Utility Bill & HR Verification Email', mandatory: true, recencyDays: 90, profiles: ['non_resident'] },
 ];
 
+export function normalizeBorrowerProfileForChecklist(profile: string): BorrowerProfileType {
+  if (profile === 'self_employed_low_doc') return 'self_employed_low_doc';
+  if (profile === 'self_employed_full' || profile === 'non_resident_self_employed') return 'self_employed_full';
+  if (profile === 'non_resident' || profile === 'non_resident_salaried') return 'non_resident';
+  return 'salaried';
+}
+
 export function getChecklistForProfile(profile: BorrowerProfileType): CoreDocRequirement[] {
   return CORE_DOCUMENT_CHECKLIST.filter((d) => d.profiles.includes(profile));
+}
+
+export interface DualChecklistEntry {
+  owner: 'main_applicant' | 'co_borrower' | 'property';
+  category: string;
+  name: string;
+  mandatory: boolean;
+  recencyDays: number;
+}
+
+/**
+ * Generates 100% parity checklists for Main Applicant and Co-Borrower (including Corporate Work Email verification),
+ * plus shared Property documents for every Case Login.
+ */
+export function buildDualApplicantChecklist(
+  mainProfileRaw: string,
+  coBorrowerProfileRaw: string,
+): DualChecklistEntry[] {
+  const mainProfile = normalizeBorrowerProfileForChecklist(mainProfileRaw);
+  const coProfile = normalizeBorrowerProfileForChecklist(coBorrowerProfileRaw);
+
+  const personalFor = (profile: BorrowerProfileType, owner: 'main_applicant' | 'co_borrower'): DualChecklistEntry[] => {
+    const base = getChecklistForProfile(profile)
+      .filter((d) => d.category !== 'Property')
+      .map((d) => ({
+        owner,
+        category: d.category,
+        name: d.name,
+        mandatory: d.mandatory,
+        recencyDays: d.recencyDays,
+      }));
+    base.push({
+      owner,
+      category: 'Employment Verification',
+      name: 'Official Work Email Confirmation / HR Verification Contact',
+      mandatory: true,
+      recencyDays: 30,
+    });
+    return base;
+  };
+
+  const propertyDocs: DualChecklistEntry[] = CORE_DOCUMENT_CHECKLIST.filter((d) => d.category === 'Property').map((d) => ({
+    owner: 'property',
+    category: d.category,
+    name: d.name,
+    mandatory: d.mandatory,
+    recencyDays: d.recencyDays,
+  }));
+
+  return [
+    ...personalFor(mainProfile, 'main_applicant'),
+    ...personalFor(coProfile, 'co_borrower'),
+    ...propertyDocs,
+  ];
 }
 
 export const FORBIDDEN_PAYMENT_TERMS = [

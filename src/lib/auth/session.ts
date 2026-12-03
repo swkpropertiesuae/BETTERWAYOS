@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { SessionUser, UserRole } from '@/lib/domain/types';
-import { toSessionUser } from '@/lib/domain/staff';
+import { OFFICIAL_ROSTER, toSessionUser } from '@/lib/domain/staff';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 export const SESSION_COOKIE_NAME = 'bw_os_session';
@@ -70,6 +70,34 @@ export async function getCurrentSessionUser(): Promise<SessionUser | null> {
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value || readBearerToken((await headers()).get('authorization'));
   const payload = verifySessionToken(raw);
   if (!payload) return null;
+
+  // Strictly non-production local offline preview when Supabase env vars are unprovisioned
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    !process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
+  ) {
+    const seed = OFFICIAL_ROSTER.find(
+      (s) => s.id === payload.userId || s.email.toLowerCase() === payload.email.toLowerCase(),
+    );
+    if (!seed) return null;
+    return toSessionUser({
+      id: seed.id,
+      emp_code: seed.empCode,
+      slug: seed.slug,
+      name: seed.name,
+      name_ar: seed.nameAr,
+      email: seed.email,
+      phone: seed.phone,
+      role: seed.role,
+      tier: seed.tier,
+      designation: seed.designation,
+      department: seed.department,
+      avatar_url: seed.avatarUrl,
+      portrait_url: seed.portraitUrl,
+      initials: seed.initials,
+    });
+  }
 
   const db = await getSupabaseAdmin();
   const { data } = await db

@@ -1,16 +1,325 @@
+export type CbuaeResidency = 'uae_national' | 'expat_resident' | 'non_resident';
+export type CbuaeBorrowerProfile =
+  | 'salaried'
+  | 'self_employed_full'
+  | 'self_employed_low_doc'
+  | 'non_resident'
+  | 'non_resident_salaried'
+  | 'non_resident_self_employed';
+
+export type SelfEmployedMethod = 'turnover_12m' | 'audited_net_profit' | 'bank_credits_low_doc';
+
+export type SelfEmployedIndustryKey =
+  | 'trading'
+  | 'contracting'
+  | 'retail_fb'
+  | 'manufacturing'
+  | 'real_estate'
+  | 'consulting'
+  | 'tech_saas'
+  | 'healthcare'
+  | 'custom';
+
+export interface SelfEmployedIndustryBenchmark {
+  key: SelfEmployedIndustryKey;
+  label: string;
+  defaultMarginPct: number;
+  bankRangeLabel: string;
+}
+
+/** Current 2026 UAE Tier-1 Bank Underwriting Net Margin Benchmarks for 12-Month Company Turnover (CTO) Assessment. */
+export const SELF_EMPLOYED_INDUSTRY_MARGINS: readonly SelfEmployedIndustryBenchmark[] = [
+  { key: 'trading', label: 'General Trading / Import-Export', defaultMarginPct: 10, bankRangeLabel: '7% – 12%' },
+  { key: 'contracting', label: 'Contracting / Construction / Fit-Out', defaultMarginPct: 10, bankRangeLabel: '8% – 12%' },
+  { key: 'retail_fb', label: 'Retail / F&B / Hospitality', defaultMarginPct: 12, bankRangeLabel: '10% – 15%' },
+  { key: 'manufacturing', label: 'Manufacturing / Logistics', defaultMarginPct: 12, bankRangeLabel: '10% – 15%' },
+  { key: 'real_estate', label: 'Real Estate Brokerage / Property Mgmt', defaultMarginPct: 12, bankRangeLabel: '10% – 15%' },
+  { key: 'consulting', label: 'Professional Services / Consulting / Legal', defaultMarginPct: 15, bankRangeLabel: '15% – 20%' },
+  { key: 'tech_saas', label: 'Technology / IT / SaaS / Digital', defaultMarginPct: 18, bankRangeLabel: '15% – 20%' },
+  { key: 'healthcare', label: 'Medical Clinic / Healthcare Practice', defaultMarginPct: 20, bankRangeLabel: '18% – 25%' },
+  { key: 'custom', label: 'Custom Bank Policy Margin %', defaultMarginPct: 12, bankRangeLabel: 'Policy Override' },
+] as const;
+
+export function getIndustryMarginDefault(key?: SelfEmployedIndustryKey): number {
+  return SELF_EMPLOYED_INDUSTRY_MARGINS.find((i) => i.key === key)?.defaultMarginPct ?? 12;
+}
+
+/**
+ * Bidirectional Employment Type <-> Residency synchroniser.
+ * Changing Employment updates Residency automatically; reversing Residency updates Employment automatically.
+ */
+export function syncEmploymentAndResidency(params: {
+  changed: 'employment' | 'residency';
+  employment: CbuaeBorrowerProfile;
+  residency: CbuaeResidency;
+}): { employment: CbuaeBorrowerProfile; residency: CbuaeResidency } {
+  const { changed, employment, residency } = params;
+  const isNonResEmp =
+    employment === 'non_resident' ||
+    employment === 'non_resident_salaried' ||
+    employment === 'non_resident_self_employed';
+
+  if (changed === 'employment') {
+    if (isNonResEmp) {
+      return {
+        employment: employment === 'non_resident' ? 'non_resident_salaried' : employment,
+        residency: 'non_resident',
+      };
+    }
+    return {
+      employment,
+      residency: residency === 'non_resident' ? 'expat_resident' : residency,
+    };
+  }
+
+  // Reversed: Residency changed -> match Employment type automatically
+  if (residency === 'non_resident') {
+    if (employment === 'self_employed_full' || employment === 'self_employed_low_doc') {
+      return { employment: 'non_resident_self_employed', residency: 'non_resident' };
+    }
+    if (employment === 'non_resident_self_employed') {
+      return { employment: 'non_resident_self_employed', residency: 'non_resident' };
+    }
+    return { employment: 'non_resident_salaried', residency: 'non_resident' };
+  }
+
+  // Resident (UAE Expat or UAE National)
+  if (employment === 'non_resident_self_employed') {
+    return { employment: 'self_employed_full', residency };
+  }
+  if (employment === 'non_resident_salaried' || employment === 'non_resident') {
+    return { employment: 'salaried', residency };
+  }
+  return { employment, residency };
+}
+
+export interface IncomeAssessmentInput {
+  residency: CbuaeResidency;
+  borrowerProfile: CbuaeBorrowerProfile;
+  monthlyIncomeAed: number;
+  annualBonusAed?: number;
+  annualRentalIncomeAed?: number;
+  // Self-Employed (Resident or Non-Resident)
+  selfEmployedMethod?: SelfEmployedMethod;
+  annualCompanyTurnover12mAed?: number;
+  industryKey?: SelfEmployedIndustryKey;
+  industryMarginPct?: number;
+  companySharePct?: number;
+  netProfitYear1Aed?: number;
+  netProfitYear2Aed?: number;
+  depreciationAddBackAed?: number;
+  directorSalaryMonthlyAed?: number;
+  avgMonthlyBankCreditsAed?: number;
+  creditsBelongToCompany?: boolean;
+  lowDocRecognitionPct?: number;
+  companyMonthlyEmisAed?: number;
+  lengthOfBusinessYears?: number;
+  // Non-Resident overseas income haircut
+  foreignIncomeHaircutPct?: number;
+}
+
+export interface IncomeAssessmentResult {
+  assessedMonthlyIncomeAed: number;
+  grossMonthlyBeforeHaircutAed: number;
+  apportionedCompanyEmiAed: number;
+  rentalMonthlyAddBackAed: number;
+  bonusMonthlyAddBackAed: number;
+  methodUsed: 'salaried' | SelfEmployedMethod;
+  isSelfEmployed: boolean;
+  isNonResident: boolean;
+  usedFormulaDerivation: boolean;
+  formulaHeadline: string;
+  formulaDetail: string;
+  policyWarnings: string[];
+}
+
+/**
+ * 2026 UAE Bank Underwriting Income Assessment Engine:
+ * - Salaried: Base Salary + 50% Annual Bonus/12 + 80% Verified UAE Rental/12
+ * - Self-Employed 12M Company Turnover (CTO): (12M Credit Turnover × Industry Margin % × Company Share %) ÷ 12 + 80% Rental/12
+ * - Self-Employed 2Y Audited Net Profit: ((Avg or Lower-Declining 2Y Net Profit + Depreciation) × Share %) ÷ 12 + Expensed Director Salary + 80% Rental/12
+ * - Self-Employed Low-Doc Bank Credits: Avg Monthly Credits × (Company Share % if company account) × Recognition %
+ * - Non-Resident (Salaried OR Self-Employed): Applies Foreign Tax/FX Haircut % (default 15% when >0 specified, 0% if already net)
+ * - Company Liabilities: Apportions company business loan EMIs by Company Shareholding %.
+ */
+export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): IncomeAssessmentResult {
+  const isNonResident =
+    input.residency === 'non_resident' ||
+    input.borrowerProfile === 'non_resident' ||
+    input.borrowerProfile === 'non_resident_salaried' ||
+    input.borrowerProfile === 'non_resident_self_employed';
+
+  const isSelfEmployed =
+    input.borrowerProfile === 'self_employed_full' ||
+    input.borrowerProfile === 'self_employed_low_doc' ||
+    input.borrowerProfile === 'non_resident_self_employed';
+
+  const sharePct = Math.max(1, Math.min(100, Number(input.companySharePct ?? 100) || 100));
+  const bonusMonthlyAddBackAed = Math.round((Math.max(0, Number(input.annualBonusAed) || 0) * 0.5) / 12);
+  const rentalMonthlyAddBackAed = Math.round((Math.max(0, Number(input.annualRentalIncomeAed) || 0) * 0.8) / 12);
+  const companyEmis = Math.max(0, Number(input.companyMonthlyEmisAed) || 0);
+  const apportionedCompanyEmiAed = isSelfEmployed ? Math.round(companyEmis * (sharePct / 100)) : 0;
+  const policyWarnings: string[] = [];
+
+  const defaultMethod: SelfEmployedMethod =
+    input.borrowerProfile === 'self_employed_low_doc' ? 'bank_credits_low_doc' : 'turnover_12m';
+  const seMethod: SelfEmployedMethod = input.selfEmployedMethod ?? defaultMethod;
+
+  const hasTurnoverInput = (Number(input.annualCompanyTurnover12mAed) || 0) > 0;
+  const hasAuditInput = (Number(input.netProfitYear1Aed) || 0) > 0 || (Number(input.netProfitYear2Aed) || 0) > 0;
+  const hasLowDocInput = (Number(input.avgMonthlyBankCreditsAed) || 0) > 0;
+
+  let grossMonthlyBeforeHaircutAed = Math.max(0, Number(input.monthlyIncomeAed) || 0);
+  let usedFormulaDerivation = false;
+  let formulaHeadline = 'Monthly Verified Salary';
+  let formulaDetail = `AED ${Math.round(grossMonthlyBeforeHaircutAed).toLocaleString('en-US')}/mo`;
+
+  if (isSelfEmployed) {
+    if (input.lengthOfBusinessYears != null && input.lengthOfBusinessYears < 2) {
+      policyWarnings.push(
+        `Length of Business (${input.lengthOfBusinessYears} yr) is below the standard 24-month UAE trade license requirement.`,
+      );
+    }
+    if (seMethod === 'turnover_12m' && hasTurnoverInput) {
+      usedFormulaDerivation = true;
+      const turnover = Math.max(0, Number(input.annualCompanyTurnover12mAed) || 0);
+      const marginPct = Math.max(
+        1,
+        Math.min(60, Number(input.industryMarginPct ?? getIndustryMarginDefault(input.industryKey)) || 12),
+      );
+      const directorSal = Math.max(0, Number(input.directorSalaryMonthlyAed) || 0);
+      const bizMonthly = (turnover * (marginPct / 100) * (sharePct / 100)) / 12;
+      grossMonthlyBeforeHaircutAed = Math.round(bizMonthly + directorSal + rentalMonthlyAddBackAed);
+      formulaHeadline = 'Self-Employed 12M Company Credit Turnover (CTO)';
+      formulaDetail = `(AED ${Math.round(turnover).toLocaleString('en-US')} × ${marginPct}% margin × ${sharePct}% share) ÷ 12${
+        directorSal > 0 ? ` + AED ${Math.round(directorSal).toLocaleString('en-US')} director salary` : ''
+      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent)` : ''}`;
+    } else if (seMethod === 'audited_net_profit' && hasAuditInput) {
+      usedFormulaDerivation = true;
+      const y1 = Math.max(0, Number(input.netProfitYear1Aed) || 0);
+      const y2 = Math.max(0, Number(input.netProfitYear2Aed) || 0);
+      const dep = Math.max(0, Number(input.depreciationAddBackAed) || 0);
+      const directorSal = Math.max(0, Number(input.directorSalaryMonthlyAed) || 0);
+      let effectiveProfit = y1;
+      let profitNote = `Year 1 AED ${Math.round(y1).toLocaleString('en-US')}`;
+      if (y1 > 0 && y2 > 0) {
+        const dropPct = ((y1 - y2) / y1) * 100;
+        if (dropPct > 20) {
+          effectiveProfit = y2;
+          profitNote = `Lower Latest Year AED ${Math.round(y2).toLocaleString('en-US')} (${dropPct.toFixed(0)}% YoY drop)`;
+          policyWarnings.push(
+            `Audited net profit declined ${dropPct.toFixed(1)}% YoY (>20%): UAE banks assess on the lower recent year rather than 2-year average.`,
+          );
+        } else {
+          effectiveProfit = (y1 + y2) / 2;
+          profitNote = `2Y Avg AED ${Math.round(effectiveProfit).toLocaleString('en-US')}`;
+        }
+      } else if (y2 > 0) {
+        effectiveProfit = y2;
+        profitNote = `Audited Profit AED ${Math.round(y2).toLocaleString('en-US')}`;
+      }
+      const bizMonthly = ((effectiveProfit + dep) * (sharePct / 100)) / 12;
+      grossMonthlyBeforeHaircutAed = Math.round(bizMonthly + directorSal + rentalMonthlyAddBackAed);
+      formulaHeadline = 'Self-Employed 2-Year Audited Net Profit';
+      formulaDetail = `((${profitNote}${dep > 0 ? ` + AED ${Math.round(dep).toLocaleString('en-US')} depr.` : ''}) × ${sharePct}% share) ÷ 12${
+        directorSal > 0 ? ` + AED ${Math.round(directorSal).toLocaleString('en-US')} dir. salary` : ''
+      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent)` : ''}`;
+    } else if (seMethod === 'bank_credits_low_doc' && hasLowDocInput) {
+      usedFormulaDerivation = true;
+      const avgCredits = Math.max(0, Number(input.avgMonthlyBankCreditsAed) || 0);
+      const companyAcct = Boolean(input.creditsBelongToCompany);
+      const recognitionPct = Math.max(
+        5,
+        Math.min(100, Number(input.lowDocRecognitionPct ?? (companyAcct ? 30 : 100)) || (companyAcct ? 30 : 100)),
+      );
+      const factorShare = companyAcct ? sharePct / 100 : 1;
+      grossMonthlyBeforeHaircutAed = Math.round(avgCredits * factorShare * (recognitionPct / 100) + rentalMonthlyAddBackAed);
+      formulaHeadline = 'Self-Employed Low-Doc Bank Credits';
+      formulaDetail = `AED ${Math.round(avgCredits).toLocaleString('en-US')}/mo credits${
+        companyAcct ? ` × ${sharePct}% share` : ' (personal)'
+      } × ${recognitionPct}% bank credit recognition`;
+    } else {
+      grossMonthlyBeforeHaircutAed = Math.round(
+        Math.max(0, Number(input.monthlyIncomeAed) || 0) + rentalMonthlyAddBackAed,
+      );
+      formulaHeadline = 'Self-Employed Monthly Assessed Income';
+      formulaDetail = `AED ${Math.round(grossMonthlyBeforeHaircutAed).toLocaleString('en-US')}/mo direct entry`;
+    }
+  } else {
+    grossMonthlyBeforeHaircutAed = Math.round(
+      Math.max(0, Number(input.monthlyIncomeAed) || 0) + bonusMonthlyAddBackAed + rentalMonthlyAddBackAed,
+    );
+    if (bonusMonthlyAddBackAed > 0 || rentalMonthlyAddBackAed > 0) {
+      usedFormulaDerivation = true;
+      formulaDetail = `AED ${Math.round(Number(input.monthlyIncomeAed) || 0).toLocaleString('en-US')} base${
+        bonusMonthlyAddBackAed > 0 ? ` + AED ${bonusMonthlyAddBackAed.toLocaleString('en-US')} (50% bonus/12)` : ''
+      }${rentalMonthlyAddBackAed > 0 ? ` + AED ${rentalMonthlyAddBackAed.toLocaleString('en-US')} (80% rent/12)` : ''}`;
+    }
+  }
+
+  // Non-Resident overseas tax / FX haircut (0% when not specified so legacy direct net inputs remain exact)
+  const haircutPct = isNonResident
+    ? Math.max(0, Math.min(50, Number(input.foreignIncomeHaircutPct ?? 0) || 0))
+    : 0;
+  const assessedMonthlyIncomeAed =
+    haircutPct > 0
+      ? Math.round(grossMonthlyBeforeHaircutAed * (1 - haircutPct / 100))
+      : grossMonthlyBeforeHaircutAed;
+
+  if (haircutPct > 0) {
+    usedFormulaDerivation = true;
+    formulaHeadline = `${isSelfEmployed ? 'Non-Resident Self-Employed' : 'Non-Resident Overseas Salaried'} (After ${haircutPct}% Tax/FX Haircut)`;
+    formulaDetail = `${formulaDetail} → AED ${grossMonthlyBeforeHaircutAed.toLocaleString('en-US')} × (100% − ${haircutPct}% FX/Tax haircut)`;
+  }
+
+  return {
+    assessedMonthlyIncomeAed,
+    grossMonthlyBeforeHaircutAed,
+    apportionedCompanyEmiAed,
+    rentalMonthlyAddBackAed,
+    bonusMonthlyAddBackAed,
+    methodUsed: isSelfEmployed ? seMethod : 'salaried',
+    isSelfEmployed,
+    isNonResident,
+    usedFormulaDerivation,
+    formulaHeadline,
+    formulaDetail,
+    policyWarnings,
+  };
+}
+
 export interface CbuaeEligibilityInput {
   propertyPriceAed: number;
   monthlyIncomeAed: number;
   existingEmisAed: number;
   creditCardLimitsAed: number;
-  residency: 'uae_national' | 'expat_resident' | 'non_resident';
-  borrowerProfile: 'salaried' | 'self_employed_full' | 'self_employed_low_doc' | 'non_resident';
+  residency: CbuaeResidency;
+  borrowerProfile: CbuaeBorrowerProfile;
   ageYears: number;
   isFirstHome: boolean;
   isOffPlan?: boolean;
   interestRatePct?: number;
   stressRatePct?: number;
   requestedLoanAed?: number;
+  // Optional Salaried add-backs
+  annualBonusAed?: number;
+  annualRentalIncomeAed?: number;
+  // Optional Self-Employed / Non-Resident underwriting inputs
+  selfEmployedMethod?: SelfEmployedMethod;
+  annualCompanyTurnover12mAed?: number;
+  industryKey?: SelfEmployedIndustryKey;
+  industryMarginPct?: number;
+  companySharePct?: number;
+  netProfitYear1Aed?: number;
+  netProfitYear2Aed?: number;
+  depreciationAddBackAed?: number;
+  directorSalaryMonthlyAed?: number;
+  avgMonthlyBankCreditsAed?: number;
+  creditsBelongToCompany?: boolean;
+  lowDocRecognitionPct?: number;
+  companyMonthlyEmisAed?: number;
+  lengthOfBusinessYears?: number;
+  foreignIncomeHaircutPct?: number;
 }
 
 export interface CbuaeClosingBreakdown {
@@ -29,6 +338,11 @@ export interface CbuaeCalculationStep {
 }
 
 export interface CbuaeEligibilityResult {
+  assessedMonthlyIncomeAed: number;
+  incomeAssessment: IncomeAssessmentResult;
+  apportionedCompanyEmiAed: number;
+  incomeMultipleCap: number;
+  maxLoanByIncomeMultipleAed: number;
   maxLtvPct: number;
   maxLoanByLtvAed: number;
   maxTenureYears: number;
@@ -111,17 +425,23 @@ const fmtNum = (n: number) => `AED ${Math.round(n).toLocaleString('en-US')}`;
 
 export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEligibilityResult {
   const propertyPrice = Math.max(0, Number(input.propertyPriceAed) || 0);
-  const monthlyIncome = Math.max(0, Number(input.monthlyIncomeAed) || 0);
-  const existingEmis = Math.max(0, Number(input.existingEmisAed) || 0);
+  const incomeAssessment = calculateAssessedMonthlyIncome(input);
+  const monthlyIncome = incomeAssessment.assessedMonthlyIncomeAed;
+  const personalEmis = Math.max(0, Number(input.existingEmisAed) || 0);
+  const apportionedCompanyEmiAed = incomeAssessment.apportionedCompanyEmiAed;
+  const existingEmis = personalEmis + apportionedCompanyEmiAed;
   const ccLimits = Math.max(0, Number(input.creditCardLimitsAed) || 0);
   const ageYears = Math.max(18, Math.min(85, Number(input.ageYears) || 35));
+
+  const isNonResident = incomeAssessment.isNonResident;
+  const isSelfEmployed = incomeAssessment.isSelfEmployed;
 
   const reasons: string[] = [];
   let maxLtvPct = 80;
 
   if (input.isOffPlan) {
     maxLtvPct = 50;
-  } else if (input.residency === 'non_resident' || input.borrowerProfile === 'non_resident') {
+  } else if (isNonResident) {
     maxLtvPct = 60;
   } else if (input.borrowerProfile === 'self_employed_low_doc') {
     maxLtvPct = input.isFirstHome ? 60 : 50;
@@ -133,13 +453,16 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
     maxLtvPct = propertyPrice <= 5_000_000 ? 80 : 70;
   }
 
-  const maxAge = input.borrowerProfile === 'salaried' && input.residency !== 'uae_national' ? 65 : 70;
+  const maxAge = !isSelfEmployed && input.residency !== 'uae_national' ? 65 : 70;
   const rawTenureRemaining = maxAge - ageYears;
   const maxTenureYears = Math.max(1, Math.min(25, rawTenureRemaining));
-  const rate = Math.max(0, Number(input.interestRatePct ?? 3.99));
+  const rate = Math.max(0, Number(input.interestRatePct ?? (isNonResident ? 4.99 : 3.99)));
   const stressRate = Math.max(rate, Number(input.stressRatePct ?? Number((rate + 2).toFixed(2))));
 
   const maxLoanByLtvAed = Math.round((propertyPrice * maxLtvPct) / 100);
+  const incomeMultipleCap = input.residency === 'uae_national' ? 8 : 7;
+  const maxLoanByIncomeMultipleAed = Math.floor(monthlyIncome * 12 * incomeMultipleCap);
+
   const cardMonthlyLiabilityAed = Math.round(ccLimits * 0.05);
   const existingMonthlyDebtAed = Math.round(existingEmis + cardMonthlyLiabilityAed);
   const existingDbrPct =
@@ -150,7 +473,7 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
   const availableMortgageEmiAed = Math.max(0, Math.floor(rawEmiRoom));
   const maxLoanByDbrAed = calculateMaxPrincipalFromEmi(availableMortgageEmiAed, stressRate, maxTenureYears);
 
-  const eligibleLoanAed = Math.max(0, Math.min(maxLoanByLtvAed, maxLoanByDbrAed));
+  const eligibleLoanAed = Math.max(0, Math.min(maxLoanByLtvAed, maxLoanByDbrAed, maxLoanByIncomeMultipleAed));
   const requestedLoanAed = input.requestedLoanAed != null ? Math.max(0, input.requestedLoanAed) : eligibleLoanAed;
   const actualLtvPct = propertyPrice > 0 ? Number(((requestedLoanAed / propertyPrice) * 100).toFixed(2)) : 0;
 
@@ -187,13 +510,14 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
   const requiredCardLimitReductionAed = excessMonthlyDebtAed > 0 ? Math.ceil(excessMonthlyDebtAed / 0.05) : 0;
   const requiredExtraMonthlyIncomeAed = excessMonthlyDebtAed > 0 ? Math.ceil(excessMonthlyDebtAed * 2) : 0;
   const loanShortfallVsLtvAed = Math.max(0, maxLoanByLtvAed - eligibleLoanAed);
-  const maxAffordablePropertyPriceAed = maxLtvPct > 0 ? Math.floor(maxLoanByDbrAed / (maxLtvPct / 100)) : 0;
+  const maxAffordablePropertyPriceAed =
+    maxLtvPct > 0 ? Math.floor(Math.min(maxLoanByDbrAed, maxLoanByIncomeMultipleAed) / (maxLtvPct / 100)) : 0;
 
   if (propertyPrice <= 0) {
     reasons.push('Enter a valid target property price greater than AED 0.');
   }
   if (monthlyIncome <= 0) {
-    reasons.push('Monthly income is AED 0 — income is required to qualify under CBUAE 50% DBR rules.');
+    reasons.push('Assessed monthly income is AED 0 — verified income is required to qualify under CBUAE 50% DBR rules.');
   }
   if (rawTenureRemaining < 1) {
     reasons.push(`Borrower age (${ageYears}) reaches/exceeds bank maturity limit (${maxAge} years).`);
@@ -209,12 +533,15 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
   if (actualLtvPct > maxLtvPct) {
     reasons.push(`Requested LTV ${actualLtvPct}% exceeds CBUAE ${maxLtvPct}% cap.`);
   }
-  if (input.borrowerProfile === 'salaried' && monthlyIncome > 0 && monthlyIncome < 10_000) {
+  if (input.borrowerProfile === 'salaried' && !isNonResident && monthlyIncome > 0 && monthlyIncome < 10_000) {
     reasons.push('Resident salaried minimum salary threshold is AED 10,000/month across UAE banks.');
+  }
+  if (isNonResident && monthlyIncome > 0 && monthlyIncome < 15_000) {
+    reasons.push('Non-Resident minimum assessed overseas income threshold is AED 15,000/month equivalent across UAE banks.');
   }
 
   const eligible = reasons.length === 0 && eligibleLoanAed > 0;
-  const isPartiallyLimited = eligible && maxLoanByDbrAed < maxLoanByLtvAed;
+  const isPartiallyLimited = eligible && eligibleLoanAed < maxLoanByLtvAed;
   const verdictStatus: CbuaeEligibilityResult['verdictStatus'] = !eligible
     ? 'Not Eligible'
     : isPartiallyLimited
@@ -224,30 +551,48 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
   let advisorRemark = '';
   if (!eligible) {
     if (monthlyIncome <= 0 || propertyPrice <= 0) {
-      advisorRemark = 'Incomplete inputs: enter both monthly income and target property price to generate a binding CBUAE assessment.';
+      advisorRemark = 'Incomplete inputs: enter both income details and target property price to generate a binding CBUAE assessment.';
     } else if (rawEmiRoom <= 0) {
       advisorRemark = `Eligibility broken: existing liabilities (${fmtNum(existingMonthlyDebtAed)}/mo, ${existingDbrPct}% DBR) exceed the 50% cap (${fmtNum(maxAllowedTotalDebtAed)}/mo). Clear ${fmtNum(Math.ceil(Math.abs(rawEmiRoom)))}/mo in loan EMIs or cancel/reduce credit card limits by ${fmtNum(Math.ceil(Math.abs(rawEmiRoom) / 0.05))} just to reach 50% DBR, or reduce card limits by ${fmtNum(requiredCardLimitReductionAed)} / add a co-borrower earning ${fmtNum(requiredExtraMonthlyIncomeAed)}/mo to qualify for full ${maxLtvPct}% LTV (${fmtNum(maxLoanByLtvAed)}).`;
     } else {
       advisorRemark = `${reasons.join(' ')} Reduce monthly liabilities by ${fmtNum(excessMonthlyDebtAed)}/mo (or reduce credit card limits by ${fmtNum(requiredCardLimitReductionAed)}) to restore CBUAE compliance.`;
     }
   } else if (isPartiallyLimited) {
-    advisorRemark = `Approved up to ${fmtNum(eligibleLoanAed)} (${actualLtvPct}% LTV) due to 50% DBR ceiling — ${fmtNum(loanShortfallVsLtvAed)} below full ${maxLtvPct}% LTV (${fmtNum(maxLoanByLtvAed)}). To bridge the gap: pay ${fmtNum(loanShortfallVsLtvAed)} extra down payment, OR reduce credit card limits by ${fmtNum(requiredCardLimitReductionAed)} (frees ${fmtNum(monthlyShortfallForTarget)}/mo DBR), OR add ${fmtNum(requiredExtraMonthlyIncomeAed)}/mo co-borrower income. Full ${maxLtvPct}% LTV is achievable on properties up to ${fmtNum(maxAffordablePropertyPriceAed)}.`;
+    const capReason =
+      maxLoanByIncomeMultipleAed < maxLoanByDbrAed
+        ? `CBUAE ${incomeMultipleCap}× annual income multiple cap (${fmtNum(maxLoanByIncomeMultipleAed)})`
+        : '50% DBR ceiling';
+    advisorRemark = `Approved up to ${fmtNum(eligibleLoanAed)} (${actualLtvPct}% LTV) due to ${capReason} — ${fmtNum(loanShortfallVsLtvAed)} below full ${maxLtvPct}% LTV (${fmtNum(maxLoanByLtvAed)}). To bridge the gap: pay ${fmtNum(loanShortfallVsLtvAed)} extra down payment, OR reduce credit card limits by ${fmtNum(requiredCardLimitReductionAed)} (frees ${fmtNum(monthlyShortfallForTarget)}/mo DBR), OR add ${fmtNum(requiredExtraMonthlyIncomeAed)}/mo co-borrower income. Full ${maxLtvPct}% LTV is achievable on properties up to ${fmtNum(maxAffordablePropertyPriceAed)}.`;
   } else {
-    advisorRemark = `Strong CBUAE Pass: qualifies for full ${maxLtvPct}% LTV (${fmtNum(eligibleLoanAed)}) at ${stressedDbrPct}% stressed DBR (well within 50% ceiling) over ${maxTenureYears} years. Ready for bank pre-approval submission.`;
+    advisorRemark = `Strong CBUAE Pass: qualifies for full ${maxLtvPct}% LTV (${fmtNum(eligibleLoanAed)}) at ${stressedDbrPct}% stressed DBR (well within 50% ceiling & ${incomeMultipleCap}× annual income cap) over ${maxTenureYears} years. Ready for bank pre-approval submission.`;
   }
 
   const downPaymentAed = Math.max(0, propertyPrice - requestedLoanAed);
   const closingBreakdown = calculateDldClosingCosts(propertyPrice, requestedLoanAed);
 
-  const calculationSteps: CbuaeCalculationStep[] = [
+  const calculationSteps: CbuaeCalculationStep[] = [];
+  if (incomeAssessment.usedFormulaDerivation || isSelfEmployed || isNonResident) {
+    calculationSteps.push({
+      step: `0. ${incomeAssessment.formulaHeadline}`,
+      formula: incomeAssessment.formulaDetail,
+      value: `${fmtNum(monthlyIncome)} / mo assessed`,
+    });
+  }
+
+  const liabilityFormula =
+    apportionedCompanyEmiAed > 0
+      ? `${fmtNum(personalEmis)} personal + ${fmtNum(apportionedCompanyEmiAed)} company share EMIs + (${fmtNum(ccLimits)} × 5% = ${fmtNum(cardMonthlyLiabilityAed)})`
+      : `${fmtNum(personalEmis)} EMIs + (${fmtNum(ccLimits)} × 5% = ${fmtNum(cardMonthlyLiabilityAed)})`;
+
+  calculationSteps.push(
     {
       step: '1. Monthly Income & 50% CBUAE Debt Ceiling',
-      formula: `${fmtNum(monthlyIncome)} × 50%`,
+      formula: `${fmtNum(monthlyIncome)} × 50% · Max Multiple ${incomeMultipleCap}× Annual (${fmtNum(maxLoanByIncomeMultipleAed)})`,
       value: `${fmtNum(maxAllowedTotalDebtAed)} / mo`,
     },
     {
       step: '2. Existing Monthly Obligations (EMIs + 5% Card Limits)',
-      formula: `${fmtNum(existingEmis)} EMIs + (${fmtNum(ccLimits)} × 5% = ${fmtNum(cardMonthlyLiabilityAed)})`,
+      formula: liabilityFormula,
       value: `${fmtNum(existingMonthlyDebtAed)} / mo (${existingDbrPct}% existing DBR)`,
     },
     {
@@ -264,8 +609,8 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
       value: `${maxTenureYears} years @ ${stressRate.toFixed(2)}% stress rate`,
     },
     {
-      step: '5. Borrowing Power by DBR vs CBUAE LTV Cap',
-      formula: `DBR Max ${fmtNum(maxLoanByDbrAed)} vs LTV ${maxLtvPct}% (${fmtNum(maxLoanByLtvAed)})`,
+      step: `5. Borrowing Power by DBR, ${incomeMultipleCap}× Income Cap & LTV`,
+      formula: `Min(DBR ${fmtNum(maxLoanByDbrAed)}, ${incomeMultipleCap}× Annual ${fmtNum(maxLoanByIncomeMultipleAed)}, LTV ${maxLtvPct}% ${fmtNum(maxLoanByLtvAed)})`,
       value: `${fmtNum(eligibleLoanAed)} recommended (${actualLtvPct}% LTV)`,
     },
     {
@@ -273,9 +618,14 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
       formula: `EMI on ${fmtNum(maxLoanByLtvAed)} @ ${stressRate.toFixed(2)}% = ${fmtNum(targetLoanEmiAtStressAed)}/mo + ${fmtNum(existingMonthlyDebtAed)}/mo`,
       value: `${targetStressedDbrPct}% DBR (${targetStressedDbrPct <= 50 ? 'PASS' : `OVER by ${(targetStressedDbrPct - 50).toFixed(2)}%`})`,
     },
-  ];
+  );
 
   return {
+    assessedMonthlyIncomeAed: monthlyIncome,
+    incomeAssessment,
+    apportionedCompanyEmiAed,
+    incomeMultipleCap,
+    maxLoanByIncomeMultipleAed,
     maxLtvPct,
     maxLoanByLtvAed,
     maxTenureYears,

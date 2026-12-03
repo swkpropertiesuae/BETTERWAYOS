@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import type { SessionUser } from '@/lib/domain/types';
 import type { RoleCapabilities } from '@/lib/auth/rbac';
 import { invalidateApiCache, markClientHydrated, prefetchApi, readCachedJson, writeCachedJson } from '@/lib/client-cache';
@@ -71,6 +72,8 @@ interface OsContextValue {
 const OsContext = createContext<OsContextValue | null>(null);
 
 export function OsProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const isClientPortalRoute = Boolean(pathname?.startsWith('/portal'));
   const [user, setUser] = useState<SessionUser | null>(null);
   const [capabilities, setCapabilities] = useState<RoleCapabilities | null>(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -267,26 +270,30 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      <SipSoftphoneDock user={user} />
-      <ScreenLockGate user={user} />
-      <MobileUpdateNotifier user={user} />
-      {user && <AlarmWatcher userId={user.id} />}
-      <FloatingPinnedDock
-        config={uiConfig}
-        onChange={setUiConfig}
-        onOpenCustomizer={() => setCustomizerOpen(true)}
-      />
-      {canCustomise && <CustomiseUiDrawer
-        open={customizerOpen}
-        onClose={() => setCustomizerOpen(false)}
-        config={uiConfig}
-        onChange={setUiConfig}
-        onReset={() => {
-          resetUiConfig();
-          toast('UI theme & layout reset to Betterway default — applied to every account');
-        }}
-      />}
-      <DocumentPreviewStudio onToast={toast} />
+      {!isClientPortalRoute && (
+        <>
+          <SipSoftphoneDock user={user} />
+          <ScreenLockGate user={user} />
+          <MobileUpdateNotifier user={user} />
+          {user && <AlarmWatcher userId={user.id} />}
+          <FloatingPinnedDock
+            config={uiConfig}
+            onChange={setUiConfig}
+            onOpenCustomizer={() => setCustomizerOpen(true)}
+          />
+          {canCustomise && <CustomiseUiDrawer
+            open={customizerOpen}
+            onClose={() => setCustomizerOpen(false)}
+            config={uiConfig}
+            onChange={setUiConfig}
+            onReset={() => {
+              resetUiConfig();
+              toast('UI theme & layout reset to Betterway default — applied to every account');
+            }}
+          />}
+          <DocumentPreviewStudio onToast={toast} />
+        </>
+      )}
       <div className="fixed bottom-28 sm:bottom-14 end-5 z-[90] flex flex-col gap-2 max-w-sm no-print">
         {toasts.map((t) => (
           <div

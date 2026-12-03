@@ -14,6 +14,14 @@ import {
   type Employment,
   type Residency,
 } from '@/lib/domain/eligibility';
+import {
+  getIndustryMarginDefault,
+  SELF_EMPLOYED_INDUSTRY_MARGINS,
+  syncEmploymentAndResidency,
+  type CbuaeBorrowerProfile,
+  type SelfEmployedIndustryKey,
+  type SelfEmployedMethod,
+} from '@/lib/domain/cbuae-math';
 import { openDocumentPreviewStudio } from '@/lib/workspace/exporters';
 
 const input =
@@ -35,11 +43,13 @@ export function EligibilityTab() {
   const { user, toast } = useOs();
   const [clientName, setClientName] = useState('');
   const [income, setIncome] = useState(35_000);
+  const [annualBonusAed, setAnnualBonusAed] = useState(0);
+  const [annualRentalIncomeAed, setAnnualRentalIncomeAed] = useState(0);
   const [propVal, setPropVal] = useState(2_800_000);
   const [emis, setEmis] = useState(1_500);
   const [ccLimits, setCcLimits] = useState(40_000);
   const [residency, setResidency] = useState<Residency>('expat_resident');
-  const [employment, setEmployment] = useState<Employment>('salaried');
+  const [borrowerProfile, setBorrowerProfile] = useState<CbuaeBorrowerProfile>('salaried');
   const [loanProfile, setLoanProfile] = useState<'auto' | LoanProfile>('auto');
   const [firstProperty, setFirstProperty] = useState(true);
   const [offPlan, setOffPlan] = useState(false);
@@ -48,11 +58,77 @@ export function EligibilityTab() {
   const [tenure, setTenure] = useState(25);
   const [hideBankNames, setHideBankNames] = useState(false);
 
+  // 2026 Self-Employed & Non-Resident Underwriting Inputs
+  const [seMethod, setSeMethod] = useState<SelfEmployedMethod>('turnover_12m');
+  const [turnover12m, setTurnover12m] = useState(4_800_000);
+  const [industryKey, setIndustryKey] = useState<SelfEmployedIndustryKey>('consulting');
+  const [industryMarginPct, setIndustryMarginPct] = useState(15);
+  const [companySharePct, setCompanySharePct] = useState(100);
+  const [netProfitY1, setNetProfitY1] = useState(650_000);
+  const [netProfitY2, setNetProfitY2] = useState(720_000);
+  const [depreciationAed, setDepreciationAed] = useState(40_000);
+  const [directorSalaryMonthly, setDirectorSalaryMonthly] = useState(0);
+  const [avgBankCredits, setAvgBankCredits] = useState(65_000);
+  const [creditsBelongToCompany, setCreditsBelongToCompany] = useState(false);
+  const [lowDocRecognitionPct, setLowDocRecognitionPct] = useState(100);
+  const [companyMonthlyEmis, setCompanyMonthlyEmis] = useState(0);
+  const [lengthOfBusinessYears, setLengthOfBusinessYears] = useState(3);
+  const [foreignHaircutPct, setForeignHaircutPct] = useState(15);
+
+  const employment: Employment =
+    borrowerProfile === 'self_employed_full' ||
+    borrowerProfile === 'self_employed_low_doc' ||
+    borrowerProfile === 'non_resident_self_employed'
+      ? 'self_employed'
+      : 'salaried';
+
+  const isSelfEmployed = employment === 'self_employed';
+  const isNonResident = residency === 'non_resident';
+
+  // Bidirectional Employment <-> Residency synchronisation
+  const onEmploymentChange = (nextEmp: CbuaeBorrowerProfile) => {
+    const synced = syncEmploymentAndResidency({
+      changed: 'employment',
+      employment: nextEmp,
+      residency,
+    });
+    setBorrowerProfile(synced.employment);
+    setResidency(synced.residency);
+    if (synced.employment === 'self_employed_low_doc') {
+      setSeMethod('bank_credits_low_doc');
+    } else if (
+      (synced.employment === 'self_employed_full' || synced.employment === 'non_resident_self_employed') &&
+      seMethod === 'bank_credits_low_doc'
+    ) {
+      setSeMethod('turnover_12m');
+    }
+    if (loanProfile !== 'auto') {
+      if (synced.residency === 'non_resident') setLoanProfile('NR');
+      else setLoanProfile(synced.employment.startsWith('self_employed') ? 'SE_FULL' : 'STL');
+    }
+  };
+
+  const onResidencyChange = (nextRes: Residency) => {
+    const synced = syncEmploymentAndResidency({
+      changed: 'residency',
+      employment: borrowerProfile,
+      residency: nextRes,
+    });
+    setResidency(synced.residency);
+    setBorrowerProfile(synced.employment);
+    if (loanProfile !== 'auto') {
+      if (synced.residency === 'non_resident') setLoanProfile('NR');
+      else setLoanProfile(synced.employment.startsWith('self_employed') ? 'SE_FULL' : 'STL');
+    }
+  };
+
   const tenureOk = Number.isInteger(tenure) && tenure >= 1 && tenure <= 25;
 
   const evalInput = useMemo(
     () => ({
       monthlyIncomeAed: income,
+      annualBonusAed: isSelfEmployed ? 0 : annualBonusAed,
+      annualRentalIncomeAed,
       propertyValueAed: propVal,
       existingEmisAed: emis,
       creditCardLimitsAed: ccLimits,
@@ -64,8 +140,56 @@ export function EligibilityTab() {
       ageYears,
       preference: pref,
       tenureYears: tenureOk ? tenure : 25,
+      selfEmployedMethod: isSelfEmployed ? seMethod : undefined,
+      annualCompanyTurnover12mAed: isSelfEmployed && seMethod === 'turnover_12m' ? turnover12m : undefined,
+      industryKey: isSelfEmployed ? industryKey : undefined,
+      industryMarginPct: isSelfEmployed ? industryMarginPct : undefined,
+      companySharePct: isSelfEmployed ? companySharePct : undefined,
+      netProfitYear1Aed: isSelfEmployed && seMethod === 'audited_net_profit' ? netProfitY1 : undefined,
+      netProfitYear2Aed: isSelfEmployed && seMethod === 'audited_net_profit' ? netProfitY2 : undefined,
+      depreciationAddBackAed: isSelfEmployed && seMethod === 'audited_net_profit' ? depreciationAed : undefined,
+      directorSalaryMonthlyAed: isSelfEmployed ? directorSalaryMonthly : undefined,
+      avgMonthlyBankCreditsAed: isSelfEmployed && seMethod === 'bank_credits_low_doc' ? avgBankCredits : undefined,
+      creditsBelongToCompany: isSelfEmployed && seMethod === 'bank_credits_low_doc' ? creditsBelongToCompany : undefined,
+      lowDocRecognitionPct: isSelfEmployed && seMethod === 'bank_credits_low_doc' ? lowDocRecognitionPct : undefined,
+      companyMonthlyEmisAed: isSelfEmployed ? companyMonthlyEmis : undefined,
+      lengthOfBusinessYears: isSelfEmployed ? lengthOfBusinessYears : undefined,
+      foreignIncomeHaircutPct: isNonResident ? foreignHaircutPct : 0,
     }),
-    [income, propVal, emis, ccLimits, residency, employment, firstProperty, offPlan, loanProfile, ageYears, pref, tenure, tenureOk],
+    [
+      income,
+      annualBonusAed,
+      annualRentalIncomeAed,
+      propVal,
+      emis,
+      ccLimits,
+      residency,
+      employment,
+      firstProperty,
+      offPlan,
+      loanProfile,
+      ageYears,
+      pref,
+      tenure,
+      tenureOk,
+      isSelfEmployed,
+      isNonResident,
+      seMethod,
+      turnover12m,
+      industryKey,
+      industryMarginPct,
+      companySharePct,
+      netProfitY1,
+      netProfitY2,
+      depreciationAed,
+      directorSalaryMonthly,
+      avgBankCredits,
+      creditsBelongToCompany,
+      lowDocRecognitionPct,
+      companyMonthlyEmis,
+      lengthOfBusinessYears,
+      foreignHaircutPct,
+    ],
   );
 
   const rows = useMemo(() => evaluateBanks(evalInput), [evalInput]);
@@ -76,7 +200,8 @@ export function EligibilityTab() {
   const copyWhatsAppReport = () => {
     const lines = [
       `*Betterway UAE Mortgage Eligibility & Handover Report*`,
-      `Client: ${clientLabel}`,
+      `Enquiry / Client: ${clientLabel}`,
+      `Profile: ${borrowerProfile.replace(/_/g, ' ')} · ${residency.replace(/_/g, ' ')}`,
       `Status: *${summary.overallStatus}* (${usableBanks} of ${rows.length} UAE banks matched)`,
       ``,
       `*Step-by-Step CBUAE Assessment:*`,
@@ -123,13 +248,13 @@ export function EligibilityTab() {
           bankAliases: aliases,
         },
         metaPairs: [
-          { label: 'Client Name', value: clientLabel },
+          { label: 'Enquiry / Client Name', value: clientLabel },
           { label: 'Assessment Status', value: `${summary.overallStatus} (${usableBanks} of ${rows.length} banks)` },
-          { label: 'Monthly Income', value: fmtAed(summary.monthlyIncomeAed) },
+          { label: 'Assessed Monthly Income', value: `${fmtAed(summary.monthlyIncomeAed)} (${summary.incomeAssessment.formulaHeadline})` },
           { label: 'Target Property Value', value: fmtAed(summary.propertyValueAed) },
           { label: 'Existing EMIs & Card Limits', value: `${fmtAed(summary.existingEmisAed)}/mo · Cards ${fmtAed(ccLimits)} (5% = ${fmtAed(summary.cardBurdenAed)}/mo)` },
-          { label: 'Existing DBR vs CBUAE Cap', value: `${summary.existingDbrPct}% existing · 50% CBUAE ceiling` },
-          { label: 'Profile, Residency & Tenure', value: `${employment} · ${residency.replace('_', ' ')} · ${offPlan ? 'Off-Plan (50%)' : firstProperty ? '1st Home' : '2nd/Investment'} · ${summary.effectiveTenureYears} yrs (Age ${ageYears})` },
+          { label: 'Existing DBR vs CBUAE Cap', value: `${summary.existingDbrPct}% existing · 50% CBUAE ceiling · ${summary.incomeMultipleCap}× Annual Cap` },
+          { label: 'Profile, Residency & Tenure', value: `${borrowerProfile.replace(/_/g, ' ')} · ${residency.replace('_', ' ')} · ${offPlan ? 'Off-Plan (50%)' : firstProperty ? '1st Home' : '2nd/Investment'} · ${summary.effectiveTenureYears} yrs (Age ${ageYears})` },
         ],
         sections: [
           {
@@ -181,14 +306,14 @@ export function EligibilityTab() {
   return (
     <div className="space-y-5 text-[var(--bw-ink)]">
       {/* Input Card */}
-      <section className="bw-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+      <section className="bw-card p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold flex items-center gap-2">
               <ShieldCheck size={16} className="text-[var(--bw-primary)]" /> UAE Bank Eligibility, Step-by-Step CBUAE Audit &amp; Final Handover
             </h2>
             <p className="text-xs text-[var(--bw-muted)] mt-0.5">
-              Rates from {PROPOSAL_RATES_SOURCE}. Loan cap = lower of CBUAE LTV &amp; 50% DBR tested at bank rate + {STRESS_ADD_PCT}%. Full calculations, gap diagnosis &amp; handover cash always remain visible even when eligibility breaks.
+              Rates from {PROPOSAL_RATES_SOURCE}. Supports Salaried, Self-Employed (12M Turnover × Margin × Shareholding %, 2Y Audited Profit &amp; Low-Doc) &amp; Non-Resident (+FX Haircut). Employment &amp; Residency stay synced bidirectionally.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -210,7 +335,7 @@ export function EligibilityTab() {
             <button
               type="button"
               onClick={exportEligibilityReport}
-              className="bw-btn bw-btn-primary text-xs min-h-[34px] px-3.5 py-1.5"
+              className="bw-btn bw-btn-obsidian text-xs min-h-[34px] px-3.5 py-1.5"
             >
               <Printer size={13} /> Detailed Report &amp; Handover (PDF / Word / Image)
             </button>
@@ -218,33 +343,60 @@ export function EligibilityTab() {
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Client name (for report)">
+          <Field label="Enquiry / Client name (for report)">
             <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="e.g. Tariq Al Mansoori" className={input} />
           </Field>
-          <Field label="Monthly income (AED)">
-            <input type="number" min={0} value={income} onChange={(e) => setIncome(pos(e.target.value))} className={`${input} font-mono-num`} />
+          <Field label="Employment Type (Auto-Syncs Residency)">
+            <select
+              value={borrowerProfile}
+              onChange={(e) => onEmploymentChange(e.target.value as CbuaeBorrowerProfile)}
+              className={input}
+            >
+              <option value="salaried">UAE Resident — Salaried (Max Age 65)</option>
+              <option value="self_employed_full">UAE Resident — Self-Employed Full Doc (70)</option>
+              <option value="self_employed_low_doc">UAE Resident — Self-Employed Low Doc (60% LTV)</option>
+              <option value="non_resident_salaried">Non-Resident — Overseas Salaried (60% LTV)</option>
+              <option value="non_resident_self_employed">Non-Resident — Overseas Self-Employed (60% LTV)</option>
+            </select>
+          </Field>
+          <Field label="Residency (Auto-Syncs Employment)">
+            <select
+              value={residency}
+              onChange={(e) => onResidencyChange(e.target.value as Residency)}
+              className={input}
+            >
+              <option value="expat_resident">UAE Expat Resident (80% / 70% LTV)</option>
+              <option value="uae_national">UAE National (85% / 75% LTV)</option>
+              <option value="non_resident">Non-Resident ({NON_RESIDENT_LTV_PCT}% LTV)</option>
+            </select>
           </Field>
           <Field label="Property value (AED)">
             <input type="number" min={0} value={propVal} onChange={(e) => setPropVal(pos(e.target.value))} className={`${input} font-mono-num`} />
           </Field>
-          <Field label="Existing loan EMIs (AED / month)">
+
+          {!isSelfEmployed ? (
+            <Field label={isNonResident ? 'Overseas Monthly Salary (AED eq.)' : 'Monthly Fixed Salary (AED)'}>
+              <input type="number" min={0} value={income} onChange={(e) => setIncome(pos(e.target.value))} className={`${input} font-mono-num`} />
+            </Field>
+          ) : (
+            <Field label="Self-Employed Assessment Method">
+              <select
+                value={seMethod}
+                onChange={(e) => setSeMethod(e.target.value as SelfEmployedMethod)}
+                className={input}
+              >
+                <option value="turnover_12m">12M Company Turnover × Margin × Share %</option>
+                <option value="audited_net_profit">2-Year Audited Net Profit × Share %</option>
+                <option value="bank_credits_low_doc">Low-Doc 6M/12M Bank Statement Credits</option>
+              </select>
+            </Field>
+          )}
+
+          <Field label="Existing personal EMIs (AED / mo)">
             <input type="number" min={0} value={emis} onChange={(e) => setEmis(pos(e.target.value))} className={`${input} font-mono-num`} />
           </Field>
-          <Field label="Total credit card limits (AED)">
+          <Field label="Total credit card limits (AED · 5% rule)">
             <input type="number" min={0} value={ccLimits} onChange={(e) => setCcLimits(pos(e.target.value))} className={`${input} font-mono-num`} />
-          </Field>
-          <Field label="Residency">
-            <select value={residency} onChange={(e) => setResidency(e.target.value as Residency)} className={input}>
-              <option value="expat_resident">UAE resident (expat)</option>
-              <option value="uae_national">UAE national</option>
-              <option value="non_resident">Non-resident (bank limit {NON_RESIDENT_LTV_PCT}%)</option>
-            </select>
-          </Field>
-          <Field label="Employment">
-            <select value={employment} onChange={(e) => setEmployment(e.target.value as Employment)} className={input}>
-              <option value="salaried">Salaried (max age 65)</option>
-              <option value="self_employed">Self-employed (max age 70)</option>
-            </select>
           </Field>
           <Field label="Loan profile (rate tier)">
             <select value={loanProfile} onChange={(e) => setLoanProfile(e.target.value as 'auto' | LoanProfile)} className={input}>
@@ -258,10 +410,125 @@ export function EligibilityTab() {
           </Field>
           <Field label="First property?">
             <select value={firstProperty ? 'Yes' : 'No'} onChange={(e) => setFirstProperty(e.target.value === 'Yes')} className={input}>
-              <option>Yes</option>
-              <option>No</option>
+              <option value="Yes">Yes (First UAE home)</option>
+              <option value="No">No (2nd / Investment)</option>
             </select>
           </Field>
+          <Field label="Annual Bonus (50% credited)">
+            <input type="number" min={0} disabled={isSelfEmployed} value={isSelfEmployed ? 0 : annualBonusAed} onChange={(e) => setAnnualBonusAed(pos(e.target.value))} className={`${input} font-mono-num disabled:opacity-50`} />
+          </Field>
+          <Field label="Annual Verified Rent (80% credited)">
+            <input type="number" min={0} value={annualRentalIncomeAed} onChange={(e) => setAnnualRentalIncomeAed(pos(e.target.value))} className={`${input} font-mono-num`} />
+          </Field>
+          {isNonResident && (
+            <Field label="Foreign Tax / FX Haircut % (0–30%)">
+              <input type="number" min={0} max={50} value={foreignHaircutPct} onChange={(e) => setForeignHaircutPct(Math.min(50, pos(e.target.value)))} className={`${input} font-mono-num`} />
+            </Field>
+          )}
+        </div>
+
+        {/* Dynamic Self-Employed 2026 UAE Formula Panel */}
+        {isSelfEmployed && (
+          <div className="rounded-2xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)]/60 dark:bg-[var(--bw-gold-tint)] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+                  2026 UAE Self-Employed Underwriting Formula ({seMethod === 'turnover_12m' ? '12M Credit Turnover' : seMethod === 'audited_net_profit' ? '2-Year Audited Net Profit' : 'Low-Doc Bank Credits'})
+                </div>
+                <div className="text-[11.5px] text-[var(--bw-muted)] font-mono-num mt-0.5">
+                  {summary.incomeAssessment.formulaDetail}
+                </div>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-[var(--bw-panel)] text-white text-xs font-mono-num font-bold">
+                Assessed: {fmtAed(summary.monthlyIncomeAed)} / mo
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {seMethod === 'turnover_12m' && (
+                <>
+                  <Field label="12-Month Company Credit Turnover (AED)">
+                    <input type="number" min={0} value={turnover12m} onChange={(e) => setTurnover12m(pos(e.target.value))} className={`${input} font-mono-num font-bold`} />
+                  </Field>
+                  <Field label="Industry Sector (UAE Bank Margin)">
+                    <select
+                      value={industryKey}
+                      onChange={(e) => {
+                        const k = e.target.value as SelfEmployedIndustryKey;
+                        setIndustryKey(k);
+                        if (k !== 'custom') setIndustryMarginPct(getIndustryMarginDefault(k));
+                      }}
+                      className={input}
+                    >
+                      {SELF_EMPLOYED_INDUSTRY_MARGINS.map((m) => (
+                        <option key={m.key} value={m.key}>
+                          {m.label} ({m.bankRangeLabel})
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label="Industry Net Margin %">
+                    <input type="number" min={1} max={60} step="0.5" value={industryMarginPct} onChange={(e) => setIndustryMarginPct(Math.min(60, Math.max(1, Number(e.target.value) || 10)))} className={`${input} font-mono-num`} />
+                  </Field>
+                </>
+              )}
+
+              {seMethod === 'audited_net_profit' && (
+                <>
+                  <Field label="Year 1 Audited Net Profit (AED)">
+                    <input type="number" min={0} value={netProfitY1} onChange={(e) => setNetProfitY1(pos(e.target.value))} className={`${input} font-mono-num font-bold`} />
+                  </Field>
+                  <Field label="Year 2 (Latest) Net Profit (AED)">
+                    <input type="number" min={0} value={netProfitY2} onChange={(e) => setNetProfitY2(pos(e.target.value))} className={`${input} font-mono-num font-bold`} />
+                  </Field>
+                  <Field label="Annual Depreciation Add-Back (AED)">
+                    <input type="number" min={0} value={depreciationAed} onChange={(e) => setDepreciationAed(pos(e.target.value))} className={`${input} font-mono-num`} />
+                  </Field>
+                </>
+              )}
+
+              {seMethod === 'bank_credits_low_doc' && (
+                <>
+                  <Field label="Avg Monthly Bank Credits (6M–12M AED)">
+                    <input type="number" min={0} value={avgBankCredits} onChange={(e) => setAvgBankCredits(pos(e.target.value))} className={`${input} font-mono-num font-bold`} />
+                  </Field>
+                  <Field label="Statement Account Type">
+                    <select
+                      value={creditsBelongToCompany ? 'company' : 'personal'}
+                      onChange={(e) => {
+                        const isCo = e.target.value === 'company';
+                        setCreditsBelongToCompany(isCo);
+                        setLowDocRecognitionPct(isCo ? 30 : 100);
+                      }}
+                      className={input}
+                    >
+                      <option value="personal">Personal Account Transfers (100%)</option>
+                      <option value="company">Company Account Credits (25–35%)</option>
+                    </select>
+                  </Field>
+                  <Field label="Bank Credit Recognition %">
+                    <input type="number" min={5} max={100} value={lowDocRecognitionPct} onChange={(e) => setLowDocRecognitionPct(Math.min(100, Math.max(5, Number(e.target.value) || 30)))} className={`${input} font-mono-num`} />
+                  </Field>
+                </>
+              )}
+
+              <Field label="Company Shareholding % (MOA)">
+                <input type="number" min={1} max={100} value={companySharePct} onChange={(e) => setCompanySharePct(Math.min(100, Math.max(1, Number(e.target.value) || 100)))} className={`${input} font-mono-num font-bold`} />
+              </Field>
+              <Field label="Expensed Director Salary (AED/mo)">
+                <input type="number" min={0} value={directorSalaryMonthly} onChange={(e) => setDirectorSalaryMonthly(pos(e.target.value))} className={`${input} font-mono-num`} />
+              </Field>
+              <Field label="Company Loan EMIs (Apportioned by Share %)">
+                <input type="number" min={0} value={companyMonthlyEmis} onChange={(e) => setCompanyMonthlyEmis(pos(e.target.value))} className={`${input} font-mono-num`} />
+              </Field>
+              <Field label="Length of Business (Years · Min 2)">
+                <input type="number" min={0.5} max={40} step="0.5" value={lengthOfBusinessYears} onChange={(e) => setLengthOfBusinessYears(Math.max(0.5, Number(e.target.value) || 2))} className={`${input} font-mono-num`} />
+              </Field>
+            </div>
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Property status">
             <select value={offPlan ? 'offplan' : 'ready'} onChange={(e) => setOffPlan(e.target.value === 'offplan')} className={input}>
               <option value="ready">Ready / Completed</option>

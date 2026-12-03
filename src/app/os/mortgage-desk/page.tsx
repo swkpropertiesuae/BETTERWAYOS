@@ -10,7 +10,20 @@ import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, PageHeader, StatusPill } from '@/components/os/UiKit';
 import Link from 'next/link';
 import { STRESS_ADD_PCT } from '@/lib/domain/eligibility';
-import { averageDailyBalance, calculateBuyoutSavings, calculateCbuaeEligibility, calculateCtoAndAvgBalance, USD_AED_PEG } from '@/lib/domain/cbuae-math';
+import {
+  averageDailyBalance,
+  calculateBuyoutSavings,
+  calculateCbuaeEligibility,
+  calculateCtoAndAvgBalance,
+  getIndustryMarginDefault,
+  SELF_EMPLOYED_INDUSTRY_MARGINS,
+  syncEmploymentAndResidency,
+  USD_AED_PEG,
+  type CbuaeBorrowerProfile,
+  type CbuaeResidency,
+  type SelfEmployedIndustryKey,
+  type SelfEmployedMethod,
+} from '@/lib/domain/cbuae-math';
 import { UAE_BANKS } from '@/lib/domain/banks';
 import { computeCreditCardDbrImpact, CREDIT_ANALYST_STATEMENT_CHECKLIST } from '@/lib/domain/credit-desk';
 import { ProposalStudioTab } from '@/components/workspace/ProposalStudioTab';
@@ -78,18 +91,42 @@ function MortgageDeskInner() {
     }
   }, [desk.cases, valForm.caseId]);
 
-  // CBUAE Calculator state
+  // CBUAE Calculator state (Salaried, Self-Employed 12M Turnover / Audited Net Profit / Low-Doc & Non-Resident)
   const [calc, setCalc] = useState({
     propertyPriceAed: 3_000_000,
     monthlyIncomeAed: 45_000,
     existingEmisAed: 2_000,
     creditCardLimitsAed: 30_000,
-    residency: 'expat_resident' as 'uae_national' | 'expat_resident' | 'non_resident',
-    borrowerProfile: 'salaried' as 'salaried' | 'self_employed_full' | 'self_employed_low_doc' | 'non_resident',
+    residency: 'expat_resident' as CbuaeResidency,
+    borrowerProfile: 'salaried' as CbuaeBorrowerProfile,
     ageYears: 36,
     isFirstHome: true,
     interestRatePct: 3.89,
+    selfEmployedMethod: 'turnover_12m' as SelfEmployedMethod,
+    annualCompanyTurnover12mAed: 4_800_000,
+    industryKey: 'consulting' as SelfEmployedIndustryKey,
+    industryMarginPct: 15,
+    companySharePct: 100,
+    netProfitYear1Aed: 650_000,
+    netProfitYear2Aed: 720_000,
+    companyMonthlyEmisAed: 0,
+    foreignIncomeHaircutPct: 15,
   });
+
+  const handleCalcSync = (changed: 'employment' | 'residency', value: string) => {
+    const synced = syncEmploymentAndResidency({
+      changed,
+      employment: changed === 'employment' ? (value as CbuaeBorrowerProfile) : calc.borrowerProfile,
+      residency: changed === 'residency' ? (value as CbuaeResidency) : calc.residency,
+    });
+    setCalc((prev) => ({
+      ...prev,
+      borrowerProfile: synced.employment,
+      residency: synced.residency,
+      selfEmployedMethod: synced.employment === 'self_employed_low_doc' ? 'bank_credits_low_doc' : prev.selfEmployedMethod,
+      interestRatePct: synced.residency === 'non_resident' ? 4.99 : synced.employment.startsWith('self_employed') ? 4.49 : 3.89,
+    }));
+  };
 
   // CTO & Avg Balance 6-month analyzer (with USD→AED option from user's sheet)
   const [currency, setCurrency] = useState<'AED' | 'USD'>('AED');
@@ -153,9 +190,25 @@ function MortgageDeskInner() {
     minBalanceAed: Math.round(r.minBalanceAed * fx),
     avgBalanceAed: Math.round(r.avgBalanceAed * fx),
   }));
+  const calcIsSelfEmployed =
+    calc.borrowerProfile === 'self_employed_full' ||
+    calc.borrowerProfile === 'self_employed_low_doc' ||
+    calc.borrowerProfile === 'non_resident_self_employed';
+  const calcIsNonResident = calc.residency === 'non_resident';
   // Same stress test as the Eligibility tab: offered rate + 2% (bank practice; CBUAE caps DBR at 50%).
   const stressRatePct = calc.interestRatePct + STRESS_ADD_PCT;
-  const elig = calculateCbuaeEligibility({ ...calc, stressRatePct });
+  const elig = calculateCbuaeEligibility({
+    ...calc,
+    stressRatePct,
+    selfEmployedMethod: calcIsSelfEmployed ? calc.selfEmployedMethod : undefined,
+    annualCompanyTurnover12mAed:
+      calcIsSelfEmployed && calc.selfEmployedMethod === 'turnover_12m' ? calc.annualCompanyTurnover12mAed : undefined,
+    netProfitYear1Aed:
+      calcIsSelfEmployed && calc.selfEmployedMethod === 'audited_net_profit' ? calc.netProfitYear1Aed : undefined,
+    netProfitYear2Aed:
+      calcIsSelfEmployed && calc.selfEmployedMethod === 'audited_net_profit' ? calc.netProfitYear2Aed : undefined,
+    foreignIncomeHaircutPct: calcIsNonResident ? calc.foreignIncomeHaircutPct : 0,
+  });
   const buyout = calculateBuyoutSavings({
     outstandingBalanceAed: elig.requestedLoanAed,
     currentRatePct,
@@ -247,29 +300,80 @@ function MortgageDeskInner() {
       {tab === 'statement' && (
         <div className="space-y-5 text-[var(--bw-ink)]">
           <div className="grid gap-5 lg:grid-cols-2">
-            <section className="bw-card p-5">
-              <h3 className="text-sm font-bold">Debt burden (DBR) and loan limit</h3>
-              <p className="text-xs text-[var(--bw-muted)] mb-3">CBUAE: total debt at most 50% of income, tenure at most 25 years. Tested at the new rate + {STRESS_ADD_PCT}% ({stressRatePct.toFixed(2)}%); cards count at 5% of limit. Age limits are bank policy (usually 65 salaried, 70 self-employed).</p>
+            <section className="bw-card p-5 space-y-3">
+              <div>
+                <h3 className="text-sm font-bold">Debt burden (DBR), Self-Employed CTO &amp; Loan Limit</h3>
+                <p className="text-xs text-[var(--bw-muted)]">CBUAE: total debt ≤ 50% of assessed income, tenure ≤ 25 years, max {elig.incomeMultipleCap}× annual income. Tested at rate + {STRESS_ADD_PCT}% ({stressRatePct.toFixed(2)}%); cards count at 5% of limit.</p>
+              </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Property price (AED)"><input type="number" min={0} value={calc.propertyPriceAed} onChange={(e) => setCalc({ ...calc, propertyPriceAed: pos(e.target.value) })} className={inp} /></Field>
-                <Field label="Monthly income (AED)"><input type="number" min={0} value={calc.monthlyIncomeAed} onChange={(e) => setCalc({ ...calc, monthlyIncomeAed: pos(e.target.value) })} className={inp} /></Field>
-                <Field label="Existing loan EMIs (AED)"><input type="number" min={0} value={calc.existingEmisAed} onChange={(e) => setCalc({ ...calc, existingEmisAed: pos(e.target.value) })} className={inp} /></Field>
-                <Field label="Credit card limits (AED)"><input type="number" min={0} value={calc.creditCardLimitsAed} onChange={(e) => setCalc({ ...calc, creditCardLimitsAed: pos(e.target.value) })} className={inp} /></Field>
-                <Field label="Residency">
-                  <select value={calc.residency} onChange={(e) => setCalc({ ...calc, residency: e.target.value as typeof calc.residency })} className={inp}>
+                <Field label="Employment Type (Auto-Syncs)">
+                  <select value={calc.borrowerProfile} onChange={(e) => handleCalcSync('employment', e.target.value)} className={inp}>
+                    <option value="salaried">Resident — Salaried (65)</option>
+                    <option value="self_employed_full">Resident — Self-Employed Full Doc (70)</option>
+                    <option value="self_employed_low_doc">Resident — Self-Employed Low Doc (60%)</option>
+                    <option value="non_resident_salaried">Non-Resident — Overseas Salaried (60%)</option>
+                    <option value="non_resident_self_employed">Non-Resident — Overseas Self-Employed (60%)</option>
+                  </select>
+                </Field>
+                <Field label="Residency (Auto-Syncs)">
+                  <select value={calc.residency} onChange={(e) => handleCalcSync('residency', e.target.value)} className={inp}>
                     <option value="expat_resident">UAE resident (expat)</option>
                     <option value="uae_national">UAE national</option>
-                    <option value="non_resident">Non-resident</option>
+                    <option value="non_resident">Non-resident (60% LTV)</option>
                   </select>
                 </Field>
-                <Field label="Profile">
-                  <select value={calc.borrowerProfile} onChange={(e) => setCalc({ ...calc, borrowerProfile: e.target.value as typeof calc.borrowerProfile })} className={inp}>
-                    <option value="salaried">Salaried</option>
-                    <option value="self_employed_full">Self-employed, full doc</option>
-                    <option value="self_employed_low_doc">Self-employed, low doc</option>
-                    <option value="non_resident">Non-resident</option>
-                  </select>
-                </Field>
+                <Field label="Property price (AED)"><input type="number" min={0} value={calc.propertyPriceAed} onChange={(e) => setCalc({ ...calc, propertyPriceAed: pos(e.target.value) })} className={inp} /></Field>
+                {!calcIsSelfEmployed ? (
+                  <Field label={calcIsNonResident ? 'Overseas monthly salary (AED)' : 'Monthly income (AED)'}><input type="number" min={0} value={calc.monthlyIncomeAed} onChange={(e) => setCalc({ ...calc, monthlyIncomeAed: pos(e.target.value) })} className={inp} /></Field>
+                ) : (
+                  <Field label="Self-Employed method">
+                    <select value={calc.selfEmployedMethod} onChange={(e) => setCalc({ ...calc, selfEmployedMethod: e.target.value as SelfEmployedMethod })} className={inp}>
+                      <option value="turnover_12m">12M Turnover × Margin × Share %</option>
+                      <option value="audited_net_profit">2Y Audited Net Profit × Share %</option>
+                      <option value="bank_credits_low_doc">Low-Doc Bank Credits</option>
+                    </select>
+                  </Field>
+                )}
+
+                {calcIsSelfEmployed && calc.selfEmployedMethod === 'turnover_12m' && (
+                  <>
+                    <Field label="12M Company Turnover (AED)"><input type="number" min={0} value={calc.annualCompanyTurnover12mAed} onChange={(e) => setCalc({ ...calc, annualCompanyTurnover12mAed: pos(e.target.value) })} className={inp} /></Field>
+                    <Field label="Industry Margin %">
+                      <select
+                        value={calc.industryKey}
+                        onChange={(e) => {
+                          const k = e.target.value as SelfEmployedIndustryKey;
+                          setCalc({ ...calc, industryKey: k, industryMarginPct: k === 'custom' ? calc.industryMarginPct : getIndustryMarginDefault(k) });
+                        }}
+                        className={inp}
+                      >
+                        {SELF_EMPLOYED_INDUSTRY_MARGINS.map((m) => (
+                          <option key={m.key} value={m.key}>{m.label} ({m.defaultMarginPct}%)</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Company Shareholding %"><input type="number" min={1} max={100} value={calc.companySharePct} onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })} className={inp} /></Field>
+                    <Field label="Company Loan EMIs (AED/mo)"><input type="number" min={0} value={calc.companyMonthlyEmisAed} onChange={(e) => setCalc({ ...calc, companyMonthlyEmisAed: pos(e.target.value) })} className={inp} /></Field>
+                  </>
+                )}
+
+                {calcIsSelfEmployed && calc.selfEmployedMethod === 'audited_net_profit' && (
+                  <>
+                    <Field label="Year 1 Audited Profit (AED)"><input type="number" min={0} value={calc.netProfitYear1Aed} onChange={(e) => setCalc({ ...calc, netProfitYear1Aed: pos(e.target.value) })} className={inp} /></Field>
+                    <Field label="Year 2 Audited Profit (AED)"><input type="number" min={0} value={calc.netProfitYear2Aed} onChange={(e) => setCalc({ ...calc, netProfitYear2Aed: pos(e.target.value) })} className={inp} /></Field>
+                    <Field label="Company Shareholding %"><input type="number" min={1} max={100} value={calc.companySharePct} onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })} className={inp} /></Field>
+                    <Field label="Company Loan EMIs (AED/mo)"><input type="number" min={0} value={calc.companyMonthlyEmisAed} onChange={(e) => setCalc({ ...calc, companyMonthlyEmisAed: pos(e.target.value) })} className={inp} /></Field>
+                  </>
+                )}
+
+                {calcIsNonResident && (
+                  <Field label="Foreign Tax / FX Haircut %">
+                    <input type="number" min={0} max={50} value={calc.foreignIncomeHaircutPct} onChange={(e) => setCalc({ ...calc, foreignIncomeHaircutPct: Math.min(50, pos(e.target.value)) })} className={inp} />
+                  </Field>
+                )}
+
+                <Field label="Existing personal EMIs (AED)"><input type="number" min={0} value={calc.existingEmisAed} onChange={(e) => setCalc({ ...calc, existingEmisAed: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Credit card limits (AED)"><input type="number" min={0} value={calc.creditCardLimitsAed} onChange={(e) => setCalc({ ...calc, creditCardLimitsAed: pos(e.target.value) })} className={inp} /></Field>
                 <Field label="Age (years)"><input type="number" min={21} max={70} value={calc.ageYears} onChange={(e) => setCalc({ ...calc, ageYears: pos(e.target.value) })} className={inp} /></Field>
                 <Field label="First property?">
                   <select value={calc.isFirstHome ? 'Yes' : 'No'} onChange={(e) => setCalc({ ...calc, isFirstHome: e.target.value === 'Yes' })} className={inp}>
@@ -280,6 +384,12 @@ function MortgageDeskInner() {
                 <Field label="New rate (%)"><input type="number" step="0.01" min={0} value={calc.interestRatePct} onChange={(e) => setCalc({ ...calc, interestRatePct: pos(e.target.value) })} className={inp} /></Field>
                 <Field label="Current rate, for buyout (%)"><input type="number" step="0.01" min={0} value={currentRatePct} onChange={(e) => setCurrentRatePct(pos(e.target.value))} className={inp} /></Field>
               </div>
+              {calcIsSelfEmployed && (
+                <div className="rounded-xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] px-3 py-2 text-xs flex items-center justify-between gap-2">
+                  <span className="font-mono-num text-[var(--bw-body)]">{elig.incomeAssessment.formulaDetail}</span>
+                  <span className="font-mono-num font-extrabold text-[var(--bw-gold-deep)] shrink-0">{fmtAed(elig.assessedMonthlyIncomeAed)}/mo</span>
+                </div>
+              )}
             </section>
 
             <section className="bw-card p-5 space-y-3">

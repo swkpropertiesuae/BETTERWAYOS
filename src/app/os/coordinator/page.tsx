@@ -6,6 +6,7 @@ import { CheckCircle2, ClipboardList, Download, Landmark, Plus, Receipt } from '
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
+import { CaseLoginWorkbench } from '@/components/workspace/CaseLoginWorkbench';
 import { filesToLocalAttachments, uploadFilesToScope, type AttachmentItem } from '@/lib/workspace/attachments-types';
 
 const TX_TYPES = ['Resale', 'Handover', 'Buyout', 'Equity', 'Buy+EQ', 'Handover + Equity', 'Buyout + Equity'] as const;
@@ -224,14 +225,14 @@ export default function CoordinatorAndLoginsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--bw-line-strong)] pb-4">
         <div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)]">
-            Exact CRM Requirement Excel Workflow · 32-Column Master Tracker
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+            Stage 3 · Client Case Login Desk · Creator-Isolated &amp; Mandatory Co-Borrower Parity
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--bw-ink)] mt-1">
-            Coordinator, Bank Logins, Disbursed &amp; Payouts
+            Coordinator, Client Case Logins &amp; Bank Tracking
           </h1>
           <p className="text-xs sm:text-sm text-[var(--bw-muted)] mt-1">
-            Track Documents Full/Incomplete, 7 Transaction Types, 5 Loan Types, 3-Bank Logins, Pre-Approval, Valuation, FOL, Title Deed, Monthly Disbursals &amp; Bank DSA Payout splits.
+            Open official Client Case Logins with unique Reference IDs, identical Main Applicant &amp; Co-Borrower KYC + Work Emails, automatic Client Portal provisioning, and 32-column Disbursal &amp; Payout tracking.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -240,6 +241,9 @@ export default function CoordinatorAndLoginsPage() {
           </a>
         </div>
       </div>
+
+      {/* Live Creator-Isolated Case Logins & Auto-Provisioned Client Portal Workbench */}
+      <CaseLoginWorkbench deskLabel="Coordinator Client Case Logins & Dual-Applicant Vault" />
 
       {/* Split 4-Card Shining Black KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">

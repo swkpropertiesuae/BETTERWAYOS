@@ -24,7 +24,16 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
-import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
+import {
+  calculateCbuaeEligibility,
+  getIndustryMarginDefault,
+  SELF_EMPLOYED_INDUSTRY_MARGINS,
+  syncEmploymentAndResidency,
+  type CbuaeBorrowerProfile,
+  type CbuaeResidency,
+  type SelfEmployedIndustryKey,
+  type SelfEmployedMethod,
+} from '@/lib/domain/cbuae-math';
 import { computeCreditCardDbrImpact } from '@/lib/domain/credit-desk';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { openDocumentPreviewStudio, type ExportDocumentPayload } from '@/lib/workspace/exporters';
@@ -71,17 +80,34 @@ const CALC_TABS: Array<{ id: CalcToolId; label: string; tag: string; icon: React
 ];
 
 const inp =
-  'w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num text-xs outline-none focus:border-[var(--bw-primary)]';
+  'w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] font-mono-num text-xs outline-none focus:border-[var(--bw-primary)]';
 const sel =
-  'w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-xs outline-none focus:border-[var(--bw-primary)]';
+  'w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-xs outline-none focus:border-[var(--bw-primary)]';
 const num = (v: string) => Math.max(0, Number(v) || 0);
+
+function ltvForProfile(price: number, residency: CbuaeResidency, emp: CbuaeBorrowerProfile): number {
+  if (residency === 'non_resident' || emp === 'non_resident_salaried' || emp === 'non_resident_self_employed' || emp === 'non_resident') return 60;
+  if (emp === 'self_employed_low_doc') return 60;
+  if (residency === 'uae_national') return price <= 5_000_000 ? 85 : 75;
+  return price <= 5_000_000 ? 80 : 70;
+}
+
+function defaultRateForProfile(residency: CbuaeResidency, emp: CbuaeBorrowerProfile): number {
+  if (residency === 'non_resident' || emp.startsWith('non_resident')) return 4.99;
+  if (emp.startsWith('self_employed')) return 4.49;
+  return 3.89;
+}
 
 export function AllMortgageCalculatorsSuite() {
   const { user, toast } = useOs();
   const advisorName = user?.name || 'Betterway Mortgages LLC';
   const [active, setActive] = useState<CalcToolId>('emi');
 
-  // 1. EMI & Amortization
+  // 1. EMI & Amortization (with synced Employment Type <-> Residency)
+  const [emiProfile, setEmiProfile] = useState<{ employment: CbuaeBorrowerProfile; residency: CbuaeResidency }>({
+    employment: 'salaried',
+    residency: 'expat_resident',
+  });
   const [emiIn, setEmiIn] = useState({
     propertyPriceAed: 3_200_000,
     ltvPct: 80,
@@ -93,7 +119,21 @@ export function AllMortgageCalculatorsSuite() {
     propInsAnnualPct: 0.04,
   });
 
-  // 2. DBR & Max Borrowing
+  const handleEmiSync = (changed: 'employment' | 'residency', value: string) => {
+    const synced = syncEmploymentAndResidency({
+      changed,
+      employment: changed === 'employment' ? (value as CbuaeBorrowerProfile) : emiProfile.employment,
+      residency: changed === 'residency' ? (value as CbuaeResidency) : emiProfile.residency,
+    });
+    setEmiProfile(synced);
+    setEmiIn((prev) => ({
+      ...prev,
+      ltvPct: ltvForProfile(prev.propertyPriceAed, synced.residency, synced.employment),
+      fixedRatePct: defaultRateForProfile(synced.residency, synced.employment),
+    }));
+  };
+
+  // 2. DBR & Max Borrowing (Salaried, Self-Employed 12M Turnover / Audited Net Profit / Low-Doc & Non-Resident)
   const [dbrClientName, setDbrClientName] = useState('');
   const [dbrIn, setDbrIn] = useState({
     propertyPriceAed: 3_500_000,
@@ -102,13 +142,51 @@ export function AllMortgageCalculatorsSuite() {
     annualRentIncomeAed: 120_000,
     existingEmisAed: 2_000,
     creditCardLimitsAed: 50_000,
-    residency: 'expat_resident' as 'uae_national' | 'expat_resident' | 'non_resident',
-    borrowerProfile: 'salaried' as 'salaried' | 'self_employed_full' | 'self_employed_low_doc' | 'non_resident',
+    residency: 'expat_resident' as CbuaeResidency,
+    borrowerProfile: 'salaried' as CbuaeBorrowerProfile,
     ageYears: 35,
     isFirstHome: true,
     isOffPlan: false,
     interestRatePct: 3.99,
+    // Self-Employed & Non-Resident underwriting fields
+    selfEmployedMethod: 'turnover_12m' as SelfEmployedMethod,
+    annualCompanyTurnover12mAed: 4_800_000,
+    industryKey: 'consulting' as SelfEmployedIndustryKey,
+    industryMarginPct: 15,
+    companySharePct: 100,
+    netProfitYear1Aed: 650_000,
+    netProfitYear2Aed: 720_000,
+    depreciationAddBackAed: 40_000,
+    directorSalaryMonthlyAed: 0,
+    avgMonthlyBankCreditsAed: 65_000,
+    creditsBelongToCompany: false,
+    lowDocRecognitionPct: 100,
+    companyMonthlyEmisAed: 0,
+    lengthOfBusinessYears: 3,
+    foreignIncomeHaircutPct: 15,
   });
+
+  const handleDbrSync = (changed: 'employment' | 'residency', value: string) => {
+    const synced = syncEmploymentAndResidency({
+      changed,
+      employment: changed === 'employment' ? (value as CbuaeBorrowerProfile) : dbrIn.borrowerProfile,
+      residency: changed === 'residency' ? (value as CbuaeResidency) : dbrIn.residency,
+    });
+    setDbrIn((prev) => ({
+      ...prev,
+      borrowerProfile: synced.employment,
+      residency: synced.residency,
+      selfEmployedMethod:
+        synced.employment === 'self_employed_low_doc'
+          ? 'bank_credits_low_doc'
+          : synced.employment === 'self_employed_full' || synced.employment === 'non_resident_self_employed'
+            ? prev.selfEmployedMethod === 'bank_credits_low_doc'
+              ? 'turnover_12m'
+              : prev.selfEmployedMethod
+            : prev.selfEmployedMethod,
+      interestRatePct: defaultRateForProfile(synced.residency, synced.employment),
+    }));
+  };
 
   // 3. Upfront Cash-to-Close
   const [cashIn, setCashIn] = useState({
@@ -210,20 +288,54 @@ export function AllMortgageCalculatorsSuite() {
 
   // Computed results
   const emiOut = useMemo(() => calcAmortizationSummary(emiIn), [emiIn]);
-  const effectiveMonthlyIncome = Math.round(
-    Math.max(0, dbrIn.monthlyIncomeAed) +
-      (Math.max(0, dbrIn.annualBonusAed) * 0.5) / 12 +
-      (Math.max(0, dbrIn.annualRentIncomeAed) * 0.8) / 12,
-  );
+  const dbrIsSelfEmployed =
+    dbrIn.borrowerProfile === 'self_employed_full' ||
+    dbrIn.borrowerProfile === 'self_employed_low_doc' ||
+    dbrIn.borrowerProfile === 'non_resident_self_employed';
+  const dbrIsNonResident = dbrIn.residency === 'non_resident';
+
   const dbrOut = useMemo(
     () =>
       calculateCbuaeEligibility({
-        ...dbrIn,
-        monthlyIncomeAed: effectiveMonthlyIncome,
+        propertyPriceAed: dbrIn.propertyPriceAed,
+        monthlyIncomeAed: dbrIn.monthlyIncomeAed,
+        annualBonusAed: dbrIsSelfEmployed ? 0 : dbrIn.annualBonusAed,
+        annualRentalIncomeAed: dbrIn.annualRentIncomeAed,
+        existingEmisAed: dbrIn.existingEmisAed,
+        creditCardLimitsAed: dbrIn.creditCardLimitsAed,
+        residency: dbrIn.residency,
+        borrowerProfile: dbrIn.borrowerProfile,
+        ageYears: dbrIn.ageYears,
+        isFirstHome: dbrIn.isFirstHome,
+        isOffPlan: dbrIn.isOffPlan,
+        interestRatePct: dbrIn.interestRatePct,
         stressRatePct: Number((Math.max(0, dbrIn.interestRatePct) + 2).toFixed(2)),
+        selfEmployedMethod: dbrIsSelfEmployed ? dbrIn.selfEmployedMethod : undefined,
+        annualCompanyTurnover12mAed:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'turnover_12m' ? dbrIn.annualCompanyTurnover12mAed : undefined,
+        industryKey: dbrIsSelfEmployed ? dbrIn.industryKey : undefined,
+        industryMarginPct: dbrIsSelfEmployed ? dbrIn.industryMarginPct : undefined,
+        companySharePct: dbrIsSelfEmployed ? dbrIn.companySharePct : undefined,
+        netProfitYear1Aed:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'audited_net_profit' ? dbrIn.netProfitYear1Aed : undefined,
+        netProfitYear2Aed:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'audited_net_profit' ? dbrIn.netProfitYear2Aed : undefined,
+        depreciationAddBackAed:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'audited_net_profit' ? dbrIn.depreciationAddBackAed : undefined,
+        directorSalaryMonthlyAed: dbrIsSelfEmployed ? dbrIn.directorSalaryMonthlyAed : undefined,
+        avgMonthlyBankCreditsAed:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'bank_credits_low_doc' ? dbrIn.avgMonthlyBankCreditsAed : undefined,
+        creditsBelongToCompany:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'bank_credits_low_doc' ? dbrIn.creditsBelongToCompany : undefined,
+        lowDocRecognitionPct:
+          dbrIsSelfEmployed && dbrIn.selfEmployedMethod === 'bank_credits_low_doc' ? dbrIn.lowDocRecognitionPct : undefined,
+        companyMonthlyEmisAed: dbrIsSelfEmployed ? dbrIn.companyMonthlyEmisAed : undefined,
+        lengthOfBusinessYears: dbrIsSelfEmployed ? dbrIn.lengthOfBusinessYears : undefined,
+        foreignIncomeHaircutPct: dbrIsNonResident ? dbrIn.foreignIncomeHaircutPct : 0,
       }),
-    [dbrIn, effectiveMonthlyIncome],
+    [dbrIn, dbrIsSelfEmployed, dbrIsNonResident],
   );
+  const effectiveMonthlyIncome = dbrOut.assessedMonthlyIncomeAed;
   const cashOut = useMemo(() => calcUpfrontCashToClose(cashIn), [cashIn]);
   const buyoutOut = useMemo(() => calcBuyoutAndEquityRelease(buyoutIn), [buyoutIn]);
   const prepayOut = useMemo(() => calcPrepaymentSavings(prepayIn), [prepayIn]);
@@ -366,9 +478,47 @@ export function AllMortgageCalculatorsSuite() {
               <Calculator size={16} className="text-[var(--bw-primary)]" /> UAE Mortgage EMI &amp; Fixed→Variable Schedule
             </h2>
             <div className="grid grid-cols-2 gap-3 text-xs">
+              <label className="space-y-1">
+                <span className="font-bold">Employment Type (Auto-Syncs)</span>
+                <select
+                  value={emiProfile.employment}
+                  onChange={(e) => handleEmiSync('employment', e.target.value)}
+                  className={sel}
+                >
+                  <option value="salaried">Resident — Salaried</option>
+                  <option value="self_employed_full">Resident — Self-Employed (Full Doc)</option>
+                  <option value="self_employed_low_doc">Resident — Self-Employed (Low Doc 60%)</option>
+                  <option value="non_resident_salaried">Non-Resident — Salaried (60%)</option>
+                  <option value="non_resident_self_employed">Non-Resident — Self-Employed (60%)</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="font-bold">Residency (Auto-Syncs)</span>
+                <select
+                  value={emiProfile.residency}
+                  onChange={(e) => handleEmiSync('residency', e.target.value)}
+                  className={sel}
+                >
+                  <option value="expat_resident">UAE Expat Resident (80%/70%)</option>
+                  <option value="uae_national">UAE National (85%/75%)</option>
+                  <option value="non_resident">Non-Resident (60% LTV)</option>
+                </select>
+              </label>
               <label className="col-span-2 space-y-1">
                 <span className="font-bold">Property Value (AED)</span>
-                <input type="number" value={emiIn.propertyPriceAed} onChange={(e) => setEmiIn({ ...emiIn, propertyPriceAed: num(e.target.value) })} className={`${inp} font-bold`} />
+                <input
+                  type="number"
+                  value={emiIn.propertyPriceAed}
+                  onChange={(e) => {
+                    const price = num(e.target.value);
+                    setEmiIn({
+                      ...emiIn,
+                      propertyPriceAed: price,
+                      ltvPct: Math.min(emiIn.ltvPct, ltvForProfile(price, emiProfile.residency, emiProfile.employment)),
+                    });
+                  }}
+                  className={`${inp} font-bold`}
+                />
               </label>
               <label className="space-y-1">
                 <span className="font-bold">LTV (%)</span>
@@ -404,7 +554,7 @@ export function AllMortgageCalculatorsSuite() {
                 type="button"
                 onClick={() =>
                   copySummary(
-                    `Betterway Mortgages Estimate:\nProperty: ${fmtAed(emiIn.propertyPriceAed)}\nLoan (${emiIn.ltvPct}% LTV): ${fmtAed(emiOut.loanAed)}\nFixed EMI (${emiIn.fixedRatePct}% for ${emiIn.fixedYears}Y): ${fmtAed(emiOut.fixedEmiAed)}/mo\nTotal Monthly (incl. Life & Property Ins): ${fmtAed(emiOut.totalMonthlyWithInsAed)}/mo\nPost-Fixed Est. EMI: ${fmtAed(emiOut.postFixedEmiAed)}/mo\nAED 0 Client Broker Fee — Betterway Mortgages LLC`,
+                    `Betterway Mortgages Estimate (${emiProfile.employment.replace(/_/g, ' ')} · ${emiProfile.residency.replace(/_/g, ' ')}):\nProperty: ${fmtAed(emiIn.propertyPriceAed)}\nLoan (${emiIn.ltvPct}% LTV): ${fmtAed(emiOut.loanAed)}\nFixed EMI (${emiIn.fixedRatePct}% for ${emiIn.fixedYears}Y): ${fmtAed(emiOut.fixedEmiAed)}/mo\nTotal Monthly (incl. Life & Property Ins): ${fmtAed(emiOut.totalMonthlyWithInsAed)}/mo\nPost-Fixed Est. EMI: ${fmtAed(emiOut.postFixedEmiAed)}/mo\nAED 0 Client Broker Fee — Betterway Mortgages LLC`,
                   )
                 }
                 className="bw-btn bw-btn-obsidian flex-1 text-xs"
@@ -417,9 +567,10 @@ export function AllMortgageCalculatorsSuite() {
                   openBrandedExport({
                     filename: `Betterway_UAE_Mortgage_Estimate_${Math.round(emiIn.propertyPriceAed / 1000)}k`,
                     title: 'UAE Mortgage EMI & Amortization Estimate',
-                    subtitle: `${emiIn.ltvPct}% LTV · ${emiIn.fixedRatePct}% Fixed (${emiIn.fixedYears}Y) · ${emiIn.tenureYears}Y Tenure`,
+                    subtitle: `${emiProfile.employment.replace(/_/g, ' ')} · ${emiProfile.residency.replace(/_/g, ' ')} · ${emiIn.ltvPct}% LTV · ${emiIn.fixedRatePct}% Fixed (${emiIn.fixedYears}Y)`,
                     badge: 'MORTGAGE EMI ESTIMATE',
                     metaPairs: [
+                      { label: 'Employment & Residency', value: `${emiProfile.employment.replace(/_/g, ' ')} · ${emiProfile.residency.replace(/_/g, ' ')}` },
                       { label: 'Property Price', value: fmtAed(emiIn.propertyPriceAed) },
                       { label: 'Down Payment', value: `${fmtAed(emiOut.downPaymentAed)} (${100 - emiIn.ltvPct}%)` },
                       { label: 'Loan Amount', value: `${fmtAed(emiOut.loanAed)} (${emiIn.ltvPct}% LTV)` },
@@ -506,7 +657,7 @@ export function AllMortgageCalculatorsSuite() {
         </div>
       )}
 
-      {/* 2. CBUAE 50% DBR & ELIGIBILITY — FULL STEP-BY-STEP CALCULATIONS, REMARK & FINAL HANDOVER */}
+      {/* 2. CBUAE 50% DBR & ELIGIBILITY — SALARIED, SELF-EMPLOYED (12M TURNOVER / AUDITED PROFIT / LOW DOC) & NON-RESIDENT */}
       {active === 'dbr' && (
         <div className="space-y-5">
           <div className="grid lg:grid-cols-12 gap-5">
@@ -515,21 +666,152 @@ export function AllMortgageCalculatorsSuite() {
                 <h2 className="font-display text-base font-extrabold flex items-center gap-2">
                   <ShieldCheck size={16} className="text-[var(--bw-primary)]" /> CBUAE 50% DBR &amp; Maximum Loan Power
                 </h2>
-                <span className="text-[11px] font-bold text-[var(--bw-muted)]">Stress Rate: {dbrOut.stressRatePct.toFixed(2)}%</span>
+                <span className="text-[11px] font-bold text-[var(--bw-muted)]">
+                  Stress: {dbrOut.stressRatePct.toFixed(2)}% · Cap: {dbrOut.incomeMultipleCap}× Annual
+                </span>
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <label className="col-span-2 space-y-1">
-                  <span className="font-bold">Client Name (for Corporate Report)</span>
+                  <span className="font-bold">Enquiry / Client Name (for Corporate Report)</span>
                   <input value={dbrClientName} onChange={(e) => setDbrClientName(e.target.value)} placeholder="e.g. Khalid Al Nuaimi" className={sel} />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-bold">Fixed Monthly Salary (AED)</span>
-                  <input type="number" value={dbrIn.monthlyIncomeAed} onChange={(e) => setDbrIn({ ...dbrIn, monthlyIncomeAed: num(e.target.value) })} className={`${inp} font-bold`} />
+                  <span className="font-bold">Employment Type (Auto-Syncs)</span>
+                  <select value={dbrIn.borrowerProfile} onChange={(e) => handleDbrSync('employment', e.target.value)} className={sel}>
+                    <option value="salaried">Resident — Salaried (Max Age 65)</option>
+                    <option value="self_employed_full">Resident — Self-Employed Full Doc (70)</option>
+                    <option value="self_employed_low_doc">Resident — Self-Employed Low Doc (60%)</option>
+                    <option value="non_resident_salaried">Non-Resident — Overseas Salaried (60%)</option>
+                    <option value="non_resident_self_employed">Non-Resident — Overseas Self-Employed (60%)</option>
+                  </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-bold">Annual Bonus (50% credited)</span>
-                  <input type="number" value={dbrIn.annualBonusAed} onChange={(e) => setDbrIn({ ...dbrIn, annualBonusAed: num(e.target.value) })} className={inp} />
+                  <span className="font-bold">Residency (Auto-Syncs)</span>
+                  <select value={dbrIn.residency} onChange={(e) => handleDbrSync('residency', e.target.value)} className={sel}>
+                    <option value="expat_resident">UAE Expat Resident (80%/70%)</option>
+                    <option value="uae_national">UAE National (85%/75%)</option>
+                    <option value="non_resident">Non-Resident (60% LTV)</option>
+                  </select>
                 </label>
+
+                {!dbrIsSelfEmployed ? (
+                  <>
+                    <label className="space-y-1">
+                      <span className="font-bold">{dbrIsNonResident ? 'Overseas Monthly Salary (AED eq.)' : 'Fixed Monthly Salary (AED)'}</span>
+                      <input type="number" value={dbrIn.monthlyIncomeAed} onChange={(e) => setDbrIn({ ...dbrIn, monthlyIncomeAed: num(e.target.value) })} className={`${inp} font-bold`} />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="font-bold">Annual Bonus (50% credited)</span>
+                      <input type="number" value={dbrIn.annualBonusAed} onChange={(e) => setDbrIn({ ...dbrIn, annualBonusAed: num(e.target.value) })} className={inp} />
+                    </label>
+                  </>
+                ) : (
+                  <div className="col-span-2 rounded-xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)]/65 dark:bg-[var(--bw-gold-tint)] p-3.5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+                        2026 UAE Self-Employed Formula
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-panel)] text-white font-mono-num text-[11px] font-bold">
+                        Assessed: {fmtAed(effectiveMonthlyIncome)}/mo
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <label className="col-span-2 space-y-1">
+                        <span className="font-bold">Underwriting Method</span>
+                        <select
+                          value={dbrIn.selfEmployedMethod}
+                          onChange={(e) => setDbrIn({ ...dbrIn, selfEmployedMethod: e.target.value as SelfEmployedMethod })}
+                          className={sel}
+                        >
+                          <option value="turnover_12m">12-Month Company Turnover × Industry Margin × Share %</option>
+                          <option value="audited_net_profit">2-Year Audited Net Profit × Share % + Add-Backs</option>
+                          <option value="bank_credits_low_doc">Low-Doc 6M/12M Bank Statement Credits (60% LTV)</option>
+                        </select>
+                      </label>
+
+                      {dbrIn.selfEmployedMethod === 'turnover_12m' && (
+                        <>
+                          <label className="space-y-1">
+                            <span className="font-bold">12M Company Turnover (AED)</span>
+                            <input type="number" value={dbrIn.annualCompanyTurnover12mAed} onChange={(e) => setDbrIn({ ...dbrIn, annualCompanyTurnover12mAed: num(e.target.value) })} className={`${inp} font-bold`} />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="font-bold">Industry Margin %</span>
+                            <input type="number" step="0.5" min={1} max={60} value={dbrIn.industryMarginPct} onChange={(e) => setDbrIn({ ...dbrIn, industryMarginPct: Math.min(60, Math.max(1, num(e.target.value))) })} className={inp} />
+                          </label>
+                          <label className="col-span-2 space-y-1">
+                            <span className="font-bold">Industry Sector Benchmark</span>
+                            <select
+                              value={dbrIn.industryKey}
+                              onChange={(e) => {
+                                const k = e.target.value as SelfEmployedIndustryKey;
+                                setDbrIn({
+                                  ...dbrIn,
+                                  industryKey: k,
+                                  industryMarginPct: k === 'custom' ? dbrIn.industryMarginPct : getIndustryMarginDefault(k),
+                                });
+                              }}
+                              className={sel}
+                            >
+                              {SELF_EMPLOYED_INDUSTRY_MARGINS.map((m) => (
+                                <option key={m.key} value={m.key}>
+                                  {m.label} ({m.bankRangeLabel})
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </>
+                      )}
+
+                      {dbrIn.selfEmployedMethod === 'audited_net_profit' && (
+                        <>
+                          <label className="space-y-1">
+                            <span className="font-bold">Year 1 Audited Profit (AED)</span>
+                            <input type="number" value={dbrIn.netProfitYear1Aed} onChange={(e) => setDbrIn({ ...dbrIn, netProfitYear1Aed: num(e.target.value) })} className={`${inp} font-bold`} />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="font-bold">Year 2 (Latest) Profit (AED)</span>
+                            <input type="number" value={dbrIn.netProfitYear2Aed} onChange={(e) => setDbrIn({ ...dbrIn, netProfitYear2Aed: num(e.target.value) })} className={`${inp} font-bold`} />
+                          </label>
+                          <label className="col-span-2 space-y-1">
+                            <span className="font-bold">Annual Depreciation Add-Back (AED)</span>
+                            <input type="number" value={dbrIn.depreciationAddBackAed} onChange={(e) => setDbrIn({ ...dbrIn, depreciationAddBackAed: num(e.target.value) })} className={inp} />
+                          </label>
+                        </>
+                      )}
+
+                      {dbrIn.selfEmployedMethod === 'bank_credits_low_doc' && (
+                        <>
+                          <label className="space-y-1">
+                            <span className="font-bold">Avg Monthly Bank Credits (AED)</span>
+                            <input type="number" value={dbrIn.avgMonthlyBankCreditsAed} onChange={(e) => setDbrIn({ ...dbrIn, avgMonthlyBankCreditsAed: num(e.target.value) })} className={`${inp} font-bold`} />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="font-bold">Recognition %</span>
+                            <input type="number" min={5} max={100} value={dbrIn.lowDocRecognitionPct} onChange={(e) => setDbrIn({ ...dbrIn, lowDocRecognitionPct: Math.min(100, Math.max(5, num(e.target.value))) })} className={inp} />
+                          </label>
+                        </>
+                      )}
+
+                      <label className="space-y-1">
+                        <span className="font-bold">Company Shareholding % (MOA)</span>
+                        <input type="number" min={1} max={100} value={dbrIn.companySharePct} onChange={(e) => setDbrIn({ ...dbrIn, companySharePct: Math.min(100, Math.max(1, num(e.target.value))) })} className={`${inp} font-bold`} />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="font-bold">Company Loan EMIs (AED/mo)</span>
+                        <input type="number" value={dbrIn.companyMonthlyEmisAed} onChange={(e) => setDbrIn({ ...dbrIn, companyMonthlyEmisAed: num(e.target.value) })} className={inp} />
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {dbrIsNonResident && (
+                  <label className="col-span-2 space-y-1">
+                    <span className="font-bold">Non-Resident Foreign Tax / FX Haircut % (0% if already net AED)</span>
+                    <input type="number" min={0} max={50} value={dbrIn.foreignIncomeHaircutPct} onChange={(e) => setDbrIn({ ...dbrIn, foreignIncomeHaircutPct: Math.min(50, num(e.target.value)) })} className={inp} />
+                  </label>
+                )}
+
                 <label className="space-y-1">
                   <span className="font-bold">Annual Rental Income (80%)</span>
                   <input type="number" value={dbrIn.annualRentIncomeAed} onChange={(e) => setDbrIn({ ...dbrIn, annualRentIncomeAed: num(e.target.value) })} className={inp} />
@@ -539,29 +821,12 @@ export function AllMortgageCalculatorsSuite() {
                   <input type="number" value={dbrIn.propertyPriceAed} onChange={(e) => setDbrIn({ ...dbrIn, propertyPriceAed: num(e.target.value) })} className={`${inp} font-bold`} />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-bold">Existing Loan EMIs (AED/mo)</span>
+                  <span className="font-bold">Existing Personal EMIs (AED/mo)</span>
                   <input type="number" value={dbrIn.existingEmisAed} onChange={(e) => setDbrIn({ ...dbrIn, existingEmisAed: num(e.target.value) })} className={inp} />
                 </label>
                 <label className="space-y-1">
                   <span className="font-bold">Total CC Limits (5% CBUAE)</span>
                   <input type="number" value={dbrIn.creditCardLimitsAed} onChange={(e) => setDbrIn({ ...dbrIn, creditCardLimitsAed: num(e.target.value) })} className={inp} />
-                </label>
-                <label className="space-y-1">
-                  <span className="font-bold">Residency</span>
-                  <select value={dbrIn.residency} onChange={(e) => setDbrIn({ ...dbrIn, residency: e.target.value as typeof dbrIn.residency })} className={sel}>
-                    <option value="expat_resident">UAE Expat Resident</option>
-                    <option value="uae_national">UAE National</option>
-                    <option value="non_resident">Non-Resident (60% LTV)</option>
-                  </select>
-                </label>
-                <label className="space-y-1">
-                  <span className="font-bold">Borrower Profile</span>
-                  <select value={dbrIn.borrowerProfile} onChange={(e) => setDbrIn({ ...dbrIn, borrowerProfile: e.target.value as typeof dbrIn.borrowerProfile })} className={sel}>
-                    <option value="salaried">Salaried (Max Age 65)</option>
-                    <option value="self_employed_full">Self-Employed Full Doc (70)</option>
-                    <option value="self_employed_low_doc">Self-Employed Low Doc (60% LTV)</option>
-                    <option value="non_resident">Non-Resident</option>
-                  </select>
                 </label>
                 <label className="space-y-1">
                   <span className="font-bold">Borrower Age (Yrs)</span>

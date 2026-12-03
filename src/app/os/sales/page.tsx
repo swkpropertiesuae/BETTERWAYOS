@@ -26,6 +26,7 @@ import { printBrandedDocument } from '@/lib/workspace/exporters';
 import { fmtAed, GlossyBlackCard, PageHeader, StatusPill } from '@/components/os/UiKit';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
+import { CaseLoginWorkbench } from '@/components/workspace/CaseLoginWorkbench';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { useInstantApi } from '@/lib/client-cache';
 
@@ -124,9 +125,10 @@ export default function SalesAndServicesPage() {
 
       <SubFeatureTabs sectionTitle="Sales & Services" items={SALES_SUB_TABS} activeId={subTab} onSelect={setSubTab} />
 
-      {/* 01 MORTGAGE DEAL FILES */}
+      {/* 01 MORTGAGE DEAL FILES & CLIENT CASE LOGINS */}
       {subTab === 'deals' && (
         <div className="space-y-5">
+          <CaseLoginWorkbench deskLabel="Sales Advisor Client Case Logins (Creator-Isolated)" />
           <GlossyBlackCard className="p-5 sm:p-6 space-y-4" accent="dual">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

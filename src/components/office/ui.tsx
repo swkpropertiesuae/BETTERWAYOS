@@ -7,7 +7,7 @@ import type { CustomField } from '@/lib/office/types';
 /* Corbel MortgageUAE frosted glass & pill primitives shared across all OS screens. */
 
 export const inputCls =
-  'h-10 w-full rounded-xl border border-[var(--bw-glass-rim)] bg-white/80 dark:bg-white/[0.06] px-3 text-[13px] text-[var(--bw-ink)] outline-none backdrop-blur-sm transition-[border-color,box-shadow,background-color] focus:border-[var(--bw-primary)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--bw-primary)_18%,transparent)]';
+  'h-10 w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3 text-[13px] text-[var(--bw-ink)] outline-none transition-[border-color,box-shadow,background-color] focus:border-[var(--bw-primary)] focus:shadow-[0_0_0_3px_rgba(14,105,84,0.16)]';
 
 export function Field({ label, children, hint, className = '' }: { label: string; children: React.ReactNode; hint?: string; className?: string }) {
   return (
@@ -70,10 +70,10 @@ export function Btn({
 }) {
   const t =
     tone === 'primary'
-      ? 'text-white bg-[linear-gradient(135deg,var(--bw-primary),var(--bw-primary-hover))] shadow-[var(--bw-cta-shadow)] hover:brightness-105 hover:-translate-y-px'
+      ? 'text-white bg-[linear-gradient(135deg,#070e1a,#132238)] border border-[rgba(215,177,88,0.38)] shadow-[var(--bw-cta-shadow)] hover:border-[#d7b158] hover:-translate-y-px'
       : tone === 'danger'
-        ? 'text-[#8f2626] dark:text-[#f39191] bg-[rgba(180,62,62,0.13)] border border-[rgba(180,62,62,0.22)] hover:brightness-95'
-        : 'text-[var(--bw-ink)] bg-[var(--bw-glass-btn-bg)] border border-[var(--bw-glass-rim)] backdrop-blur-md hover:bg-[var(--bw-primary-tint)] hover:border-[var(--bw-primary)] hover:text-[var(--bw-primary-ink)] dark:hover:text-[var(--fy-400)]';
+        ? 'text-[#9b1f1c] dark:text-[#f39191] bg-[#fdf0ef] dark:bg-[rgba(243,145,145,0.14)] border border-[#f3c6c3] dark:border-[rgba(243,145,145,0.28)] hover:brightness-95'
+        : 'text-[var(--bw-ink)] bg-[var(--bw-card)] border border-[var(--bw-line-strong)] hover:bg-[var(--bw-soft)] hover:border-[var(--bw-panel)] dark:hover:border-[var(--bw-gold)]';
   return (
     <button
       type={type}
@@ -95,15 +95,15 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-black/35 backdrop-blur-sm border-0" />
-      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[28px] border border-[var(--bw-glass-border)] bg-[var(--bw-bg)]/95 backdrop-blur-xl p-5 sm:p-6 shadow-[0_28px_72px_-20px_rgba(10,36,28,0.42)]`}>
-        <div className="mb-4 flex items-center justify-between gap-3">
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#070e1a]/50 backdrop-blur-sm border-0" />
+      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-[0_28px_72px_-20px_rgba(7,14,26,0.45)]`}>
+        <div className="mb-4 flex items-center justify-between gap-3 pb-3 border-b border-[var(--bw-line)]">
           <h2 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-[var(--bw-ink)]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-8 place-items-center rounded-full border border-[var(--bw-glass-rim)] bg-[var(--bw-glass-btn-bg)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer transition"
+            className="grid size-8 place-items-center rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer transition"
           >
             <X size={16} />
           </button>
@@ -148,16 +148,16 @@ export function CustomFieldInputs({ fields, values, onChange }: { fields: Custom
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-2xl border border-[var(--bw-glass-rim)] bg-white/40 dark:bg-white/[0.04] px-4 py-6 text-center text-[13px] text-[var(--bw-muted)]">{children}</p>;
+  return <p className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] px-4 py-6 text-center text-[13px] text-[var(--bw-muted)]">{children}</p>;
 }
 
 export function Pill({ children, tone = 'slate' }: { children: React.ReactNode; tone?: 'green' | 'amber' | 'red' | 'blue' | 'slate' }) {
   const c = {
-    green: 'text-[#136e56] bg-[rgba(27,148,116,0.12)] dark:text-[#8fe2c6] dark:bg-[rgba(82,184,154,0.16)]',
-    amber: 'text-[#7d5d14] bg-[rgba(198,159,66,0.16)] dark:text-[#e9d7a3] dark:bg-[rgba(212,174,82,0.18)]',
-    red: 'text-[#8f2626] bg-[rgba(180,62,62,0.13)] dark:text-[#f39191] dark:bg-[rgba(243,145,145,0.14)]',
-    blue: 'text-[var(--bw-info)] bg-[var(--bw-info-tint)] dark:text-[var(--bw-info-soft)]',
-    slate: 'text-[var(--bw-body)] bg-white/75 dark:bg-white/[0.08] border border-[var(--bw-glass-rim)]',
+    green: 'text-[#0a4a3e] bg-[#edf7f4] border border-[#c5e4da] dark:text-[#8adbc4] dark:bg-[rgba(23,147,115,0.16)] dark:border-[rgba(82,184,154,0.28)]',
+    amber: 'text-[#8a6518] bg-[#faf5e8] border border-[#e6d6aa] dark:text-[#ecd9a2] dark:bg-[rgba(215,177,88,0.16)] dark:border-[rgba(215,177,88,0.30)]',
+    red: 'text-[#9b1f1c] bg-[#fdf0ef] border border-[#f3c6c3] dark:text-[#f39191] dark:bg-[rgba(243,145,145,0.14)] dark:border-[rgba(243,145,145,0.26)]',
+    blue: 'text-[var(--bw-info)] bg-[var(--bw-info-tint)] border border-[var(--bw-info-line)] dark:text-[var(--bw-info-soft)]',
+    slate: 'text-[var(--bw-body)] bg-[var(--bw-soft)] dark:bg-white/[0.08] border border-[var(--bw-line)]',
   }[tone];
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap ${c}`}>{children}</span>;
 }

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 // Exact public routes (no prefix matching, so `/loginx` or `/api/healthz` are never accidentally public).
 const PUBLIC_EXACT = new Set([
   '/login',
+  '/portal',
   '/api/health',
   '/api/v1/auth/login',
   '/api/v1/auth/me',
@@ -16,8 +17,9 @@ const PUBLIC_EXACT = new Set([
   '/apple-touch-icon.png',
 ]);
 
-// Public directory prefixes (static assets + signed webhooks). Each ends with '/'.
+// Public directory prefixes (static assets + signed webhooks + isolated client portal APIs). Each ends with '/'.
 const PUBLIC_PREFIXES = [
+  '/api/v1/portal/',
   '/api/v1/intake/',
   '/api/v1/live-chat/',
   '/api/v1/public/',

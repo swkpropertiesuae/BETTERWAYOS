@@ -61,7 +61,7 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
     return () => clearInterval(id);
   }, [activeCall?.connectedAtMs]);
 
-  if (!user || pathname === '/login') return null;
+  if (!user || pathname === '/login' || pathname?.startsWith('/portal')) return null;
 
   // Compact docked pill when minimized & idle (anchored bottom-right so left rails & lists stay 100% unobstructed)
   if (!dockExpanded && !activeCall) {

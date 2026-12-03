@@ -71,7 +71,7 @@
     max-width: 100%;
   }
 
-  /* ------------------------------------------------ Corbel Glass Top Navigation Header */
+  /* ------------------------------------------------ Sovereign DIFC Top Navigation Header */
   .swk-top {
     position: sticky;
     top: 0;
@@ -81,29 +81,29 @@
     gap: 10px;
     height: 58px;
     padding: 0 clamp(14px, 1.8vw, 24px);
-    background: rgba(255, 255, 255, 0.64);
+    background: rgba(251, 250, 247, 0.92);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid rgba(27, 148, 116, 0.12);
+    border-bottom: 1px solid var(--bw-line);
     color: var(--ink);
     flex: none;
   }
   :root[data-theme='dark'] .swk-top,
   .dark .swk-top {
-    background: rgba(12, 24, 20, 0.70);
-    border-bottom-color: rgba(255, 255, 255, 0.08);
+    background: rgba(7, 14, 26, 0.90);
+    border-bottom-color: var(--bw-line);
   }
   .swk-top-brand {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     padding: 4px 8px;
-    border-radius: 16px;
+    border-radius: 14px;
     transition: background 0.18s var(--ease);
     flex: none;
   }
   .swk-top-brand:hover {
-    background: rgba(27, 148, 116, 0.08);
+    background: rgba(7, 14, 26, 0.05);
   }
   .swk-top-brand .icon {
     height: 30px;
@@ -111,7 +111,7 @@
     object-fit: contain;
   }
   .swk-top-brand .word {
-    height: 24px;
+    height: 26px;
     width: auto;
     object-fit: contain;
   }
@@ -121,10 +121,10 @@
     flex: 1 1 auto;
     min-width: 120px;
     padding-left: 12px;
-    border-left: 1px solid rgba(27, 148, 116, 0.14);
+    border-left: 1px solid var(--bw-line);
   }
   .dark .swk-top-title {
-    border-left-color: rgba(255, 255, 255, 0.10);
+    border-left-color: var(--bw-line);
   }
   .swk-top-title .crumb {
     display: flex;
@@ -509,28 +509,32 @@
     transition: color 0.16s var(--ease);
   }
   .swk-sidebar-link:hover {
-    background: rgba(27, 148, 116, 0.09);
+    background: var(--bw-soft);
     color: var(--ink);
   }
   .swk-sidebar-link:hover svg {
     color: var(--bw-primary);
   }
   .swk-sidebar-link.active {
-    background: var(--bw-primary);
+    background: var(--bw-panel);
     color: #ffffff;
-    border-color: transparent;
+    border-color: rgba(215, 177, 88, 0.35);
     font-weight: 700;
-    box-shadow: 0 10px 22px -10px rgba(27, 148, 116, 0.60);
+    box-shadow: 0 10px 22px -12px rgba(7, 14, 26, 0.45);
   }
   .swk-sidebar-link.active svg {
-    color: #ffffff;
+    color: var(--bw-gold);
   }
   :root[data-theme='dark'] .swk-sidebar-link.active,
   .dark .swk-sidebar-link.active {
     background: var(--bw-primary);
     color: #ffffff;
     border-color: transparent;
-    box-shadow: 0 10px 22px -10px rgba(27, 148, 116, 0.65);
+    box-shadow: 0 10px 22px -10px rgba(23, 147, 115, 0.55);
+  }
+  :root[data-theme='dark'] .swk-sidebar-link.active svg,
+  .dark .swk-sidebar-link.active svg {
+    color: #ffffff;
   }
   .swk-sidebar-link-tx {
     white-space: nowrap;
@@ -553,8 +557,8 @@
     color: var(--fy-400);
   }
   .swk-sidebar-link.active .swk-sidebar-step-badge {
-    background: rgba(255, 255, 255, 0.22);
-    color: #ffffff;
+    background: rgba(215, 177, 88, 0.22);
+    color: var(--bw-gold-soft);
   }
   .swk-app-sidebar.is-collapsed .swk-sidebar-group-label,
   .swk-app-sidebar.is-collapsed .swk-sidebar-link-tx,

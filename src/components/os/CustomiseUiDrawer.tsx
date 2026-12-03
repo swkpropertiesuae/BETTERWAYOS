@@ -23,6 +23,8 @@ import {
   ALL_QUICK_SHORTCUTS,
   DEFAULT_APP_ORDER,
   DEFAULT_UI_CONFIG,
+  LOCKED_BASE_VERSION,
+  UI_BASELINE_LOCKED,
   UI_PRESETS,
   type DensityChoice,
   type FontFamilyChoice,
@@ -224,9 +226,25 @@ export function CustomiseUiDrawer({
 
           {tab === 'colors' && (
             <>
+              {UI_BASELINE_LOCKED && (
+                <div className="rounded-xl border border-[var(--bw-gold-line)] bg-[var(--bw-panel)] text-white p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold)]">
+                      Locked Sovereign DIFC Base Record
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-[var(--bw-gold-soft)] font-mono-num text-[10px] font-bold">
+                      v{LOCKED_BASE_VERSION}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Hardcoded canonical Betterway Mortgages corporate identity (Alabaster #F1EFE9 · Midnight Navy #070E1A · Sovereign Gold #D7B158 · Emerald #0E6954). Colour overrides are locked to preserve DIFC institutional consistency across all staff &amp; client views.
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-2.5">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  1-Click Theme Presets
+                  Canonical Brand Swatches {UI_BASELINE_LOCKED ? '(Locked)' : ''}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {UI_PRESETS.map((p) => {
@@ -235,11 +253,14 @@ export function CustomiseUiDrawer({
                       <button
                         key={p.id}
                         type="button"
+                        disabled={UI_BASELINE_LOCKED && p.id !== 'sovereign-difc'}
                         onClick={() => update({ presetId: p.id, ...p.patch })}
-                        className={`p-2.5 rounded-xl border text-start cursor-pointer transition ${
+                        className={`p-2.5 rounded-xl border text-start transition ${
                           active
-                            ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/60 dark:bg-[var(--bw-primary-tint)] ring-1 ring-[var(--bw-primary-mid)]'
-                            : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
+                            ? 'border-[var(--bw-gold)] bg-[var(--bw-gold-tint)]/70 dark:bg-[var(--bw-gold-tint)] ring-1 ring-[var(--bw-gold)] cursor-pointer'
+                            : UI_BASELINE_LOCKED
+                              ? 'border-[var(--bw-line)] bg-white/60 dark:bg-[var(--bw-soft)] opacity-55 cursor-not-allowed'
+                              : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)] cursor-pointer'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 mb-1.5">
@@ -252,7 +273,7 @@ export function CustomiseUiDrawer({
                               />
                             ))}
                           </div>
-                          {active && <Check size={13} className="text-[var(--bw-primary)]" />}
+                          {active && <Check size={13} className="text-[var(--bw-gold-deep)]" />}
                         </div>
                         <div className="font-bold text-[11px] leading-tight text-slate-900 dark:text-white">{p.name}</div>
                       </button>
@@ -264,9 +285,9 @@ export function CustomiseUiDrawer({
               <div className="rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/45 p-3 space-y-2.5">
                 <label className="flex items-center justify-between gap-2 cursor-pointer">
                   <div>
-                    <div className="font-bold text-[var(--bw-ink)]">Floating Logo-Color Background</div>
+                    <div className="font-bold text-[var(--bw-ink)]">Subtle Institutional Ambient Layer</div>
                     <div className="text-[10.5px] text-[var(--bw-muted)]">
-                      Emerald teal (#1b9474, #119c78) &amp; champagne gold (#c69f42, #e9d7a3) ambient motion
+                      Sovereign Gold (#d7b158) &amp; Emerald (#0e6954) micro-gradient backdrop
                     </div>
                   </div>
                   <input
@@ -281,7 +302,7 @@ export function CustomiseUiDrawer({
                     onClose();
                     window.dispatchEvent(new Event('bw:toggle-page-edit'));
                   }}
-                  className="w-full rounded-xl bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white py-2 px-3 text-[11.5px] font-bold cursor-pointer border-0"
+                  className="w-full rounded-xl bg-[var(--bw-panel)] hover:bg-[var(--bw-panel-raised)] text-white py-2 px-3 text-[11.5px] font-bold cursor-pointer border-0"
                 >
                   Open Ultimate Page Builder (Add Sections, Sub-Pages, Excel Sheets, Tables, Dashboards &amp; Sticky Notes)
                 </button>
@@ -289,18 +310,18 @@ export function CustomiseUiDrawer({
 
               <div className="space-y-3 pt-2 border-t border-[var(--bw-line)]">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Fine-Tune Every Surface Color
+                  Locked Sovereign Surface Tokens
                 </div>
                 {(
                   [
-                    ['bgColor', 'UI Background Color', true],
-                    ['cardBgColor', 'Cards Background Color', false],
-                    ['heroBgColor', 'Shining Black Hero / Dark Card', false],
-                    ['textColor', 'Primary Font Color', false],
-                    ['mutedColor', 'Secondary / Label Font Color', false],
-                    ['highlightColor', 'Primary Highlight / Accent Color', false],
-                    ['goldColor', 'Secondary Gold Highlight', false],
-                    ['borderColor', 'Card & Table Border Color', false],
+                    ['bgColor', 'Canvas Alabaster Surface', true],
+                    ['cardBgColor', 'Card Pure White Surface', false],
+                    ['heroBgColor', 'Midnight Banking Navy Panel', false],
+                    ['textColor', 'Primary Ink Typography', false],
+                    ['mutedColor', 'Secondary Label Ink', false],
+                    ['highlightColor', 'Sovereign Emerald Accent', false],
+                    ['goldColor', 'Champagne Sovereign Gold', false],
+                    ['borderColor', 'Precision Hairline Border', false],
                   ] as const
                 ).map(([field, label, isBg]) => (
                   <div
@@ -311,6 +332,7 @@ export function CustomiseUiDrawer({
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
+                        disabled={UI_BASELINE_LOCKED}
                         value={config[field]}
                         onChange={(e) =>
                           update({
@@ -320,10 +342,11 @@ export function CustomiseUiDrawer({
                           } as Partial<UiCustomConfig>)
                         }
                         aria-label={label}
-                        className="size-8 rounded-lg border border-black/15 cursor-pointer bg-transparent"
+                        className="size-8 rounded-lg border border-black/15 bg-transparent disabled:opacity-80"
                       />
                       <input
                         type="text"
+                        readOnly={UI_BASELINE_LOCKED}
                         value={config[field]}
                         onChange={(e) =>
                           update({

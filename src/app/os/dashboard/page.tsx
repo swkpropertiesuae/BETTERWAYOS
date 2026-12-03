@@ -29,16 +29,61 @@ import { canAssignTaskToOthers } from '@/lib/tasks/unified';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 
 const EMPTY_DASHBOARD = {
+  todayDubai: '',
+  visibilityScope: 'CREATOR_ONLY' as 'OWNER_ALL_COMPANY' | 'CREATOR_ONLY',
   kpis: {
     loanBookAed: 0,
     expectedDsaAed: 0,
     todayEnquiriesCount: 0,
+    todayNewLeadsCount: 0,
+    todayQualifiedEnquiriesCount: 0,
+    todayCaseLoginsCount: 0,
+    totalCaseLoginsCount: 0,
+    activatedPortalsCount: 0,
     totalLeadsCount: 0,
     activeCasesCount: 0,
     checkedInCount: 0,
     totalStaffCount: 9,
     eibor3m: EIBOR_SNAPSHOT.latest.threeMonth,
   },
+  lifecycleSummary: {
+    totalLeads: 0,
+    todayLeads: 0,
+    totalEnquiries: 0,
+    todayEnquiries: 0,
+    totalClientsLogins: 0,
+    todayClientsLogins: 0,
+    caseLoginsLoanVolumeAed: 0,
+    activatedPortalsCount: 0,
+  },
+  dayByDayLedger: [] as Array<{
+    date: string;
+    dayLabel: string;
+    isToday: boolean;
+    newLeads: number;
+    enquiries: number;
+    caseLogins: number;
+    preApprovals: number;
+    valuations: number;
+    folSigned: number;
+    developerNoc: number;
+    disbursed: number;
+    commissions: number;
+    loggedVolumeAed: number;
+  }>,
+  ownerCreatorBreakdown: [] as Array<{
+    userId: string;
+    name: string;
+    role: string;
+    leadsCount: number;
+    enquiriesCount: number;
+    caseLoginsCount: number;
+    todayLoginsCount: number;
+    preApprovalCount: number;
+    disbursedCount: number;
+    loanVolumeAed: number;
+    portalsActivated: number;
+  }>,
   criticalAlerts: [] as any[],
   stageCounts: [] as any[],
   myTasks: [] as any[],
@@ -52,6 +97,7 @@ export default function DashboardPage() {
   const { data: liveData, reload } = useInstantApi<any>('/api/v1/dashboard/overview');
   const data = liveData ?? EMPTY_DASHBOARD;
 
+  const [ledgerWindow, setLedgerWindow] = useState<'today' | '7d' | '14d'>('7d');
   const [taskTitle, setTaskTitle] = useState('');
   const [taskPriority, setTaskPriority] = useState<'Critical' | 'High' | 'Normal'>('High');
   const [taskAssignee, setTaskAssignee] = useState('');
@@ -116,26 +162,51 @@ export default function DashboardPage() {
   };
 
   const firstName = user?.name?.split(' ')[0];
+  const lc = data.lifecycleSummary ?? EMPTY_DASHBOARD.lifecycleSummary;
+  const allLedgerRows = data.dayByDayLedger ?? [];
+  const visibleLedgerRows =
+    ledgerWindow === 'today' ? allLedgerRows.slice(0, 1) : ledgerWindow === '7d' ? allLedgerRows.slice(0, 7) : allLedgerRows;
+  const ledgerTotals = visibleLedgerRows.reduce(
+    (acc: any, r: any) => ({
+      newLeads: acc.newLeads + r.newLeads,
+      enquiries: acc.enquiries + r.enquiries,
+      caseLogins: acc.caseLogins + r.caseLogins,
+      preApprovals: acc.preApprovals + r.preApprovals,
+      valuations: acc.valuations + r.valuations,
+      folSigned: acc.folSigned + r.folSigned,
+      developerNoc: acc.developerNoc + r.developerNoc,
+      disbursed: acc.disbursed + r.disbursed,
+      commissions: acc.commissions + r.commissions,
+      loggedVolumeAed: acc.loggedVolumeAed + r.loggedVolumeAed,
+    }),
+    { newLeads: 0, enquiries: 0, caseLogins: 0, preApprovals: 0, valuations: 0, folSigned: 0, developerNoc: 0, disbursed: 0, commissions: 0, loggedVolumeAed: 0 },
+  );
 
   return (
     <div className="space-y-6">
-      {/* Simple English Control Header + 21st.dev Shine Buttons */}
-      <header className="flex flex-wrap items-center justify-between gap-4 pb-2">
+      {/* Sovereign Executive Command Header */}
+      <header className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-[var(--bw-line)]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)] dark:text-[var(--bw-primary-bright)] mb-1">
-            <span className="size-1.5 rounded-full bg-[var(--bw-primary-mid)]" /> Live Dubai Control Desk
+          <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] mb-1">
+            <span className="size-1.5 rounded-full bg-[var(--bw-gold)]" />
+            {user?.isOwner
+              ? 'Owner Global Command · Exact Day-by-Day Intelligence'
+              : 'Personal Creator Desk · Creator-Isolated Clients & Logins'}
           </div>
           <h1 className="font-display text-2xl sm:text-[34px] font-extrabold tracking-[-0.03em] text-[var(--bw-ink)]">
-            Your Daily Mortgage Desk
+            {user?.isOwner ? 'Executive Mortgage Command Dashboard' : 'Your Daily Mortgage Desk'}
           </h1>
-          <p className="text-[13.5px] text-[var(--bw-muted)] mt-1 max-w-[64ch]">
-            {firstName ? `Hello ${firstName}. ` : ''}Check today&apos;s numbers, open alerts, move loans through all 12 steps, and track bank payouts.
+          <p className="text-[13.5px] text-[var(--bw-muted)] mt-1 max-w-[70ch]">
+            {firstName ? `Welcome, ${firstName}. ` : ''}Live command across <strong>1. Leads → 2. Enquiry (Calc &amp; DBR) → 3. Client (Case Login)</strong> with day-by-day pipeline progression &amp; Client Portal status.
           </p>
         </div>
         <div className="flex flex-wrap gap-2 no-print">
           <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-outline text-xs">
             <Download size={14} className="text-[var(--bw-primary)]" /> Export Excel
           </a>
+          <ShineLink href="/os/coordinator" variant="gold">
+            Create Case Login
+          </ShineLink>
           <ShineLink href="/os/mortgage-desk" variant="obsidian">
             24-Bank &amp; Proposals
           </ShineLink>
@@ -147,12 +218,53 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* 4-Column Glossy Floating Shining Black KPI Cards */}
+      {/* 3-Stage Betterway Mortgage Lifecycle Architecture Strip (1. Leads -> 2. Enquiry -> 3. Client) */}
+      <section className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
+        <Link href="/os/crm" className="bw-card p-4 border-t-2 border-t-[var(--bw-panel)] hover:-translate-y-0.5 transition no-underline space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">01 · Inbound Capture</span>
+            <StatusPill label={`+${lc.todayLeads} Today`} tone="navy" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold text-[var(--bw-ink)]">1. Leads</h2>
+            <span className="font-mono-num text-2xl font-extrabold text-[var(--bw-ink)]">{lc.totalLeads}</span>
+          </div>
+          <p className="text-[11.5px] text-[var(--bw-muted)]">All incoming customer prospects across Website, Portals, WhatsApp &amp; Referrals.</p>
+        </Link>
+
+        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-4 border-t-2 border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition no-underline space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">02 · Advisory &amp; Structuring</span>
+            <StatusPill label={`+${lc.todayEnquiries} Today`} tone="gold" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold text-[var(--bw-ink)]">2. Enquiry</h2>
+            <span className="font-mono-num text-2xl font-extrabold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{lc.totalEnquiries}</span>
+          </div>
+          <p className="text-[11.5px] text-[var(--bw-muted)]">Interested leads in CBUAE DBR, Self-Employed CTO &amp; 3-bank product proposals.</p>
+        </Link>
+
+        <Link href="/os/coordinator" className="bw-card p-4 border-t-2 border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition no-underline space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">03 · Main Target Application</span>
+            <StatusPill label={`+${lc.todayClientsLogins} Logins Today`} tone="emerald" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-lg font-extrabold text-[var(--bw-ink)]">3. Client (Case Logins)</h2>
+            <span className="font-mono-num text-2xl font-extrabold text-[var(--bw-primary)]">{lc.totalClientsLogins}</span>
+          </div>
+          <p className="text-[11.5px] text-[var(--bw-muted)]">
+            Active bank applications with Co-Borrower parity · {lc.activatedPortalsCount} Client Portals active.
+          </p>
+        </Link>
+      </section>
+
+      {/* 4-Column Sovereign Institutional KPI Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Key mortgage numbers">
         <MetricTile
           label="Active Loan Book"
           value={fmtAed(data.kpis.loanBookAed, true)}
-          hint={`${data.kpis.activeCasesCount} active cases`}
+          hint={`${data.kpis.activeCasesCount} active client files`}
           tone="navy"
         />
         <MetricTile
@@ -162,9 +274,9 @@ export default function DashboardPage() {
           tone="emerald"
         />
         <MetricTile
-          label="Today's Enquiries"
-          value={data.kpis.todayEnquiriesCount}
-          hint={`Total leads: ${data.kpis.totalLeadsCount}`}
+          label="Today's Case Logins"
+          value={data.kpis.todayCaseLoginsCount ?? lc.todayClientsLogins}
+          hint={`${data.kpis.todayNewLeadsCount ?? data.kpis.todayEnquiriesCount} new leads today`}
           tone="gold"
         />
         <MetricTile
@@ -173,6 +285,151 @@ export default function DashboardPage() {
           hint="Live UAE benchmark"
         />
       </section>
+
+      {/* OWNER & EXECUTIVE DAY-BY-DAY STRUCTURED OPERATIONS MATRIX */}
+      <section className="bw-card overflow-hidden" aria-label="Day-by-day mortgage operations ledger">
+        <div className="px-5 py-4 bg-[#070e1a] text-white border-b border-[#d7b158]/30 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ecd9a2]">
+              {user?.isOwner ? 'Owner Day-by-Day Executive Ledger (All Company)' : 'My Day-by-Day Activity Ledger (Creator Scope)'}
+            </div>
+            <h2 className="font-display text-base font-extrabold text-white mt-0.5">
+              Exact Day-by-Day Leads, Enquiries, Case Logins &amp; Stage Progression
+            </h2>
+          </div>
+          <div className="inline-flex rounded-full bg-white/10 p-0.5 border border-white/15 text-[11px] font-bold">
+            {(
+              [
+                ['today', 'Today'],
+                ['7d', 'Last 7 Days'],
+                ['14d', 'Last 14 Days'],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setLedgerWindow(k)}
+                className={`px-3 py-1 rounded-full cursor-pointer transition ${
+                  ledgerWindow === k ? 'bg-[#d7b158] text-[#070e1a]' : 'text-slate-200 hover:text-white'
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[920px] text-xs">
+            <thead>
+              <tr className="bg-[var(--bw-soft)] text-[10px] uppercase tracking-wider text-[var(--bw-muted)] border-b border-[var(--bw-line)]">
+                <th className="py-2.5 px-4 text-start font-bold">Dubai Date (GST)</th>
+                <th className="py-2.5 px-3 text-center font-bold">1. New Leads</th>
+                <th className="py-2.5 px-3 text-center font-bold">2. Enquiries</th>
+                <th className="py-2.5 px-3 text-center font-bold text-[var(--bw-primary)]">3. Case Logins</th>
+                <th className="py-2.5 px-3 text-center font-bold">Pre-Approval</th>
+                <th className="py-2.5 px-3 text-center font-bold">Valuation</th>
+                <th className="py-2.5 px-3 text-center font-bold">FOL</th>
+                <th className="py-2.5 px-3 text-center font-bold">Dev NOC</th>
+                <th className="py-2.5 px-3 text-center font-bold">Disbursed</th>
+                <th className="py-2.5 px-3 text-center font-bold">Commission</th>
+                <th className="py-2.5 px-4 text-end font-bold">Logged Volume</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--bw-line)] font-mono-num">
+              {visibleLedgerRows.map((row: any) => (
+                <tr key={row.date} className={row.isToday ? 'bg-[#faf5e8]/75 dark:bg-[var(--bw-gold-tint)] font-bold' : 'hover:bg-[var(--bw-soft)]/70'}>
+                  <td className="py-2.5 px-4 font-sans">
+                    <span className="font-bold text-[var(--bw-ink)]">{row.dayLabel}</span>{' '}
+                    <span className="text-[10.5px] font-mono-num text-[var(--bw-muted)]">({row.date})</span>
+                    {row.isToday && (
+                      <span className="ms-2 px-2 py-0.5 rounded-full bg-[#070e1a] text-[#ecd9a2] text-[9px] font-extrabold uppercase">
+                        Today
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3 text-center">{row.newLeads}</td>
+                  <td className="py-2.5 px-3 text-center text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] font-bold">{row.enquiries}</td>
+                  <td className="py-2.5 px-3 text-center text-[var(--bw-primary)] font-extrabold">{row.caseLogins}</td>
+                  <td className="py-2.5 px-3 text-center">{row.preApprovals}</td>
+                  <td className="py-2.5 px-3 text-center">{row.valuations}</td>
+                  <td className="py-2.5 px-3 text-center">{row.folSigned}</td>
+                  <td className="py-2.5 px-3 text-center">{row.developerNoc}</td>
+                  <td className="py-2.5 px-3 text-center text-[var(--bw-primary)] font-bold">{row.disbursed}</td>
+                  <td className="py-2.5 px-3 text-center">{row.commissions}</td>
+                  <td className="py-2.5 px-4 text-end font-bold text-[var(--bw-ink)]">{fmtAed(row.loggedVolumeAed, true)}</td>
+                </tr>
+              ))}
+              <tr className="bg-[var(--bw-panel)] text-white font-bold">
+                <td className="py-2.5 px-4 font-sans text-[#ecd9a2]">Window Total ({visibleLedgerRows.length} day{visibleLedgerRows.length === 1 ? '' : 's'})</td>
+                <td className="py-2.5 px-3 text-center">{ledgerTotals.newLeads}</td>
+                <td className="py-2.5 px-3 text-center text-[#ecd9a2]">{ledgerTotals.enquiries}</td>
+                <td className="py-2.5 px-3 text-center text-[#8adbc4]">{ledgerTotals.caseLogins}</td>
+                <td className="py-2.5 px-3 text-center">{ledgerTotals.preApprovals}</td>
+                <td className="py-2.5 px-3 text-center">{ledgerTotals.valuations}</td>
+                <td className="py-2.5 px-3 text-center">{ledgerTotals.folSigned}</td>
+                <td className="py-2.5 px-3 text-center">{ledgerTotals.developerNoc}</td>
+                <td className="py-2.5 px-3 text-center text-[#8adbc4]">{ledgerTotals.disbursed}</td>
+                <td className="py-2.5 px-3 text-center">{ledgerTotals.commissions}</td>
+                <td className="py-2.5 px-4 text-end text-[#ecd9a2]">{fmtAed(ledgerTotals.loggedVolumeAed, true)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* OWNER-ONLY CREATOR ATTRIBUTION MATRIX (Every Staff Member's Isolated Portfolio) */}
+      {user?.isOwner && (data.ownerCreatorBreakdown?.length ?? 0) > 0 && (
+        <section className="bw-card overflow-hidden" aria-label="Owner staff creator breakdown">
+          <div className="px-5 py-3.5 border-b border-[var(--bw-line)] flex flex-wrap items-center justify-between gap-2 bg-[var(--bw-soft)]">
+            <div>
+              <h2 className="font-display text-sm font-extrabold text-[var(--bw-ink)]">
+                Owner Desk: Staff-by-Staff Leads, Enquiries &amp; Client Case Logins
+              </h2>
+              <p className="text-[11px] text-[var(--bw-muted)]">
+                Each Sales Advisor &amp; Coordinator sees only their own Clients/Logins; Owners (Warda &amp; Shabib) monitor every creator in real time.
+              </p>
+            </div>
+            <Link href="/os/coordinator" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline inline-flex items-center gap-1">
+              Inspect All Logins <ArrowRight size={13} />
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[780px] text-xs">
+              <thead>
+                <tr className="border-b border-[var(--bw-line)] text-[10px] uppercase tracking-wider text-[var(--bw-muted)]">
+                  <th className="py-2.5 px-4 text-start font-bold">Creator / Advisor</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Leads</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Enquiries</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Client Case Logins</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Today Logins</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Pre-Approvals</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Disbursed</th>
+                  <th className="py-2.5 px-3 text-center font-bold">Active Portals</th>
+                  <th className="py-2.5 px-4 text-end font-bold">Loan Volume</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--bw-line)] font-mono-num">
+                {data.ownerCreatorBreakdown.map((m: any) => (
+                  <tr key={m.userId} className="hover:bg-[var(--bw-soft)]/70">
+                    <td className="py-2.5 px-4 font-sans">
+                      <div className="font-bold text-[var(--bw-ink)]">{m.name}</div>
+                      <div className="text-[10.5px] text-[var(--bw-muted)]">{m.role}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-center">{m.leadsCount}</td>
+                    <td className="py-2.5 px-3 text-center">{m.enquiriesCount}</td>
+                    <td className="py-2.5 px-3 text-center font-extrabold text-[var(--bw-primary)]">{m.caseLoginsCount}</td>
+                    <td className="py-2.5 px-3 text-center">{m.todayLoginsCount}</td>
+                    <td className="py-2.5 px-3 text-center">{m.preApprovalCount}</td>
+                    <td className="py-2.5 px-3 text-center">{m.disbursedCount}</td>
+                    <td className="py-2.5 px-3 text-center">{m.portalsActivated}</td>
+                    <td className="py-2.5 px-4 text-end font-bold text-[var(--bw-ink)]">{fmtAed(m.loanVolumeAed, true)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Collapsible Needs Attention Disclosure */}
       {data.criticalAlerts?.length > 0 && (
@@ -197,12 +454,12 @@ export default function DashboardPage() {
         </details>
       )}
 
-      {/* 3-Column Overview: Glossy Black Portfolio + White 12-Step Pipeline + 3D Shining Wallet Card */}
+      {/* 3-Column Overview: Sovereign Midnight Navy Portfolio + 12-Step Pipeline + Sovereign Loan Card */}
       <section className="grid lg:grid-cols-12 gap-5 items-start" aria-label="Mortgage wallet overview">
-        <GlossyBlackCard className="lg:col-span-4 p-6 space-y-5" accent="emerald">
+        <GlossyBlackCard className="lg:col-span-4 p-6 space-y-5" accent="gold">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-extrabold text-white">Mortgage Portfolio Summary</h2>
-            <img src="/brand/betterway-icon.svg" alt="" aria-hidden className="size-8" />
+            <img src="/brand/betterway-icon.svg" alt="" aria-hidden className="size-8 object-contain" />
           </div>
           <dl className="divide-y divide-white/10">
             <div className="pb-4">

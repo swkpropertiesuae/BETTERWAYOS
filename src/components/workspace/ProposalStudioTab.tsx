@@ -138,9 +138,43 @@ export function ProposalStudioTab() {
 
   const changeEmployment = (status: EmploymentStatus) => {
     setEmployment(status);
-    if (status.startsWith('Non-Resident')) setResidency('Non-Resident');
+    let nextRes = residency;
+    if (status.startsWith('Non-Resident')) {
+      nextRes = 'Non-Resident';
+      setResidency('Non-Resident');
+    } else if (residency === 'Non-Resident') {
+      nextRes = 'UAE Resident (Expat)';
+      setResidency('UAE Resident (Expat)');
+    }
     const profile = defaultLoanProfile(status);
-    setOptions((prev) => prev.map((o) => (o.bankCode ? bankOptionDefaults(o.bankCode, profile, o.financePct, o.tenureMonths) : o)));
+    const nextLtv = maxLtvPct({ residency: nextRes, employment: status, propertyValueAed, firstProperty });
+    setOptions((prev) =>
+      prev.map((o) =>
+        o.bankCode ? bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths) : o,
+      ),
+    );
+  };
+
+  const changeResidency = (nextRes: Residency) => {
+    setResidency(nextRes);
+    let nextEmp: EmploymentStatus = employment;
+    if (nextRes === 'Non-Resident') {
+      if (!employment.startsWith('Non-Resident')) {
+        nextEmp = employment.startsWith('Self Employed')
+          ? 'Non-Resident (Self Employed)'
+          : 'Non-Resident (Salaried)';
+      }
+    } else if (employment.startsWith('Non-Resident')) {
+      nextEmp = employment === 'Non-Resident (Self Employed)' ? 'Self Employed (Full Doc)' : 'Salaried';
+    }
+    setEmployment(nextEmp);
+    const profile = defaultLoanProfile(nextEmp);
+    const nextLtv = maxLtvPct({ residency: nextRes, employment: nextEmp, propertyValueAed, firstProperty });
+    setOptions((prev) =>
+      prev.map((o) =>
+        o.bankCode ? bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths) : o,
+      ),
+    );
   };
 
   const changeMortgageType = (t: 'Conventional' | 'Islamic') => {
@@ -373,8 +407,8 @@ export function ProposalStudioTab() {
               ))}
             </select>
           </Field>
-          <Field label="Residency">
-            <select value={residency} onChange={(e) => setResidency(e.target.value as Residency)} className={input}>
+          <Field label="Residency (Auto-Syncs Employment)">
+            <select value={residency} onChange={(e) => changeResidency(e.target.value as Residency)} className={input}>
               {RESIDENCY_OPTIONS.map((s) => (
                 <option key={s}>{s}</option>
               ))}

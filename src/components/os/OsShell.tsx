@@ -466,7 +466,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <Link href={START} className="swk-top-brand" aria-label="Betterway Mortgages OS, start page">
             <img
               className="word"
-              style={{ height: 30 }}
+              style={{ height: 32 }}
               src={dark ? '/brand/betterway-logo-horizontal-dark-transparent.svg' : '/brand/betterway-logo-horizontal-light-transparent.svg'}
               alt="Betterway Mortgages"
             />

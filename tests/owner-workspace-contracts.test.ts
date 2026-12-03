@@ -587,14 +587,14 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       expect(salesSrcCheck).not.toContain(forbidden);
     }
 
-    // Sovereign Private-Banking Corporate Palette guard — zero neon mint/cyan, loud yellow, or generic SaaS rainbow hexes
-    const { DEFAULT_UI_CONFIG } = await import('@/lib/ui-customizer');
-    // Corbel Betterway lighter logo-color redesign: lighter emerald-teal & champagne gold on airy glass canvas
-    expect(DEFAULT_UI_CONFIG.presetId).toBe('corbel-betterway');
-    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#edf5f2');
-    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#165a48');
-    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#1b9474');
-    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#c69f42');
+    // Sovereign DIFC Private-Banking Corporate Palette guard — locked canonical base record
+    const { DEFAULT_UI_CONFIG, UI_BASELINE_LOCKED } = await import('@/lib/ui-customizer');
+    expect(UI_BASELINE_LOCKED).toBe(true);
+    expect(DEFAULT_UI_CONFIG.presetId).toBe('sovereign-difc');
+    expect(DEFAULT_UI_CONFIG.bgColor).toBe('#f1efe9');
+    expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#070e1a');
+    expect(DEFAULT_UI_CONFIG.highlightColor).toBe('#0e6954');
+    expect(DEFAULT_UI_CONFIG.goldColor).toBe('#d7b158');
 
     const paletteGuardFiles = [
       'src/app/globals.css',

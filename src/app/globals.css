@@ -42,31 +42,31 @@
   --font-display: 'Plus Jakarta Sans', 'Switzer', 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Code', monospace;
 
-  /* Corbel MortgageUAE accent derivation engine — lighter Betterway logo emerald & gold */
-  --bw-primary: #1b9474;
+  /* Betterway Sovereign DIFC Locked Institutional Tokens (from BETTERWAYMORTGAGES Brand Kit) */
+  --bw-primary: #0e6954;
   --fy-a: var(--bw-primary);
-  --fy-950: color-mix(in srgb, var(--fy-a) 52%, #000);
-  --fy-800: color-mix(in srgb, var(--fy-a) 78%, #000);
+  --fy-950: #070e1a;
+  --fy-800: #0a4a3e;
   --fy-700: var(--fy-a);
-  --fy-600: color-mix(in oklab, var(--fy-a) 84%, #fff);
-  --fy-400: color-mix(in oklab, var(--fy-a) 58%, #fff);
-  --fy-100: color-mix(in oklab, var(--fy-a) 13%, #fff);
-  --fy-deep: color-mix(in srgb, var(--fy-950) 58%, #000);
-  --fy-swirl: color-mix(in srgb, var(--fy-400) 24%, transparent);
-  --fy-hatch: #84a298;
+  --fy-600: #179373;
+  --fy-400: #52b89a;
+  --fy-100: #edf7f4;
+  --fy-deep: #021125;
+  --fy-swirl: rgba(215, 177, 88, 0.14);
+  --fy-hatch: #8a97ab;
 
-  /* Airy Corbel glass surfaces */
-  --bw-bg: #edf5f2;
-  --bw-canvas-tint: #f3f9f6;
+  /* 80% Warm Alabaster & Pure White Private-Banking Surfaces */
+  --bw-bg: #f1efe9;
+  --bw-canvas-tint: #fbfaf7;
   --bw-card: #ffffff;
-  --bw-soft: #f3f9f7;
-  --bw-hover: #e7f3ee;
-  --bw-ink: #10261f;
-  --bw-body: #254038;
-  --bw-muted: #56736a;
-  --bw-line: #dce9e4;
-  --bw-line-strong: #c2dad1;
-  --bw-reverse-muted: #cbe2d9;
+  --bw-soft: #f7f8fa;
+  --bw-hover: #eff2f5;
+  --bw-ink: #0b1320;
+  --bw-body: #273449;
+  --bw-muted: #516075;
+  --bw-line: #dedad0;
+  --bw-line-strong: #c9c4b8;
+  --bw-reverse-muted: #c2ccd9;
 
   /* shadcn semantic aliases */
   --background: var(--bw-bg);
@@ -74,42 +74,42 @@
   --card-foreground: var(--bw-ink);
   --muted-foreground: var(--bw-muted);
   --border: var(--bw-line);
-  --ring: var(--fy-600);
+  --ring: var(--bw-primary);
 
-  /* Brand emerald teal scale derived from lighter logo accent */
-  --bw-primary-hover: var(--fy-800);
-  --bw-primary-ink: var(--fy-950);
-  --bw-primary-mid: var(--fy-600);
-  --bw-primary-bright: var(--fy-400);
-  --bw-primary-tint: var(--fy-100);
-  --bw-primary-line: color-mix(in oklab, var(--fy-a) 26%, #fff);
+  /* Restrained Sovereign Emerald Scale (WCAG AA Pass / Active / Live Status) */
+  --bw-primary-hover: #0a4a3e;
+  --bw-primary-ink: #07382f;
+  --bw-primary-mid: #179373;
+  --bw-primary-bright: #52b89a;
+  --bw-primary-tint: #edf7f4;
+  --bw-primary-line: #c5e4da;
 
-  /* Executive feature panels (lighter Betterway emerald teal) */
-  --bw-panel: #165a48;
-  --bw-panel-raised: #1e6f5a;
-  --bw-panel-deep: #0f3f32;
-  --bw-panel-line: #2b836c;
+  /* 15% Midnight Banking Navy Executive Surfaces */
+  --bw-panel: #070e1a;
+  --bw-panel-raised: #0c1524;
+  --bw-panel-deep: #021125;
+  --bw-panel-line: #1d2d45;
 
-  /* Lighter logo champagne gold */
-  --bw-gold: #c69f42;
-  --bw-gold-soft: #e9d7a3;
-  --bw-gold-bright: #f2e5be;
-  --bw-gold-deep: #8a681c;
-  --bw-gold-tint: #faf5e6;
-  --bw-gold-line: #e9dbb3;
+  /* 5% Sovereign Champagne Gold (Hairlines, Emblem & Executive Badges) */
+  --bw-gold: #d7b158;
+  --bw-gold-soft: #ecd9a2;
+  --bw-gold-bright: #f5e8c2;
+  --bw-gold-deep: #8a6518;
+  --bw-gold-tint: #faf5e8;
+  --bw-gold-line: #e6d6aa;
 
   /* Status */
-  --bw-danger: #c23b3b;
-  --bw-danger-tint: #fdeceb;
-  --bw-danger-line: #f3c4c2;
+  --bw-danger: #b92b27;
+  --bw-danger-tint: #fdf0ef;
+  --bw-danger-line: #f3c6c3;
   --bw-danger-soft: #f39191;
-  --bw-warning: #b06d0a;
-  --bw-warning-tint: #fdf3e2;
-  --bw-warning-line: #f0d3a6;
+  --bw-warning: #a36207;
+  --bw-warning-tint: #fdf5e4;
+  --bw-warning-line: #edd19f;
   --bw-warning-soft: #f0b45a;
-  --bw-info: #226b80;
-  --bw-info-tint: #e6f4f7;
-  --bw-info-line: #bddfe7;
+  --bw-info: #1d5778;
+  --bw-info-tint: #edf5fa;
+  --bw-info-line: #c4dceb;
   --bw-info-soft: #85c5d4;
 
   /* Legacy aliases */
@@ -127,93 +127,93 @@
   --bw-sky: var(--bw-info-tint);
   --bw-blush: var(--bw-danger-tint);
 
-  /* Corbel MortgageUAE 4 tinted KPI surfaces */
-  --bw-tile-1: #c3e7dc;
-  --bw-tile-2: #dcf2ea;
-  --bw-tile-3: #f3e8c6;
-  --bw-tile-4: #e7dfd0;
+  /* Sovereign DIFC 4 Tinted Architectural KPI Surfaces */
+  --bw-tile-1: #ffffff;
+  --bw-tile-2: #fbfaf7;
+  --bw-tile-3: #faf5e8;
+  --bw-tile-4: #edf7f4;
 
-  /* Corbel MortgageUAE Glass Pane tokens */
-  --bw-glass-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.88), rgba(247, 252, 250, 0.72));
-  --bw-glass-border: rgba(255, 255, 255, 0.92);
-  --bw-glass-rim: rgba(27, 148, 116, 0.16);
-  --bw-glass-btn-bg: rgba(255, 255, 255, 0.85);
-  --bw-glass-bar-bg: rgba(255, 255, 255, 0.72);
-  --bw-glass-shadow: 0 14px 34px -18px rgba(17, 76, 60, 0.14), 0 1px 0 rgba(27, 148, 116, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --bw-cta-shadow: 0 10px 22px -10px rgba(27, 148, 116, 0.55);
+  /* Sovereign Glass & Elevation Tokens */
+  --bw-glass-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.96), rgba(251, 250, 247, 0.92));
+  --bw-glass-border: #dedad0;
+  --bw-glass-rim: rgba(7, 14, 26, 0.11);
+  --bw-glass-btn-bg: #ffffff;
+  --bw-glass-bar-bg: rgba(255, 255, 255, 0.90);
+  --bw-glass-shadow: 0 12px 30px -20px rgba(7, 14, 26, 0.16), 0 1px 2px rgba(7, 14, 26, 0.04);
+  --bw-cta-shadow: 0 10px 22px -10px rgba(7, 14, 26, 0.42);
 
-  --bw-card-radius: 24px;
+  --bw-card-radius: 18px;
   --bw-shadow-raised: var(--bw-glass-shadow);
-  --bw-shadow-floating: 0 0 0 1px var(--bw-glass-rim), 0 24px 56px -22px rgba(16, 38, 31, 0.24);
-  --bw-shadow-obsidian: 0 16px 34px -18px color-mix(in srgb, var(--bw-panel) 62%, transparent);
-  --bw-shadow-cash: 0 16px 34px -18px color-mix(in srgb, var(--bw-panel) 62%, transparent);
-  --bw-focus-ring: 0 0 0 3px color-mix(in srgb, var(--fy-600) 22%, transparent);
+  --bw-shadow-floating: 0 0 0 1px var(--bw-line-strong), 0 24px 56px -22px rgba(7, 14, 26, 0.24);
+  --bw-shadow-obsidian: 0 18px 40px -18px rgba(2, 17, 37, 0.56);
+  --bw-shadow-cash: 0 18px 40px -18px rgba(2, 17, 37, 0.56);
+  --bw-focus-ring: 0 0 0 3px rgba(14, 105, 84, 0.18);
   --bw-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --bw-motion-fast: 200ms;
+  --bw-motion-fast: 180ms;
 }
 
 .dark {
-  --bw-bg: #0b1512;
-  --bw-canvas-tint: #0f1c18;
-  --bw-card: #14241f;
-  --bw-soft: #101d19;
-  --bw-hover: #1b302a;
-  --bw-ink: #eaf5f1;
-  --bw-body: #cce0d9;
-  --bw-muted: #8ea9a0;
-  --bw-line: #213730;
-  --bw-line-strong: #2f4b42;
-  --bw-reverse-muted: #a9c7bd;
-  --fy-hatch: #5a746b;
+  --bw-bg: #070e1a;
+  --bw-canvas-tint: #0a1322;
+  --bw-card: #0c1524;
+  --bw-soft: #101c2f;
+  --bw-hover: #15243b;
+  --bw-ink: #f4f6f9;
+  --bw-body: #d3dbe6;
+  --bw-muted: #94a3b8;
+  --bw-line: #1d2d45;
+  --bw-line-strong: #2b3f5e;
+  --bw-reverse-muted: #b8c4d4;
+  --fy-hatch: #5a6d87;
 
-  --bw-primary: #34a889;
-  --bw-primary-hover: #42bc9b;
-  --bw-primary-ink: var(--fy-400);
-  --bw-primary-mid: var(--fy-400);
+  --bw-primary: #179373;
+  --bw-primary-hover: #1ea884;
+  --bw-primary-ink: #6bd3b4;
+  --bw-primary-mid: #52b89a;
   --bw-primary-bright: #8adbc4;
-  --bw-primary-tint: color-mix(in oklab, var(--fy-a) 22%, #14241f);
-  --bw-primary-line: color-mix(in oklab, var(--fy-a) 40%, #213730);
+  --bw-primary-tint: rgba(23, 147, 115, 0.16);
+  --bw-primary-line: rgba(82, 184, 154, 0.32);
 
-  --bw-panel: #123e32;
-  --bw-panel-raised: #195142;
-  --bw-panel-deep: #0b261f;
-  --bw-panel-line: #246452;
+  --bw-panel: #040912;
+  --bw-panel-raised: #0e1a2d;
+  --bw-panel-deep: #02060d;
+  --bw-panel-line: #213452;
 
-  --bw-gold: #d4ae52;
-  --bw-gold-soft: #e9d7a3;
-  --bw-gold-deep: #e9d7a3;
-  --bw-gold-tint: rgb(212 174 82 / 0.14);
-  --bw-gold-line: rgb(212 174 82 / 0.32);
+  --bw-gold: #d7b158;
+  --bw-gold-soft: #ecd9a2;
+  --bw-gold-deep: #ecd9a2;
+  --bw-gold-tint: rgba(215, 177, 88, 0.14);
+  --bw-gold-line: rgba(215, 177, 88, 0.34);
 
   --bw-danger: #f39191;
-  --bw-danger-tint: rgb(243 145 145 / 0.12);
-  --bw-danger-line: rgb(243 145 145 / 0.30);
+  --bw-danger-tint: rgba(243, 145, 145, 0.12);
+  --bw-danger-line: rgba(243, 145, 145, 0.30);
   --bw-warning: #f0b45a;
-  --bw-warning-tint: rgb(240 180 90 / 0.12);
-  --bw-warning-line: rgb(240 180 90 / 0.30);
+  --bw-warning-tint: rgba(240, 180, 90, 0.12);
+  --bw-warning-line: rgba(240, 180, 90, 0.30);
   --bw-info: #85c5d4;
-  --bw-info-tint: rgb(133 197 212 / 0.14);
-  --bw-info-line: rgb(133 197 212 / 0.30);
+  --bw-info-tint: rgba(133, 197, 212, 0.14);
+  --bw-info-line: rgba(133, 197, 212, 0.30);
 
-  --bw-tile-1: #12342b;
-  --bw-tile-2: #173d33;
-  --bw-tile-3: #2b281b;
-  --bw-tile-4: #1e2a26;
+  --bw-tile-1: #0c1524;
+  --bw-tile-2: #101c2f;
+  --bw-tile-3: #1c1912;
+  --bw-tile-4: #0e2220;
 
-  --bw-glass-bg: linear-gradient(155deg, rgba(22, 38, 33, 0.84), rgba(14, 25, 21, 0.78));
-  --bw-glass-border: rgba(163, 218, 199, 0.14);
-  --bw-glass-rim: rgba(255, 255, 255, 0.12);
-  --bw-glass-btn-bg: rgba(255, 255, 255, 0.08);
-  --bw-glass-bar-bg: rgba(255, 255, 255, 0.07);
-  --bw-glass-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.70), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  --bw-cta-shadow: 0 10px 24px -10px rgba(27, 148, 116, 0.65);
+  --bw-glass-bg: linear-gradient(155deg, rgba(14, 24, 41, 0.94), rgba(10, 18, 31, 0.92));
+  --bw-glass-border: #1d2d45;
+  --bw-glass-rim: rgba(215, 177, 88, 0.16);
+  --bw-glass-btn-bg: rgba(255, 255, 255, 0.06);
+  --bw-glass-bar-bg: rgba(12, 21, 36, 0.88);
+  --bw-glass-shadow: 0 18px 40px -22px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --bw-cta-shadow: 0 10px 24px -10px rgba(23, 147, 115, 0.45);
 
   --bw-shadow-raised: var(--bw-glass-shadow);
   --bw-shadow-floating: 0 0 0 1px var(--bw-glass-border), 0 24px 60px -20px rgb(0 0 0 / 0.80);
   color-scheme: dark;
 }
 
-/* SWKOS shell variable names mapped onto unified Corbel Betterway tokens */
+/* SWKOS shell variable names mapped onto locked Sovereign DIFC Betterway tokens */
 :root, .dark {
   --bg: var(--bw-bg);
   --card: var(--bw-card);
@@ -237,8 +237,8 @@ html,
 body {
   background-color: var(--bw-bg);
   background-image:
-    radial-gradient(960px 460px at 6% -6%, rgba(82, 184, 154, 0.18), transparent 58%),
-    radial-gradient(720px 380px at 94% -4%, rgba(198, 159, 66, 0.14), transparent 54%);
+    radial-gradient(960px 420px at 8% -6%, rgba(215, 177, 88, 0.10), transparent 58%),
+    radial-gradient(760px 380px at 94% -4%, rgba(14, 105, 84, 0.07), transparent 54%);
   background-attachment: fixed;
   color: var(--bw-ink);
   font-family: var(--font-sans);
@@ -252,8 +252,8 @@ body {
 .dark,
 .dark body {
   background-image:
-    radial-gradient(900px 420px at 8% -5%, rgba(27, 148, 116, 0.20), transparent 60%),
-    radial-gradient(680px 360px at 95% 0%, rgba(198, 159, 66, 0.12), transparent 55%);
+    radial-gradient(900px 420px at 8% -5%, rgba(215, 177, 88, 0.09), transparent 60%),
+    radial-gradient(680px 360px at 95% 0%, rgba(23, 147, 115, 0.12), transparent 55%);
 }
 
 h1,
@@ -348,16 +348,16 @@ textarea:focus-visible {
   border-radius: 16px;
 }
 
-/* ------- Corbel Lighter Betterway Logo Emerald Feature Panel ------- */
+/* ------- Sovereign Midnight Banking Navy Feature Panel ------- */
 .bw-glossy-black {
   position: relative;
   overflow: hidden;
-  border-radius: var(--bw-card-radius, 22px);
-  background: linear-gradient(135deg, var(--bw-primary) 0%, var(--bw-obsidian-custom, var(--bw-panel)) 100%);
-  color: #f4fbf8;
-  border: 1px solid color-mix(in srgb, var(--fy-400) 28%, transparent);
+  border-radius: var(--bw-card-radius, 18px);
+  background: linear-gradient(145deg, var(--bw-panel) 0%, var(--bw-panel-raised) 62%, #101e34 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(215, 177, 88, 0.28);
   box-shadow: var(--bw-shadow-obsidian);
-  transition: border-color var(--bw-motion-fast) var(--bw-ease);
+  transition: border-color var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-glossy-black::after {
   content: '';
@@ -365,23 +365,23 @@ textarea:focus-visible {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--bw-gold-soft) 24%, transparent), transparent 60%);
+  background: radial-gradient(85% 75% at 100% 0%, rgba(215, 177, 88, 0.14), transparent 58%);
 }
 .bw-glossy-black > * {
   position: relative;
   z-index: 1;
 }
 
-/* Fernly Swirl Executive Cash / Loan Ledger Card */
+/* Sovereign DIFC Executive Loan-Book Card */
 .bw-cash-card {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   padding: 20px 22px;
-  border-radius: var(--bw-card-radius, 20px);
-  background: var(--fy-deep);
-  color: #eef6f1;
-  border: 1px solid color-mix(in srgb, var(--fy-400) 22%, transparent);
+  border-radius: var(--bw-card-radius, 18px);
+  background: linear-gradient(155deg, #021125 0%, #070e1a 55%, #0c182c 100%);
+  color: #f8fafc;
+  border: 1px solid rgba(215, 177, 88, 0.30);
   box-shadow: var(--bw-shadow-cash);
   transition: border-color var(--bw-motion-fast) var(--bw-ease);
 }
@@ -392,16 +392,16 @@ textarea:focus-visible {
   z-index: -1;
   pointer-events: none;
   background:
-    repeating-radial-gradient(circle at 78% 70%, transparent 0 14px, var(--fy-swirl) 15px 16px),
-    radial-gradient(70% 60% at 85% 85%, var(--fy-700), transparent 70%),
-    radial-gradient(60% 50% at 10% 0%, var(--fy-950), transparent 70%);
+    repeating-radial-gradient(circle at 82% 70%, transparent 0 18px, rgba(215, 177, 88, 0.08) 19px 20px),
+    radial-gradient(65% 55% at 92% 10%, rgba(215, 177, 88, 0.16), transparent 65%),
+    radial-gradient(60% 50% at 10% 100%, rgba(14, 105, 84, 0.18), transparent 70%);
 }
 .bw-cash-card > * {
   position: relative;
   z-index: 1;
 }
 
-/* ------- Unified Corbel MortgageUAE Pill Action Buttons ------- */
+/* ------- Unified Sovereign Private-Banking Action Buttons ------- */
 .bw-btn {
   position: relative;
   display: inline-flex;
@@ -423,30 +423,38 @@ textarea:focus-visible {
 }
 
 .bw-btn-obsidian,
-.bw-btn-dark,
-.bw-btn-primary {
-  background: linear-gradient(135deg, var(--bw-primary), var(--bw-primary-hover));
+.bw-btn-dark {
+  background: linear-gradient(135deg, #070e1a 0%, #132238 100%);
   color: #ffffff;
-  border-color: color-mix(in srgb, var(--bw-primary-hover) 55%, transparent);
+  border-color: rgba(215, 177, 88, 0.34);
   box-shadow: var(--bw-cta-shadow);
 }
 .bw-btn-obsidian:hover:not(:disabled),
-.bw-btn-dark:hover:not(:disabled),
+.bw-btn-dark:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--bw-gold);
+  box-shadow: 0 14px 28px -12px rgba(7, 14, 26, 0.56);
+}
+
+.bw-btn-primary {
+  background: linear-gradient(135deg, var(--bw-primary) 0%, var(--bw-primary-hover) 100%);
+  color: #ffffff;
+  border-color: rgba(14, 105, 84, 0.45);
+  box-shadow: 0 10px 22px -10px rgba(14, 105, 84, 0.48);
+}
 .bw-btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.06);
-  box-shadow: 0 12px 26px -10px rgba(27, 148, 116, 0.68);
+  box-shadow: 0 14px 26px -10px rgba(14, 105, 84, 0.58);
 }
 
 .bw-btn-gold {
-  background-color: rgba(198, 159, 66, 0.16);
+  background-color: var(--bw-gold-tint);
   color: var(--bw-gold-deep);
   border-color: var(--bw-gold-line);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .bw-btn-gold:hover:not(:disabled) {
-  background-color: rgba(198, 159, 66, 0.24);
+  background-color: rgba(215, 177, 88, 0.24);
   border-color: var(--bw-gold);
   transform: translateY(-1px);
 }
@@ -454,37 +462,35 @@ textarea:focus-visible {
 .bw-btn-outline {
   background: var(--bw-glass-btn-bg);
   color: var(--bw-ink);
-  border-color: var(--bw-glass-rim);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  border-color: var(--bw-line-strong);
+  box-shadow: 0 1px 2px rgba(7, 14, 26, 0.04);
 }
 .dark .bw-btn-outline {
   box-shadow: none;
 }
 .bw-btn-outline:hover:not(:disabled) {
-  background-color: var(--bw-primary-tint);
-  border-color: var(--bw-primary);
-  color: var(--bw-primary-ink);
+  background-color: var(--bw-soft);
+  border-color: var(--bw-panel);
+  color: var(--bw-ink);
   transform: translateY(-1px);
 }
 .dark .bw-btn-outline:hover:not(:disabled) {
-  color: var(--fy-400);
+  border-color: var(--bw-gold);
+  color: var(--bw-gold-soft);
 }
 
 .bw-btn-back {
   background: var(--bw-glass-btn-bg);
   color: var(--bw-ink);
-  border-color: var(--bw-glass-rim);
-  backdrop-filter: blur(12px);
+  border-color: var(--bw-line-strong);
   min-height: 34px;
   padding: 5px 14px;
   font-size: 12px;
 }
 .bw-btn-back:hover:not(:disabled) {
-  background: var(--bw-primary);
+  background: var(--bw-panel);
   color: #ffffff;
-  border-color: var(--bw-primary);
+  border-color: var(--bw-panel);
 }
 
 /* ------- Unified Corbel MortgageUAE Glass Navigation & Filter Pills ------- */

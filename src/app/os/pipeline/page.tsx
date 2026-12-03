@@ -11,6 +11,7 @@ import { UAE_BANKS } from '@/lib/domain/banks';
 import type { StageCode } from '@/lib/domain/types';
 import { ExtraChips, ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
 import { FormCustomiser } from '@/components/office/FormCustomiser';
+import { CaseLoginWorkbench } from '@/components/workspace/CaseLoginWorkbench';
 
 const PIPELINE_BUILTINS = [
   { key: 'borrowerProfile', label: 'Borrower profile' },
@@ -158,6 +159,9 @@ export default function PipelinePage() {
           </>
         }
       />
+
+      {/* Creator-Isolated Client Case Logins & 12-Step Application Control */}
+      <CaseLoginWorkbench deskLabel="Client Case Logins & 12-Step Pipeline Intake" />
 
       {/* Exact Stage Counts Strip */}
       <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">
