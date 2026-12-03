@@ -180,7 +180,7 @@ export default function SalesAndServicesPage() {
           <div className="bw-card p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-sm font-extrabold">Active Mortgage Deal Files ({data.cases.length})</h3>
-              <Link href="/os/pipeline" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open 12-Step Pipeline →</Link>
+              <Link href="/os/cases" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open cases board →</Link>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {data.cases.map((c) => (
@@ -312,7 +312,7 @@ export default function SalesAndServicesPage() {
               <h2 className="font-display text-sm font-extrabold">Dubai Land Department (DLD) Trustee Transfer &amp; Oqood Handover Finance</h2>
               <p className="text-[11px] text-[var(--bw-muted)]">Coordinate DLD Trustee appointment, 4% + AED 580 transfer fee, 0.25% + AED 290 mortgage registration &amp; title deed issuance.</p>
             </div>
-            <Link href="/os/coordinator" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open 32-Col Coordinator →</Link>
+            <Link href="/os/operations" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open coordinator →</Link>
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">DLD Transfer Fee</div><div className="font-mono-num text-base font-extrabold mt-0.5">4% + AED 580</div></div>

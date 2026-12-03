@@ -33,7 +33,7 @@ describe('Ultimate Features Contract Suite', () => {
     expect(mw).toContain('/api/v1/auth/qr-session');
   });
 
-  it('2. Floating logo-color ambient background matches Betterway icon SVG palette', () => {
+  it('2. Floating logo background is kept but hidden in the restored 30 Nov design; QR scan line stays', () => {
     const root = process.cwd();
     const bgSrc = fs.readFileSync(path.join(root, 'src/components/os/LogoAmbientBackground.tsx'), 'utf8');
     const cssSrc = fs.readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
@@ -41,7 +41,7 @@ describe('Ultimate Features Contract Suite', () => {
     expect(bgSrc).toContain('rgba(17, 156, 120'); // #119C78
     expect(bgSrc).toContain('rgba(212, 174, 82'); // #D4AE52
     expect(bgSrc).toContain('rgba(251, 232, 164'); // #FBE8A4
-    expect(cssSrc).toContain('@keyframes bwFloatOrb1');
+    expect(cssSrc).toContain('.bw-logo-ambient { display: none !important; }');
     expect(cssSrc).toContain('@keyframes bwQrScanLine');
   });
 
@@ -69,7 +69,7 @@ describe('Ultimate Features Contract Suite', () => {
       'https://us05web.zoom.us/j/1234567890',
     );
     expect(sanitizeExternalMeetingUrl('javascript:alert(1)', 'zoom')).toBe('');
-    expect(findNav('/os/meetings')?.item.label).toBe('Video & Team Meetings');
+    expect(findNav('/os/meetings')?.item.label).toBe('Meetings');
   });
 
   it('5. Ultimate UI Customizer evaluates Excel formulas client-side & creates all block types', () => {
@@ -142,7 +142,7 @@ describe('Ultimate Features Contract Suite', () => {
     expect(appJson.expo.ios.buildNumber).toBe('41');
   });
 
-  it('8. Global MortgageUAE Analytics & Cases (Corbel) UI consistency & Case Workboard removal', () => {
+  it('8. Restored 30 Nov 2026 flat design (neutral sheets, logo green, 10px cards) & Case Workboard removal', () => {
     const root = process.cwd();
     const globalsCss = fs.readFileSync(path.join(root, 'src/app/globals.css'), 'utf8');
     const shellCss = fs.readFileSync(path.join(root, 'src/app/styles/shell.css'), 'utf8');
@@ -150,13 +150,14 @@ describe('Ultimate Features Contract Suite', () => {
     const officeUi = fs.readFileSync(path.join(root, 'src/components/office/ui.tsx'), 'utf8');
     const navSrc = fs.readFileSync(path.join(root, 'src/lib/os-nav.ts'), 'utf8');
 
-    expect(globalsCss).toContain('--bw-glass-bg:');
-    expect(globalsCss).toContain('--bw-tile-1: #c3e7dc');
-    expect(globalsCss).toContain('--bw-card-radius: 24px');
-    expect(shellCss).toContain('var(--bw-glass-bg)');
-    expect(shellCss).toContain('var(--bw-cta-shadow)');
-    expect(uiKit).toContain('bg-[var(--bw-tile-1)]');
-    expect(officeUi).toContain('rounded-full');
+    expect(globalsCss).toContain('--bw-bg: #f5f6f8');
+    expect(globalsCss).toContain('--bw-primary: #0b6b53');
+    expect(globalsCss).toContain('--bw-card-radius: 10px');
+    expect(globalsCss).toContain('--bw-glass-rim: var(--bw-line)');
+    expect(shellCss).toContain('.btn.green');
+    expect(uiKit).toContain('rounded-[5px]');
+    expect(officeUi).toContain('`btn ${t}');
+    expect(officeUi).not.toContain('backdrop-blur');
 
     // Case workboard & its legacy standalone dashboards are completely removed
     expect(fs.existsSync(path.join(root, 'src/app/os/workboard'))).toBe(false);

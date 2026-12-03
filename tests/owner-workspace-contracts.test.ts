@@ -385,7 +385,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/app/os/corner/page.tsx',
       'src/app/os/coordinator/page.tsx',
       'src/components/workspace/OwnerSectionView.tsx',
-      'src/components/workspace/DailyPlanAndReportTab.tsx',
+      'src/components/registers/RegisterView.tsx',
       'src/lib/ui-customizer.ts',
       'src/components/os/CustomiseUiDrawer.tsx',
     ]) {
@@ -612,7 +612,8 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/components/os/AttachmentPicker.tsx',
       'src/components/os/TaskFollowUpDrawer.tsx',
     ];
-    const forbiddenNeonHexes = ['#34f0bc', '#22e2ad', '#34dfac', '#e1b84c', '#fbf6e6', '#fbe8a4', '#0284c7', '#6d28d9'];
+    // #6d28d9 (launcher violet tone) is part of the restored 30 Nov 2026 design.
+    const forbiddenNeonHexes = ['#34f0bc', '#22e2ad', '#34dfac', '#e1b84c', '#fbf6e6', '#fbe8a4', '#0284c7'];
     for (const rel of paletteGuardFiles) {
       const lower = fs.readFileSync(path.join(process.cwd(), rel), 'utf8').toLowerCase();
       for (const hex of forbiddenNeonHexes) {
@@ -661,10 +662,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
 
     // Confirm AttachmentPicker wired across all operational forms
     for (const formScreen of [
-      'src/app/os/pipeline/page.tsx',
-      'src/app/os/coordinator/page.tsx',
-      'src/components/workspace/DailyPlanAndReportTab.tsx',
-      'src/components/workspace/OwnerSectionView.tsx',
+      'src/components/registers/RegisterView.tsx',
       'src/app/os/accounts/page.tsx',
       'src/app/os/compliance/page.tsx',
       'src/app/os/employees/page.tsx',

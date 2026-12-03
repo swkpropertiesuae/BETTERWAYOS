@@ -7,6 +7,9 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import type { SessionUser } from '@/lib/domain/types';
 import type { AttachmentItem } from '@/lib/workspace/attachments-types';
+import { readSetting } from '@/lib/office/store';
+import { canUseRegister } from '@/lib/registers/server';
+import { resolveSchema } from '@/lib/registers/types';
 import {
   deleteScopeAttachment,
   getTaskMeta,
@@ -244,6 +247,17 @@ async function assertScopeAccess(
       if (!aOk && !bOk) {
         return { error: NextResponse.json({ error: 'FORBIDDEN: DM thread restricted to participants.' }, { status: 403 }) };
       }
+    }
+    return { ok: true };
+  }
+
+  // Register row files (`reg-<registerId>`, entity = row id): same access as the register itself.
+  if (s.startsWith('reg-')) {
+    const regId = s.slice(4);
+    const stored = await readSetting<{ id: string; group: string } | null>(`workflow:regschema:${regId}`, null).catch(() => null);
+    const schema = resolveSchema(regId, stored as never);
+    if (!schema || !canUseRegister(user, schema)) {
+      return { error: NextResponse.json({ error: 'FORBIDDEN: No access to this register.' }, { status: 403 }) };
     }
     return { ok: true };
   }

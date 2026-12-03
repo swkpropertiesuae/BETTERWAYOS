@@ -21,7 +21,7 @@ import { fmtAed, MetricTile, StaffAvatar, StatusPill } from '@/components/os/UiK
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { TeamDailyWorkspaceTab } from '@/components/workspace/TeamDailyWorkspaceTab';
-import { DailyPlanAndReportTab } from '@/components/workspace/DailyPlanAndReportTab';
+import { RegisterView } from '@/components/registers/RegisterView';
 import { ForensicVisitsTab } from '@/components/workspace/ForensicVisitsTab';
 import { CatalogBrochureStudioTab } from '@/components/workspace/CatalogBrochureStudioTab';
 import { LegalFormsStudioTab } from '@/components/workspace/LegalFormsStudioTab';
@@ -289,7 +289,12 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
 
       {/* UNIFIED OWNER SIDEBAR CONTENT MODULES */}
       {activeTab === 'team' && <TeamDailyWorkspaceTab />}
-      {activeTab === 'daily-plan' && <DailyPlanAndReportTab />}
+      {activeTab === 'daily-plan' && (
+        <div className="grid gap-8">
+          <RegisterView id="next_day_plan" />
+          <RegisterView id="daily_report" />
+        </div>
+      )}
       {activeTab === 'visits' && <ForensicVisitsTab />}
       {activeTab === 'catalog' && <CatalogBrochureStudioTab />}
       {activeTab === 'legal' && <LegalFormsStudioTab />}
@@ -343,7 +348,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
                   Track every stage from 01 Enquiry to 12 Client Care alongside Privacy Fast Track cash deals.
                 </p>
               </div>
-              <Link href="/os/pipeline" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
+              <Link href="/os/cases" className="text-xs font-bold text-[var(--bw-primary)] hover:underline">
                 Open Full Pipeline →
               </Link>
             </div>

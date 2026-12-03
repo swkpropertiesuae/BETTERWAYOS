@@ -484,7 +484,7 @@ export default function CrmPage() {
         <div className="bw-card p-5 space-y-4 text-xs">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-sm font-extrabold">My Assigned Mortgage Deals ({myDeals.length})</h2>
-            <Link href="/os/pipeline" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open 12-Step Pipeline →</Link>
+            <Link href="/os/cases" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">Open cases board →</Link>
           </div>
           {myDeals.length === 0 ? (
             <div className="py-8 text-center text-[var(--bw-muted)]">No deals currently assigned in the 12-Step Pipeline.</div>

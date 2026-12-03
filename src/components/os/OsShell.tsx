@@ -268,47 +268,6 @@ function AppSidebar({
   );
 }
 
-/** Steps of the open section one after another, with Previous / Next. */
-function WorkflowStepper({ label, items, activeTo }: { label: string; items: NavItem[]; activeTo: string }) {
-  const router = useRouter();
-  const activeRef = useRef<HTMLAnchorElement | null>(null);
-  const idx = items.findIndex((i) => i.to === activeTo);
-  useEffect(() => {
-    activeRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
-  }, [activeTo]);
-  const prev = idx > 0 ? items[idx - 1] : null;
-  const next = idx >= 0 && idx < items.length - 1 ? items[idx + 1] : null;
-  return (
-    <div className="swk-workflow-bar no-print" role="region" aria-label={`${label} workflow steps`}>
-      <div className="swk-workflow-steps">
-        {items.map((step, n) => {
-          const active = n === idx;
-          return (
-            <Link
-              key={step.to}
-              ref={active ? activeRef : undefined}
-              href={step.to}
-              className={cls('swk-wf-pill', active && 'active')}
-              aria-current={active ? 'step' : undefined}
-              title={step.desc || step.label}
-            >
-              <span className="swk-wf-num">{n + 1}</span>
-              <span>{step.label}</span>
-            </Link>
-          );
-        })}
-      </div>
-      <div className="swk-wf-nav">
-        <button type="button" className="btn outline sm" disabled={!prev} onClick={() => prev && router.push(prev.to)} title={prev ? `Previous: ${prev.label}` : 'First step'}>
-          <ChevronLeft size={14} /> Prev
-        </button>
-        <button type="button" className="btn green sm" disabled={!next} onClick={() => next && router.push(next.to)} title={next ? `Next: ${next.label}` : 'Final step'}>
-          {next ? `Next: ${next.label}` : 'Final step'} <ArrowRight size={14} />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 function SearchPalette({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
@@ -429,7 +388,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   const showSidebar = !!here && items.length > 1 && !isBlockedByOwner;
   // Inside is a chat; Owner uses one single unified sectioned sidebar with zero duplicate top tab bar.
   const isChat = pathname.startsWith('/os/inside');
-  const isOwnerWorkspace = here?.section.key === 'shabib_corner';
+  const isOwnerWorkspace = here?.section.key === 'owner';
   const pageTitle = isHome ? 'All sections' : here?.item.label ?? 'Betterway OS';
   const quick = QUICK_CREATE.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to));
   const isOwner = Boolean(user?.isOwner);
@@ -442,9 +401,9 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
   const tabs = [
     { key: 'home', label: 'Home', to: START, icon: LayoutGrid, active: isHome, appKey: '' },
-    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome, appKey: isOwner ? 'shabib_corner' : 'dashboard' },
-    { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline'), appKey: 'pipeline' },
-    { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk'), appKey: 'mortgage_desk' },
+    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome, appKey: isOwner ? 'owner' : 'home' },
+    { key: 'cases', label: 'Cases', to: '/os/cases', icon: KanbanSquare, active: pathname.startsWith('/os/cases'), appKey: 'cases' },
+    { key: 'desk', label: 'Proposal', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk'), appKey: 'cases' },
     { key: 'inside', label: 'Inside', to: '/os/inside', icon: MessagesSquare, active: pathname.startsWith('/os/inside'), appKey: 'messages' },
   ].filter((t) => !t.appKey || (!hiddenNav.has(`app:${t.appKey}`) && !hiddenNav.has(t.to)));
 
@@ -485,41 +444,14 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="hidden md:block flex-1" />
-          <DubaiClock />
-          <button
-            type="button"
-            className="swk-tbtn swk-hide-md !w-auto !flex items-center px-2.5 gap-1.5"
-            onClick={() => window.dispatchEvent(new Event(LOCK_OS_EVENT))}
-            title="Today's active OS screen time — click to lock screen & require QR unlock"
-            aria-label="Lock Betterway OS screen"
-          >
-            <Timer size={14} className="text-[var(--bw-primary)]" />
-            <span className="font-mono-num text-[11.5px] font-bold">{formatShortDuration(screenTimeSec)}</span>
-            <Lock size={12} className="opacity-70" />
-          </button>
           <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
             <Search size={15} />
             <span className="swk-hide-sm">Search clients, cases, banks…</span>
             <kbd>Ctrl K</kbd>
           </button>
-          {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise the OS for everyone (Owner only) — colours, fonts and pinned shortcuts">
-              <Palette size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
-            </button>
-          )}
-          {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Ultimate UI Customizer — edit this page, add nested sub-pages, Excel sheets, tables, dashboards & movable sticky notes">
-              <Edit3 size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Edit page</span>
-            </button>
-          )}
           <button type="button" className="swk-tbtn swk-hide-sm" onClick={toggleDark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-          <Link href="/os/meetings" className="swk-tbtn swk-hide-sm" title="Video Calls & Team Meetings (In-House, Meet & Zoom)" aria-label="Video Calls & Team Meetings">
-            <Video size={17} />
-          </Link>
           <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
             <MessagesSquare size={17} />
           </Link>
@@ -584,10 +516,9 @@ export function OsShell({ children }: { children: React.ReactNode }) {
         <div className={cls('swk-body', drawer && 'sb-open', showSidebar && 'has-sidebar', showSidebar && isOwnerWorkspace && 'is-owner-sidebar', showSidebar && collapsed && 'is-collapsed')}>
           {drawer && <div className="swk-sb-scrim" onClick={() => setDrawer(false)} />}
           {showSidebar && here && (
-            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} numbered={!isChat && !isOwnerWorkspace && items.length >= 3} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
+            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} numbered={false} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
           )}
           <main className="swk-main" id="main">
-            {showSidebar && here && !isChat && !isOwnerWorkspace && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
             <div className="w-full max-w-[1360px] mx-auto">
               {isBlockedByOwner ? (
                 <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">

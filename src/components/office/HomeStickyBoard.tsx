@@ -81,7 +81,8 @@ function toFollowUpTask(t: BoardTask): FollowUpTaskItem {
  * unified tasks shown as "from → to" with live toggle, follow-up drawer & all-format attachments,
  * and the team's sticky notes, alerts and alarms.
  */
-export function HomeStickyBoard() {
+/** `showBoard` = the department daily tasks / completed / closings notes; off on the home page (the Owner adds their own). */
+export function HomeStickyBoard({ showBoard = false }: { showBoard?: boolean } = {}) {
   const { user, toast } = useOs();
   const { data: board, reload: refresh } = useInstantApi<BoardPayload>('/api/v1/office/board');
   const notes = useOffice<OfficeNote>('notes', 60_000);
@@ -291,11 +292,11 @@ export function HomeStickyBoard() {
             Home board · {board?.date ?? dubaiToday()}
           </div>
           <h2 className="m-0 mt-0.5 text-[20px] font-semibold tracking-[-0.03em] text-[var(--bw-ink)]">
-            Daily tasks, completed &amp; total closings
+            {showBoard ? 'Daily tasks, completed & total closings' : 'Tasks, notes & alarms'}
           </h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          <FormCustomiser form="board" builtIns={BOARD_COLUMNS.map((c) => ({ key: c.key, label: c.label }))} />
+          {showBoard && <FormCustomiser form="board" builtIns={BOARD_COLUMNS.map((c) => ({ key: c.key, label: c.label }))} />}
           <Btn small onClick={() => setAssign(true)}>
             <Plus size={14} /> Assign task
           </Btn>
@@ -305,6 +306,7 @@ export function HomeStickyBoard() {
         </div>
       </div>
 
+      {showBoard && (<>
       {/* Unified Drag-and-Drop Sticky Notes Board (drag any sticky to reorder, swap, or paste from notes below!) */}
       {hiddenDepts.length > 0 && user?.role === 'OWNER' && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] px-3.5 py-2 text-xs">
@@ -560,6 +562,7 @@ export function HomeStickyBoard() {
         })()}
         {!board && [0, 1, 2].map((i) => <div key={i} className="h-48 animate-pulse rounded-[20px]" style={{ background: DEPT_BG[i] }} />)}
       </div>
+      </>)}
 
       <div className="grid gap-4 xl:grid-cols-5">
         {/* Unified Tasks from -> to */}
