@@ -503,15 +503,15 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <kbd>Ctrl K</kbd>
           </button>
           {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise the OS for everyone (Owner only) — colours, fonts and pinned shortcuts">
+            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise UI Studio (Owner & Admin) — 200+ themes, 21st.dev effects, colors, fonts, cards, buttons, tables & stickies">
               <Palette size={16} />
               <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
             </button>
           )}
           {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Ultimate UI Customizer — edit this page, add nested sub-pages, Excel sheets, tables, dashboards & movable sticky notes">
+            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit UI (Owner & Admin) — click any text, card, section, sticky note, or item inside sticky notes to edit live">
               <Edit3 size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Edit page</span>
+              <span className="hidden xl:inline text-[12px] font-semibold">Edit UI</span>
             </button>
           )}
           <button type="button" className="swk-tbtn swk-hide-sm" onClick={toggleDark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">

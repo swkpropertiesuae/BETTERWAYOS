@@ -13,11 +13,13 @@ export async function GET() {
   return NextResponse.json({ layouts: await readSetting<FormLayouts>(KEY, {}) });
 }
 
-/** Owner only: replace one form's layout `{ form, layout: { fields, hidden } }`. */
+/** Owner & Office Admin only: replace one form's layout `{ form, layout: { fields, hidden } }`. */
 export async function PUT(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER') return NextResponse.json({ error: 'Only the Owner can customise forms' }, { status: 403 });
+  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can customise forms.' }, { status: 403 });
+  }
   const body = (await req.json()) as { form?: string; layout?: { fields?: CustomField[]; hidden?: string[] } };
   const form = String(body.form ?? '');
   if (!(form in CUSTOMISABLE_FORMS) && !(form in PAGE_SCOPES) && !/^master:[a-z_]{2,40}$/.test(form)) return NextResponse.json({ error: 'Unknown form' }, { status: 400 });

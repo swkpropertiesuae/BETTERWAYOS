@@ -879,6 +879,13 @@ function TemplateEditor({
 
 /* ------------------------------------------------------------------ 5. STICKY NOTE BLOCK */
 
+const BLOCK_STICKY_FONTS: Record<'normal' | 'serif' | 'mono' | 'handwritten', string> = {
+  normal: 'inherit',
+  serif: 'Georgia, "Times New Roman", serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  handwritten: '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive',
+};
+
 function StickyNoteEditor({
   block,
   canEdit,
@@ -888,39 +895,105 @@ function StickyNoteEditor({
   canEdit: boolean;
   onChange: (b: CustomBlock) => void;
 }) {
-  const sn = block.stickyNote ?? { color: 'yellow' as const, title: block.title, body: '', checklist: [], pinnedToStickyBoard: false };
+  const sn = block.stickyNote ?? { color: 'yellow' as const, title: block.title, body: '', checklist: [], tags: [], pinnedToStickyBoard: false };
+  const [tagDraft, setTagDraft] = useState('');
   const updateSn = (patch: Partial<typeof sn>) =>
     onChange({ ...block, stickyNote: { ...sn, ...patch }, updatedAt: new Date().toISOString() });
 
+  const resolvedBg = sn.customBgHex || NOTE_BG[sn.color] || NOTE_BG.yellow;
+  const resolvedInk = sn.customTextHex || '#2b2414';
+  const resolvedFont = BLOCK_STICKY_FONTS[sn.fontStyle ?? 'normal'];
+
   return (
     <div
-      className="relative rounded-[20px] p-4 text-[#2b2414] shadow-[0_1px_2px_rgb(0_0_0/.06),0_12px_22px_-14px_rgb(0_0_0/.25)] space-y-2.5"
-      style={{ background: NOTE_BG[sn.color] ?? NOTE_BG.yellow }}
+      data-bw-sticky-card
+      data-bw-sticky-inline-editor
+      className="relative rounded-[20px] p-4 shadow-[0_1px_2px_rgb(0_0_0/.06),0_12px_22px_-14px_rgb(0_0_0/.25)] space-y-2.5"
+      style={{
+        background: resolvedBg,
+        color: resolvedInk,
+        fontFamily: resolvedFont,
+        fontSize: sn.fontSizePx ? `${sn.fontSizePx}px` : undefined,
+      }}
     >
-      <span aria-hidden className="absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rounded-sm bg-white/60 shadow-xs" />
+      <span
+        aria-hidden
+        data-bw-sticky-tape
+        className="absolute -top-2 left-1/2 h-4 w-14 -translate-x-1/2 rounded-sm bg-white/60 shadow-xs"
+      />
 
       {canEdit && (
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {NOTE_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
-                onClick={() => updateSn({ color: c })}
+                onClick={() => updateSn({ color: c, customBgHex: undefined })}
                 aria-label={`Color ${c}`}
                 className="size-5 rounded-full border-0 cursor-pointer"
                 style={{
                   background: NOTE_BG[c],
-                  boxShadow: sn.color === c ? '0 0 0 2px #095E4A' : 'inset 0 0 0 1px rgba(0,0,0,0.18)',
+                  boxShadow: !sn.customBgHex && sn.color === c ? '0 0 0 2px #0e6954' : 'inset 0 0 0 1px rgba(0,0,0,0.18)',
                 }}
               />
             ))}
+            <label className="inline-flex items-center gap-1 text-[10px] font-semibold opacity-80">
+              Bg
+              <input
+                type="color"
+                value={resolvedBg}
+                onChange={(e) => updateSn({ customBgHex: e.target.value })}
+                className="h-5 w-6 cursor-pointer rounded border border-black/20 p-0"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1 text-[10px] font-semibold opacity-80">
+              Ink
+              <input
+                type="color"
+                value={resolvedInk}
+                onChange={(e) => updateSn({ customTextHex: e.target.value })}
+                className="h-5 w-6 cursor-pointer rounded border border-black/20 p-0"
+              />
+            </label>
           </div>
-          {sn.pinnedToStickyBoard && (
-            <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[10px] font-bold text-[#095E4A]">
-              Pinned on Home 3-Sticky Board
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ['normal', 'Sans'],
+                ['serif', 'Serif'],
+                ['mono', 'Mono'],
+                ['handwritten', 'Script'],
+              ] as const
+            ).map(([k, l]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => updateSn({ fontStyle: k })}
+                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold cursor-pointer ${
+                  (sn.fontStyle ?? 'normal') === k
+                    ? 'border-[#0e6954] bg-[#0e6954] text-white'
+                    : 'border-black/15 bg-white/70 text-[#2b2414]'
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+            <input
+              type="number"
+              min={10}
+              max={24}
+              value={sn.fontSizePx ?? 13}
+              onChange={(e) => updateSn({ fontSizePx: Number(e.target.value) || 13 })}
+              title="Font size (px)"
+              className="w-12 rounded-md border border-black/15 bg-white/75 px-1.5 py-0.5 text-[10.5px] font-mono text-[#2b2414]"
+            />
+            {sn.pinnedToStickyBoard && (
+              <span className="rounded-full bg-white/75 px-2.5 py-0.5 text-[10px] font-bold text-[#0e6954]">
+                Pinned on Home Board
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -930,14 +1003,16 @@ function StickyNoteEditor({
             value={sn.title}
             onChange={(e) => updateSn({ title: e.target.value })}
             placeholder="Sticky note heading…"
-            className="w-full bg-transparent border-0 outline-none font-bold text-sm text-[#2b2414]"
+            className="w-full bg-transparent border-0 outline-none font-bold text-sm"
+            style={{ color: resolvedInk }}
           />
           <textarea
             rows={3}
             value={sn.body}
             onChange={(e) => updateSn({ body: e.target.value })}
             placeholder="Write sticky note details…"
-            className="w-full rounded-xl bg-white/45 border border-black/10 p-2.5 text-xs text-[#2b2414] outline-none"
+            className="w-full rounded-xl bg-white/45 border border-black/10 p-2.5 text-xs outline-none"
+            style={{ color: resolvedInk }}
           />
         </>
       ) : (
@@ -945,6 +1020,44 @@ function StickyNoteEditor({
           <div className="font-bold text-sm">{sn.title}</div>
           {sn.body && <p className="m-0 whitespace-pre-wrap text-xs leading-relaxed opacity-90">{sn.body}</p>}
         </>
+      )}
+
+      {/* Tags inside sticky */}
+      {((sn.tags ?? []).length > 0 || canEdit) && (
+        <div className="flex flex-wrap items-center gap-1">
+          {(sn.tags ?? []).map((t) => (
+            <span
+              key={t}
+              className="inline-flex items-center gap-1 rounded-full bg-black/10 px-2 py-0.5 text-[10px] font-bold"
+            >
+              #{t}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => updateSn({ tags: (sn.tags ?? []).filter((x) => x !== t) })}
+                  className="bg-transparent border-0 p-0 text-current cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+          {canEdit && (
+            <input
+              value={tagDraft}
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && tagDraft.trim()) {
+                  e.preventDefault();
+                  updateSn({ tags: Array.from(new Set([...(sn.tags ?? []), tagDraft.trim().slice(0, 32)])).slice(0, 10) });
+                  setTagDraft('');
+                }
+              }}
+              placeholder="+ Tag (Enter)"
+              className="w-24 rounded-full border border-black/15 bg-white/60 px-2 py-0.5 text-[10px] text-[#2b2414] outline-none"
+            />
+          )}
+        </div>
       )}
 
       {(sn.checklist ?? []).length > 0 && (
@@ -969,6 +1082,7 @@ function StickyNoteEditor({
                     })
                   }
                   className={`flex-1 bg-transparent border-0 outline-none text-xs ${item.done ? 'line-through opacity-60' : ''}`}
+                  style={{ color: resolvedInk }}
                 />
               ) : (
                 <span className={item.done ? 'line-through opacity-60' : ''}>{item.text}</span>

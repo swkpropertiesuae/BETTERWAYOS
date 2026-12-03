@@ -6,8 +6,26 @@ import {
   BETTERWAY_SOVEREIGN_TOKENS,
   LOCKED_BASE_VERSION,
   UI_BASELINE_LOCKED,
+  UI_CUSTOMISATION_ROLES,
+  canCustomiseUiRole,
 } from '@/lib/domain/brand-baseline';
-import { DEFAULT_UI_CONFIG, sanitizeUiConfig } from '@/lib/ui-customizer';
+import {
+  BADGE_STYLE_OPTIONS,
+  BUTTON_STYLE_OPTIONS,
+  CANVAS_PATTERN_OPTIONS,
+  CARD_STYLE_OPTIONS,
+  DEFAULT_UI_CONFIG,
+  FONT_FAMILY_OPTIONS,
+  INPUT_STYLE_OPTIONS,
+  KPI_TEMPLATE_OPTIONS,
+  SIDEBAR_STYLE_OPTIONS,
+  STICKY_THEME_OPTIONS,
+  TABLE_STYLE_OPTIONS,
+  TOPBAR_STYLE_OPTIONS,
+  UI_PRESETS,
+  sanitizeUiConfig,
+} from '@/lib/ui-customizer';
+import { sanitizeCompanyUiConfig } from '@/lib/office/owner-config';
 import {
   calculateAssessedMonthlyIncome,
   calculateCbuaeEligibility,
@@ -115,36 +133,120 @@ function sampleValidLoginInput(overrides?: Partial<CreateCaseLoginInput>): Creat
   };
 }
 
-describe('Betterway Sovereign DIFC Locked Baseline, 2026 CBUAE Formulas, Lifecycle Isolation & Client Portal', () => {
+describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 CBUAE Formulas, Lifecycle Isolation & Client Portal', () => {
   beforeEach(() => {
     resetCaseLoginsLocalStoreForTest();
   });
 
-  it('1. Enforces the hardcoded & locked Sovereign DIFC brand baseline record and official SVG assets', () => {
-    expect(UI_BASELINE_LOCKED).toBe(true);
+  it('1. Unlocks Customise UI & Edit UI strictly for Owners & Office Admin, provides 200+ live options, and permanently locks the canonical logo', () => {
+    // Customise UI unlocked ONLY for Owners & Office Admin, with Sovereign DIFC preserved as 1-click Reset Base
+    expect(UI_BASELINE_LOCKED).toBe(false);
+    expect(UI_CUSTOMISATION_ROLES).toEqual(['OWNER', 'OFFICE_ADMIN']);
+    expect(canCustomiseUiRole('OWNER')).toBe(true);
+    expect(canCustomiseUiRole('OFFICE_ADMIN')).toBe(true);
+    expect(canCustomiseUiRole('ADVISOR')).toBe(false);
+    expect(canCustomiseUiRole('OPERATIONS_MANAGER')).toBe(false);
+    expect(canCustomiseUiRole('COORDINATOR')).toBe(false);
+    expect(canCustomiseUiRole(null)).toBe(false);
+
     expect(LOCKED_BASE_VERSION).toBe('4.1.0-sovereign-difc');
-    expect(BETTERWAY_OS_LOCKED_BASELINE.locked).toBe(true);
+    expect(BETTERWAY_OS_LOCKED_BASELINE.locked).toBe(false);
     expect(BETTERWAY_SOVEREIGN_TOKENS.canvasAlabaster).toBe('#f1efe9');
     expect(BETTERWAY_SOVEREIGN_TOKENS.midnightNavy).toBe('#070e1a');
     expect(BETTERWAY_SOVEREIGN_TOKENS.sovereignGold).toBe('#d7b158');
     expect(BETTERWAY_SOVEREIGN_TOKENS.emeraldAccessible).toBe('#0e6954');
 
-    // sanitizeUiConfig must strictly preserve locked Sovereign DIFC palette even if tampered colors are supplied
-    const tampered = sanitizeUiConfig({
-      presetId: 'neon-hack',
-      bgColor: '#ff00ff',
-      heroBgColor: '#00ff00',
-      highlightColor: '#34f0bc',
-      goldColor: '#ffff00',
+    // 200+ UI Customisation options catalog (including 21st.dev patterns & component templates)
+    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(24);
+    expect(FONT_FAMILY_OPTIONS.length).toBeGreaterThanOrEqual(18);
+    expect(CANVAS_PATTERN_OPTIONS.length).toBeGreaterThanOrEqual(10);
+    expect(CARD_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(10);
+    expect(BUTTON_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(8);
+    expect(INPUT_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(6);
+    expect(TABLE_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(6);
+    expect(BADGE_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(5);
+    expect(SIDEBAR_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(6);
+    expect(TOPBAR_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(5);
+    expect(KPI_TEMPLATE_OPTIONS.length).toBeGreaterThanOrEqual(6);
+    expect(STICKY_THEME_OPTIONS.length).toBeGreaterThanOrEqual(6);
+
+    // sanitizeUiConfig & sanitizeCompanyUiConfig preserve valid customisations while rejecting malformed hexes
+    const customized = sanitizeUiConfig({
+      presetId: '21st-bento-ivory',
+      bgColor: '#f6f5f0',
+      heroBgColor: '#111827',
+      highlightColor: '#0f766e',
+      goldColor: '#c89b3c',
+      canvasPattern: 'dot-grid',
+      cardStyle: '21st-bento-elevated',
+      buttonStyle: '21st-shimmer-beam',
+      stickyTheme: '21st-frosted-pastel',
+      fontFamily: 'switzer',
+      headingFontFamily: 'editorial-serif',
     });
-    expect(tampered.presetId).toBe(DEFAULT_UI_CONFIG.presetId);
-    expect(tampered.bgColor).toBe('#f1efe9');
-    expect(tampered.heroBgColor).toBe('#070e1a');
-    expect(tampered.highlightColor).toBe('#0e6954');
-    expect(tampered.goldColor).toBe('#d7b158');
+    expect(customized.presetId).toBe('21st-bento-ivory');
+    expect(customized.bgColor).toBe('#f6f5f0');
+    expect(customized.heroBgColor).toBe('#111827');
+    expect(customized.highlightColor).toBe('#0f766e');
+    expect(customized.canvasPattern).toBe('dot-grid');
+    expect(customized.cardStyle).toBe('21st-bento-elevated');
+    expect(customized.buttonStyle).toBe('21st-shimmer-beam');
+    expect(customized.stickyTheme).toBe('21st-frosted-pastel');
+    expect(customized.fontFamily).toBe('switzer');
+    expect(customized.headingFontFamily).toBe('editorial-serif');
+
+    const malformed = sanitizeUiConfig({
+      bgColor: 'not-a-hex',
+      heroBgColor: 'javascript:alert(1)',
+      highlightColor: '#zzz',
+      goldColor: 'rgb(1,2,3)',
+    });
+    expect(malformed.bgColor).toBe(DEFAULT_UI_CONFIG.bgColor);
+    expect(malformed.heroBgColor).toBe(DEFAULT_UI_CONFIG.heroBgColor);
+    expect(malformed.highlightColor).toBe(DEFAULT_UI_CONFIG.highlightColor);
+    expect(malformed.goldColor).toBe(DEFAULT_UI_CONFIG.goldColor);
+
+    const serverSanitized = sanitizeCompanyUiConfig({
+      presetId: '21st-spotlight-glass',
+      cardStyle: '21st-spotlight-border',
+      stickyPinStyle: 'pinned-dot',
+      bgColor: '#f8fafc',
+      badColor: 'invalid',
+    });
+    expect(serverSanitized).not.toBeNull();
+    expect(serverSanitized?.presetId).toBe('21st-spotlight-glass');
+    expect(serverSanitized?.cardStyle).toBe('21st-spotlight-border');
+    expect(serverSanitized?.stickyPinStyle).toBe('pinned-dot');
+    expect(serverSanitized?.bgColor).toBe('#f8fafc');
+
+    // Verify Edit UI universal element inspector + inside-sticky editing hooks exist
+    const root = process.cwd();
+    const pageSectionsSrc = fs.readFileSync(path.join(root, 'src/components/office/PageSections.tsx'), 'utf8');
+    expect(pageSectionsSrc).toContain('PAGE_EDIT_STATE_EVENT');
+    expect(pageSectionsSrc).toContain('elementStyles');
+    expect(pageSectionsSrc).toContain('sectionStyles');
+    expect(pageSectionsSrc).toContain('data-bw-sticky-card');
+
+    const homeBoardSrc = fs.readFileSync(path.join(root, 'src/components/office/HomeStickyBoard.tsx'), 'utf8');
+    expect(homeBoardSrc).toContain('update_dept');
+    expect(homeBoardSrc).toContain('data-bw-sticky-inline-editor');
+    expect(homeBoardSrc).toContain('data-bw-sticky-card');
+    expect(homeBoardSrc).toContain('canCustomise');
+
+    // Verify API role guards strictly allow OWNER + OFFICE_ADMIN (ADMIN_ROLES) and block non-admins
+    for (const apiRel of [
+      'src/app/api/v1/office/ui-config/route.ts',
+      'src/app/api/v1/office/page-layouts/route.ts',
+      'src/app/api/v1/office/sticky-board/route.ts',
+      'src/app/api/v1/office/layouts/route.ts',
+      'src/app/api/v1/office/custom-modules/route.ts',
+      'src/app/api/v1/office/custom-storage/route.ts',
+    ]) {
+      const apiSrc = fs.readFileSync(path.join(root, apiRel), 'utf8');
+      expect(apiSrc, `${apiRel} must enforce OWNER + OFFICE_ADMIN guard`).toMatch(/ADMIN_ROLES|OFFICE_ADMIN/);
+    }
 
     // Canonical Logo Permanent Lock: sculpted emerald-teal & gold b with glossy black house ONLY
-    const root = process.cwd();
     expect(fs.existsSync(path.join(root, 'docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'public/brand/sovereign'))).toBe(false);
     expect(BETTERWAY_OS_LOCKED_BASELINE.assets.headerLight).toBe('/brand/betterway-logo-horizontal-light-transparent.svg');

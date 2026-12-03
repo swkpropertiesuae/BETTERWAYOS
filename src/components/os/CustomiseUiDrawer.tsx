@@ -1,37 +1,68 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NAV } from '@/lib/os-nav';
 import {
   ArrowDown,
-  EyeOff,
   ArrowUp,
   Check,
+  Copy,
+  Download,
+  Edit3,
+  EyeOff,
   GripHorizontal,
   GripVertical,
+  Layers,
+  LayoutGrid,
   Palette,
   Pin,
   PinOff,
   RotateCcw,
+  Search,
   Sliders,
   Sun,
   Type,
+  Upload,
   X,
 } from '@/components/ui/icons';
 import {
   ALL_QUICK_SHORTCUTS,
+  BADGE_STYLE_OPTIONS,
+  BUTTON_STYLE_OPTIONS,
+  CANVAS_PATTERN_OPTIONS,
+  CARD_STYLE_OPTIONS,
   DEFAULT_APP_ORDER,
   DEFAULT_UI_CONFIG,
-  LOCKED_BASE_VERSION,
-  UI_BASELINE_LOCKED,
+  FONT_FAMILY_OPTIONS,
+  INPUT_STYLE_OPTIONS,
+  KPI_TEMPLATE_OPTIONS,
+  SIDEBAR_STYLE_OPTIONS,
+  STICKY_THEME_OPTIONS,
+  TABLE_STYLE_OPTIONS,
+  TOPBAR_STYLE_OPTIONS,
   UI_PRESETS,
+  sanitizeUiConfig,
   type DensityChoice,
   type FontFamilyChoice,
   type FontStyleChoice,
   type HighlightStyleChoice,
   type UiCustomConfig,
+  type UiPreset,
 } from '@/lib/ui-customizer';
+import type {
+  ButtonShapeId,
+  CardBlurId,
+  CardBorderStyleId,
+  CardHoverId,
+  CardShadowId,
+  LetterSpacingId,
+  LineHeightId,
+  MotionSpeedId,
+  NumericStyleId,
+  SidebarWidthId,
+  StickyPinId,
+} from '@/lib/office/owner-config';
 
 const APP_LABEL_MAP: Record<string, string> = {
   place: "Warda's / Shabib's Place",
@@ -58,6 +89,8 @@ const APP_LABEL_MAP: Record<string, string> = {
   settings: 'Settings',
 };
 
+type StudioTab = 'themes' | 'fonts' | 'cards' | 'controls' | 'templates' | 'pins' | 'menu';
+
 export function CustomiseUiDrawer({
   open,
   onClose,
@@ -71,8 +104,28 @@ export function CustomiseUiDrawer({
   onChange: (next: UiCustomConfig) => void;
   onReset: () => void;
 }) {
-  const [tab, setTab] = useState<'colors' | 'fonts' | 'highlight' | 'pins' | 'menu'>('colors');
+  const [tab, setTab] = useState<StudioTab>('themes');
+  const [presetCat, setPresetCat] = useState<'All' | UiPreset['category']>('All');
+  const [search, setSearch] = useState('');
   const [dragKey, setDragKey] = useState<string | null>(null);
+  const [importText, setImportText] = useState('');
+  const [showJsonTools, setShowJsonTools] = useState(false);
+  const [jsonMsg, setJsonMsg] = useState<string | null>(null);
+
+  const filteredPresets = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return UI_PRESETS.filter((p) => {
+      if (presetCat !== 'All' && p.category !== presetCat) return false;
+      if (!q) return true;
+      return p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.id.toLowerCase().includes(q);
+    });
+  }, [presetCat, search]);
+
+  const filteredFonts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return FONT_FAMILY_OPTIONS;
+    return FONT_FAMILY_OPTIONS.filter((f) => f.label.toLowerCase().includes(q) || f.id.toLowerCase().includes(q));
+  }, [search]);
 
   if (!open) return null;
 
@@ -123,42 +176,78 @@ export function CustomiseUiDrawer({
     }
   };
 
+  const exportThemeJson = async () => {
+    const payload = JSON.stringify(config, null, 2);
+    try {
+      await navigator.clipboard.writeText(payload);
+      setJsonMsg('Theme JSON copied to clipboard.');
+    } catch {
+      setImportText(payload);
+      setJsonMsg('Theme JSON placed in box below.');
+    }
+  };
+
+  const applyImportedJson = () => {
+    try {
+      const parsed = JSON.parse(importText) as Partial<UiCustomConfig>;
+      onChange(sanitizeUiConfig(parsed));
+      setJsonMsg('Custom theme JSON applied live across OS.');
+      setImportText('');
+    } catch {
+      setJsonMsg('Invalid JSON format — please check syntax.');
+    }
+  };
+
   const orderedKeys = [...config.appOrder, ...DEFAULT_APP_ORDER.filter((k) => !config.appOrder.includes(k))];
+
+  const chipBtn = (active: boolean) =>
+    `py-2 px-2.5 rounded-xl border text-[11px] font-bold cursor-pointer transition text-start ${
+      active
+        ? 'bg-[var(--bw-panel)] text-white border-[var(--bw-gold)] shadow-xs'
+        : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-slate-800 dark:text-slate-100 hover:border-[var(--bw-primary)]'
+    }`;
 
   return (
     <div className="fixed inset-0 z-[80] flex justify-end no-print">
-      {/* Subtle click-away scrim (keeps live UI visible behind!) */}
-      <div className="flex-1 bg-[var(--bw-panel-deep)]/40" onClick={onClose} />
+      {/* Click-away scrim keeping live UI visible behind */}
+      <div className="flex-1 bg-[#070e1a]/35" onClick={onClose} />
 
-      {/* Slide-Over Customise UI Studio */}
+      {/* Unlocked 200+ Option Owner & Admin Design System Studio */}
       <aside
-        className="w-full max-w-[420px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
+        className="w-full max-w-[520px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
         aria-label="Customise UI Studio"
       >
-        {/* Enterprise Drawer Header */}
-        <div className="px-5 py-3.5 bg-[var(--bw-panel)] text-white border-b border-[var(--bw-panel-line)] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="size-8.5 rounded-md bg-white/10 border border-[var(--bw-gold)]/40 text-[var(--bw-gold-soft)] flex items-center justify-center">
-              <Palette size={16} />
+        {/* Studio Header */}
+        <div className="px-5 py-3.5 bg-[#070e1a] text-white border-b border-[#1d2d45] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="size-9 rounded-lg bg-white/10 border border-[#d7b158]/40 text-[#ecd9a2] flex items-center justify-center shrink-0">
+              <Palette size={17} />
             </span>
-            <div>
-              <h2 className="font-display text-sm font-bold text-white">Customise Workspace</h2>
-              <p className="text-[10.5px] text-slate-300">Theme tokens, typography, density &amp; pinned modules</p>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-sm font-bold text-white truncate">Customise UI Studio</h2>
+                <span className="px-2 py-0.5 rounded-full bg-[#0e6954] text-white text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">
+                  Owner &amp; Admin
+                </span>
+              </div>
+              <p className="text-[10.5px] text-slate-300 truncate">
+                200+ live options · 21st.dev FX, themes, fonts, cards, buttons, tables &amp; stickies
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onReset}
-              className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[var(--bw-gold-soft)] inline-flex items-center gap-1 cursor-pointer"
-              title="Reset to default Betterway theme"
+              className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[#ecd9a2] inline-flex items-center gap-1 cursor-pointer"
+              title="Reset to default Sovereign DIFC Base"
             >
-              <RotateCcw size={12} /> Reset
+              <RotateCcw size={12} /> Reset Base
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="size-7.5 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+              className="size-8 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
               aria-label="Close Customise UI"
             >
               <X size={15} />
@@ -166,322 +255,385 @@ export function CustomiseUiDrawer({
           </div>
         </div>
 
-        {/* 4 Studio Tabs */}
-        <div className="grid grid-cols-5 gap-1 p-2 bg-[var(--bw-soft)] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[11px] font-extrabold">
-          {[
-            { id: 'colors', label: 'Colors', icon: Palette },
-            { id: 'fonts', label: 'Fonts', icon: Type },
-            { id: 'highlight', label: 'Highlight', icon: Sun },
-            { id: 'pins', label: 'Pin & Drag', icon: Pin },
-            { id: 'menu', label: 'Menu', icon: EyeOff },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
+        {/* Live Interactive Quick-Launch Bar + Search */}
+        <div className="px-4 py-2.5 bg-[#fbfaf7] dark:bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[170px]">
+            <Search size={13} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search themes, 21st.dev, fonts…"
+              className="w-full h-8 ps-8 pe-3 rounded-lg border border-[var(--bw-line)] bg-white text-[11.5px] text-[#0b1320] outline-none focus:border-[var(--bw-primary)]"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              window.dispatchEvent(new Event('bw:toggle-page-edit'));
+            }}
+            className="h-8 px-3 rounded-lg bg-[#0e6954] hover:bg-[#0a4a3e] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Edit3 size={12} /> Open Edit UI Mode
+          </button>
+        </div>
+
+        {/* 7 Studio Category Tabs */}
+        <div className="grid grid-cols-7 gap-1 p-1.5 bg-[#f1efe9] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[10px] font-extrabold">
+          {(
+            [
+              ['themes', 'Themes', Palette],
+              ['fonts', 'Fonts', Type],
+              ['cards', 'Cards', LayoutGrid],
+              ['controls', 'Controls', Sliders],
+              ['templates', 'Shell/FX', Layers],
+              ['pins', 'Pin/Dock', Pin],
+              ['menu', 'Menu', EyeOff],
+            ] as const
+          ).map(([id, label, Icon]) => {
+            const active = tab === id;
             return (
               <button
-                key={t.id}
+                key={id}
                 type="button"
-                onClick={() => setTab(t.id as any)}
-                className={`py-2 px-2 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition ${
-                  active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:bg-white/70'
+                onClick={() => setTab(id)}
+                className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
+                  active
+                    ? 'bg-[#070e1a] text-[#ecd9a2] shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-white'
                 }`}
               >
-                <Icon size={13} /> {t.label}
+                <Icon size={13} />
+                <span className="truncate">{label}</span>
               </button>
             );
           })}
         </div>
 
-        {/* Scrollable Studio Controls */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
-          {tab === 'menu' && (
-            <div className="space-y-4">
-              <p className="text-[11px] text-[var(--bw-muted)]">
-                Untick an app or a screen to hide it from everyone&apos;s menu and home launcher. You still see it, so you can turn it back on.
-                To hide or add sections inside a page, open the page and use <b>Edit page</b> in the top bar.
-              </p>
-              {NAV.map((s) => {
-                const appOff = config.hiddenNav.includes(`app:${s.key}`);
-                const flip = (k: string) =>
-                  update({ hiddenNav: config.hiddenNav.includes(k) ? config.hiddenNav.filter((x) => x !== k) : [...config.hiddenNav, k] });
-                return (
-                  <div key={s.key} className="rounded-xl border border-[var(--bw-line)] p-3 space-y-1.5">
-                    <label className="flex items-center gap-2 font-extrabold">
-                      <input type="checkbox" checked={!appOff} onChange={() => flip(`app:${s.key}`)} /> {s.label}
-                    </label>
-                    {!appOff && (
-                      <div className="grid gap-1 ps-5">
-                        {s.items.map((i) => (
-                          <label key={i.to} className="flex items-center gap-2">
-                            <input type="checkbox" checked={!config.hiddenNav.includes(i.to)} onChange={() => flip(i.to)} /> {i.label}
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {tab === 'colors' && (
+        {/* Scrollable Studio Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 text-xs">
+          {/* ===================== TAB 1: THEMES, 14 COLORS & 21ST.DEV CANVAS PATTERNS ===================== */}
+          {tab === 'themes' && (
             <>
-              {UI_BASELINE_LOCKED && (
-                <div className="rounded-xl border border-[var(--bw-gold-line)] bg-[var(--bw-panel)] text-white p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold)]">
-                      Locked Sovereign DIFC Base Record
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-white/10 text-[var(--bw-gold-soft)] font-mono-num text-[10px] font-bold">
-                      v{LOCKED_BASE_VERSION}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    Hardcoded canonical Betterway Mortgages corporate identity (Alabaster #F1EFE9 · Midnight Navy #070E1A · Sovereign Gold #D7B158 · Emerald #0E6954). Colour overrides are locked to preserve DIFC institutional consistency across all staff &amp; client views.
-                  </p>
-                </div>
-              )}
-
               <div className="space-y-2.5">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Canonical Brand Swatches {UI_BASELINE_LOCKED ? '(Locked)' : ''}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                    24 Curated Themes (incl. 21st.dev Presets)
+                  </span>
+                  <span className="text-[10px] font-mono-num text-[var(--bw-muted)]">{filteredPresets.length} shown</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {UI_PRESETS.map((p) => {
+
+                <div className="flex flex-wrap gap-1">
+                  {(['All', 'Sovereign', '21st.dev', 'Private Bank', 'Editorial Light', 'Executive Dark'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setPresetCat(cat)}
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer border transition ${
+                        presetCat === cat
+                          ? 'bg-[#070e1a] text-[#ecd9a2] border-[#070e1a]'
+                          : 'bg-white border-[var(--bw-line)] text-slate-700 hover:border-[var(--bw-primary)]'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 max-h-[290px] overflow-y-auto pe-1">
+                  {filteredPresets.map((p) => {
                     const active = config.presetId === p.id;
                     return (
                       <button
                         key={p.id}
                         type="button"
-                        disabled={UI_BASELINE_LOCKED && p.id !== 'sovereign-difc'}
                         onClick={() => update({ presetId: p.id, ...p.patch })}
-                        className={`p-2.5 rounded-xl border text-start transition ${
+                        className={`p-2.5 rounded-xl border text-start transition cursor-pointer ${
                           active
-                            ? 'border-[var(--bw-gold)] bg-[var(--bw-gold-tint)]/70 dark:bg-[var(--bw-gold-tint)] ring-1 ring-[var(--bw-gold)] cursor-pointer'
-                            : UI_BASELINE_LOCKED
-                              ? 'border-[var(--bw-line)] bg-white/60 dark:bg-[var(--bw-soft)] opacity-55 cursor-not-allowed'
-                              : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)] cursor-pointer'
+                            ? 'border-[#d7b158] bg-[#faf5e8] ring-1 ring-[#d7b158]'
+                            : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1 mb-1.5">
+                        <div className="flex items-center justify-between gap-1 mb-1">
                           <div className="flex items-center gap-1">
                             {p.swatch.map((hex, i) => (
                               <span
                                 key={i}
-                                className="size-4 rounded-full border border-black/15 shadow-xs"
+                                className="size-3.5 rounded-full border border-black/15"
                                 style={{ backgroundColor: hex }}
                               />
                             ))}
                           </div>
-                          {active && <Check size={13} className="text-[var(--bw-gold-deep)]" />}
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/5 text-slate-600">
+                            {p.category}
+                          </span>
                         </div>
-                        <div className="font-bold text-[11px] leading-tight text-slate-900 dark:text-white">{p.name}</div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-[11px] leading-tight text-slate-900 dark:text-white truncate">
+                            {p.name}
+                          </span>
+                          {active && <Check size={12} className="text-[#0e6954] shrink-0" />}
+                        </div>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/45 p-3 space-y-2.5">
-                <label className="flex items-center justify-between gap-2 cursor-pointer">
+              {/* 10 21st.dev Canvas Background Patterns */}
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  10 Canvas Background Patterns (21st.dev)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {CANVAS_PATTERN_OPTIONS.map((pat) => (
+                    <button
+                      key={pat.id}
+                      type="button"
+                      onClick={() => update({ canvasPattern: pat.id, useCustomBgSolid: false })}
+                      className={chipBtn(config.canvasPattern === pat.id)}
+                    >
+                      <div className="font-bold text-[11px]">{pat.label}</div>
+                      <div className={`text-[9.5px] font-normal ${config.canvasPattern === pat.id ? 'text-slate-300' : 'text-[var(--bw-muted)]'}`}>
+                        {pat.desc}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7] p-2.5 cursor-pointer">
                   <div>
-                    <div className="font-bold text-[var(--bw-ink)]">Subtle Institutional Ambient Layer</div>
-                    <div className="text-[10.5px] text-[var(--bw-muted)]">
-                      Sovereign Gold (#d7b158) &amp; Emerald (#0e6954) micro-gradient backdrop
-                    </div>
+                    <div className="font-bold text-[#0b1320] text-[11px]">Ambient Motion Orbs</div>
+                    <div className="text-[10px] text-[var(--bw-muted)]">Subtle emerald &amp; gold floating canvas aura</div>
                   </div>
                   <input
                     type="checkbox"
-                    checked={config.ambientMotion !== false}
+                    checked={Boolean(config.ambientMotion)}
                     onChange={(e) => update({ ambientMotion: e.target.checked })}
                   />
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    window.dispatchEvent(new Event('bw:toggle-page-edit'));
-                  }}
-                  className="w-full rounded-xl bg-[var(--bw-panel)] hover:bg-[var(--bw-panel-raised)] text-white py-2 px-3 text-[11.5px] font-bold cursor-pointer border-0"
-                >
-                  Open Ultimate Page Builder (Add Sections, Sub-Pages, Excel Sheets, Tables, Dashboards &amp; Sticky Notes)
-                </button>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-[var(--bw-line)]">
+              {/* 14 Granular Live Colour Tokens */}
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Locked Sovereign Surface Tokens
+                  14 Granular Live Colour Pickers (Every Surface)
                 </div>
-                {(
-                  [
-                    ['bgColor', 'Canvas Alabaster Surface', true],
-                    ['cardBgColor', 'Card Pure White Surface', false],
-                    ['heroBgColor', 'Midnight Banking Navy Panel', false],
-                    ['textColor', 'Primary Ink Typography', false],
-                    ['mutedColor', 'Secondary Label Ink', false],
-                    ['highlightColor', 'Sovereign Emerald Accent', false],
-                    ['goldColor', 'Champagne Sovereign Gold', false],
-                    ['borderColor', 'Precision Hairline Border', false],
-                  ] as const
-                ).map(([field, label, isBg]) => (
-                  <div
-                    key={field}
-                    className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50"
-                  >
-                    <div className="font-bold text-slate-800 dark:text-slate-100">{label}</div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        disabled={UI_BASELINE_LOCKED}
-                        value={config[field]}
-                        onChange={(e) =>
-                          update({
-                            presetId: 'custom',
-                            [field]: e.target.value,
-                            ...(isBg ? { useCustomBgSolid: true } : {}),
-                          } as Partial<UiCustomConfig>)
-                        }
-                        aria-label={label}
-                        className="size-8 rounded-lg border border-black/15 bg-transparent disabled:opacity-80"
-                      />
-                      <input
-                        type="text"
-                        readOnly={UI_BASELINE_LOCKED}
-                        value={config[field]}
-                        onChange={(e) =>
-                          update({
-                            presetId: 'custom',
-                            [field]: e.target.value,
-                            ...(isBg ? { useCustomBgSolid: true } : {}),
-                          } as Partial<UiCustomConfig>)
-                        }
-                        className="w-20 h-8 px-2 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)] font-mono-num text-[11px] text-slate-900 dark:text-white"
-                      />
+                <div className="grid grid-cols-1 gap-1.5">
+                  {(
+                    [
+                      ['bgColor', 'Canvas Background', true],
+                      ['cardBgColor', 'Card Surface', false],
+                      ['heroBgColor', 'Executive Hero / Dark Panel', false],
+                      ['sidebarBgColor', 'Sidebar Rail Background', false],
+                      ['topbarBgColor', 'Topbar Header Background', false],
+                      ['textColor', 'Primary Typography Ink', false],
+                      ['mutedColor', 'Secondary / Muted Ink', false],
+                      ['highlightColor', 'Primary Brand Accent', false],
+                      ['goldColor', 'Secondary Gold Accent', false],
+                      ['borderColor', 'Card & Hairline Borders', false],
+                      ['buttonBgColor', 'Primary Button Fill', false],
+                      ['buttonTextColor', 'Primary Button Text', false],
+                      ['tableHeaderBgColor', 'Table Header Tint', false],
+                      ['inputBgColor', 'Input & Dropdown Surface', false],
+                    ] as const
+                  ).map(([field, label, isBg]) => (
+                    <div
+                      key={field}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7]/80"
+                    >
+                      <span className="font-semibold text-[11px] text-[#0b1320]">{label}</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={config[field]}
+                          onChange={(e) =>
+                            update({
+                              presetId: 'custom',
+                              [field]: e.target.value,
+                              ...(isBg ? { useCustomBgSolid: true } : {}),
+                            } as Partial<UiCustomConfig>)
+                          }
+                          aria-label={label}
+                          className="size-7 rounded-md border border-black/15 bg-white cursor-pointer"
+                        />
+                        <input
+                          type="text"
+                          value={config[field]}
+                          onChange={(e) =>
+                            update({
+                              presetId: 'custom',
+                              [field]: e.target.value,
+                              ...(isBg ? { useCustomBgSolid: true } : {}),
+                            } as Partial<UiCustomConfig>)
+                          }
+                          className="w-20 h-7 px-2 rounded-md border border-[var(--bw-line)] bg-white font-mono-num text-[11px] text-[#0b1320]"
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </>
           )}
 
+          {/* ===================== TAB 2: TYPOGRAPHY (18 BODY + 18 HEADING FONTS) ===================== */}
           {tab === 'fonts' && (
             <div className="space-y-5">
               <div className="space-y-2">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Font Type / Family
+                  18 Body Font Families
                 </div>
-                <div className="grid grid-cols-1 gap-2">
-                  {(
-                    [
-                      ['jakarta', 'Plus Jakarta Sans (Fernly default)'],
-                      ['system', 'Operating-system font'],
-                      ['serif', 'Serif headings (Georgia)'],
-                      ['geometric', 'Segoe / Helvetica'],
-                      ['mono', 'IBM Plex Mono'],
-                      ['arabic', 'IBM Plex Sans Arabic (bilingual)'],
-                    ] as Array<[FontFamilyChoice, string]>
-                  ).map(([id, label]) => (
+                <div className="grid grid-cols-1 gap-1.5 max-h-[210px] overflow-y-auto pe-1">
+                  {filteredFonts.map((f) => (
                     <button
-                      key={id}
+                      key={f.id}
                       type="button"
-                      onClick={() => update({ fontFamily: id })}
-                      className={`px-3.5 py-2.5 rounded-xl border text-start font-bold cursor-pointer flex items-center justify-between ${
-                        config.fontFamily === id
-                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)] text-slate-800 dark:text-slate-100 hover:border-[var(--bw-primary)]'
+                      onClick={() => update({ fontFamily: f.id })}
+                      className={`px-3 py-2 rounded-xl border text-start cursor-pointer flex items-center justify-between gap-2 ${
+                        config.fontFamily === f.id
+                          ? 'bg-[#070e1a] text-white border-[#d7b158]'
+                          : 'bg-white border-[var(--bw-line)] text-[#0b1320] hover:border-[var(--bw-primary)]'
                       }`}
                     >
-                      <span>{label}</span>
-                      {config.fontFamily === id && <Check size={14} />}
+                      <div className="min-w-0">
+                        <div className="font-bold text-[11px]" style={{ fontFamily: f.stack }}>{f.label}</div>
+                        <div className={`text-[10px] truncate ${config.fontFamily === f.id ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`} style={{ fontFamily: f.stack }}>
+                          {f.sample}
+                        </div>
+                      </div>
+                      {config.fontFamily === f.id && <Check size={14} className="text-[#d7b158] shrink-0" />}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  18 Heading / Display Font Families
+                </div>
+                <select
+                  value={config.headingFontFamily}
+                  onChange={(e) => update({ headingFontFamily: e.target.value as FontFamilyChoice })}
+                  className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-white text-xs font-bold text-[#0b1320]"
+                >
+                  {FONT_FAMILY_OPTIONS.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
                 <div className="flex items-center justify-between">
                   <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                    Font Size Scale
+                    Global Font Size Scale
                   </span>
-                  <span className="font-mono-num font-extrabold text-slate-900 dark:text-white">{config.fontSizePct}%</span>
+                  <span className="font-mono-num font-extrabold text-[#0b1320]">{config.fontSizePct}%</span>
                 </div>
                 <input
                   type="range"
-                  min={88}
-                  max={124}
-                  step={2}
+                  min={85}
+                  max={125}
+                  step={1}
                   value={config.fontSizePct}
                   onChange={(e) => update({ fontSizePct: Number(e.target.value) })}
                   className="w-full accent-[var(--bw-primary)] cursor-pointer"
                 />
-                <div className="flex justify-between gap-1.5">
+                <div className="grid grid-cols-6 gap-1">
                   {[
-                    ['Compact', 92],
-                    ['Default', 100],
-                    ['Comfort', 108],
-                    ['Large', 116],
+                    ['XS', 88],
+                    ['Sm', 94],
+                    ['Std', 100],
+                    ['Md', 106],
+                    ['Lg', 112],
+                    ['XL', 120],
                   ].map(([lbl, pct]) => (
                     <button
                       key={String(lbl)}
                       type="button"
                       onClick={() => update({ fontSizePct: Number(pct) })}
-                      className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                        config.fontSizePct === pct
-                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
-                      }`}
+                      className={chipBtn(config.fontSizePct === pct)}
                     >
-                      {lbl}
+                      <span className="block text-center">{lbl}</span>
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Font Style &amp; Weight
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--bw-line)]">
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--bw-primary)]">Heading Weight</div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[500, 600, 700, 800, 900].map((w) => (
+                      <button key={w} type="button" onClick={() => update({ headingWeight: w })} className={chipBtn(config.headingWeight === w)}>
+                        <span className="block text-center text-[10px]">{w}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--bw-primary)]">Body Weight</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[400, 500, 600].map((w) => (
+                      <button key={w} type="button" onClick={() => update({ bodyWeight: w })} className={chipBtn(config.bodyWeight === w)}>
+                        <span className="block text-center text-[10px]">{w}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  5 Typography Styles
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      ['normal', 'Standard'],
+                      ['normal', 'Standard Clean'],
                       ['bold-clarity', 'Bold Clarity'],
-                      ['italic-headings', 'Italic Titles'],
+                      ['italic-headings', 'Italic Editorial Titles'],
+                      ['uppercase-labels', 'Uppercase Banking Labels'],
+                      ['editorial-smallcaps', 'Small-Caps Headings'],
                     ] as Array<[FontStyleChoice, string]>
                   ).map(([st, lbl]) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => update({ fontStyle: st })}
-                      className={`py-2 px-2 rounded-xl border font-bold text-[11px] cursor-pointer ${
-                        config.fontStyle === st
-                          ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] border-[var(--bw-gold)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
-                      }`}
-                    >
+                    <button key={st} type="button" onClick={() => update({ fontStyle: st })} className={chipBtn(config.fontStyle === st)}>
                       {lbl}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Letter Spacing
+                  Letter Spacing &amp; Line Height &amp; Numbers
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['tight', 'normal', 'wide'] as const).map((ls) => (
-                    <button
-                      key={ls}
-                      type="button"
-                      onClick={() => update({ letterSpacing: ls })}
-                      className={`py-2 rounded-xl border font-bold capitalize cursor-pointer ${
-                        config.letterSpacing === ls
-                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
-                      }`}
-                    >
-                      {ls}
+                <div className="grid grid-cols-5 gap-1">
+                  {(['tighter', 'tight', 'normal', 'relaxed', 'wide'] as LetterSpacingId[]).map((ls) => (
+                    <button key={ls} type="button" onClick={() => update({ letterSpacing: ls })} className={chipBtn(config.letterSpacing === ls)}>
+                      <span className="block text-center capitalize text-[10px]">{ls}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-4 gap-1">
+                  {(['compact', 'normal', 'relaxed', 'airy'] as LineHeightId[]).map((lh) => (
+                    <button key={lh} type="button" onClick={() => update({ lineHeight: lh })} className={chipBtn(config.lineHeight === lh)}>
+                      <span className="block text-center capitalize text-[10px]">LH: {lh}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      ['tabular-mono', 'Tabular Mono'],
+                      ['lining-proportional', 'Proportional'],
+                      ['bold-figures', 'Bold Figures'],
+                    ] as Array<[NumericStyleId, string]>
+                  ).map(([ns, lbl]) => (
+                    <button key={ns} type="button" onClick={() => update({ numericStyle: ns })} className={chipBtn(config.numericStyle === ns)}>
+                      <span className="block text-center text-[10px]">{lbl}</span>
                     </button>
                   ))}
                 </div>
@@ -489,117 +641,408 @@ export function CustomiseUiDrawer({
             </div>
           )}
 
-          {tab === 'highlight' && (
+          {/* ===================== TAB 3: CARDS & 21ST.DEV CONTAINERS ===================== */}
+          {tab === 'cards' && (
             <div className="space-y-5">
-              {/* Highlight Feature Toggle */}
-              <div className="p-4 rounded-2xl bg-[var(--bw-panel)] text-white border border-[var(--bw-primary-mid)]/40 space-y-3">
-                <div className="flex items-center justify-between gap-3">
+              <div className="space-y-2">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  10 Card Surface Templates (incl. 21st.dev)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {CARD_STYLE_OPTIONS.map((cs) => (
+                    <button key={cs.id} type="button" onClick={() => update({ cardStyle: cs.id })} className={chipBtn(config.cardStyle === cs.id)}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate">{cs.label}</span>
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded ${config.cardStyle === cs.id ? 'bg-[#d7b158]/20 text-[#ecd9a2]' : 'bg-black/5 text-slate-600'}`}>
+                          {cs.badge}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                    Card Corner Radius
+                  </span>
+                  <span className="font-mono-num font-extrabold">{config.cardRadiusPx}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={32}
+                  step={2}
+                  value={config.cardRadiusPx}
+                  onChange={(e) => update({ cardRadiusPx: Number(e.target.value) })}
+                  className="w-full accent-[var(--bw-primary)] cursor-pointer"
+                />
+                <div className="grid grid-cols-5 gap-1">
+                  {[
+                    ['Sharp', 0],
+                    ['Swiss', 8],
+                    ['DIFC', 18],
+                    ['Soft', 24],
+                    ['Ultra', 32],
+                  ].map(([lbl, px]) => (
+                    <button key={String(lbl)} type="button" onClick={() => update({ cardRadiusPx: Number(px) })} className={chipBtn(config.cardRadiusPx === px)}>
+                      <span className="block text-center text-[10px]">{lbl}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--bw-line)]">
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--bw-primary)]">Border Width</div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[0, 1, 2, 3].map((bw) => (
+                      <button key={bw} type="button" onClick={() => update({ cardBorderWidthPx: bw })} className={chipBtn(config.cardBorderWidthPx === bw)}>
+                        <span className="block text-center">{bw}px</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--bw-primary)]">Border Style</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(['solid', 'dashed', 'double'] as CardBorderStyleId[]).map((bs) => (
+                      <button key={bs} type="button" onClick={() => update({ cardBorderStyle: bs })} className={chipBtn(config.cardBorderStyle === bs)}>
+                        <span className="block text-center capitalize text-[10px]">{bs}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 Shadow Elevations &amp; 4 Glass Blur Levels
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['none', 'subtle', 'medium', 'elevated', 'dramatic', '21st-layered-glow'] as CardShadowId[]).map((sh) => (
+                    <button key={sh} type="button" onClick={() => update({ cardShadow: sh })} className={chipBtn(config.cardShadow === sh)}>
+                      <span className="block text-center capitalize text-[10px]">{sh.replace(/-/g, ' ')}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['none', 'sm', 'md', 'lg'] as CardBlurId[]).map((bl) => (
+                    <button key={bl} type="button" onClick={() => update({ cardBlur: bl })} className={chipBtn(config.cardBlur === bl)}>
+                      <span className="block text-center uppercase text-[10px]">Blur: {bl}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 Card Hover Interactions &amp; 5 Padding Densities
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['none', 'lift-2px', 'lift-4px', 'border-accent', '21st-glow-rim', 'scale-subtle'] as CardHoverId[]).map((hv) => (
+                    <button key={hv} type="button" onClick={() => update({ cardHoverEffect: hv })} className={chipBtn(config.cardHoverEffect === hv)}>
+                      <span className="block text-center capitalize text-[10px]">{hv.replace(/-/g, ' ')}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-5 gap-1">
+                  {(['tight', 'compact', 'balanced', 'spacious', 'executive'] as DensityChoice[]).map((d) => (
+                    <button key={d} type="button" onClick={() => update({ density: d })} className={chipBtn(config.density === d)}>
+                      <span className="block text-center capitalize text-[10px]">{d}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ===================== TAB 4: BUTTONS, INPUTS, TABLES & BADGES ===================== */}
+          {tab === 'controls' && (
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  8 Button Styles (incl. 21st.dev Shimmer &amp; Gradient Rim)
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {BUTTON_STYLE_OPTIONS.map((bs) => (
+                    <button key={bs.id} type="button" onClick={() => update({ buttonStyle: bs.id })} className={chipBtn(config.buttonStyle === bs.id)}>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate">{bs.label}</span>
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded ${config.buttonStyle === bs.id ? 'bg-[#d7b158]/20 text-[#ecd9a2]' : 'bg-black/5 text-slate-600'}`}>
+                          {bs.tag}
+                        </span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(['sharp', 'rounded', 'soft', 'pill'] as ButtonShapeId[]).map((sh) => (
+                    <button key={sh} type="button" onClick={() => update({ buttonShape: sh })} className={chipBtn(config.buttonShape === sh)}>
+                      <span className="block text-center capitalize text-[10px]">Shape: {sh}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 Input &amp; Dropdown Styles
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {INPUT_STYLE_OPTIONS.map((is) => (
+                    <button key={is.id} type="button" onClick={() => update({ inputStyle: is.id })} className={chipBtn(config.inputStyle === is.id)}>
+                      {is.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[10px] font-bold text-[var(--bw-muted)]">Input Corner Radius</span>
+                  <span className="font-mono-num text-[11px] font-bold">{config.inputRadiusPx}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={24}
+                  step={2}
+                  value={config.inputRadiusPx}
+                  onChange={(e) => update({ inputRadiusPx: Number(e.target.value) })}
+                  className="w-full accent-[var(--bw-primary)] cursor-pointer"
+                />
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 Data Table &amp; Ledger Templates
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {TABLE_STYLE_OPTIONS.map((ts) => (
+                    <button key={ts.id} type="button" onClick={() => update({ tableStyle: ts.id })} className={chipBtn(config.tableStyle === ts.id)}>
+                      {ts.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  5 Status Badge &amp; Pill Styles
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {BADGE_STYLE_OPTIONS.map((bg) => (
+                    <button key={bg.id} type="button" onClick={() => update({ badgeStyle: bg.id })} className={chipBtn(config.badgeStyle === bg.id)}>
+                      {bg.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ===================== TAB 5: SHELL, KPI TEMPLATES, STICKY THEMES & 21ST.DEV FX ===================== */}
+          {tab === 'templates' && (
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 Sidebar Styles &amp; Width
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {SIDEBAR_STYLE_OPTIONS.map((ss) => (
+                    <button key={ss.id} type="button" onClick={() => update({ sidebarStyle: ss.id })} className={chipBtn(config.sidebarStyle === ss.id)}>
+                      {ss.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['narrow', 'standard', 'wide'] as SidebarWidthId[]).map((sw) => (
+                    <button key={sw} type="button" onClick={() => update({ sidebarWidth: sw })} className={chipBtn(config.sidebarWidth === sw)}>
+                      <span className="block text-center capitalize text-[10px]">Width: {sw}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  5 Topbar Header Templates
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {TOPBAR_STYLE_OPTIONS.map((ts) => (
+                    <button key={ts.id} type="button" onClick={() => update({ topbarStyle: ts.id })} className={chipBtn(config.topbarStyle === ts.id)}>
+                      {ts.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 KPI Metric Tile Templates
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {KPI_TEMPLATE_OPTIONS.map((kt) => (
+                    <button key={kt.id} type="button" onClick={() => update({ kpiTemplate: kt.id })} className={chipBtn(config.kpiTemplate === kt.id)}>
+                      {kt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                  6 Sticky Note Themes &amp; 3 Pin Styles
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {STICKY_THEME_OPTIONS.map((st) => (
+                    <button key={st.id} type="button" onClick={() => update({ stickyTheme: st.id })} className={chipBtn(config.stickyTheme === st.id)}>
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      ['tilted-tape', 'Tilted + Tape'],
+                      ['straight-clean', 'Straight Clean'],
+                      ['pinned-dot', 'Gold Pin Tack'],
+                    ] as Array<[StickyPinId, string]>
+                  ).map(([sp, lbl]) => (
+                    <button key={sp} type="button" onClick={() => update({ stickyPinStyle: sp })} className={chipBtn(config.stickyPinStyle === sp)}>
+                      <span className="block text-center text-[10px]">{lbl}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#070e1a] text-white border border-[#d7b158]/35 space-y-3">
+                <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="font-display font-extrabold text-sm flex items-center gap-1.5 text-[var(--bw-primary-bright)]">
-                      <Sun size={15} className="text-[var(--bw-gold-soft)]" /> Highlight Feature Mode
+                    <div className="font-display font-extrabold text-xs text-[#ecd9a2] flex items-center gap-1.5">
+                      <Sun size={14} className="text-[#d7b158]" /> 21st.dev Highlight &amp; Motion FX
                     </div>
-                    <p className="text-[11px] text-slate-300 mt-0.5">
-                      Luminous border &amp; spotlight emphasis on pinned apps, live numbers, and key actions across the entire OS.
+                    <p className="text-[10.5px] text-slate-300 mt-0.5">
+                      Border beams, aurora crowns, spotlights &amp; focus rings across all OS cards.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => update({ highlightEnabled: !config.highlightEnabled })}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition shrink-0 ${
-                      config.highlightEnabled ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]' : 'bg-white/15 text-slate-200'
+                    className={`px-3 py-1 rounded-full text-[10.5px] font-extrabold cursor-pointer ${
+                      config.highlightEnabled ? 'bg-[#0e6954] text-white' : 'bg-white/15 text-slate-200'
                     }`}
                   >
                     {config.highlightEnabled ? 'ON' : 'OFF'}
                   </button>
                 </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
-                      ['emerald-glow', 'Emerald Glow'],
-                      ['gold-ring', 'Royal Gold Ring'],
-                      ['spotlight', 'Luminous Spotlight'],
-                      ['high-contrast', 'High-Contrast Focus'],
+                      ['gold-ring', 'Sovereign Gold Ring'],
+                      ['emerald-glow', 'Emerald Accent Rim'],
+                      ['spotlight', 'Pinned Spotlight'],
+                      ['high-contrast', 'High-Contrast 2px'],
+                      ['21st-border-beam', '21st.dev Border Beam'],
+                      ['21st-aurora-top', '21st.dev Aurora Crown'],
+                      ['21st-kinetic-underline', '21st.dev Heading Rule'],
                     ] as Array<[HighlightStyleChoice, string]>
                   ).map(([st, lbl]) => (
                     <button
                       key={st}
                       type="button"
                       onClick={() => update({ highlightEnabled: true, highlightStyle: st })}
-                      className={`py-2 px-3 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                      className={`py-1.5 px-2.5 rounded-lg text-[10.5px] font-bold border cursor-pointer transition text-start ${
                         config.highlightEnabled && config.highlightStyle === st
-                          ? 'bg-[var(--bw-gold-soft)] text-[var(--bw-panel)] border-[var(--bw-gold-soft)]'
-                          : 'bg-white/8 text-slate-200 border-white/15 hover:bg-white/16'
+                          ? 'bg-[#ecd9a2] text-[#070e1a] border-[#ecd9a2]'
+                          : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
                       }`}
                     >
                       {lbl}
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Card Roundness Slider */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)] flex items-center gap-1.5">
-                    <Sliders size={13} /> Card Corner Radius
-                  </span>
-                  <span className="font-mono-num font-extrabold">{config.cardRadiusPx}px</span>
-                </div>
-                <input
-                  type="range"
-                  min={8}
-                  max={28}
-                  step={2}
-                  value={config.cardRadiusPx}
-                  onChange={(e) => update({ cardRadiusPx: Number(e.target.value) })}
-                  className="w-full accent-[var(--bw-primary)] cursor-pointer"
-                />
-              </div>
-
-              {/* Card Density */}
-              <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
-                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Card Spacing &amp; Size Density
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['compact', 'balanced', 'spacious'] as DensityChoice[]).map((d) => (
+                <div className="grid grid-cols-4 gap-1 pt-1">
+                  {(['instant', 'snappy', 'smooth', 'calm'] as MotionSpeedId[]).map((ms) => (
                     <button
-                      key={d}
+                      key={ms}
                       type="button"
-                      onClick={() => update({ density: d })}
-                      className={`py-2 rounded-xl border font-bold capitalize cursor-pointer ${
-                        config.density === d
-                          ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] border-[var(--bw-primary-mid)]'
-                          : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                      onClick={() => update({ motionSpeed: ms })}
+                      className={`py-1 rounded-lg text-[10px] font-bold capitalize border cursor-pointer ${
+                        config.motionSpeed === ms
+                          ? 'bg-[#0e6954] text-white border-[#0e6954]'
+                          : 'bg-white/10 text-slate-300 border-white/15'
                       }`}
                     >
-                      {d}
+                      {ms}
                     </button>
                   ))}
                 </div>
               </div>
+
+              {/* Export / Import JSON Theme */}
+              <div className="rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7] p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-[11px] text-[#0b1320] flex items-center gap-1.5">
+                    <Layers size={13} className="text-[var(--bw-primary)]" /> Theme Preset JSON Backup
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void exportThemeJson()}
+                      className="px-2.5 py-1 rounded-lg bg-[#070e1a] text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy size={11} /> Export
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowJsonTools((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg border border-[var(--bw-line)] bg-white text-[#0b1320] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Upload size={11} /> Import
+                    </button>
+                  </div>
+                </div>
+                {jsonMsg && <p className="m-0 text-[10.5px] font-semibold text-[#0e6954]">{jsonMsg}</p>}
+                {showJsonTools && (
+                  <div className="space-y-2">
+                    <textarea
+                      rows={4}
+                      value={importText}
+                      onChange={(e) => setImportText(e.target.value)}
+                      placeholder="Paste exported Betterway Theme JSON here…"
+                      className="w-full rounded-lg border border-[var(--bw-line)] bg-white p-2 font-mono text-[10.5px] text-[#0b1320]"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyImportedJson}
+                      className="px-3 py-1.5 rounded-lg bg-[#0e6954] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download size={11} /> Apply Imported Theme
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
+          {/* ===================== TAB 6: PIN & DRAG DOCK ===================== */}
           {tab === 'pins' && (
             <div className="space-y-5">
-              {/* Floating Draggable Pinned Options Widget Control */}
-              <div className="p-4 rounded-2xl bg-[var(--bw-panel)] text-white border border-[var(--bw-gold)]/40 space-y-3">
+              <div className="p-4 rounded-2xl bg-[#070e1a] text-white border border-[#d7b158]/40 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="font-display font-extrabold text-sm text-[var(--bw-gold-soft)] flex items-center gap-1.5">
+                    <div className="font-display font-extrabold text-sm text-[#ecd9a2] flex items-center gap-1.5">
                       <Pin size={14} /> Floating Draggable Quick Bar
                     </div>
                     <p className="text-[11px] text-slate-300 mt-0.5">
-                      Pin important options and drag the floating bar anywhere on your screen.
+                      Pin important options and drag the floating bar anywhere on screen.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => update({ dockMode: config.dockMode === 'floating' ? 'hidden' : 'floating' })}
                     className={`px-3 py-1.5 rounded-full text-xs font-extrabold cursor-pointer shrink-0 ${
-                      config.dockMode === 'floating' ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]' : 'bg-white/15 text-slate-200'
+                      config.dockMode === 'floating' ? 'bg-[#0e6954] text-white' : 'bg-white/15 text-slate-200'
                     }`}
                   >
                     {config.dockMode === 'floating' ? 'VISIBLE' : 'SHOW'}
@@ -616,7 +1059,7 @@ export function CustomiseUiDrawer({
                         onClick={() => toggleShortcut(sc.id)}
                         className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer transition ${
                           active
-                            ? 'bg-[var(--bw-primary-mid)] text-[var(--bw-panel)]'
+                            ? 'bg-[#ecd9a2] text-[#070e1a]'
                             : 'bg-white/10 text-slate-200 hover:bg-white/20 border border-white/10'
                         }`}
                       >
@@ -627,14 +1070,10 @@ export function CustomiseUiDrawer({
                 </div>
               </div>
 
-              {/* Drag & Pin Order for Applications Grid */}
               <div className="space-y-2">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  Pin &amp; Drag Apps Order (Also Draggable Directly on Home!)
+                  Pin &amp; Drag Apps Order
                 </div>
-                <p className="text-[11px] text-[var(--bw-muted)]">
-                  Drag rows or use arrows to reorder your 4-column apps grid. Pinned apps glow &amp; sit in your Pinned Strip.
-                </p>
                 <div className="space-y-1.5 max-h-[340px] overflow-y-auto pe-1">
                   {orderedKeys.map((key) => {
                     const pinned = config.pinnedAppKeys.includes(key);
@@ -647,7 +1086,7 @@ export function CustomiseUiDrawer({
                         onDrop={() => dropAppOn(key)}
                         className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
                           pinned
-                            ? 'bg-[var(--bw-gold-tint)]/70 dark:bg-[var(--bw-gold-tint)] border-[var(--bw-gold)]'
+                            ? 'bg-[#faf5e8] border-[#d7b158]'
                             : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                         }`}
                       >
@@ -678,7 +1117,7 @@ export function CustomiseUiDrawer({
                             type="button"
                             onClick={() => togglePinApp(key)}
                             className={`size-7 rounded-lg flex items-center justify-center cursor-pointer ${
-                              pinned ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'hover:bg-black/10 text-slate-500'
+                              pinned ? 'bg-[#070e1a] text-[#ecd9a2]' : 'hover:bg-black/10 text-slate-500'
                             }`}
                             title={pinned ? 'Unpin app' : 'Pin app'}
                           >
@@ -692,12 +1131,48 @@ export function CustomiseUiDrawer({
               </div>
             </div>
           )}
+
+          {/* ===================== TAB 7: MENU & SCREEN VISIBILITY ===================== */}
+          {tab === 'menu' && (
+            <div className="space-y-4">
+              <p className="text-[11px] text-[var(--bw-muted)]">
+                Untick an app or screen to hide it from everyone&apos;s menu and home launcher. Owners &amp; Admin still see it here so you can turn it back on anytime.
+              </p>
+              {NAV.map((s) => {
+                const appOff = config.hiddenNav.includes(`app:${s.key}`);
+                const flip = (k: string) =>
+                  update({ hiddenNav: config.hiddenNav.includes(k) ? config.hiddenNav.filter((x) => x !== k) : [...config.hiddenNav, k] });
+                return (
+                  <div key={s.key} className="rounded-xl border border-[var(--bw-line)] p-3 space-y-1.5 bg-white">
+                    <label className="flex items-center gap-2 font-extrabold text-[#0b1320]">
+                      <input type="checkbox" checked={!appOff} onChange={() => flip(`app:${s.key}`)} /> {s.label}
+                    </label>
+                    {!appOff && (
+                      <div className="grid gap-1 ps-5">
+                        {s.items.map((i) => (
+                          <label key={i.to} className="flex items-center gap-2 text-[#273449]">
+                            <input type="checkbox" checked={!config.hiddenNav.includes(i.to)} onChange={() => flip(i.to)} /> {i.label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Footer Confirm */}
-        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
-          <span className="text-[var(--bw-muted)] font-semibold">Published globally for all staff (Web &amp; Mobile)</span>
-          <button type="button" onClick={onClose} className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px] px-4">
+        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[#faf5e8] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
+          <span className="text-[var(--bw-muted)] font-semibold">
+            Live &amp; saved globally · Only Owners &amp; Admin can edit
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-lg bg-[#070e1a] text-white text-xs font-bold cursor-pointer hover:bg-[#132238]"
+          >
             Done
           </button>
         </div>
@@ -746,7 +1221,7 @@ export function FloatingPinnedDock({
     <div
       ref={dockRef}
       style={{ left: `${config.dockPos.x}%`, top: `${config.dockPos.y}%` }}
-      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[var(--bw-panel)]/95 backdrop-blur-xl text-white border border-[var(--bw-primary-mid)]/45 shadow-2xl max-w-[92vw] overflow-x-auto"
+      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#070e1a]/95 backdrop-blur-xl text-white border border-[#d7b158]/40 shadow-2xl max-w-[92vw] overflow-x-auto"
       aria-label="Pinned Quick Options Dock"
     >
       <button
@@ -758,7 +1233,7 @@ export function FloatingPinnedDock({
           }
           setDragging(true);
         }}
-        className="size-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 text-[var(--bw-gold-soft)]"
+        className="size-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 text-[#ecd9a2]"
         title="Drag pinned bar anywhere on screen"
         aria-label="Drag pinned bar"
       >
@@ -768,7 +1243,7 @@ export function FloatingPinnedDock({
       {config.pinnedShortcuts.map((sc) => {
         const isApi = sc.href.startsWith('/api/');
         const cls =
-          'px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-white/10 hover:bg-[var(--bw-primary-mid)] hover:text-[var(--bw-panel)] transition shrink-0';
+          'px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-white/10 hover:bg-[#0e6954] hover:text-white transition shrink-0';
         return isApi ? (
           <a key={sc.id} href={sc.href} className={cls}>
             {sc.label}
@@ -783,7 +1258,7 @@ export function FloatingPinnedDock({
       <button
         type="button"
         onClick={onOpenCustomizer}
-        className="size-7 rounded-full bg-white/10 hover:bg-white/20 text-[var(--bw-primary-bright)] flex items-center justify-center cursor-pointer shrink-0"
+        className="size-7 rounded-full bg-white/10 hover:bg-white/20 text-[#ecd9a2] flex items-center justify-center cursor-pointer shrink-0"
         title="Customise pinned bar"
       >
         <Palette size={13} />

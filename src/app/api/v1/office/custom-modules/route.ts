@@ -52,8 +52,8 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER') {
-    return NextResponse.json({ error: 'Only the Owner can customise modules.' }, { status: 403 });
+  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can customise modules.' }, { status: 403 });
   }
 
   try {

@@ -3,10 +3,11 @@ import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
 import { readSetting, writeSetting } from '@/lib/office/store';
 import { sanitizeCompanyUiConfig } from '@/lib/office/owner-config';
+import { ADMIN_ROLES } from '@/lib/office/types';
 
 const KEY = 'company_ui_config';
 
-/** The Owner's theme, branding, and menu lock, applied globally to every Web & Mobile account. */
+/** The Owner & Admin's theme, styling, and menu customisation, applied globally to every Web & Mobile account. */
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -17,10 +18,12 @@ export async function GET() {
 export async function PUT(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER') return NextResponse.json({ error: 'Only the Owner can customise the OS' }, { status: 403 });
+  if (!ADMIN_ROLES.has(auth.user.role)) {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can customise the OS UI.' }, { status: 403 });
+  }
   const body = (await req.json()) as { config?: Record<string, unknown> | null };
   const raw = body.config && typeof body.config === 'object' && !Array.isArray(body.config) ? body.config : null;
-  if (raw && JSON.stringify(raw).length > 24_000) return NextResponse.json({ error: 'Config too large' }, { status: 400 });
+  if (raw && JSON.stringify(raw).length > 64_000) return NextResponse.json({ error: 'Config too large' }, { status: 400 });
   const clean = raw ? sanitizeCompanyUiConfig(raw) : null;
   await writeSetting(KEY, clean, auth.user.id);
   await logAudit(auth.user, 'app_settings', KEY, 'OWNER_UI_CONFIG_UPDATED', {

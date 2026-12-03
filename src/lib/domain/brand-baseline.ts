@@ -11,7 +11,15 @@
  */
 
 export const LOCKED_BASE_VERSION = '4.1.0-sovereign-difc' as const;
-export const UI_BASELINE_LOCKED = true as const;
+/**
+ * Customise UI & Edit UI are UNLOCKED strictly for Owners (Warda Kapadia & Shabib Siraj)
+ * and Office Admin (`OFFICE_ADMIN`). The Sovereign DIFC baseline stays saved as the 1-click Reset default.
+ */
+export const UI_BASELINE_LOCKED = false as const;
+export const UI_CUSTOMISATION_ROLES = Object.freeze(['OWNER', 'OFFICE_ADMIN'] as const);
+export function canCustomiseUiRole(role?: string | null): boolean {
+  return role === 'OWNER' || role === 'OFFICE_ADMIN';
+}
 
 export const BETTERWAY_CORPORATE_IDENTITY = Object.freeze({
   legalName: 'Betterway Mortgage Broker L.L.C',

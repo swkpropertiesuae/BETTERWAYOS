@@ -156,7 +156,9 @@ export async function GET(req: Request) {
 export async function PUT(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER') return NextResponse.json({ error: 'Only the Owner can customise pages' }, { status: 403 });
+  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can customise pages.' }, { status: 403 });
+  }
 
   const rawText = await req.text();
   if (rawText.length > MAX_LAYOUT_BYTES) {
@@ -166,6 +168,9 @@ export async function PUT(req: Request) {
   const body = JSON.parse(rawText || '{}') as { page?: string; layout?: Partial<PageLayout> };
   const page = String(body.page ?? '');
   if (!PAGE_RE.test(page)) return NextResponse.json({ error: 'Bad page' }, { status: 400 });
+  if (isOwnerOnlyPage(page) && auth.user.role !== 'OWNER') {
+    return NextResponse.json({ error: 'OWNER_ONLY: Executive private pages can only be edited by Owners.' }, { status: 403 });
+  }
 
   const hidden = (Array.isArray(body.layout?.hidden) ? body.layout!.hidden : [])
     .map((h) => String(h).slice(0, 120))
@@ -199,6 +204,13 @@ export async function PUT(req: Request) {
     }
   }
 
+  const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+  const safeHexOpt = (v: unknown): string | undefined => {
+    const s = String(v ?? '').trim();
+    return HEX_RE.test(s) ? s : undefined;
+  };
+  const VALID_STICKY_FONTS = new Set(['normal', 'serif', 'mono', 'handwritten']);
+
   const freeStickies = (Array.isArray(body.layout?.freeStickies) ? body.layout!.freeStickies : [])
     .slice(0, 60)
     .map((fs) => ({
@@ -206,14 +218,68 @@ export async function PUT(req: Request) {
       title: String(fs.title ?? '').slice(0, 140),
       body: String(fs.body ?? '').slice(0, 4000),
       color: VALID_COLORS.has(String(fs.color)) ? fs.color : ('yellow' as const),
+      customBgHex: safeHexOpt(fs.customBgHex),
+      customTextHex: safeHexOpt(fs.customTextHex),
+      widthPx: Number.isFinite(Number(fs.widthPx)) ? Math.min(520, Math.max(200, Math.round(Number(fs.widthPx)))) : undefined,
+      fontSizePx: Number.isFinite(Number(fs.fontSizePx)) ? Math.min(22, Math.max(10, Math.round(Number(fs.fontSizePx)))) : undefined,
+      fontStyle: VALID_STICKY_FONTS.has(String(fs.fontStyle)) ? fs.fontStyle : undefined,
+      rotationDeg: Number.isFinite(Number(fs.rotationDeg)) ? Math.min(8, Math.max(-8, Number(fs.rotationDeg))) : undefined,
+      tags: Array.isArray(fs.tags) ? fs.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 10) : undefined,
       xPct: Number.isFinite(Number(fs.xPct)) ? Math.min(82, Math.max(0, Math.round(Number(fs.xPct)))) : 60,
       yPx: Number.isFinite(Number(fs.yPx)) ? Math.min(8000, Math.max(0, Math.round(Number(fs.yPx)))) : 40,
-      checklist: Array.isArray(fs.checklist) ? fs.checklist.slice(0, 50) : undefined,
+      checklist: Array.isArray(fs.checklist) ? fs.checklist.slice(0, 80) : undefined,
       createdAt: fs.createdAt || now,
       updatedAt: now,
     }));
 
-  const layout: PageLayout = { hidden, added, renamed, freeStickies };
+  const textOverrides: Record<string, string> = {};
+  if (body.layout?.textOverrides && typeof body.layout.textOverrides === 'object' && !Array.isArray(body.layout.textOverrides)) {
+    for (const [k, v] of Object.entries(body.layout.textOverrides).slice(0, 400)) {
+      if (typeof v === 'string') textOverrides[String(k).slice(0, 160)] = v.slice(0, 1000);
+    }
+  }
+
+  const VALID_SHADOWS = new Set(['none', 'sm', 'md', 'lg']);
+  const VALID_TRANSFORMS = new Set(['none', 'uppercase', 'capitalize']);
+  const VALID_ACCENTS = new Set(['none', 'gold-top', 'emerald-left', '21st-beam', '21st-glass']);
+
+  const elementStyles: NonNullable<PageLayout['elementStyles']> = {};
+  if (body.layout?.elementStyles && typeof body.layout.elementStyles === 'object' && !Array.isArray(body.layout.elementStyles)) {
+    for (const [k, v] of Object.entries(body.layout.elementStyles).slice(0, 400)) {
+      if (!v || typeof v !== 'object') continue;
+      elementStyles[String(k).slice(0, 160)] = {
+        text: typeof v.text === 'string' ? v.text.slice(0, 1000) : undefined,
+        color: safeHexOpt(v.color),
+        bgColor: safeHexOpt(v.bgColor),
+        borderColor: safeHexOpt(v.borderColor),
+        fontSizePx: Number.isFinite(Number(v.fontSizePx)) ? Math.min(64, Math.max(9, Math.round(Number(v.fontSizePx)))) : undefined,
+        fontWeight: typeof v.fontWeight === 'string' && /^[3-9]00$/.test(v.fontWeight) ? v.fontWeight : undefined,
+        fontStyle: v.fontStyle === 'italic' ? 'italic' : v.fontStyle === 'normal' ? 'normal' : undefined,
+        textTransform: VALID_TRANSFORMS.has(String(v.textTransform)) ? v.textTransform : undefined,
+        borderRadiusPx: Number.isFinite(Number(v.borderRadiusPx)) ? Math.min(48, Math.max(0, Math.round(Number(v.borderRadiusPx)))) : undefined,
+        paddingPx: Number.isFinite(Number(v.paddingPx)) ? Math.min(48, Math.max(0, Math.round(Number(v.paddingPx)))) : undefined,
+        shadow: VALID_SHADOWS.has(String(v.shadow)) ? v.shadow : undefined,
+        hidden: typeof v.hidden === 'boolean' ? v.hidden : undefined,
+      };
+    }
+  }
+
+  const sectionStyles: NonNullable<PageLayout['sectionStyles']> = {};
+  if (body.layout?.sectionStyles && typeof body.layout.sectionStyles === 'object' && !Array.isArray(body.layout.sectionStyles)) {
+    for (const [k, v] of Object.entries(body.layout.sectionStyles).slice(0, 200)) {
+      if (!v || typeof v !== 'object') continue;
+      sectionStyles[String(k).slice(0, 160)] = {
+        bgColor: safeHexOpt(v.bgColor),
+        textColor: safeHexOpt(v.textColor),
+        borderColor: safeHexOpt(v.borderColor),
+        radiusPx: Number.isFinite(Number(v.radiusPx)) ? Math.min(40, Math.max(0, Math.round(Number(v.radiusPx)))) : undefined,
+        shadow: VALID_SHADOWS.has(String(v.shadow)) ? v.shadow : undefined,
+        accentStyle: VALID_ACCENTS.has(String(v.accentStyle)) ? v.accentStyle : undefined,
+      };
+    }
+  }
+
+  const layout: PageLayout = { hidden, added, renamed, freeStickies, textOverrides, elementStyles, sectionStyles };
   await writeSetting(keyFor(page), layout, auth.user.id);
 
   // Sync any sticky notes from this page that were pinned to the Home 3-sticky-note board (preserve office-note pins)

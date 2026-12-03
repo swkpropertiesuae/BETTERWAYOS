@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
@@ -21,33 +24,110 @@ const recKey = (c: OfficeCollection, id: string) => `office:${c}:${id}`;
 const ID_RE = /^[\w.:-]{1,80}$/;
 const likeEscape = (v: string) => v.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 
+const LOCAL_SETTINGS_PATH = path.join(os.tmpdir(), 'betterway-os-office-settings-dev.json');
+let localSettingsMem: Record<string, unknown> | null = null;
+
+function isOfflineDevFallbackError(err: unknown): boolean {
+  return (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    err instanceof Error &&
+    err.message.includes('NEXT_PUBLIC_SUPABASE_URL is required')
+  );
+}
+
+function readLocalSettingsMap(): Record<string, unknown> {
+  try {
+    if (fs.existsSync(LOCAL_SETTINGS_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(LOCAL_SETTINGS_PATH, 'utf8')) as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object') {
+        localSettingsMem = parsed;
+        return localSettingsMem;
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return localSettingsMem ?? {};
+}
+
+function writeLocalSettingsMap(map: Record<string, unknown>): void {
+  localSettingsMem = map;
+  try {
+    fs.writeFileSync(LOCAL_SETTINGS_PATH, JSON.stringify(map), 'utf8');
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function readSetting<T>(key: string, fallback: T): Promise<T> {
-  const db = await getSupabaseAdmin();
-  const { data, error } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
-  if (error) throw new Error(error.message);
-  return (data?.value as T | undefined) ?? fallback;
+  try {
+    const db = await getSupabaseAdmin();
+    const { data, error } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data?.value as T | undefined) ?? fallback;
+  } catch (err) {
+    if (isOfflineDevFallbackError(err)) {
+      const map = readLocalSettingsMap();
+      return (map[key] as T | undefined) ?? fallback;
+    }
+    throw err;
+  }
 }
 
 export async function writeSetting(key: string, value: unknown, updatedBy: string): Promise<void> {
-  const db = await getSupabaseAdmin();
-  const { error } = await db
-    .from('app_settings')
-    .upsert({ key, value, updated_by: updatedBy, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-  if (error) throw new Error(error.message);
+  try {
+    const db = await getSupabaseAdmin();
+    const { error } = await db
+      .from('app_settings')
+      .upsert({ key, value, updated_by: updatedBy, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    if (error) throw new Error(error.message);
+  } catch (err) {
+    if (isOfflineDevFallbackError(err)) {
+      const map = readLocalSettingsMap();
+      map[key] = value;
+      writeLocalSettingsMap(map);
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function deleteSetting(key: string): Promise<void> {
-  const db = await getSupabaseAdmin();
-  const { error } = await db.from('app_settings').delete().eq('key', key);
-  if (error) throw new Error(error.message);
+  try {
+    const db = await getSupabaseAdmin();
+    const { error } = await db.from('app_settings').delete().eq('key', key);
+    if (error) throw new Error(error.message);
+  } catch (err) {
+    if (isOfflineDevFallbackError(err)) {
+      const map = readLocalSettingsMap();
+      delete map[key];
+      writeLocalSettingsMap(map);
+      return;
+    }
+    throw err;
+  }
 }
 
 /** Every app_settings row whose key starts with `prefix`, as { restOfKey: value }. */
 export async function listSettings<T>(prefix: string, limit = MAX_RECORDS): Promise<Record<string, T>> {
-  const db = await getSupabaseAdmin();
-  const { data, error } = await db.from('app_settings').select('key,value').like('key', `${likeEscape(prefix)}%`).limit(limit);
-  if (error) throw new Error(error.message);
-  return Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [String(r.key).slice(prefix.length), r.value as T]));
+  try {
+    const db = await getSupabaseAdmin();
+    const { data, error } = await db.from('app_settings').select('key,value').like('key', `${likeEscape(prefix)}%`).limit(limit);
+    if (error) throw new Error(error.message);
+    return Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [String(r.key).slice(prefix.length), r.value as T]));
+  } catch (err) {
+    if (isOfflineDevFallbackError(err)) {
+      const map = readLocalSettingsMap();
+      return Object.fromEntries(
+        Object.entries(map)
+          .filter(([k]) => k.startsWith(prefix))
+          .slice(0, limit)
+          .map(([k, v]) => [k.slice(prefix.length), v as T]),
+      );
+    }
+    throw err;
+  }
 }
 
 type AnyRecord = { id: string } & Record<string, unknown>;
@@ -107,7 +187,7 @@ export function canWrite(c: OfficeCollection, u: SessionUser, existing: AnyRecor
     case 'warnings':
       return isOwner(u);
     case 'notes': {
-      if (existing && (existing as unknown as OfficeNote).createdBy !== u.id && !isOwner(u)) return false;
+      if (existing && (existing as unknown as OfficeNote).createdBy !== u.id && !isAdmin(u)) return false;
       const aud = (incoming as unknown as OfficeNote | undefined)?.audience;
       if (aud && aud !== 'me' && aud !== u.id && !SUPERVISOR_ROLES.has(u.role)) return false;
       return true;
@@ -197,7 +277,7 @@ export async function actOnRecord(
     const list = Array.isArray(row.dismissedBy) ? (row.dismissedBy as string[]) : [];
     next = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500) };
   } else if (c === 'notes' && action === 'done') {
-    if (row.createdBy !== u.id && row.audience !== u.id && !isOwner(u)) throw new Error('FORBIDDEN: not yours');
+    if (row.createdBy !== u.id && row.audience !== u.id && !isAdmin(u)) throw new Error('FORBIDDEN: not yours');
     next = { ...row, done: !row.done, updatedAt: now };
   } else {
     throw new Error('BAD_REQUEST: unknown action');

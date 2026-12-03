@@ -314,6 +314,12 @@ export interface OfficeNote {
   title: string;
   body: string;
   color: (typeof NOTE_COLORS)[number];
+  customBgHex?: string;
+  customTextHex?: string;
+  fontStyle?: StickyFontStyle;
+  fontSizePx?: number;
+  checklist?: Array<{ id: string; text: string; done: boolean }>;
+  tags?: string[];
   /** 'me' = private to the creator, 'all' = whole team, otherwise a user id. */
   audience: string;
   audienceName: string;
@@ -495,11 +501,18 @@ export interface TemplateBlockData {
   items: TemplateFieldItem[];
 }
 
+export type StickyFontStyle = 'normal' | 'serif' | 'mono' | 'handwritten';
+
 export interface StickyNoteBlockData {
   color: (typeof NOTE_COLORS)[number];
+  customBgHex?: string;
+  customTextHex?: string;
+  fontStyle?: StickyFontStyle;
+  fontSizePx?: number;
   title: string;
   body: string;
   checklist?: Array<{ id: string; text: string; done: boolean }>;
+  tags?: string[];
   pinnedToStickyBoard?: boolean;
 }
 
@@ -537,6 +550,13 @@ export interface FreeStickyNote {
   title: string;
   body: string;
   color: (typeof NOTE_COLORS)[number];
+  customBgHex?: string;
+  customTextHex?: string;
+  widthPx?: number;
+  fontSizePx?: number;
+  fontStyle?: StickyFontStyle;
+  rotationDeg?: number;
+  tags?: string[];
   /** Horizontal anchor percentage (0..82) relative to the page content container. */
   xPct: number;
   /** Vertical offset in pixels from top of the page content container. */
@@ -546,8 +566,34 @@ export interface FreeStickyNote {
   updatedAt: string;
 }
 
-/** Built-in section heading overrides created by the Owner on any page. */
+/** Built-in section heading overrides created by the Owner/Admin on any page. */
 export type SectionRenameMap = Record<string, { title?: string }>;
+
+/** Per-element visual & text overrides created in Edit UI mode on any page. */
+export interface ElementVisualOverride {
+  text?: string;
+  color?: string;
+  bgColor?: string;
+  borderColor?: string;
+  fontSizePx?: number;
+  fontWeight?: string;
+  fontStyle?: 'normal' | 'italic';
+  textTransform?: 'none' | 'uppercase' | 'capitalize';
+  borderRadiusPx?: number;
+  paddingPx?: number;
+  shadow?: 'none' | 'sm' | 'md' | 'lg';
+  hidden?: boolean;
+}
+
+/** Per-section card visual override created in Edit UI mode. */
+export interface SectionVisualOverride {
+  bgColor?: string;
+  textColor?: string;
+  borderColor?: string;
+  radiusPx?: number;
+  shadow?: 'none' | 'sm' | 'md' | 'lg';
+  accentStyle?: 'none' | 'gold-top' | 'emerald-left' | '21st-beam' | '21st-glass';
+}
 
 /** Custom module added inside "All sections" on the Home launcher (renders at /os/custom/<slug>). */
 export type CustomModuleTone = 'navy' | 'champ' | 'oasis' | 'ocean' | 'dune' | 'plum';
@@ -564,7 +610,7 @@ export interface CustomModuleDef {
   updatedAt: string;
 }
 
-/** Owner override for any built-in module in "All sections" (rename, edit blurb, recolor, hide). */
+/** Owner/Admin override for any built-in module in "All sections" (rename, edit blurb, recolor, hide). */
 export interface ModuleOverride {
   label?: string;
   blurb?: string;
@@ -590,21 +636,41 @@ export interface PinnedStickyBoardItem {
   title: string;
   body: string;
   color: (typeof NOTE_COLORS)[number];
+  customBgHex?: string;
+  customTextHex?: string;
+  fontStyle?: StickyFontStyle;
+  fontSizePx?: number;
   checklist?: Array<{ id: string; text: string; done: boolean }>;
+  tags?: string[];
   createdAt: string;
   updatedAt: string;
 }
 
-/** Full layout state of the Home 3-sticky-note board (supports drag-and-drop reorder, swap & replace). */
+/** Full customisation override for each built-in Department Sticky Note (Sales, Operations, Support) on the Home Board. */
+export interface DeptStickyOverride {
+  label?: string;
+  subtitle?: string;
+  color?: (typeof NOTE_COLORS)[number];
+  customBgHex?: string;
+  customTextHex?: string;
+  fontStyle?: StickyFontStyle;
+  kpiLabels?: [string, string, string];
+  checklist?: Array<{ id: string; text: string; done: boolean }>;
+  tags?: string[];
+}
+
+/** Full layout state of the Home 3-sticky-note board (supports drag-and-drop reorder, swap, replace & inside-sticky editing). */
 export interface StickyBoardState {
   items: PinnedStickyBoardItem[];
   /** Unified drag order of slot IDs: 'dept:sales', 'dept:operations', 'dept:support', and custom item IDs. */
   slotOrder: string[];
-  /** Department keys hidden or replaced by the Owner (restorable anytime). */
+  /** Department keys hidden or replaced by the Owner/Admin (restorable anytime). */
   hiddenDepts: string[];
+  /** Full per-department sticky note content & style overrides (heading, subtitle, colors, KPI labels, checklist, tags). */
+  deptOverrides?: Record<string, DeptStickyOverride>;
 }
 
-/** A section the Owner added to a page (supports nested sub-pages, sub-sections, Excel sheets, tables, dashboards, templates, file storage & sticky notes). */
+/** A section the Owner/Admin added to a page (supports nested sub-pages, sub-sections, Excel sheets, tables, dashboards, templates, file storage & sticky notes). */
 export interface AddedSection {
   id: string;
   title: string;
@@ -619,12 +685,15 @@ export interface AddedSection {
   updatedAt?: string;
 }
 
-/** Owner's layout for one page (pathname + ?tab): built-in section keys to hide, renamed headings, added sections & free-dragged sticky notes. */
+/** Owner/Admin layout for one page (pathname + ?tab): built-in section keys to hide, renamed headings, per-element & per-section visual/text overrides, added sections & free-dragged sticky notes. */
 export interface PageLayout {
   hidden: string[];
   added: AddedSection[];
   renamed?: SectionRenameMap;
   freeStickies?: FreeStickyNote[];
+  textOverrides?: Record<string, string>;
+  elementStyles?: Record<string, ElementVisualOverride>;
+  sectionStyles?: Record<string, SectionVisualOverride>;
 }
 
 /** Stable key for a built-in section: its heading with numbers blanked (so counts like "(12)" don't change it). */

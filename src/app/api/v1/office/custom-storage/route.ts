@@ -4,7 +4,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { readSetting, writeSetting } from '@/lib/office/store';
 import { sanitizeHeaderFileName } from '@/lib/security/guards';
-import type { CustomStorageFile } from '@/lib/office/types';
+import { ADMIN_ROLES, type CustomStorageFile } from '@/lib/office/types';
 
 interface StoredCustomFile extends CustomStorageFile {
   storagePath?: string | null;
@@ -46,7 +46,7 @@ function inferMime(fileName: string): string | null {
 }
 
 /**
- * Lifelong Cloud File Storage for Owner-created custom modules, sections, sub-pages & sub-sections.
+ * Lifelong Cloud File Storage for Owner & Admin custom modules, sections, sub-pages & sub-sections.
  * Stored in Supabase Storage (`client-vault` bucket) with DB metadata in `app_settings` (`office:custom_storage:<scopeKey>`).
  * No backend business logic or forced backup hooks — accessible on every device until explicitly deleted.
  */
@@ -106,8 +106,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER') {
-    return NextResponse.json({ error: 'Only the Owner can upload files into custom workspace storage.' }, { status: 403 });
+  if (!ADMIN_ROLES.has(auth.user.role)) {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can upload files into custom workspace storage.' }, { status: 403 });
   }
 
   try {
@@ -187,8 +187,8 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER') {
-    return NextResponse.json({ error: 'Only the Owner can delete custom workspace files.' }, { status: 403 });
+  if (!ADMIN_ROLES.has(auth.user.role)) {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can delete custom workspace files.' }, { status: 403 });
   }
 
   const url = new URL(req.url);

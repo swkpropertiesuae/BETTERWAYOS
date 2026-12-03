@@ -30,7 +30,7 @@ const HEAD: Record<Tab, { title: string; accent: string; subtitle: string }> = {
 };
 
 function NotesTab() {
-  const { user, toast } = useOs();
+  const { user, canCustomise, toast } = useOs();
   const notes = useOffice<OfficeNote>('notes');
   const { data: board } = useInstantApi<BoardPayload>('/api/v1/office/board');
   const staff = (board?.departments ?? []).flatMap((d) => d.staff.map((s) => ({ id: s.id, name: s.name })));
@@ -52,15 +52,23 @@ function NotesTab() {
                 <Empty>Nothing here.</Empty>
               ) : (
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {list.map((n) => (
-                    <StickyNote
-                      key={n.id}
-                      n={n}
-                      canDelete={n.createdBy === user?.id || user?.role === 'OWNER'}
-                      onDone={() => notes.act(n.id, 'done').catch((e: Error) => toast(e.message, 'err'))}
-                      onDelete={() => notes.remove(n.id).catch((e: Error) => toast(e.message, 'err'))}
-                    />
-                  ))}
+                  {list.map((n) => {
+                    const canManage = n.createdBy === user?.id || canCustomise;
+                    return (
+                      <StickyNote
+                        key={n.id}
+                        n={n}
+                        canEdit={canManage}
+                        canDelete={canManage}
+                        onEdit={async (updated) => {
+                          await notes.save(updated);
+                          toast('Sticky note updated');
+                        }}
+                        onDone={() => notes.act(n.id, 'done').catch((e: Error) => toast(e.message, 'err'))}
+                        onDelete={() => notes.remove(n.id).catch((e: Error) => toast(e.message, 'err'))}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </Section>

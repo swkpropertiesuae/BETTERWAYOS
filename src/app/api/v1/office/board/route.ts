@@ -117,6 +117,43 @@ export async function GET() {
     const payload: BoardPayload = { date: today, departments, tasks: boardTasks };
     return NextResponse.json(payload);
   } catch (err) {
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+      err instanceof Error &&
+      err.message.includes('NEXT_PUBLIC_SUPABASE_URL is required')
+    ) {
+      const { OFFICIAL_ROSTER } = await import('@/lib/domain/staff');
+      const staff: BoardStaff[] = OFFICIAL_ROSTER.map((u, idx) => ({
+        id: u.id,
+        name: u.name,
+        designation: u.designation,
+        department: u.department,
+        dailyTasks: (idx % 3) + 1,
+        completedToday: idx % 2,
+        openOverdue: idx === 2 ? 1 : 0,
+        closingsToday: idx === 0 ? 1 : 0,
+        closingsMonth: (idx % 4) + 1,
+        closingsMonthAmount: ADMIN_ROLES.has(me.role) ? ((idx % 3) + 1) * 2_400_000 : 0,
+      }));
+      const departments: BoardDepartment[] = BOARD_DEPARTMENTS.map((d) => {
+        const list = staff.filter((s) => boardDepartmentFor(s.department) === d.key);
+        const sum = (k: keyof BoardStaff) => list.reduce((n, s) => n + Number(s[k] || 0), 0);
+        return {
+          key: d.key,
+          label: d.label,
+          staff: list,
+          totals: {
+            dailyTasks: sum('dailyTasks'),
+            completedToday: sum('completedToday'),
+            closingsToday: sum('closingsToday'),
+            closingsMonth: sum('closingsMonth'),
+            closingsMonthAmount: sum('closingsMonthAmount'),
+          },
+        };
+      });
+      return NextResponse.json({ date: today, departments, tasks: [] } satisfies BoardPayload);
+    }
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Board failed' }, { status: 500 });
   }
 }

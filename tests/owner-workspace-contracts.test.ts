@@ -587,9 +587,29 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       expect(salesSrcCheck).not.toContain(forbidden);
     }
 
-    // Sovereign DIFC Private-Banking Corporate Palette guard — locked canonical base record
-    const { DEFAULT_UI_CONFIG, UI_BASELINE_LOCKED } = await import('@/lib/ui-customizer');
-    expect(UI_BASELINE_LOCKED).toBe(true);
+    // Sovereign DIFC Private-Banking Corporate Palette — default Reset Base with Customise UI unlocked for Owners & Office Admin ONLY
+    const {
+      DEFAULT_UI_CONFIG,
+      UI_BASELINE_LOCKED,
+      UI_PRESETS,
+      FONT_FAMILY_OPTIONS,
+      CANVAS_PATTERN_OPTIONS,
+      CARD_STYLE_OPTIONS,
+      BUTTON_STYLE_OPTIONS,
+      STICKY_THEME_OPTIONS,
+    } = await import('@/lib/ui-customizer');
+    const { canCustomiseUiRole } = await import('@/lib/domain/brand-baseline');
+    expect(UI_BASELINE_LOCKED).toBe(false);
+    expect(canCustomiseUiRole('OWNER')).toBe(true);
+    expect(canCustomiseUiRole('OFFICE_ADMIN')).toBe(true);
+    expect(canCustomiseUiRole('ADVISOR')).toBe(false);
+    expect(canCustomiseUiRole('COORDINATOR')).toBe(false);
+    expect(UI_PRESETS.length).toBeGreaterThanOrEqual(24);
+    expect(FONT_FAMILY_OPTIONS.length).toBeGreaterThanOrEqual(18);
+    expect(CANVAS_PATTERN_OPTIONS.length).toBeGreaterThanOrEqual(10);
+    expect(CARD_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(10);
+    expect(BUTTON_STYLE_OPTIONS.length).toBeGreaterThanOrEqual(8);
+    expect(STICKY_THEME_OPTIONS.length).toBeGreaterThanOrEqual(6);
     expect(DEFAULT_UI_CONFIG.presetId).toBe('sovereign-difc');
     expect(DEFAULT_UI_CONFIG.bgColor).toBe('#f1efe9');
     expect(DEFAULT_UI_CONFIG.heroBgColor).toBe('#070e1a');

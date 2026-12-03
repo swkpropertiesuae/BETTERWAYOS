@@ -84,7 +84,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [uiConfig, setUiConfigState] = useState<UiCustomConfig>(DEFAULT_UI_CONFIG);
   const [customizerOpen, setCustomizerOpenState] = useState(false);
-  const canCustomise = user?.role === 'OWNER';
+  const canCustomise = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
   const publishTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const publishCompanyUi = useCallback((cfg: UiCustomConfig | null) => {
