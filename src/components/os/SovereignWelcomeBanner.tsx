@@ -83,17 +83,18 @@ export function SovereignWelcomeBanner({
         {/* Top Authority Row: Canonical Sculpted Logo Medallion + Authority Eyebrow + Actions */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4 min-w-[min(100%,460px)] flex-1">
-            {/* Precision Brushed-Gold Obsidian Medallion housing the official canonical b-emblem */}
+            {/* Precision Glossy Institutional Emerald & Brushed-Gold Medallion housing the canonical b-emblem */}
             <div
-              className="hidden sm:grid size-14 shrink-0 place-items-center rounded-[16px] border border-[#d7b158]/45 shadow-[inset_0_1px_0_rgba(236,217,162,0.32),0_12px_28px_-12px_rgba(0,0,0,0.7)]"
+              className="hidden sm:grid relative overflow-hidden size-15 shrink-0 place-items-center rounded-[18px] border border-[#d7b158]/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.42),0_14px_30px_-10px_rgba(2,28,21,0.75)]"
               style={{
-                background: 'linear-gradient(145deg, #0b1627 0%, #050b16 62%, #0a2420 100%)',
+                background:
+                  'linear-gradient(160deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.03) 44%, transparent 50%), linear-gradient(145deg, #10765e 0%, #074536 58%, #04281f 100%)',
               }}
             >
               <img
                 src={BETTERWAY_SOVEREIGN_ASSETS.iconMark}
                 alt="Betterway Mortgages Emblem"
-                className="size-9 object-contain"
+                className="relative z-10 size-10 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
               />
             </div>
 
@@ -103,11 +104,11 @@ export function SovereignWelcomeBanner({
                 <span className="inline-block h-3 w-[2px] rounded-full bg-[#d7b158]" aria-hidden />
                 <span suppressHydrationWarning>{eyebrow}</span>
                 <span className="text-white/25" aria-hidden>|</span>
-                <span className="font-mono-num text-[#8adbc4]" suppressHydrationWarning>{dubaiDateTime}</span>
+                <span className="font-mono-num text-[#b4ecd9]" suppressHydrationWarning>{dubaiDateTime}</span>
                 {roleBadge && (
                   <>
                     <span className="text-white/25 hidden md:inline" aria-hidden>|</span>
-                    <span className="hidden md:inline text-slate-300 font-medium tracking-[0.08em]" suppressHydrationWarning>{roleBadge}</span>
+                    <span className="hidden md:inline text-emerald-100/90 font-medium tracking-[0.08em]" suppressHydrationWarning>{roleBadge}</span>
                   </>
                 )}
               </div>
@@ -122,7 +123,7 @@ export function SovereignWelcomeBanner({
                 ) : null}
               </h1>
 
-              <p suppressHydrationWarning className="m-0 text-[13.5px] text-slate-300/90 leading-relaxed max-w-2xl">
+              <p suppressHydrationWarning className="m-0 text-[13.5px] text-emerald-50/85 leading-relaxed max-w-2xl">
                 {subtitle}
               </p>
             </div>

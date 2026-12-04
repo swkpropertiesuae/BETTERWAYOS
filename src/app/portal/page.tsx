@@ -429,11 +429,11 @@ export default function ClientApplicationPortalPage() {
         : docStats.prop;
 
   return (
-    <div className={`relative min-h-screen overflow-x-hidden ${application ? 'bg-[#F1EFE9] text-[#070E1A]' : 'bg-[#050b16] text-[#070E1A]'}`}>
+    <div className={`relative min-h-screen overflow-x-hidden ${application ? 'bg-[#F1EFE9] text-[#070E1A]' : 'bg-[#04251d] text-[#070E1A]'}`}>
       <LogoAmbientBackground variant={application ? 'os' : 'login'} enabled />
 
-      {/* Sovereign DIFC Midnight Navy Top Navigation */}
-      <header className="relative z-10 border-b border-[#d7b158]/25 bg-[#050b16]/85 backdrop-blur-md text-white">
+      {/* Glossy Institutional Emerald Top Navigation */}
+      <header className="relative z-10 border-b border-[#d7b158]/30 bg-[linear-gradient(90deg,rgba(4,42,33,0.94),rgba(7,68,53,0.92),rgba(4,42,33,0.94))] backdrop-blur-md text-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <div className="flex items-center gap-4">
             <img

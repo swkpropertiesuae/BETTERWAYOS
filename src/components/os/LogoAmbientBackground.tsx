@@ -27,12 +27,12 @@ export function LogoAmbientBackground({
         aria-hidden="true"
         className="bw-login-ambient no-print pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Deep Midnight Banking Navy architectural base */}
+        {/* Deep Institutional Emerald architectural base matching canonical logo */}
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(125% 90% at 12% 8%, #0c2329 0%, #070e1a 46%, #040914 100%)',
+              'radial-gradient(125% 95% at 14% 8%, #0e6954 0%, #074234 42%, #04251d 100%)',
           }}
         />
 

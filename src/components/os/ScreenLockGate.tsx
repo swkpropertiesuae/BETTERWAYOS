@@ -199,7 +199,7 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       role="dialog"
       aria-modal="true"
       aria-label="Betterway OS Screen Lock"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#050b16]/94 backdrop-blur-xl no-print"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#04251d]/94 backdrop-blur-xl no-print"
     >
       <LogoAmbientBackground variant="login" enabled />
       <div className="relative z-10 w-full max-w-[460px] overflow-hidden rounded-[24px] border border-[#d7b158]/35 bg-white/97 dark:bg-[#0d192b]/95 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_32px_76px_-24px_rgba(0,0,0,0.65)] space-y-4">

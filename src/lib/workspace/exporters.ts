@@ -22,8 +22,18 @@ export interface DocumentBrandingOptions {
   referenceCode?: string;
   watermarkText?: string;
   footerNote?: string;
+  companyName?: string;
+  companyTagline?: string;
   companyAddress?: string;
+  footerAddress?: string;
   companyContact?: string;
+  companyWeb?: string;
+  detLicence?: string;
+  trn?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+  signatureDataUrl?: string;
+  letterheadStyle?: 'emerald-gloss' | 'classic-white' | 'gold-sovereign';
   /** Skip the pre-send preview/edit studio (used internally once the user clicks final download/print). */
   bypassPreview?: boolean;
   /** Optional Excel export hook displayed inside the pre-send Document Preview Studio. */
@@ -217,8 +227,15 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
   const refCode = b.referenceCode || `BW-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`;
   const dubaiDate = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: '2-digit', month: 'short', year: 'numeric' });
   const dubaiTimestamp = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' });
+  const companyName = b.companyName || 'BETTERWAY MORTGAGES LLC';
+  const companyTagline = b.companyTagline || 'UAE CBUAE-Aligned Mortgage Advisory · AED 0 Broker Fee';
   const address = b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates';
+  const footerAddr = b.footerAddress || address;
   const contact = b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com';
+  const companyWeb = b.companyWeb || 'betterwaymortgages.com';
+  const detLicence = b.detLicence || 'DET Licence #1193921 · DUL CC5804';
+  const trnLine = b.trn ? ` · TRN ${b.trn}` : '';
+  const letterheadStyle = b.letterheadStyle || 'classic-white';
   const watermarkLabel = b.watermarkText || 'BETTERWAY MORTGAGES LLC';
   const footerNote =
     b.footerNote ||
@@ -266,34 +283,75 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
     ? `<div style="margin:18px 0;padding:18px 20px;border:1px solid #dce9e4;border-radius:10px;background:rgba(255,255,255,0.74);white-space:pre-wrap;font-size:12.5px;line-height:1.72;color:#12221d;">${escHtml(payload.bodyText)}</div>`
     : '';
 
-  const sealHtml = showSeal
-    ? `<div style="margin-top:26px;padding:14px 18px;border:1.5px solid ${brandGold};background:rgba(252,250,242,0.88);border-radius:12px;display:inline-flex;align-items:center;gap:14px;page-break-inside:avoid;">
-        <img src="${iconSrc}" data-asset="${BETTERWAY_ICON_ASSET_PATH}" alt="" style="width:38px;height:38px;object-fit:contain;" />
-        <div>
-          <div style="font-size:9.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:${brandTeal};">BETTERWAY MORTGAGES LLC — OFFICIAL CORPORATE SEAL</div>
-          <div style="font-size:12.5px;font-weight:700;color:#12221d;margin-top:3px;">Authorised &amp; Signed by ${escHtml(payload.sealedBy || '')}</div>
-          <div style="font-size:10px;color:#5a6b65;margin-top:1px;">Ref: ${escHtml(refCode)} · ${escHtml(dubaiDate)} (GST)</div>
-        </div>
-      </div>`
-    : '';
+  const safeSignatureSrc =
+    b.signatureDataUrl && b.signatureDataUrl.startsWith('data:image/png;base64,') ? b.signatureDataUrl : '';
+
+  const signatoryHtml =
+    b.signatoryName || safeSignatureSrc
+      ? `<div style="margin-top:22px;padding-top:14px;border-top:1px solid #dce9e4;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;page-break-inside:avoid;">
+          <div>
+            ${safeSignatureSrc ? `<img src="${safeSignatureSrc}" alt="Signature" style="max-height:56px;max-width:210px;display:block;margin-bottom:6px;" />` : '<div style="height:34px;border-bottom:1px solid #9db3ab;width:180px;margin-bottom:6px;"></div>'}
+            <div style="font-size:12.5px;font-weight:800;color:#0f3d30;">${escHtml(b.signatoryName || companyName)}</div>
+            ${b.signatoryTitle ? `<div style="font-size:10.5px;color:#4c615a;">${escHtml(b.signatoryTitle)}</div>` : ''}
+          </div>
+          <div style="text-align:right;font-size:10px;color:#5a6b65;">
+            <div style="font-weight:700;color:#0f3d30;">${escHtml(companyName)}</div>
+            <div>${escHtml(detLicence)}${escHtml(trnLine)}</div>
+          </div>
+        </div>`
+      : '';
+
+  const sealHtml =
+    (showSeal
+      ? `<div style="margin-top:22px;padding:14px 18px;border:1.5px solid ${brandGold};background:rgba(252,250,242,0.88);border-radius:12px;display:inline-flex;align-items:center;gap:14px;page-break-inside:avoid;">
+          <img src="${iconSrc}" data-asset="${BETTERWAY_ICON_ASSET_PATH}" alt="" style="width:38px;height:38px;object-fit:contain;" />
+          <div>
+            <div style="font-size:9.5px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:${brandTeal};">BETTERWAY MORTGAGES LLC — OFFICIAL CORPORATE SEAL</div>
+            <div style="font-size:12.5px;font-weight:700;color:#12221d;margin-top:3px;">Authorised &amp; Signed by ${escHtml(payload.sealedBy || '')}</div>
+            <div style="font-size:10px;color:#5a6b65;margin-top:1px;">Ref: ${escHtml(refCode)} · ${escHtml(dubaiDate)} (GST)</div>
+          </div>
+        </div>`
+      : '') + signatoryHtml;
+
+  const isEmeraldGloss = letterheadStyle === 'emerald-gloss';
+  const isGoldSovereign = letterheadStyle === 'gold-sovereign';
 
   const letterheadHtml = showLetterhead
-    ? `<header style="padding:24px 32px 18px 32px;border-bottom:3px solid ${brandTeal};background:linear-gradient(180deg,#ffffff 0%,#f5fbf8 100%);position:relative;">
-        <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,${brandTeal} 0%,#22a885 55%,${brandGold} 100%);"></div>
-        <table style="width:100%;border-collapse:collapse;">
-          <tr>
-            <td style="vertical-align:middle;width:54%;">
-              <img src="${logoSrc}" data-asset="${BETTERWAY_LOGO_ASSET_PATH}" alt="Betterway Mortgages LLC" style="height:48px;width:auto;display:block;" />
-            </td>
-            <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.55;color:#445952;">
-              <div style="font-weight:800;color:#0f3d30;font-size:12px;letter-spacing:0.05em;">BETTERWAY MORTGAGES LLC</div>
-              <div>${escHtml(address)}</div>
-              <div>${escHtml(contact)}</div>
-              <div style="color:${brandTeal};font-weight:700;font-size:9.5px;margin-top:2px;">UAE CBUAE-Aligned Mortgage Advisory · AED 0 Broker Fee</div>
-            </td>
-          </tr>
-        </table>
-      </header>`
+    ? isEmeraldGloss
+      ? `<header style="padding:24px 32px 20px 32px;border-bottom:3px solid ${brandGold};background:linear-gradient(166deg,rgba(255,255,255,0.12) 0%,rgba(255,255,255,0.02) 38%,transparent 52%),linear-gradient(135deg,#042c22 0%,#074637 48%,#0c624d 86%,#06382c 100%);position:relative;color:#ffffff;">
+          <div style="position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#0e6954 0%,#179373 32%,#d7b158 68%,#ecd9a2 100%);"></div>
+          <table style="width:100%;border-collapse:collapse;">
+            <tr>
+              <td style="vertical-align:middle;width:52%;">
+                <div style="display:inline-flex;align-items:center;gap:12px;padding:8px 14px;border-radius:12px;background:rgba(255,255,255,0.96);border:1px solid rgba(215,177,88,0.55);">
+                  <img src="${logoSrc}" data-asset="${BETTERWAY_LOGO_ASSET_PATH}" alt="${escHtml(companyName)}" style="height:40px;width:auto;display:block;" />
+                </div>
+              </td>
+              <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.55;color:#e4f5ef;">
+                <div style="font-weight:800;color:#ecd9a2;font-size:12.5px;letter-spacing:0.06em;">${escHtml(companyName)}</div>
+                <div>${escHtml(address)}</div>
+                <div>${escHtml(contact)}</div>
+                <div style="color:#b4ecd9;font-weight:700;font-size:9.5px;margin-top:2px;">${escHtml(detLicence)}${escHtml(trnLine)} · ${escHtml(companyTagline)}</div>
+              </td>
+            </tr>
+          </table>
+        </header>`
+      : `<header style="padding:24px 32px 18px 32px;border-bottom:3px solid ${isGoldSovereign ? brandGold : brandTeal};background:${isGoldSovereign ? 'linear-gradient(180deg,#fffdf8 0%,#faf4e4 100%)' : 'linear-gradient(180deg,#ffffff 0%,#f5fbf8 100%)'};position:relative;">
+          <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,${brandTeal} 0%,#179373 50%,${brandGold} 100%);"></div>
+          <table style="width:100%;border-collapse:collapse;">
+            <tr>
+              <td style="vertical-align:middle;width:54%;">
+                <img src="${logoSrc}" data-asset="${BETTERWAY_LOGO_ASSET_PATH}" alt="${escHtml(companyName)}" style="height:48px;width:auto;display:block;" />
+              </td>
+              <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.55;color:#445952;">
+                <div style="font-weight:800;color:#0f3d30;font-size:12px;letter-spacing:0.05em;">${escHtml(companyName)}</div>
+                <div>${escHtml(address)}</div>
+                <div>${escHtml(contact)}</div>
+                <div style="color:${brandTeal};font-weight:700;font-size:9.5px;margin-top:2px;">${escHtml(detLicence)}${escHtml(trnLine)} · ${escHtml(companyTagline)}</div>
+              </td>
+            </tr>
+          </table>
+        </header>`
     : '';
 
   const titleBandHtml = `<div style="padding:20px 32px 14px 32px;border-bottom:1.5px solid #d5e6df;background:rgba(244,250,247,0.75);">
@@ -321,18 +379,18 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
     : '';
 
   const footerHtml = showFooter
-    ? `<footer style="margin-top:28px;padding:14px 32px 18px 32px;border-top:2.5px solid ${brandTeal};background:linear-gradient(180deg,#f7fbf9 0%,#eef7f3 100%);font-size:10px;color:#4c615a;page-break-inside:avoid;">
+    ? `<footer style="margin-top:28px;padding:14px 32px 18px 32px;border-top:2.5px solid ${isEmeraldGloss ? brandGold : brandTeal};background:${isEmeraldGloss ? 'linear-gradient(135deg,#042c22 0%,#074637 65%,#0a5744 100%)' : 'linear-gradient(180deg,#f7fbf9 0%,#eef7f3 100%)'};font-size:10px;color:${isEmeraldGloss ? '#d7eee6' : '#4c615a'};page-break-inside:avoid;">
         <table style="width:100%;border-collapse:collapse;">
           <tr>
             <td style="vertical-align:middle;width:30px;">
               <img src="${iconSrc}" data-asset="${BETTERWAY_ICON_ASSET_PATH}" alt="" style="width:24px;height:24px;display:block;" />
             </td>
             <td style="vertical-align:middle;padding-left:8px;line-height:1.45;">
-              <div style="font-weight:700;color:#0f3d30;">${escHtml(footerNote)}</div>
-              <div>Generated ${escHtml(dubaiTimestamp)} GST · Ref ${escHtml(refCode)} · ${escHtml(address)}</div>
+              <div style="font-weight:700;color:${isEmeraldGloss ? '#ecd9a2' : '#0f3d30'};">${escHtml(footerNote)}</div>
+              <div>Generated ${escHtml(dubaiTimestamp)} GST · Ref ${escHtml(refCode)} · ${escHtml(footerAddr)}</div>
             </td>
-            <td style="vertical-align:middle;text-align:right;white-space:nowrap;font-weight:700;color:${brandTeal};font-size:9.5px;">
-              betterwaymortgages.com
+            <td style="vertical-align:middle;text-align:right;white-space:nowrap;font-weight:700;color:${isEmeraldGloss ? '#b4ecd9' : brandTeal};font-size:9.5px;">
+              ${escHtml(companyWeb)}
             </td>
           </tr>
         </table>

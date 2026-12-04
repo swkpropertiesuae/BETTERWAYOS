@@ -499,13 +499,14 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(insideSrc).toContain('Inside');
     expect(insideSrc).toContain('dialViaSip');
 
-    // Calm luxury marquee speeds (>= 75s)
+    // Calm luxury marquee speeds (>= 75s) & clean 21st.dev ModernAnimatedSignIn on /login
     const cssSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8');
     const marqueeSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/os/LiveBankMarquee.tsx'), 'utf8');
     const loginSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/login/page.tsx'), 'utf8');
     expect(cssSrc).toContain('82s linear infinite');
     expect(marqueeSrc).toContain("animationDuration: '110s'");
-    expect(loginSrc).toContain("animationDuration: '76s'");
+    expect(loginSrc).toContain('TechOrbitDisplay');
+    expect(loginSrc).toContain('BoxReveal');
 
     // Human-agency craftsmanship guard — zero generic AI clichés or Sparkles icon in UI
     const humanCraftFiles = [

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { Bell, Download, Smartphone, X } from '@/components/ui/icons';
 import type { SessionUser } from '@/lib/domain/types';
 
@@ -42,6 +43,8 @@ function buildReleaseKey(r: MobileReleaseInfo): string {
  * once dismissed until the next newer build arrives.
  */
 export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
+  const pathname = usePathname() || '';
+  const isOsRoute = pathname.startsWith('/os');
   const [release, setRelease] = useState<MobileReleaseInfo | null>(null);
   const [visible, setVisible] = useState(false);
 
@@ -76,7 +79,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isOsRoute) return;
     const initialTimer = setTimeout(() => {
       void checkRelease();
     }, 2200);
@@ -94,7 +97,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [user, checkRelease]);
+  }, [user, isOsRoute, checkRelease]);
 
   const dismiss = () => {
     if (release) {
@@ -107,7 +110,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     setVisible(false);
   };
 
-  if (!user || !visible || !release) return null;
+  if (!user || !isOsRoute || !visible || !release) return null;
 
   const platforms = [
     release.assets.androidApk ? 'Android APK' : null,
@@ -125,7 +128,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 start-4 z-[85] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[var(--bw-primary)]/50 bg-[var(--bw-panel)]/95 text-white shadow-2xl backdrop-blur-md p-4 no-print"
+      className="fixed bottom-4 start-4 z-[85] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#d7b158]/45 bg-[linear-gradient(145deg,#042c22,#074637)]/95 text-white shadow-2xl backdrop-blur-md p-4 no-print"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">

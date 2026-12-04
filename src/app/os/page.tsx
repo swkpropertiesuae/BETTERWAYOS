@@ -31,6 +31,7 @@ import {
   Pin,
   Plus,
   QrCode,
+  Receipt,
   Search,
   StickyNoteIcon,
   Table,
@@ -45,6 +46,7 @@ import { useInstantApi } from '@/lib/client-cache';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
 import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
+import { HomeExpensePettyCashHub } from '@/components/office/HomeExpensePettyCashHub';
 import { TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { Btn, Field, Modal, Text } from '@/components/office/ui';
 import type { CustomModuleDef, CustomModulesStore, CustomModuleTone } from '@/lib/office/types';
@@ -450,6 +452,9 @@ export default function OsApplicationsLauncherPage() {
             <Link href="/os/employees?tab=qr_desk" className="btn outline sm no-underline">
               <QrCode size={14} /> Check in
             </Link>
+            <a href="#home-expense-petty-cash" className="btn outline sm no-underline">
+              <Receipt size={14} /> Expenses &amp; Petty Cash
+            </a>
             <Link href="/os/inside" className="btn outline sm no-underline">
               <MessagesSquare size={14} /> Inside
             </Link>
@@ -463,6 +468,8 @@ export default function OsApplicationsLauncherPage() {
       </section>
 
       {!needle && <HomeStickyBoard />}
+
+      {(!needle || /expense|petty|claim|cash|voucher/i.test(needle)) && <HomeExpensePettyCashHub />}
 
       {shown.length > 0 || editModules ? (
         <div>

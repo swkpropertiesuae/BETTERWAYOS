@@ -263,8 +263,9 @@ export const NAV: NavSection[] = [
     key: 'vault',
     label: 'Documents',
     items: [
+      { label: 'Document Studio (40+ Templates)', to: '/os/documents', icon: FileSignature, desc: 'Every mortgage, company, HR & compliance doc with editable letterhead & address' },
       { label: 'Client documents', to: '/os/vault', icon: FileLock2, access: 'pipeline', desc: 'Each client’s passport, Emirates ID, payslips and statements' },
-      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID, passport or salary certificate' },
+      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID, passport or salary certificate, merge & split PDFs' },
     ],
   },
   {
@@ -325,20 +326,21 @@ export const NAV: NavSection[] = [
   },
   {
     key: 'ai_lab',
-    label: 'AI assistant',
-    items: [{ label: 'AI training examples', to: '/os/ai', icon: BookOpen, desc: 'Past UAE mortgage cases and bank policy exceptions' }],
+    label: 'In-House AI',
+    items: [{ label: 'Betterway In-House Intelligence', to: '/os/ai', icon: BookOpen, desc: 'Free local WebGPU AI, Ollama, free cloud failover & UAE credit playbook' }],
   },
   {
     key: 'tools',
     label: 'Tools',
     items: [
-      { label: 'All tools', to: '/os/utilities', icon: Wrench, desc: 'Word editor, PDF tools, translator and search' },
+      { label: 'All utility tools', to: '/os/utilities', icon: Wrench, desc: 'PDF merge/split, IBAN/EID tools, AED words, QR, OCR & translator' },
+      { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: '40+ official mortgage, ops, HR & compliance templates on editable letterhead' },
       { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
       { label: 'Document templates', to: '/os/utilities?tab=letters', icon: FileText, desc: 'Bank letters, quotes and agreements' },
-      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID or passport, merge, split' },
+      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Merge, split, watermark PDFs, image-to-PDF & OCR extractor' },
       { label: 'Translator', to: '/os/utilities?tab=translate', icon: Languages, desc: 'Translate with UAE mortgage terms' },
       { label: 'Calculators', to: '/os/calculators', icon: Calculator, desc: 'EMI, DBR, LTV, DLD cash-to-close and buyout' },
-      { label: 'Calculators & QR', to: '/os/utilities?tab=calc_qr', icon: QrCode, desc: 'Quick quote and QR codes' },
+      { label: 'UAE Tools & QR', to: '/os/utilities?tab=calc_qr', icon: QrCode, desc: 'IBAN/EID validator, AED in words, SLA dates, FX & WhatsApp QR' },
       { label: 'Search everything', to: '/os/utilities?tab=search', icon: Search, desc: 'Search Betterway OS, banks and the market' },
       { label: 'Mobile apps', to: '/os/utilities?tab=mobile', icon: Smartphone, desc: 'Install on Android or iPhone' },
       { label: 'Customise look & sections', to: '/os/utilities?tab=customise', icon: Palette, desc: 'Colours, text size and pinned shortcuts' },

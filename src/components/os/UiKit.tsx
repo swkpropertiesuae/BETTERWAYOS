@@ -24,7 +24,7 @@ export function StatusPill({
   const cls: Record<string, string> = {
     emerald: 'bg-[#edf7f4] text-[#0a4a3e] border-[#c5e4da] dark:bg-[rgba(23,147,115,0.18)] dark:text-[#8adbc4] dark:border-[rgba(82,184,154,0.28)]',
     gold: 'bg-[#faf5e8] text-[#8a6518] border-[#e6d6aa] dark:bg-[rgba(215,177,88,0.16)] dark:text-[#ecd9a2] dark:border-[rgba(215,177,88,0.30)]',
-    navy: 'bg-[#070e1a] text-[#ecd9a2] border-[#1d2d45] dark:bg-[#132238] dark:text-[#ecd9a2] dark:border-[#2b3f5e]',
+    navy: 'bg-[linear-gradient(135deg,#053429,#0c5d49)] text-[#ecd9a2] border-[#d7b158]/40 dark:bg-[#073f31] dark:text-[#ecd9a2] dark:border-[#d7b158]/35',
     red: 'bg-[#fdf0ef] text-[#9b1f1c] border-[#f3c6c3] dark:bg-[rgba(243,145,145,0.14)] dark:text-[#f39191] dark:border-[rgba(243,145,145,0.24)]',
     blue: 'bg-[var(--bw-info-tint)] text-[var(--bw-info)] border-[var(--bw-info-line)] dark:text-[var(--bw-info-soft)]',
     slate: 'bg-[#f7f8fa] text-[var(--bw-body)] border-[var(--bw-line)] dark:bg-white/[0.07] dark:border-white/10',
@@ -59,14 +59,14 @@ export function StaffAvatar({
   }
   return (
     <div
-      className={`${dims} rounded-full bg-[linear-gradient(135deg,#070e1a,#132238)] text-[#ecd9a2] ring-2 ring-[var(--bw-gold-line)] font-bold flex items-center justify-center shrink-0`}
+      className={`${dims} rounded-full bg-[linear-gradient(135deg,#053529,#0e6954)] text-[#ecd9a2] ring-2 ring-[var(--bw-gold-line)] font-bold flex items-center justify-center shrink-0`}
     >
       {initials}
     </div>
   );
 }
 
-/** Sovereign Midnight Banking Navy Executive Feature Panel */
+/** Glossy Institutional Emerald Executive Feature Panel */
 export function GlossyBlackCard({
   children,
   className = '',
@@ -137,15 +137,16 @@ export function PageHeader({
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 max-w-3xl min-w-0">
           <div
-            className="hidden sm:grid size-11 shrink-0 place-items-center rounded-[13px] border border-[#d7b158]/40 shadow-[0_8px_20px_-12px_rgba(7,14,26,0.45)]"
+            className="hidden sm:grid size-12 shrink-0 place-items-center rounded-[14px] border border-[#d7b158]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_10px_22px_-10px_rgba(4,44,34,0.55)]"
             style={{
-              background: 'linear-gradient(145deg, #0b1627 0%, #050b16 68%, #0a2420 100%)',
+              background:
+                'linear-gradient(160deg, rgba(255,255,255,0.18) 0%, transparent 48%), linear-gradient(145deg, #10765e 0%, #074435 58%, #04281f 100%)',
             }}
           >
             <img
               src="/brand/betterway-icon.svg"
               alt="Betterway"
-              className="size-6 object-contain"
+              className="size-7 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.4)]"
             />
           </div>
           <div className="space-y-1 min-w-0">

@@ -369,21 +369,21 @@ textarea:focus-visible {
   position: relative;
   overflow: hidden;
   border-radius: var(--bw-card-radius, 18px);
-  border: 1px solid var(--bw-line);
-  background: linear-gradient(150deg, var(--bw-card) 0%, color-mix(in srgb, var(--bw-canvas-tint) 92%, var(--bw-gold-tint)) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 14px 34px -24px rgba(7, 14, 26, 0.20), 0 1px 2px rgba(7, 14, 26, 0.04);
+  border: 1px solid color-mix(in srgb, var(--bw-primary) 18%, var(--bw-line));
+  background: linear-gradient(150deg, var(--bw-card) 0%, color-mix(in srgb, var(--bw-primary-tint) 42%, var(--bw-canvas-tint)) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 14px 34px -24px rgba(5, 59, 46, 0.24), 0 1px 2px rgba(5, 59, 46, 0.05);
 }
 .dark .bw-page-header-card {
-  background: linear-gradient(150deg, #0c1524 0%, #091321 65%, #0c1c22 100%);
-  border-color: rgba(215, 177, 88, 0.22);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 40px -24px rgba(0, 0, 0, 0.72);
+  background: linear-gradient(150deg, #062b22 0%, #08392d 65%, #0b4a3b 100%);
+  border-color: rgba(215, 177, 88, 0.26);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 18px 40px -24px rgba(0, 0, 0, 0.72);
 }
 .bw-page-header-card::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--bw-primary) 0%, var(--bw-gold) 52%, var(--bw-panel) 100%);
+  background: linear-gradient(90deg, #053b2e 0%, #0e6954 34%, #179373 56%, #d7b158 84%, #074435 100%);
   pointer-events: none;
 }
 
@@ -392,15 +392,20 @@ textarea:focus-visible {
   border-radius: 16px;
 }
 
-/* ------- Sovereign Midnight Banking Navy Feature Panel ------- */
+/* ------- Glossy Institutional Emerald Executive Feature Panel (Logo-Matched) ------- */
 .bw-glossy-black {
   position: relative;
   overflow: hidden;
   border-radius: var(--bw-card-radius, 18px);
-  background: linear-gradient(142deg, #050b16 0%, var(--bw-panel) 48%, #0a1f28 100%);
+  background:
+    linear-gradient(166deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 50%),
+    linear-gradient(138deg, #042c22 0%, #074536 46%, #0c624d 82%, #063b2e 100%);
   color: #f8fafc;
-  border: 1px solid rgba(215, 177, 88, 0.30);
-  box-shadow: inset 0 1px 0 rgba(236, 217, 162, 0.14), var(--bw-shadow-obsidian);
+  border: 1px solid rgba(215, 177, 88, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(215, 177, 88, 0.12),
+    0 20px 44px -20px rgba(4, 44, 34, 0.58);
   transition: border-color var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-glossy-black::after {
@@ -410,25 +415,29 @@ textarea:focus-visible {
   border-radius: inherit;
   pointer-events: none;
   background:
-    radial-gradient(75% 65% at 100% 0%, rgba(215, 177, 88, 0.16), transparent 58%),
-    radial-gradient(65% 55% at 0% 100%, rgba(14, 105, 84, 0.18), transparent 60%);
+    radial-gradient(75% 65% at 100% 0%, rgba(215, 177, 88, 0.22), transparent 58%),
+    radial-gradient(65% 55% at 0% 100%, rgba(23, 147, 115, 0.28), transparent 60%);
 }
 .bw-glossy-black > * {
   position: relative;
   z-index: 1;
 }
 
-/* Sovereign DIFC Executive Loan-Book Card */
+/* Glossy Institutional Emerald Executive Loan-Book Card */
 .bw-cash-card {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   padding: 20px 22px;
   border-radius: var(--bw-card-radius, 18px);
-  background: linear-gradient(155deg, #021125 0%, #070e1a 52%, #0a2024 100%);
+  background:
+    linear-gradient(166deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 50%),
+    linear-gradient(148deg, #042a21 0%, #074435 48%, #0d644f 84%, #06382c 100%);
   color: #f8fafc;
-  border: 1px solid rgba(215, 177, 88, 0.32);
-  box-shadow: inset 0 1px 0 rgba(236, 217, 162, 0.14), var(--bw-shadow-cash);
+  border: 1px solid rgba(215, 177, 88, 0.38);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 20px 44px -20px rgba(4, 44, 34, 0.58);
   transition: border-color var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-cash-card::before {
@@ -438,16 +447,16 @@ textarea:focus-visible {
   z-index: -1;
   pointer-events: none;
   background:
-    repeating-radial-gradient(circle at 82% 70%, transparent 0 18px, rgba(215, 177, 88, 0.08) 19px 20px),
-    radial-gradient(65% 55% at 92% 10%, rgba(215, 177, 88, 0.18), transparent 65%),
-    radial-gradient(60% 50% at 10% 100%, rgba(14, 105, 84, 0.22), transparent 70%);
+    repeating-radial-gradient(circle at 82% 70%, transparent 0 18px, rgba(215, 177, 88, 0.09) 19px 20px),
+    radial-gradient(65% 55% at 92% 10%, rgba(215, 177, 88, 0.24), transparent 65%),
+    radial-gradient(60% 50% at 10% 100%, rgba(23, 147, 115, 0.30), transparent 70%);
 }
 .bw-cash-card > * {
   position: relative;
   z-index: 1;
 }
 
-/* ------- Unified Sovereign Private-Banking Action Buttons ------- */
+/* ------- Unified Glossy Institutional Emerald Action Buttons ------- */
 .bw-btn {
   position: relative;
   display: inline-flex;
@@ -470,28 +479,34 @@ textarea:focus-visible {
 
 .bw-btn-obsidian,
 .bw-btn-dark {
-  background: linear-gradient(135deg, #070e1a 0%, #132238 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 52%),
+    linear-gradient(135deg, #053429 0%, #0a5443 56%, #0e6954 100%);
   color: #ffffff;
-  border-color: rgba(215, 177, 88, 0.34);
-  box-shadow: var(--bw-cta-shadow);
+  border-color: rgba(215, 177, 88, 0.40);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 22px -10px rgba(5, 52, 41, 0.56);
 }
 .bw-btn-obsidian:hover:not(:disabled),
 .bw-btn-dark:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: var(--bw-gold);
-  box-shadow: 0 14px 28px -12px rgba(7, 14, 26, 0.56);
+  filter: brightness(1.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 14px 28px -12px rgba(5, 52, 41, 0.68);
 }
 
 .bw-btn-primary {
-  background: linear-gradient(135deg, var(--bw-primary) 0%, var(--bw-primary-hover) 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 52%),
+    linear-gradient(135deg, #0e6954 0%, #095240 100%);
   color: #ffffff;
-  border-color: rgba(14, 105, 84, 0.45);
-  box-shadow: 0 10px 22px -10px rgba(14, 105, 84, 0.48);
+  border-color: rgba(215, 177, 88, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 22px -10px rgba(14, 105, 84, 0.52);
 }
 .bw-btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow: 0 14px 26px -10px rgba(14, 105, 84, 0.58);
+  filter: brightness(1.07);
+  border-color: rgba(215, 177, 88, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 14px 26px -10px rgba(14, 105, 84, 0.62);
 }
 
 .bw-btn-gold {
@@ -1385,30 +1400,32 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   transform-origin: center;
 }
 
-/* 21st.dev Brand-Matched Sovereign Welcome Hero Card (Home & Dashboard Top Banner) */
+/* 21st.dev Brand-Matched Glossy Institutional Emerald Welcome Hero Card (Home & Dashboard Top Banner) */
 .bw-welcome-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   border-radius: calc(var(--bw-card-radius, 18px) + 4px);
   background:
-    radial-gradient(62% 85% at 96% -8%, rgba(215, 177, 88, 0.22) 0%, transparent 58%),
-    radial-gradient(58% 90% at 4% 108%, rgba(14, 105, 84, 0.30) 0%, transparent 62%),
-    linear-gradient(135deg, #050b16 0%, #070e1a 46%, #091d24 100%);
+    linear-gradient(166deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 32%, transparent 49%),
+    radial-gradient(64% 88% at 96% -6%, rgba(215, 177, 88, 0.28) 0%, transparent 56%),
+    radial-gradient(62% 94% at 4% 106%, rgba(23, 147, 115, 0.44) 0%, transparent 62%),
+    linear-gradient(134deg, #042c22 0%, #074637 40%, #0c624d 74%, #06392d 100%);
   color: #f8fafc;
-  border: 1px solid rgba(215, 177, 88, 0.34);
+  border: 1px solid rgba(215, 177, 88, 0.44);
   box-shadow:
-    inset 0 1px 0 rgba(236, 217, 162, 0.22),
-    0 24px 56px -24px rgba(2, 12, 27, 0.72),
-    0 2px 6px rgba(2, 12, 27, 0.24);
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(215, 177, 88, 0.14),
+    0 26px 58px -22px rgba(4, 44, 34, 0.68),
+    0 2px 8px rgba(4, 44, 34, 0.22);
 }
 .bw-welcome-hero::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;
-  height: 2.5px;
+  height: 3px;
   z-index: 3;
-  background: linear-gradient(90deg, #0e6954 0%, #179373 25%, #d7b158 50%, #ecd9a2 68%, #0e6954 100%);
+  background: linear-gradient(90deg, #0e6954 0%, #179373 24%, #d7b158 50%, #ecd9a2 68%, #0e6954 100%);
   background-size: 220% 100%;
   animation: bwWelcomeBeamSweep 11s ease-in-out infinite;
   pointer-events: none;
@@ -1422,21 +1439,22 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   height: 190%;
   z-index: 0;
   pointer-events: none;
-  background: linear-gradient(105deg, transparent 0%, rgba(215, 177, 88, 0.08) 46%, rgba(23, 147, 115, 0.11) 60%, transparent 100%);
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.06) 40%, rgba(215, 177, 88, 0.11) 54%, rgba(23, 147, 115, 0.10) 68%, transparent 100%);
   animation: bwSovereignBeamGlide 20s ease-in-out infinite;
 }
 .bw-welcome-kpi {
   position: relative;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(215, 177, 88, 0.20);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.11) 0%, rgba(4, 36, 28, 0.40) 100%);
+  border: 1px solid rgba(215, 177, 88, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   transition: border-color 180ms var(--bw-ease), background-color 180ms var(--bw-ease), transform 180ms var(--bw-ease);
 }
 .bw-welcome-kpi:hover {
-  background: rgba(255, 255, 255, 0.09);
-  border-color: rgba(215, 177, 88, 0.48);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.16) 0%, rgba(4, 36, 28, 0.34) 100%);
+  border-color: rgba(215, 177, 88, 0.56);
   transform: translateY(-1px);
 }
 
@@ -1456,3 +1474,31 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   box-shadow: 0 0 12px rgba(14, 105, 84, 0.68), 0 0 22px rgba(215, 177, 88, 0.42);
   animation: bwQrScanLine 2.4s ease-in-out infinite;
 }
+
+/* 21st.dev ModernAnimatedSignIn Orbit & Ripple Keyframes */
+@keyframes bwOrbitSpin {
+  0% {
+    transform: rotate(0deg) translateY(calc(var(--bw-orbit-radius, 140) * 1px)) rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg) translateY(calc(var(--bw-orbit-radius, 140) * 1px)) rotate(-360deg);
+  }
+}
+.bw-orbit-item {
+  animation: bwOrbitSpin var(--bw-orbit-duration, 24s) linear infinite;
+}
+.bw-orbit-item-reverse {
+  animation: bwOrbitSpin var(--bw-orbit-duration, 24s) linear infinite reverse;
+}
+@keyframes bwRipplePulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+}
+.bw-ripple-ring {
+  animation: bwRipplePulse 4.6s ease-in-out infinite;
+}
+

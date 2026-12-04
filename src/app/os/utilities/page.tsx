@@ -27,6 +27,7 @@ import { useOs } from '@/components/os/OsProvider';
 import { GlossyBlackCard, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { LegalFormsStudioTab } from '@/components/workspace/LegalFormsStudioTab';
+import { PdfAndImageWorkbench, UaeFinancialAndOpsTools } from '@/components/workspace/MaxUtilityToolsPanel';
 import { UI_PRESETS } from '@/lib/ui-customizer';
 
 type UtilitySubTab =
@@ -237,6 +238,43 @@ export default function UtilitiesPage() {
       {/* 01 UTILITY SUITE HUB */}
       {tab === 'hub' && (
         <div className="space-y-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <Link
+              href="/os/documents"
+              className="bw-card p-4 border-t-[3px] border-t-[#074637] hover:-translate-y-0.5 transition no-underline space-y-1"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Flagship Studio</div>
+              <div className="font-display text-sm font-bold text-[var(--bw-ink)]">Corporate Document Studio →</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">40+ Mortgage, Ops, HR &amp; Compliance docs + editable letterhead &amp; address</div>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setTab('ocr')}
+              className="bw-card p-4 border-t-[3px] border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition text-left cursor-pointer space-y-1"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)]">Offline Private PDF</div>
+              <div className="font-display text-sm font-bold text-[var(--bw-ink)]">PDF Merge, Split &amp; Watermark →</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">Combine bank packs, photos-to-PDF &amp; under-2MB image compressor</div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('calc_qr')}
+              className="bw-card p-4 border-t-[3px] border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition text-left cursor-pointer space-y-1"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">UAE Micro-Tools</div>
+              <div className="font-display text-sm font-bold text-[var(--bw-ink)]">IBAN, EID, AED Words &amp; QR →</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">ISO-7064 IBAN, Luhn EID, cheque words EN/AR, FX, SLA dates &amp; WhatsApp</div>
+            </button>
+            <Link
+              href="/os/ai"
+              className="bw-card p-4 border-t-[3px] border-t-[#074637] hover:-translate-y-0.5 transition no-underline space-y-1"
+            >
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">$0 Free Sovereign AI</div>
+              <div className="font-display text-sm font-bold text-[var(--bw-ink)]">Betterway In-House AI →</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">Local WebGPU LLM in browser + Ollama + Free Cloud Failover + Playbook</div>
+            </Link>
+          </div>
+
           <GlossyBlackCard className="p-6 sm:p-7 space-y-5" accent="dual">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
@@ -400,14 +438,16 @@ export default function UtilitiesPage() {
         </div>
       )}
 
-      {/* 04 DOCUMENT TOOLS & OCR + 50-SPEC EXCEL */}
+      {/* 04 DOCUMENT TOOLS, PDF WORKBENCH & OCR + 50-SPEC EXCEL */}
       {tab === 'ocr' && (
         <div className="space-y-5">
+          <PdfAndImageWorkbench onToast={toast} />
+
           <div className="grid md:grid-cols-2 gap-5">
             <div className="bw-card p-5 space-y-3">
               <h2 className="text-sm font-extrabold">PII-Shielded Document OCR Extractor</h2>
               <p className="text-xs text-[var(--bw-muted)]">
-                Extracts Emirates ID presence, salary figures, and expiry dates while masking sensitive personal fields for UAE PDPL compliance.
+                Extracts Emirates ID presence, IBAN, salary figures, and expiry dates while masking sensitive personal fields for UAE PDPL compliance.
               </p>
               <textarea rows={5} value={rawOcr} onChange={(e) => setRawOcr(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] p-3 text-xs font-mono-num" />
               <button type="button" onClick={runOcr} className="bw-btn bw-btn-obsidian text-xs">Run PII-Safe OCR Parse</button>
@@ -472,28 +512,34 @@ export default function UtilitiesPage() {
         </div>
       )}
 
-      {/* 06 CALCULATORS & QR */}
+      {/* 06 UAE FINANCIAL TOOLS, CALCULATORS & QR */}
       {tab === 'calc_qr' && (
-        <div className="grid lg:grid-cols-2 gap-5 text-xs">
-          <GlossyBlackCard className="p-6 space-y-4" accent="emerald">
-            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary-bright)]">
-              <Calculator size={13} /> 12 Institutional UAE Calculators
+        <div className="space-y-5 text-xs">
+          <UaeFinancialAndOpsTools onToast={toast} />
+          <div className="grid lg:grid-cols-2 gap-5">
+            <GlossyBlackCard className="p-6 space-y-4" accent="emerald">
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#ecd9a2]">
+                <Calculator size={13} /> 12 Institutional UAE Calculators
+              </div>
+              <h3 className="font-display text-xl font-extrabold text-white">Complete CBUAE 2026 Calculation Suite</h3>
+              <p className="text-emerald-50/85 leading-relaxed">
+                EMI &amp; Fixed-to-Variable Amortization, 50% DBR, Self-Employed 12M CTO &amp; Shareholding, Non-Resident FX Haircut, 4-Emirate DLD/ADM Cash-to-Close, Buyout &amp; Equity Release, Prepayment Saver, Rent vs Buy, Yield &amp; DSCR, EIBOR Shock &amp; Golden Visa.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Link href="/os/calculators" className="bw-btn bw-btn-gold text-xs no-underline">Open All 12 UAE Calculators →</Link>
+                <Link href="/os/documents" className="bw-btn bw-btn-primary text-xs no-underline">Open Corporate Document Studio →</Link>
+              </div>
+            </GlossyBlackCard>
+            <div className="bw-card p-6 space-y-4">
+              <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
+                <QrCode size={13} /> Betterway Office &amp; Borrower QR Terminals
+              </div>
+              <h3 className="font-display text-lg font-extrabold">Oud Metha 20s Rotating Reception QR</h3>
+              <p className="text-[var(--bw-muted)] leading-relaxed">
+                Al Nasr Plaza office QR rotates every 20 seconds with GPS geofence verification and posts instant check-in cards to Betterway Inside.
+              </p>
+              <Link href="/os/employees" className="bw-btn bw-btn-obsidian text-xs no-underline">Open Live Oud Metha QR Desk →</Link>
             </div>
-            <h3 className="font-display text-xl font-extrabold text-white">Complete CBUAE 2026 Calculation Suite</h3>
-            <p className="text-slate-300 leading-relaxed">
-              EMI &amp; Fixed-to-Variable Amortization, 50% DBR, 4-Emirate DLD/ADM Cash-to-Close, Buyout &amp; Equity Release, Prepayment Saver, Rent vs Buy, Yield &amp; DSCR, EIBOR Shock, CC Limit Optimizer &amp; Golden Visa.
-            </p>
-            <Link href="/os/calculators" className="bw-btn bw-btn-primary text-xs">Open All 12 UAE Calculators →</Link>
-          </GlossyBlackCard>
-          <div className="bw-card p-6 space-y-4">
-            <div className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-              <QrCode size={13} /> Betterway Office &amp; Borrower QR Terminals
-            </div>
-            <h3 className="font-display text-lg font-extrabold">Oud Metha 20s Rotating Reception QR</h3>
-            <p className="text-[var(--bw-muted)] leading-relaxed">
-              Al Nasr Plaza office QR rotates every 20 seconds with GPS geofence verification and posts instant check-in cards to Betterway Inside.
-            </p>
-            <Link href="/os/employees" className="bw-btn bw-btn-obsidian text-xs">Open Live Oud Metha QR Desk →</Link>
           </div>
         </div>
       )}

@@ -336,7 +336,7 @@ export default function DashboardPage() {
 
       {/* OWNER & EXECUTIVE DAY-BY-DAY STRUCTURED OPERATIONS MATRIX */}
       <section className="bw-card overflow-hidden" aria-label="Day-by-day mortgage operations ledger">
-        <div className="px-5 py-4 bg-[#070e1a] text-white border-b border-[#d7b158]/30 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-5 py-4 bg-[linear-gradient(166deg,rgba(255,255,255,0.10),transparent_46%),linear-gradient(135deg,#042c22_0%,#074637_50%,#0b5c48_100%)] text-white border-b border-[#d7b158]/35 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ecd9a2]">
               {user?.isOwner ? 'Owner Day-by-Day Executive Ledger (All Company)' : 'My Day-by-Day Activity Ledger (Creator Scope)'}
@@ -358,7 +358,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => setLedgerWindow(k)}
                 className={`px-3 py-1 rounded-full cursor-pointer transition ${
-                  ledgerWindow === k ? 'bg-[#d7b158] text-[#070e1a]' : 'text-slate-200 hover:text-white'
+                  ledgerWindow === k ? 'bg-[#d7b158] text-[#042c22]' : 'text-emerald-50 hover:text-white'
                 }`}
               >
                 {lbl}
@@ -390,7 +390,7 @@ export default function DashboardPage() {
                     <span className="font-bold text-[var(--bw-ink)]">{row.dayLabel}</span>{' '}
                     <span className="text-[10.5px] font-mono-num text-[var(--bw-muted)]">({row.date})</span>
                     {row.isToday && (
-                      <span className="ms-2 px-2 py-0.5 rounded-full bg-[#070e1a] text-[#ecd9a2] text-[9px] font-extrabold uppercase">
+                      <span className="ms-2 px-2 py-0.5 rounded-full bg-[#063d30] text-[#ecd9a2] text-[9px] font-extrabold uppercase">
                         Today
                       </span>
                     )}

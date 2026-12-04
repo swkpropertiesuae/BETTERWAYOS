@@ -73,10 +73,10 @@ export function Btn({
 }) {
   const t =
     tone === 'primary'
-      ? 'text-white bg-[linear-gradient(135deg,#070e1a,#132238)] border border-[rgba(215,177,88,0.38)] shadow-[var(--bw-cta-shadow)] hover:border-[#d7b158] hover:-translate-y-px'
+      ? 'text-white bg-[linear-gradient(180deg,rgba(255,255,255,0.16),transparent_50%),linear-gradient(135deg,#053529,#0a5543_55%,#0e6954)] border border-[rgba(215,177,88,0.42)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_10px_22px_-10px_rgba(5,53,41,0.55)] hover:border-[#d7b158] hover:-translate-y-px'
       : tone === 'danger'
         ? 'text-[#9b1f1c] dark:text-[#f39191] bg-[#fdf0ef] dark:bg-[rgba(243,145,145,0.14)] border border-[#f3c6c3] dark:border-[rgba(243,145,145,0.28)] hover:brightness-95'
-        : 'text-[var(--bw-ink)] bg-[var(--bw-card)] border border-[var(--bw-line-strong)] hover:bg-[var(--bw-soft)] hover:border-[var(--bw-panel)] dark:hover:border-[var(--bw-gold)]';
+        : 'text-[var(--bw-ink)] bg-[var(--bw-card)] border border-[var(--bw-line-strong)] hover:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)] dark:hover:border-[var(--bw-gold)]';
   return (
     <button
       type={type}
@@ -98,9 +98,9 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#050b16]/60 backdrop-blur-sm border-0" />
-      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-[0_32px_76px_-22px_rgba(5,11,22,0.58)]`}>
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[22px] bg-[linear-gradient(90deg,var(--bw-primary),var(--bw-gold),var(--bw-panel))]" />
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#04241c]/65 backdrop-blur-sm border-0" />
+      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-[0_32px_76px_-22px_rgba(4,36,28,0.58)]`}>
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[22px] bg-[linear-gradient(90deg,#053b2e,#0e6954,#d7b158,#074435)]" />
         <div className="mb-4 flex items-center justify-between gap-3 pb-3 border-b border-[var(--bw-line)]">
           <h2 className="m-0 font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">{title}</h2>
           <button

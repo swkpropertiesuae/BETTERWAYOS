@@ -518,25 +518,29 @@
     color: var(--bw-primary);
   }
   .swk-sidebar-link.active {
-    background: var(--bw-panel);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 52%),
+      linear-gradient(135deg, #053529 0%, #0a5443 56%, #0e6954 100%);
     color: #ffffff;
-    border-color: rgba(215, 177, 88, 0.35);
+    border-color: rgba(215, 177, 88, 0.42);
     font-weight: 700;
-    box-shadow: 0 10px 22px -12px rgba(7, 14, 26, 0.45);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 22px -12px rgba(4, 44, 34, 0.56);
   }
   .swk-sidebar-link.active svg {
-    color: var(--bw-gold);
+    color: var(--bw-gold-soft);
   }
   :root[data-theme='dark'] .swk-sidebar-link.active,
   .dark .swk-sidebar-link.active {
-    background: var(--bw-primary);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 50%),
+      linear-gradient(135deg, #0a5443 0%, #179373 100%);
     color: #ffffff;
-    border-color: transparent;
-    box-shadow: 0 10px 22px -10px rgba(23, 147, 115, 0.55);
+    border-color: rgba(215, 177, 88, 0.35);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20), 0 10px 22px -10px rgba(14, 105, 84, 0.58);
   }
   :root[data-theme='dark'] .swk-sidebar-link.active svg,
   .dark .swk-sidebar-link.active svg {
-    color: #ffffff;
+    color: #ecd9a2;
   }
   .swk-sidebar-link-tx {
     white-space: nowrap;
@@ -622,17 +626,21 @@
     color: var(--ink);
   }
   .swk-wf-pill.active {
-    background: var(--bw-primary);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 50%),
+      linear-gradient(135deg, #063d30 0%, #0e6954 100%);
     color: #ffffff;
-    border-color: transparent;
+    border-color: rgba(215, 177, 88, 0.35);
     font-weight: 700;
-    box-shadow: 0 4px 12px rgba(27, 148, 116, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -4px rgba(6, 61, 48, 0.42);
   }
   :root[data-theme='dark'] .swk-wf-pill.active,
   .dark .swk-wf-pill.active {
-    background: var(--bw-primary);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, transparent 50%),
+      linear-gradient(135deg, #0a5443 0%, #179373 100%);
     color: #ffffff;
-    border-color: transparent;
+    border-color: rgba(215, 177, 88, 0.30);
   }
   .swk-wf-num {
     display: inline-grid;
@@ -1424,7 +1432,7 @@
     transition: background 180ms var(--ease), border-color 180ms var(--ease), color 180ms var(--ease);
   }
   a.swk-tint-card.swk-app-card:hover .swk-tone-icon {
-    background: linear-gradient(145deg, #070e1a 0%, #0a2420 100%);
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.16), transparent 50%), linear-gradient(145deg, #063d30 0%, #0e6954 100%);
     color: #ecd9a2;
     border-color: rgba(215, 177, 88, 0.55);
   }

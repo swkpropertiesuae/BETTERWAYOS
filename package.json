@@ -18,12 +18,14 @@
     "seed": "tsx scripts/seed-supabase.ts"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.89",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.99.0",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.84.0",
     "motion": "^14.14.0",
     "next": "^15.5.29",
+    "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
