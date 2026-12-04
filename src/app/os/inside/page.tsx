@@ -4,6 +4,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  ArrowLeft,
   BellOff,
   BellRing,
   Briefcase,
@@ -466,7 +467,7 @@ function BetterwayInsideInner() {
       {/* Main Split Messaging Studio */}
       <div className="grid lg:grid-cols-12 gap-4 items-stretch">
         {/* LEFT RAIL: Search, Tabs, Channels & Direct Messages */}
-        <aside className="lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex flex-col gap-3 min-h-[600px] max-h-[720px]">
+        <aside className="lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex flex-col gap-3 min-h-[380px] lg:min-h-[520px] max-h-[calc(100dvh-180px)]">
           <label className="flex items-center gap-2 px-3 h-9 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] focus-within:border-[var(--bw-primary)]">
             <Search size={13} className="text-[var(--bw-muted)] shrink-0" />
             <input
@@ -1008,10 +1009,18 @@ function BetterwayInsideInner() {
 
         {/* RIGHT INFO PANEL (Toggleable) */}
         {showInfo && (
-          <aside className="lg:col-span-3 bw-card p-4 space-y-4 min-h-[600px] max-h-[720px] overflow-y-auto text-xs">
-            <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-2.5">
-              <span className="font-display font-extrabold">Thread Details</span>
-              <button type="button" onClick={() => setShowInfo(false)} className="cursor-pointer">
+          <aside className="lg:col-span-3 bw-card p-4 space-y-4 max-h-[calc(100dvh-180px)] overflow-y-auto text-xs">
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 px-4 py-3 bg-[var(--bw-card)] flex items-center justify-between gap-2 border-b border-[var(--bw-line)]">
+              <button
+                type="button"
+                onClick={() => setShowInfo(false)}
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer"
+                aria-label="Back to messages"
+              >
+                <ArrowLeft size={12} /> Back
+              </button>
+              <span className="font-display font-extrabold truncate">Thread Details</span>
+              <button type="button" onClick={() => setShowInfo(false)} className="cursor-pointer" aria-label="Close thread details">
                 <X size={14} />
               </button>
             </div>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   Copy,
   Edit3,
@@ -141,16 +142,24 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
 
   return (
     <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-2 sm:p-4 backdrop-blur-sm no-print"
+      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-sm no-print"
       role="dialog"
       aria-modal="true"
       aria-label="Corporate Document Preview and Editor"
     >
-      <div className="flex h-[94dvh] w-full max-w-[1380px] flex-col overflow-hidden rounded-[24px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[var(--bw-ink)] shadow-2xl">
+      <div className="flex h-[100dvh] sm:h-[94dvh] max-h-[100dvh] w-full max-w-[1380px] flex-col overflow-hidden sm:rounded-[24px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[var(--bw-ink)] shadow-2xl">
         {/* Top Studio Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)] px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <img src="/brand/betterway-icon.svg" alt="" className="size-8 shrink-0" />
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)] px-4 py-3 sm:px-5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] px-3 h-8 text-xs font-bold text-[var(--bw-ink)] cursor-pointer shrink-0"
+              aria-label="Back and close document preview"
+            >
+              <ArrowLeft size={13} /> Back
+            </button>
+            <img src="/brand/betterway-icon.svg" alt="" className="size-8 shrink-0 hidden sm:block" />
             <div className="min-w-0">
               <div className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-[var(--bw-primary)]">
                 Corporate Document Studio · Pre-Send Review

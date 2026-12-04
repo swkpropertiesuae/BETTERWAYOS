@@ -16,6 +16,7 @@ import {
   Layers,
   LayoutGrid,
   Palette,
+  PanelLeft,
   Pin,
   PinOff,
   RotateCcw,
@@ -26,6 +27,7 @@ import {
   Upload,
   X,
 } from '@/components/ui/icons';
+import { ResponsiveSidebarDrawer } from './ResponsiveSidebarDrawer';
 import {
   ALL_QUICK_SHORTCUTS,
   BADGE_STYLE_OPTIONS,
@@ -208,111 +210,121 @@ export function CustomiseUiDrawer({
     }`;
 
   return (
-    <div className="fixed inset-0 z-[80] flex justify-end no-print">
-      {/* Click-away scrim keeping live UI visible behind */}
-      <div className="flex-1 bg-[#070e1a]/35" onClick={onClose} />
-
-      {/* Unlocked 200+ Option Owner & Admin Design System Studio */}
-      <aside
-        className="w-full max-w-[520px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-[var(--bw-shadow-floating)] flex flex-col overflow-hidden"
-        aria-label="Customise UI Studio"
-      >
-        {/* Studio Header */}
-        <div className="px-5 py-3.5 bg-[#070e1a] text-white border-b border-[#1d2d45] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="size-9 rounded-lg bg-white/10 border border-[#d7b158]/40 text-[#ecd9a2] flex items-center justify-center shrink-0">
-              <Palette size={17} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-sm font-bold text-white truncate">Customise UI Studio</h2>
-                <span className="px-2 py-0.5 rounded-full bg-[#0e6954] text-white text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">
-                  Owner &amp; Admin
-                </span>
-              </div>
-              <p className="text-[10.5px] text-slate-300 truncate">
-                200+ live options · 21st.dev FX, themes, fonts, cards, buttons, tables &amp; stickies
-              </p>
+    <ResponsiveSidebarDrawer
+      open={open}
+      onClose={onClose}
+      ariaLabel="Customise UI Studio"
+      maxWidthClass="max-w-[520px]"
+      zIndexClass="z-[96]"
+      dedicatedHref="/os/utilities?tab=customise"
+      dedicatedLabel="Full Page"
+      eyebrow={
+        <>
+          <Palette size={12} /> 200+ Live Options · 21st.dev FX, Themes &amp; Stickies
+        </>
+      }
+      title="Customise UI Studio"
+      badge={
+        <span className="px-2 py-0.5 rounded-full bg-[#0e6954] text-white text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">
+          Owner &amp; Admin
+        </span>
+      }
+      headerActions={
+        <button
+          type="button"
+          onClick={onReset}
+          className="px-2.5 h-8 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[#ecd9a2] inline-flex items-center gap-1 cursor-pointer"
+          title="Reset to default Sovereign DIFC Base"
+        >
+          <RotateCcw size={12} /> Reset
+        </button>
+      }
+      subHeader={
+        <>
+          {/* Live Interactive Quick-Launch Bar + Search + Live Workspace Popup */}
+          <div className="px-4 py-2.5 bg-[#fbfaf7] dark:bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 min-w-[140px]">
+              <Search size={13} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search themes, fonts…"
+                className="w-full h-8 ps-8 pe-3 rounded-lg border border-[var(--bw-line)] bg-white text-[11.5px] text-[#0b1320] outline-none focus:border-[var(--bw-primary)]"
+              />
             </div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={onReset}
-              className="px-2.5 py-1.5 rounded-md bg-white/10 hover:bg-white/20 text-[10.5px] font-semibold text-[#ecd9a2] inline-flex items-center gap-1 cursor-pointer"
-              title="Reset to default Sovereign DIFC Base"
+              onClick={() => {
+                onClose();
+                window.dispatchEvent(new Event('bw:open-workspace-popup'));
+              }}
+              className="h-8 px-2.5 rounded-lg bg-[#070e1a] hover:bg-[#132238] text-[#ecd9a2] text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              title="Open Live Workspace Popup & Live Activity Navigator"
             >
-              <RotateCcw size={12} /> Reset Base
+              <PanelLeft size={12} /> Live Popup
             </button>
             <button
               type="button"
-              onClick={onClose}
-              className="size-8 rounded-md bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-              aria-label="Close Customise UI"
+              onClick={() => {
+                onClose();
+                window.dispatchEvent(new Event('bw:toggle-page-edit'));
+              }}
+              className="h-8 px-2.5 rounded-lg bg-[#0e6954] hover:bg-[#0a4a3e] text-white text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
-              <X size={15} />
+              <Edit3 size={12} /> Edit UI
             </button>
           </div>
-        </div>
 
-        {/* Live Interactive Quick-Launch Bar + Search */}
-        <div className="px-4 py-2.5 bg-[#fbfaf7] dark:bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[170px]">
-            <Search size={13} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search themes, 21st.dev, fonts…"
-              className="w-full h-8 ps-8 pe-3 rounded-lg border border-[var(--bw-line)] bg-white text-[11.5px] text-[#0b1320] outline-none focus:border-[var(--bw-primary)]"
-            />
+          {/* 7 Studio Category Tabs */}
+          <div className="grid grid-cols-7 gap-1 p-1.5 bg-[#f1efe9] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[10px] font-extrabold">
+            {(
+              [
+                ['themes', 'Themes', Palette],
+                ['fonts', 'Fonts', Type],
+                ['cards', 'Cards', LayoutGrid],
+                ['controls', 'Controls', Sliders],
+                ['templates', 'Shell/FX', Layers],
+                ['pins', 'Pin/Dock', Pin],
+                ['menu', 'Menu', EyeOff],
+              ] as const
+            ).map(([id, label, Icon]) => {
+              const active = tab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setTab(id)}
+                  className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
+                    active
+                      ? 'bg-[#070e1a] text-[#ecd9a2] shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-white'
+                  }`}
+                >
+                  <Icon size={13} />
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
           </div>
+        </>
+      }
+      footer={
+        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[#faf5e8] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
+          <span className="text-[var(--bw-muted)] font-semibold">
+            Live &amp; saved globally · Only Owners &amp; Admin can edit
+          </span>
           <button
             type="button"
-            onClick={() => {
-              onClose();
-              window.dispatchEvent(new Event('bw:toggle-page-edit'));
-            }}
-            className="h-8 px-3 rounded-lg bg-[#0e6954] hover:bg-[#0a4a3e] text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            onClick={onClose}
+            className="px-4 py-1.5 rounded-lg bg-[#070e1a] text-white text-xs font-bold cursor-pointer hover:bg-[#132238]"
           >
-            <Edit3 size={12} /> Open Edit UI Mode
+            Done
           </button>
         </div>
-
-        {/* 7 Studio Category Tabs */}
-        <div className="grid grid-cols-7 gap-1 p-1.5 bg-[#f1efe9] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[10px] font-extrabold">
-          {(
-            [
-              ['themes', 'Themes', Palette],
-              ['fonts', 'Fonts', Type],
-              ['cards', 'Cards', LayoutGrid],
-              ['controls', 'Controls', Sliders],
-              ['templates', 'Shell/FX', Layers],
-              ['pins', 'Pin/Dock', Pin],
-              ['menu', 'Menu', EyeOff],
-            ] as const
-          ).map(([id, label, Icon]) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
-                  active
-                    ? 'bg-[#070e1a] text-[#ecd9a2] shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-white'
-                }`}
-              >
-                <Icon size={13} />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Scrollable Studio Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 text-xs">
+      }
+    >
+      <div className="p-4 sm:p-5 space-y-5 text-xs">
           {/* ===================== TAB 1: THEMES, 14 COLORS & 21ST.DEV CANVAS PATTERNS ===================== */}
           {tab === 'themes' && (
             <>
@@ -738,15 +750,35 @@ export function CustomiseUiDrawer({
 
               <div className="space-y-2 pt-3 border-t border-[var(--bw-line)]">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-                  6 Card Hover Interactions &amp; 5 Padding Densities
+                  Card Hover &amp; Animation Effects (Default: Off)
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {(['none', 'lift-2px', 'lift-4px', 'border-accent', '21st-glow-rim', 'scale-subtle'] as CardHoverId[]).map((hv) => (
+                  {(
+                    [
+                      ['none', 'None (Static)'],
+                      ['lift-2px', 'Lift 2px'],
+                      ['lift-4px', 'Lift 4px'],
+                      ['border-accent', 'Border Accent'],
+                      ['21st-glow-rim', '21st Glow Rim'],
+                      ['scale-subtle', 'Scale Subtle'],
+                    ] as Array<[CardHoverId, string]>
+                  ).map(([hv, lbl]) => (
                     <button key={hv} type="button" onClick={() => update({ cardHoverEffect: hv })} className={chipBtn(config.cardHoverEffect === hv)}>
-                      <span className="block text-center capitalize text-[10px]">{hv.replace(/-/g, ' ')}</span>
+                      <span className="block text-center text-[10px]">{lbl}</span>
                     </button>
                   ))}
                 </div>
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7] p-2.5 cursor-pointer">
+                  <div>
+                    <div className="font-bold text-[#0b1320] text-[11px]">Card Motion &amp; Shimmer Animations</div>
+                    <div className="text-[10px] text-[var(--bw-muted)]">Welcome card beam sweep &amp; subtle orbital arc motion (off by default)</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.cardMotionEnabled)}
+                    onChange={(e) => update({ cardMotionEnabled: e.target.checked })}
+                  />
+                </label>
                 <div className="grid grid-cols-5 gap-1">
                   {(['tight', 'compact', 'balanced', 'spacious', 'executive'] as DensityChoice[]).map((d) => (
                     <button key={d} type="button" onClick={() => update({ density: d })} className={chipBtn(config.density === d)}>
@@ -843,6 +875,47 @@ export function CustomiseUiDrawer({
           {/* ===================== TAB 5: SHELL, KPI TEMPLATES, STICKY THEMES & 21ST.DEV FX ===================== */}
           {tab === 'templates' && (
             <div className="space-y-5">
+              {/* Live Workspace Popup & Dedicated Sidebar Control (Moved from Home Page into Customise UI) */}
+              <div className="p-3.5 rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/55 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-display font-extrabold text-xs text-[var(--bw-ink)] flex items-center gap-1.5">
+                      <PanelLeft size={13} className="text-[var(--bw-primary)]" /> Live Workspace Popup &amp; Dedicated Sidebar
+                    </div>
+                    <p className="m-0 text-[10.5px] text-[var(--bw-muted)] mt-0.5">
+                      Hidden from the Home page top bar by default. Launch it here or toggle it on for the Home header.
+                    </p>
+                  </div>
+                </div>
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-white p-2.5 cursor-pointer">
+                  <span className="font-bold text-[#0b1320] text-[11px]">Show Live Workspace Popup Button on Home Page</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(config.showLiveWorkspacePopup)}
+                    onChange={(e) => update({ showLiveWorkspacePopup: e.target.checked })}
+                  />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      window.dispatchEvent(new Event('bw:open-workspace-popup'));
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-[#070e1a] text-[#ecd9a2] text-[11px] font-bold cursor-pointer border-0"
+                  >
+                    Open Live Workspace Popup
+                  </button>
+                  <Link
+                    href="/os/sidebar"
+                    onClick={onClose}
+                    className="px-3 py-1.5 rounded-full border border-[var(--bw-line-strong)] bg-white text-[#0b1320] text-[11px] font-bold no-underline"
+                  >
+                    Open Dedicated Sidebar Page →
+                  </Link>
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   6 Sidebar Styles &amp; Width
@@ -1161,23 +1234,8 @@ export function CustomiseUiDrawer({
               })}
             </div>
           )}
-        </div>
-
-        {/* Footer Confirm */}
-        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[#faf5e8] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
-          <span className="text-[var(--bw-muted)] font-semibold">
-            Live &amp; saved globally · Only Owners &amp; Admin can edit
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#070e1a] text-white text-xs font-bold cursor-pointer hover:bg-[#132238]"
-          >
-            Done
-          </button>
-        </div>
-      </aside>
-    </div>
+      </div>
+    </ResponsiveSidebarDrawer>
   );
 }
 

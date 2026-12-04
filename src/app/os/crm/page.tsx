@@ -426,7 +426,7 @@ export default function CrmPage() {
           </div>
           <StatusPill label={`${data.leads.length} Leads`} tone="navy" />
         </div>
-        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-gold)] flex items-start justify-between gap-2 no-underline hover:-translate-y-0.5">
+        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-gold)] flex items-start justify-between gap-2 no-underline">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">Stage 02 · Same Ref # Advisory</div>
             <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">2. Enquiry (Eligibility, Stress &amp; Banks)</div>
@@ -434,7 +434,7 @@ export default function CrmPage() {
           </div>
           <StatusPill label="Run DBR →" tone="gold" />
         </Link>
-        <Link href="/os/coordinator" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-primary)] flex items-start justify-between gap-2 no-underline hover:-translate-y-0.5">
+        <Link href="/os/coordinator" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-primary)] flex items-start justify-between gap-2 no-underline">
           <div>
             <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Stage 03 · Same Ref # Application</div>
             <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">3. Client (Case Login + Portal)</div>

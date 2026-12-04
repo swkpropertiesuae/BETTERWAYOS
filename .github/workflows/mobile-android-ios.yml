@@ -190,7 +190,7 @@ jobs:
           echo "commit_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
       - name: Notify Betterway OS of new mobile build
         env:
-          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://betterwayos.vercel.app' }}
+          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
           WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
           REPO: ${{ github.repository }}
           PUBLISHED_AT: ${{ steps.release.outputs.published_at }}

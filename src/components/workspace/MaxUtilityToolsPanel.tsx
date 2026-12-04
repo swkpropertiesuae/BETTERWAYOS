@@ -444,7 +444,7 @@ export function UaeFinancialAndOpsTools({ onToast }: { onToast: (msg: string, ki
   const [waMsg, setWaMsg] = useState(
     'Hello! Sharing your Betterway Mortgages Client Portal link to track your UAE mortgage milestones & upload documents securely.',
   );
-  const [qrInput, setQrInput] = useState('https://betterwayos.vercel.app/portal');
+  const [qrInput, setQrInput] = useState('https://os.betterwaymortgages.com/portal');
   const [qrPngUrl, setQrPngUrl] = useState('');
   const waLink = useMemo(() => buildWhatsAppLink(waPhone, waMsg), [waPhone, waMsg]);
 

@@ -58,7 +58,7 @@ export async function GET() {
     branch,
     settings: Object.fromEntries((settings ?? []).map((s) => [s.key, s.value])),
     websiteUrl: process.env.BW_WEBSITE_URL || 'https://betterwaymortgages.com',
-    hikvisionWebhookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://betterwayos.vercel.app'}/api/v1/attendance/hikvision`,
+    hikvisionWebhookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.com'}/api/v1/attendance/hikvision`,
     canEditSecurity: auth.user.role === 'OWNER',
   });
 }

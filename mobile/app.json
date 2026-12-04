@@ -105,7 +105,7 @@
       "expo-sharing"
     ],
     "extra": {
-      "apiBaseUrl": "https://betterwayos.vercel.app"
+      "apiBaseUrl": "https://os.betterwaymortgages.com"
     },
     "experiments": {
       "typedRoutes": true,

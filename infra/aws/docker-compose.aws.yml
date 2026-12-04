@@ -1,0 +1,65 @@
+# Production AWS EC2 / Lightsail stack behind Cloudflare Proxy (Full Strict SSL).
+# Usage:
+#   1. Place Cloudflare Origin Certificate & Private Key in ./certs/origin.crt and ./certs/origin.key
+#   2. Create ../../.env.production with Supabase & Betterway OS secrets
+#   3. Run: docker compose -f infra/aws/docker-compose.aws.yml up -d --build
+
+services:
+  betterway-os:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.com}
+        NEXT_PUBLIC_DEMO_MODE: "false"
+    container_name: betterway-mortgages-os
+    restart: unless-stopped
+    expose:
+      - "3001"
+    env_file:
+      - ../../.env.production
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+      BW_TRUST_CLOUDFLARE: "true"
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.com}
+      BW_WEBSITE_URL: ${BW_WEBSITE_URL:-https://betterwaymortgages.com}
+      BW_ALLOWED_ORIGINS: ${BW_ALLOWED_ORIGINS:-https://os.betterwaymortgages.com,https://betterwaymortgages.com}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+      - /app/backups
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health?mode=live >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    networks:
+      - bw_internal
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: betterway-os-edge
+    restart: unless-stopped
+    depends_on:
+      betterway-os:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx-cloudflare.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - bw_internal
+
+networks:
+  bw_internal:
+    driver: bridge

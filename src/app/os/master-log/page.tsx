@@ -117,7 +117,7 @@ export default function MasterLogPage() {
                 <Link
                   key={reg.key}
                   href={`/os/master-log/${reg.key}`}
-                  className="group rounded-2xl border border-[var(--bw-line)] hover:border-[var(--bw-primary-hover)] bg-[var(--bw-card)] p-4 flex flex-col justify-between gap-4 transition hover:shadow-md"
+                  className="bw-card p-4 flex flex-col justify-between gap-4 no-underline"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">

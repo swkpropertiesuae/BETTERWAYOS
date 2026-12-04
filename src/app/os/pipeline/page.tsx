@@ -5,6 +5,7 @@ import { ArrowRight, Building2, CheckCircle2, Plus, X } from '@/components/ui/ic
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, PageHeader, StatusPill } from '@/components/os/UiKit';
 import { AttachmentPicker } from '@/components/os/AttachmentPicker';
+import { ResponsiveSidebarDrawer } from '@/components/os/ResponsiveSidebarDrawer';
 import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { MORTGAGE_TYPES, PIPELINE_STAGES } from '@/lib/domain/workflow';
 import { UAE_BANKS } from '@/lib/domain/banks';
@@ -273,22 +274,18 @@ export default function PipelinePage() {
       )}
 
       {/* Case 360° Drawer */}
-      {selected && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end">
-          <div className="w-full max-w-lg bg-[var(--bw-card)] h-full p-6 overflow-y-auto space-y-5 border-s border-[var(--bw-line)]">
-            <div className="flex items-start justify-between border-b border-[var(--bw-line)] pb-3">
-              <div>
-                <div className="text-xs font-mono-num font-bold text-[var(--bw-primary-hover)]">{selected.case_code}</div>
-                <h3 className="text-lg font-extrabold">{selected.borrower_name}</h3>
-                <div className="text-xs text-[var(--bw-muted)]">
-                  {selected.borrower_phone} · {selected.community} ({selected.mortgage_type})
-                </div>
-              </div>
-              <button type="button" onClick={() => setSelected(null)} className="p-1 cursor-pointer">
-                <X size={18} />
-              </button>
-            </div>
-
+      <ResponsiveSidebarDrawer
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        ariaLabel="Mortgage Case 360 Drawer"
+        maxWidthClass="max-w-lg"
+        zIndexClass="z-[105]"
+        eyebrow={selected?.case_code}
+        title={selected?.borrower_name || ''}
+        subtitle={selected ? `${selected.borrower_phone} · ${selected.community} (${selected.mortgage_type})` : undefined}
+      >
+        {selected && (
+          <div className="p-4 sm:p-5 space-y-5">
             <ExtraChips c={cc} id={String(selected.id)} />
 
             <div className="grid grid-cols-3 gap-2 text-xs">
@@ -382,8 +379,8 @@ export default function PipelinePage() {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ResponsiveSidebarDrawer>
 
       {/* New Case Modal */}
       {newOpen && (

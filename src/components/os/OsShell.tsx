@@ -202,10 +202,12 @@ type LivePulseSummary = {
  * Floating Workspace Navigator Popup replacing the docked left sidebar throughout Betterway OS.
  * Displays live highlighted results ("What is going on now"), the active dedicated page,
  * all grouped dedicated pages in the open section, and instant switching to every OS workspace.
+ * Fits cleanly inside 100dvh with an always-visible Back button and link to the Dedicated Sidebar Page.
  */
 function WorkspaceNavigatorPopup({
   open,
   onClose,
+  sectionKey,
   sectionLabel,
   pageTitle,
   items,
@@ -217,6 +219,7 @@ function WorkspaceNavigatorPopup({
 }: {
   open: boolean;
   onClose: () => void;
+  sectionKey?: string;
   sectionLabel: string;
   pageTitle: string;
   items: NavItem[];
@@ -253,39 +256,60 @@ function WorkspaceNavigatorPopup({
       )
     : allSections;
 
+  const dedicatedSidebarHref = sectionKey ? `/os/sidebar?section=${encodeURIComponent(sectionKey)}` : '/os/sidebar';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Workspace Navigator & Live Activity Popup"
-      className="fixed inset-0 z-[95] bg-[#070e1a]/55 backdrop-blur-sm flex items-start justify-center p-3 sm:p-6 pt-14 sm:pt-16 overflow-y-auto no-print"
+      className="fixed inset-0 z-[105] bg-[#070e1a]/55 backdrop-blur-sm flex items-center justify-center p-0 sm:p-4 overflow-hidden no-print"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl rounded-[24px] border border-[var(--bw-gold)]/55 bg-[var(--bw-card)] shadow-[0_28px_72px_-18px_rgba(4,24,18,0.65)] overflow-hidden"
+        className="w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-[24px] border border-[var(--bw-gold)]/55 bg-[var(--bw-card)] shadow-[0_28px_72px_-18px_rgba(4,24,18,0.65)] flex flex-col overflow-hidden"
+        style={{
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Highlighted Live Status Banner ("What Is Going On Now") */}
-        <div className="p-5 bg-[linear-gradient(135deg,#042c22_0%,#074637_52%,#0b5c48_100%)] text-white border-b border-[#d7b158]/40 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img src="/brand/betterway-icon.svg" alt="" className="size-9 object-contain shrink-0" />
+        {/* Top Highlighted Live Status Banner ("What Is Going On Now") — Always Pinned */}
+        <div className="shrink-0 p-4 sm:p-5 bg-[linear-gradient(135deg,#042c22_0%,#074637_52%,#0b5c48_100%)] text-white border-b border-[#d7b158]/40 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Back and close workspace navigator"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 hover:bg-white/22 px-3 h-8 text-xs font-bold text-white cursor-pointer shrink-0 transition"
+              >
+                <ArrowLeft size={13} /> Back
+              </button>
+              <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain shrink-0 hidden sm:block" />
               <div className="min-w-0">
-                <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ecd9a2]">
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ecd9a2] truncate">
                   Live Workspace Popup · Currently Open Dedicated Page
                 </div>
-                <div className="font-display text-lg font-extrabold text-white truncate">
+                <div className="font-display text-base sm:text-lg font-extrabold text-white truncate">
                   {sectionLabel} — <span className="text-[#ecd9a2]">{pageTitle}</span>
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Link
+                href={dedicatedSidebarHref}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#d7b158]/50 bg-[#d7b158]/20 hover:bg-[#d7b158]/30 px-3 h-8 text-xs font-bold text-[#ecd9a2] no-underline transition"
+              >
+                <LayoutGrid size={12} /> <span className="hidden sm:inline">Dedicated Sidebar</span>
+              </Link>
               <Link
                 href={START}
                 onClick={onClose}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold text-white no-underline transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 px-3 h-8 text-xs font-bold text-white no-underline transition"
               >
-                <LayoutGrid size={13} /> All Sections
+                Home
               </Link>
               <button
                 type="button"
@@ -299,17 +323,17 @@ function WorkspaceNavigatorPopup({
           </div>
 
           {/* Highlighted Live Results Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <Link
               href="/os/dashboard"
               onClick={onClose}
-              className="bw-shine-green rounded-2xl px-3.5 py-2.5 no-underline block transition hover:-translate-y-0.5"
+              className="bw-shine-green rounded-2xl px-3.5 py-2 no-underline block"
             >
               <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">
                 <span>Ongoing / In Process</span>
                 <CheckCircle2 size={13} />
               </div>
-              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
                 {pulse.ongoingLeadsCount}
               </div>
               <div className="text-[10.5px] text-emerald-50/90">Highlighted green leads →</div>
@@ -319,7 +343,7 @@ function WorkspaceNavigatorPopup({
               href="/os/dashboard"
               onClick={onClose}
               className={cls(
-                'rounded-2xl px-3.5 py-2.5 no-underline block transition hover:-translate-y-0.5',
+                'rounded-2xl px-3.5 py-2 no-underline block',
                 pulse.cancelledLostCount > 0
                   ? 'bw-shine-red'
                   : 'border border-white/15 bg-white/10 text-white',
@@ -329,7 +353,7 @@ function WorkspaceNavigatorPopup({
                 <span>Cancelled / Lost</span>
                 <AlertTriangle size={13} />
               </div>
-              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
                 {pulse.cancelledLostCount}
               </div>
               <div className="text-[10.5px] text-red-50/90">
@@ -340,10 +364,10 @@ function WorkspaceNavigatorPopup({
             <Link
               href="/os/coordinator"
               onClick={onClose}
-              className="rounded-2xl border border-[#d7b158]/45 bg-white/10 hover:bg-white/16 px-3.5 py-2.5 no-underline block transition"
+              className="rounded-2xl border border-[#d7b158]/45 bg-white/10 px-3.5 py-2 no-underline block"
             >
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Case Logins</div>
-              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
                 {pulse.activeLoginsCount}
               </div>
               <div className="text-[10.5px] text-emerald-100/85">Active client applications →</div>
@@ -352,10 +376,10 @@ function WorkspaceNavigatorPopup({
             <Link
               href="/os#assigned-tasks"
               onClick={onClose}
-              className="rounded-2xl border border-white/15 bg-white/10 hover:bg-white/16 px-3.5 py-2.5 no-underline block transition"
+              className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2 no-underline block"
             >
               <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Assigned Tasks</div>
-              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
                 {pulse.openTasksCount}
               </div>
               <div className="text-[10.5px] text-emerald-100/85">Open follow-ups &amp; actions →</div>
@@ -363,8 +387,8 @@ function WorkspaceNavigatorPopup({
           </div>
         </div>
 
-        {/* Body: Current Section Dedicated Pages + All OS Dedicated Pages Switcher */}
-        <div className="p-5 max-h-[68vh] overflow-y-auto space-y-5">
+        {/* Fit-to-Screen Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-5">
           {groupedSections.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -390,10 +414,10 @@ function WorkspaceNavigatorPopup({
                           onClick={onClose}
                           aria-current={active ? 'page' : undefined}
                           className={cls(
-                            'group flex items-start gap-2.5 rounded-2xl border p-3 no-underline transition',
+                            'flex items-start gap-2.5 rounded-2xl border p-3 no-underline',
                             active
                               ? 'bw-pill-ongoing border-[#34d399]'
-                              : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/70 hover:border-[var(--bw-primary)] hover:bg-[var(--bw-card)]',
+                              : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/70',
                           )}
                         >
                           <span
@@ -459,10 +483,10 @@ function WorkspaceNavigatorPopup({
                     href={app.landing}
                     onClick={onClose}
                     className={cls(
-                      'flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold no-underline transition',
+                      'flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold no-underline',
                       isCurSection
                         ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'
-                        : 'border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-ink)] hover:border-[var(--bw-primary)] hover:bg-[var(--bw-soft)]',
+                        : 'border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-ink)]',
                     )}
                   >
                     <app.icon size={14} className="shrink-0 text-[var(--bw-primary)]" />
@@ -616,6 +640,11 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => setNavPopupOpen(false), [pathname, search]);
   useEffect(() => {
+    const onOpenPopup = () => setNavPopupOpen(true);
+    window.addEventListener('bw:open-workspace-popup', onOpenPopup);
+    return () => window.removeEventListener('bw:open-workspace-popup', onOpenPopup);
+  }, []);
+  useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -631,7 +660,8 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isHome = pathname === START;
-  const here = isHome ? null : findNav(pathname, search);
+  const isSidebarPage = pathname === '/os/sidebar';
+  const here = isHome || isSidebarPage ? null : findNav(pathname, search);
   const hiddenNav = useMemo(() => hiddenFor(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
   const isBlockedByOwner = useMemo(() => {
     if (!user || user.role === 'OWNER' || isHome || !here) return false;
@@ -642,11 +672,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   const showSectionNav = !!here && items.length > 1 && !isBlockedByOwner;
   const isChat = pathname.startsWith('/os/inside');
   const isOwnerWorkspace = here?.section.key === 'shabib_corner';
-  const pageTitle = isHome ? 'All sections' : here?.item.label ?? 'Betterway OS';
-  const sectionLabel = isHome ? 'Betterway OS' : here?.section.label ?? 'Workspace';
+  const pageTitle = isHome ? 'All sections' : isSidebarPage ? 'Dedicated Sidebar' : here?.item.label ?? 'Betterway OS';
+  const sectionLabel = isHome || isSidebarPage ? 'Betterway OS' : here?.section.label ?? 'Workspace';
   const quick = QUICK_CREATE.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to));
   const isOwner = Boolean(user?.isOwner);
   const ownerHome = isOwner ? '/os/place' : '/os/dashboard';
+  const showTopPopupTrigger = (!isHome && !isSidebarPage) || Boolean(uiConfig.showLiveWorkspacePopup);
 
   const goBack = () => {
     if (window.history.length > 1) router.back();
@@ -666,28 +697,30 @@ export function OsShell({ children }: { children: React.ReactNode }) {
       <LogoAmbientBackground variant="os" enabled={uiConfig.ambientMotion !== false} />
       <div className="swk-main-col">
         <header className="swk-top no-print">
-          {/* Always-Accessible Live Status & Dedicated Page Navigator Popup Button (replaces left sidebar) */}
-          <button
-            type="button"
-            className="bw-nav-popup-trigger"
-            onClick={() => setNavPopupOpen((o) => !o)}
-            aria-label="Open Workspace Navigator & Live Activity Popup"
-            aria-expanded={navPopupOpen}
-            title="Open Dedicated Pages & Live Status Popup (replaces left sidebar)"
-          >
-            <Menu size={15} />
-            <span className="hidden sm:inline max-w-[130px] truncate">{here ? here.section.label : 'Pages & Live'}</span>
-            {pulse.ongoingLeadsCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#10b981] px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold text-white shadow-xs">
-                {pulse.ongoingLeadsCount}
-              </span>
-            )}
-            {pulse.cancelledLostCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#dc2626] px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold text-white shadow-xs">
-                !{pulse.cancelledLostCount}
-              </span>
-            )}
-          </button>
+          {/* Live Status & Dedicated Page Navigator Popup Button (hidden on Home by default; toggleable in Customise UI) */}
+          {showTopPopupTrigger && (
+            <button
+              type="button"
+              className="bw-nav-popup-trigger"
+              onClick={() => setNavPopupOpen((o) => !o)}
+              aria-label="Open Workspace Navigator & Live Activity Popup"
+              aria-expanded={navPopupOpen}
+              title="Open Dedicated Pages & Live Status Popup"
+            >
+              <Menu size={15} />
+              <span className="hidden sm:inline max-w-[130px] truncate">{here ? here.section.label : 'Pages & Live'}</span>
+              {pulse.ongoingLeadsCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#10b981] px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold text-white shadow-xs">
+                  {pulse.ongoingLeadsCount}
+                </span>
+              )}
+              {pulse.cancelledLostCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#dc2626] px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold text-white shadow-xs">
+                  !{pulse.cancelledLostCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {!isHome && (
             <button type="button" className="btn outline sm shrink-0 swk-back-btn" onClick={goBack} aria-label="Back to the previous page">
@@ -775,9 +808,9 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
                 <div className="sep" />
-                <button type="button" className="item" onClick={() => { setUserMenu(false); setNavPopupOpen(true); }}>
-                  <span className="ic"><LayoutGrid size={16} /></span>Dedicated Pages &amp; Live Activity Popup
-                </button>
+                <Link href="/os/sidebar" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><LayoutGrid size={16} /></span>Dedicated Sidebar Page
+                </Link>
                 <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(LOCK_OS_EVENT)); }}>
                   <span className="ic"><Lock size={16} /></span>Lock OS (QR Unlock · {formatShortDuration(screenTimeSec)})
                 </button>
@@ -804,7 +837,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 </button>
                 {canCustomise && (
                   <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>
-                    <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Pins)
+                    <span className="ic"><Palette size={16} /></span>Customise UI (Colours, Fonts &amp; Live Popup)
                   </button>
                 )}
                 {canCustomise && (
@@ -835,13 +868,21 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <span className="font-bold text-[var(--bw-ink)]">Owner Dedicated Page:</span>
                   <span className="bw-pill-ongoing rounded-full border px-2.5 py-0.5 text-[11px] font-bold">{pageTitle}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setNavPopupOpen(true)}
-                  className="bw-btn bw-btn-obsidian text-xs min-h-[32px] px-3 py-1"
-                >
-                  <LayoutGrid size={13} /> Switch Owner Page ({items.length})
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/os/sidebar?section=shabib_corner"
+                    className="bw-btn bw-btn-outline text-xs min-h-[32px] px-3 py-1 no-underline"
+                  >
+                    Dedicated Sidebar
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setNavPopupOpen(true)}
+                    className="bw-btn bw-btn-obsidian text-xs min-h-[32px] px-3 py-1"
+                  >
+                    <LayoutGrid size={13} /> Switch Owner Page ({items.length})
+                  </button>
+                </div>
               </div>
             )}
             <div className="w-full max-w-[1380px] mx-auto">
@@ -883,6 +924,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
       <WorkspaceNavigatorPopup
         open={navPopupOpen}
         onClose={() => setNavPopupOpen(false)}
+        sectionKey={here?.section.key}
         sectionLabel={sectionLabel}
         pageTitle={pageTitle}
         items={items}

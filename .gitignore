@@ -9,7 +9,9 @@ data/
 *.sqlite-wal
 .env
 .env.local
+.env.production
 .env.*.local
+infra/aws/certs/
 .superpowers/
 .vercel/
 *.tsbuildinfo

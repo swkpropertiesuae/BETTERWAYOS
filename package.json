@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "next lint",
     "test": "vitest run",
-    "test:ci": "vitest run tests/domain-and-seed.test.ts tests/ci-offline-contracts.test.ts tests/owner-workspace-contracts.test.ts tests/mobile-native-app.test.ts tests/os-nav.test.ts tests/office.test.ts tests/office-store.test.ts tests/ultimate-features.test.ts tests/sovereign-os-lifecycle-portal.test.ts",
+    "test:ci": "vitest run tests/domain-and-seed.test.ts tests/ci-offline-contracts.test.ts tests/owner-workspace-contracts.test.ts tests/mobile-native-app.test.ts tests/os-nav.test.ts tests/office.test.ts tests/office-store.test.ts tests/ultimate-features.test.ts tests/sovereign-os-lifecycle-portal.test.ts tests/home-sidebars-aws-cloudflare.test.ts",
     "db:migrate": "tsx scripts/migrate-supabase.ts",
     "seed": "tsx scripts/seed-supabase.ts"
   },

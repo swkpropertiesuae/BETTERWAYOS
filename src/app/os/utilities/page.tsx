@@ -241,7 +241,7 @@ export default function UtilitiesPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <Link
               href="/os/documents"
-              className="bw-card p-4 border-t-[3px] border-t-[#074637] hover:-translate-y-0.5 transition no-underline space-y-1"
+              className="bw-card p-4 border-t-[3px] border-t-[#074637] no-underline space-y-1"
             >
               <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Flagship Studio</div>
               <div className="font-display text-sm font-bold text-[var(--bw-ink)]">Corporate Document Studio →</div>
@@ -250,7 +250,7 @@ export default function UtilitiesPage() {
             <button
               type="button"
               onClick={() => setTab('ocr')}
-              className="bw-card p-4 border-t-[3px] border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition text-left cursor-pointer space-y-1"
+              className="bw-card p-4 border-t-[3px] border-t-[var(--bw-gold)] text-left cursor-pointer space-y-1"
             >
               <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)]">Offline Private PDF</div>
               <div className="font-display text-sm font-bold text-[var(--bw-ink)]">PDF Merge, Split &amp; Watermark →</div>
@@ -259,7 +259,7 @@ export default function UtilitiesPage() {
             <button
               type="button"
               onClick={() => setTab('calc_qr')}
-              className="bw-card p-4 border-t-[3px] border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition text-left cursor-pointer space-y-1"
+              className="bw-card p-4 border-t-[3px] border-t-[var(--bw-primary)] text-left cursor-pointer space-y-1"
             >
               <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">UAE Micro-Tools</div>
               <div className="font-display text-sm font-bold text-[var(--bw-ink)]">IBAN, EID, AED Words &amp; QR →</div>
@@ -267,7 +267,7 @@ export default function UtilitiesPage() {
             </button>
             <Link
               href="/os/ai"
-              className="bw-card p-4 border-t-[3px] border-t-[#074637] hover:-translate-y-0.5 transition no-underline space-y-1"
+              className="bw-card p-4 border-t-[3px] border-t-[#074637] no-underline space-y-1"
             >
               <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">$0 Free Sovereign AI</div>
               <div className="font-display text-sm font-bold text-[var(--bw-ink)]">Betterway In-House AI →</div>
@@ -585,7 +585,7 @@ export default function UtilitiesPage() {
             <h3 className="font-display text-xl font-extrabold text-white">Native Betterway Mobile Apps (Android &amp; iOS)</h3>
             <ul className="space-y-2 text-slate-300 leading-relaxed">
               <li>• <strong className="text-white">Android (APK + Play AAB):</strong> Direct-install APK &amp; Google Play AAB automatically rebuilt and published to <code className="text-[var(--bw-gold-soft)]">mobile-latest</code> after every green-tick merge to <code className="text-white">main</code>.</li>
-              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, custom modules, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">betterwayos.vercel.app</code> API.</li>
+              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, custom modules, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">os.betterwaymortgages.com</code> API.</li>
               <li>• <strong className="text-white">Live In-OS Update Alerts:</strong> Every new published build automatically pushes an in-OS notification banner &amp; bell alert so staff always stay on the latest APK/IPA.</li>
             </ul>
 

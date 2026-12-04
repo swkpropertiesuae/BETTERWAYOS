@@ -10,3 +10,7 @@ docs
 tests
 *.log
 .vercel
+infra
+*.pem
+*.key
+*.crt

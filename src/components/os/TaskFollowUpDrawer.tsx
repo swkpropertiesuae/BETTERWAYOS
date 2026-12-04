@@ -20,6 +20,7 @@ import {
   X,
 } from '@/components/ui/icons';
 import { useOs } from './OsProvider';
+import { ResponsiveSidebarDrawer } from './ResponsiveSidebarDrawer';
 import { StatusPill } from './UiKit';
 import { AttachmentChips, AttachmentPicker } from './AttachmentPicker';
 import {
@@ -259,41 +260,35 @@ export function TaskFollowUpDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-[92] flex justify-end no-print" role="dialog" aria-modal="true" aria-label="Task Follow-Up">
-      <div className="flex-1 bg-[var(--bw-panel-deep)]/50 backdrop-blur-[2px]" onClick={onClose} />
-
-      <aside className="w-full max-w-[560px] h-full bg-white dark:bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-4 bg-[var(--bw-panel)] text-white border-b border-[var(--bw-gold)]/30 flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
-              <CalendarClock size={12} /> Task Follow-Up &amp; Attachments
-            </div>
-            <h2 className="font-display text-base font-extrabold text-white leading-snug">{task.title}</h2>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-              {assigneeName && (
-                <span className="inline-flex items-center gap-1">
-                  <UserCheck size={11} className="text-[var(--bw-primary-bright)]" /> {assigneeName}
-                </span>
-              )}
-              {task.due_date && (
-                <>
-                  <span>·</span>
-                  <span className="font-mono-num">Due {task.due_date}</span>
-                </>
-              )}
-              <StatusPill label={meta?.followUpStage || task.status} tone={stageTone(meta?.followUpStage || task.status)} />
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="size-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer shrink-0"
-            aria-label="Close follow-up drawer"
-          >
-            <X size={16} />
-          </button>
+    <ResponsiveSidebarDrawer
+      open={Boolean(task)}
+      onClose={onClose}
+      ariaLabel="Task Follow-Up"
+      maxWidthClass="max-w-[560px]"
+      zIndexClass="z-[105]"
+      eyebrow={
+        <>
+          <CalendarClock size={12} /> Task Follow-Up &amp; Attachments
+        </>
+      }
+      title={task.title}
+      subtitle={
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-300 mt-0.5">
+          {assigneeName && (
+            <span className="inline-flex items-center gap-1">
+              <UserCheck size={11} className="text-[var(--bw-primary-bright)]" /> {assigneeName}
+            </span>
+          )}
+          {task.due_date && (
+            <>
+              <span>·</span>
+              <span className="font-mono-num">Due {task.due_date}</span>
+            </>
+          )}
+          <StatusPill label={meta?.followUpStage || task.status} tone={stageTone(meta?.followUpStage || task.status)} />
         </div>
-
+      }
+      subHeader={
         <div className="grid grid-cols-2 gap-1.5 p-2.5 bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-xs font-extrabold">
           <button
             type="button"
@@ -314,8 +309,9 @@ export function TaskFollowUpDrawer({
             <Paperclip size={13} /> Attachments ({taskAttachments.length})
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+      }
+    >
+      <div className="p-4 sm:p-5 space-y-5 text-xs">
           {tab === 'files' ? (
             <div className="space-y-4">
               <AttachmentPicker
@@ -585,8 +581,7 @@ export function TaskFollowUpDrawer({
               </div>
             </>
           )}
-        </div>
-      </aside>
-    </div>
+      </div>
+    </ResponsiveSidebarDrawer>
   );
 }

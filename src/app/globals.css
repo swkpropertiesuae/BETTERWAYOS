@@ -331,17 +331,9 @@ textarea:focus-visible {
   border: 1px solid var(--bw-line);
   border-radius: var(--bw-card-radius, 18px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--bw-glass-shadow);
-  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .dark .bw-card {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), var(--bw-glass-shadow);
-}
-.bw-card:hover {
-  border-color: color-mix(in srgb, var(--bw-gold) 45%, var(--bw-line-strong));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 16px 36px -22px rgba(7, 14, 26, 0.22), 0 1px 3px rgba(7, 14, 26, 0.05);
-}
-.dark .bw-card:hover {
-  box-shadow: inset 0 1px 0 rgba(215, 177, 88, 0.14), 0 20px 44px -22px rgba(0, 0, 0, 0.78);
 }
 .bw-card table thead th {
   font-family: var(--font-display);
@@ -406,7 +398,6 @@ textarea:focus-visible {
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(215, 177, 88, 0.12),
     0 20px 44px -20px rgba(4, 44, 34, 0.58);
-  transition: border-color var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-glossy-black::after {
   content: '';
@@ -438,7 +429,6 @@ textarea:focus-visible {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 20px 44px -20px rgba(4, 44, 34, 0.58);
-  transition: border-color var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
 }
 .bw-cash-card::before {
   content: '';
@@ -742,10 +732,6 @@ textarea:focus-visible {
   color: var(--bw-ink);
   border-color: var(--bw-line);
 }
-.bw-workspace-card:hover {
-  border-color: var(--bw-primary);
-  box-shadow: var(--bw-shadow-floating);
-}
 
 .bw-feature-card,
 .bw-app-tile {
@@ -759,13 +745,6 @@ textarea:focus-visible {
   border: 1px solid var(--bw-glass-border);
   border-radius: var(--bw-card-radius, 24px);
   box-shadow: var(--bw-glass-shadow);
-  transition: border-color var(--bw-motion-fast) var(--bw-ease), box-shadow var(--bw-motion-fast) var(--bw-ease), transform var(--bw-motion-fast) var(--bw-ease);
-}
-.bw-feature-card:hover,
-.bw-app-tile:hover {
-  border-color: color-mix(in srgb, var(--bw-primary) 42%, var(--bw-glass-border));
-  box-shadow: var(--bw-shadow-floating);
-  transform: translateY(-2px);
 }
 
 /* ------- Corbel Glass Disclosure Accordions ------- */
@@ -929,7 +908,6 @@ html[data-bw-numeric-style='lining-proportional'] .font-mono-num {
   border-radius: var(--bw-card-radius, 18px);
   border-width: var(--bw-card-border-w, 1px);
   border-style: var(--bw-card-border-style, solid);
-  transition: transform var(--bw-motion-fast, 140ms) var(--bw-ease), box-shadow var(--bw-motion-fast, 140ms) var(--bw-ease), border-color var(--bw-motion-fast, 140ms) var(--bw-ease);
 }
 .bw-glossy-black {
   border-radius: var(--bw-card-radius, 18px);
@@ -985,12 +963,63 @@ html[data-bw-card-style='minimal-flat'] .bw-card {
   border-color: transparent !important;
 }
 
-/* Card Hover Effects */
-html[data-bw-card-hover='lift-2px'] .bw-card:hover { transform: translateY(-2px); }
-html[data-bw-card-hover='lift-4px'] .bw-card:hover { transform: translateY(-4px); box-shadow: 0 22px 42px -20px rgba(7, 14, 26, 0.26) !important; }
-html[data-bw-card-hover='border-accent'] .bw-card:hover { border-color: var(--bw-primary) !important; }
-html[data-bw-card-hover='21st-glow-rim'] .bw-card:hover { border-color: var(--bw-gold) !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--bw-gold) 28%, transparent), 0 16px 32px -18px rgba(7, 14, 26, 0.24) !important; }
-html[data-bw-card-hover='scale-subtle'] .bw-card:hover { transform: scale(1.008); }
+/* Card Hover Effects — OFF by default; controlled strictly inside Customise UI */
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .bw-card,
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .swk-tint-card,
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .bw-metric-tile,
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .bw-workspace-card,
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .bw-feature-card,
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .bw-app-tile,
+html[data-bw-card-hover]:not([data-bw-card-hover='none']) .bw-welcome-kpi {
+  transition: transform var(--bw-motion-fast, 140ms) var(--bw-ease), box-shadow var(--bw-motion-fast, 140ms) var(--bw-ease), border-color var(--bw-motion-fast, 140ms) var(--bw-ease);
+}
+html[data-bw-card-hover='lift-2px'] .bw-card:hover,
+html[data-bw-card-hover='lift-2px'] a.swk-tint-card:hover,
+html[data-bw-card-hover='lift-2px'] .bw-metric-tile:hover,
+html[data-bw-card-hover='lift-2px'] .bw-workspace-card:hover,
+html[data-bw-card-hover='lift-2px'] .bw-feature-card:hover,
+html[data-bw-card-hover='lift-2px'] .bw-app-tile:hover,
+html[data-bw-card-hover='lift-2px'] .bw-welcome-kpi:hover {
+  transform: translateY(-2px);
+}
+html[data-bw-card-hover='lift-4px'] .bw-card:hover,
+html[data-bw-card-hover='lift-4px'] a.swk-tint-card:hover,
+html[data-bw-card-hover='lift-4px'] .bw-metric-tile:hover,
+html[data-bw-card-hover='lift-4px'] .bw-workspace-card:hover,
+html[data-bw-card-hover='lift-4px'] .bw-feature-card:hover,
+html[data-bw-card-hover='lift-4px'] .bw-app-tile:hover,
+html[data-bw-card-hover='lift-4px'] .bw-welcome-kpi:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 22px 42px -20px rgba(7, 14, 26, 0.26) !important;
+}
+html[data-bw-card-hover='border-accent'] .bw-card:hover,
+html[data-bw-card-hover='border-accent'] a.swk-tint-card:hover,
+html[data-bw-card-hover='border-accent'] .bw-metric-tile:hover,
+html[data-bw-card-hover='border-accent'] .bw-workspace-card:hover,
+html[data-bw-card-hover='border-accent'] .bw-feature-card:hover,
+html[data-bw-card-hover='border-accent'] .bw-app-tile:hover,
+html[data-bw-card-hover='border-accent'] .bw-welcome-kpi:hover {
+  border-color: var(--bw-primary) !important;
+}
+html[data-bw-card-hover='21st-glow-rim'] .bw-card:hover,
+html[data-bw-card-hover='21st-glow-rim'] a.swk-tint-card:hover,
+html[data-bw-card-hover='21st-glow-rim'] .bw-metric-tile:hover,
+html[data-bw-card-hover='21st-glow-rim'] .bw-workspace-card:hover,
+html[data-bw-card-hover='21st-glow-rim'] .bw-feature-card:hover,
+html[data-bw-card-hover='21st-glow-rim'] .bw-app-tile:hover,
+html[data-bw-card-hover='21st-glow-rim'] .bw-welcome-kpi:hover {
+  border-color: var(--bw-gold) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bw-gold) 28%, transparent), 0 16px 32px -18px rgba(7, 14, 26, 0.24) !important;
+}
+html[data-bw-card-hover='scale-subtle'] .bw-card:hover,
+html[data-bw-card-hover='scale-subtle'] a.swk-tint-card:hover,
+html[data-bw-card-hover='scale-subtle'] .bw-metric-tile:hover,
+html[data-bw-card-hover='scale-subtle'] .bw-workspace-card:hover,
+html[data-bw-card-hover='scale-subtle'] .bw-feature-card:hover,
+html[data-bw-card-hover='scale-subtle'] .bw-app-tile:hover,
+html[data-bw-card-hover='scale-subtle'] .bw-welcome-kpi:hover {
+  transform: scale(1.008);
+}
 
 /* Density Modes */
 html[data-bw-density='tight'] main { padding-top: 8px; }
@@ -1400,7 +1429,7 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   transform-origin: center;
 }
 
-/* 21st.dev Brand-Matched Glossy Institutional Emerald Welcome Hero Card (Home & Dashboard Top Banner) */
+/* 21st.dev Brand-Matched Glossy Institutional Emerald Welcome Hero Card (Calm static default; motion inside Customise UI) */
 .bw-welcome-hero {
   position: relative;
   isolation: isolate;
@@ -1419,6 +1448,9 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
     0 26px 58px -22px rgba(4, 44, 34, 0.68),
     0 2px 8px rgba(4, 44, 34, 0.22);
 }
+.bw-welcome-hero .bw-sovereign-arcs {
+  animation: none;
+}
 .bw-welcome-hero::before {
   content: '';
   position: absolute;
@@ -1427,7 +1459,6 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   z-index: 3;
   background: linear-gradient(90deg, #0e6954 0%, #179373 24%, #d7b158 50%, #ecd9a2 68%, #0e6954 100%);
   background-size: 220% 100%;
-  animation: bwWelcomeBeamSweep 11s ease-in-out infinite;
   pointer-events: none;
 }
 .bw-welcome-hero::after {
@@ -1440,6 +1471,14 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   z-index: 0;
   pointer-events: none;
   background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.06) 40%, rgba(215, 177, 88, 0.11) 54%, rgba(23, 147, 115, 0.10) 68%, transparent 100%);
+}
+html[data-bw-card-motion='on'] .bw-welcome-hero .bw-sovereign-arcs {
+  animation: bwSovereignArcRotate 68s linear infinite;
+}
+html[data-bw-card-motion='on'] .bw-welcome-hero::before {
+  animation: bwWelcomeBeamSweep 11s ease-in-out infinite;
+}
+html[data-bw-card-motion='on'] .bw-welcome-hero::after {
   animation: bwSovereignBeamGlide 20s ease-in-out infinite;
 }
 .bw-welcome-kpi {
@@ -1450,12 +1489,6 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  transition: border-color 180ms var(--bw-ease), background-color 180ms var(--bw-ease), transform 180ms var(--bw-ease);
-}
-.bw-welcome-kpi:hover {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.16) 0%, rgba(4, 36, 28, 0.34) 100%);
-  border-color: rgba(215, 177, 88, 0.56);
-  transform: translateY(-1px);
 }
 
 /* QR Code Scan Laser Animation */

@@ -34,10 +34,16 @@ const keyFor = (id: string) => `${KEY_PREFIX}${id.replace(/[^\w-]/g, '').slice(0
 function getOrigin(req: Request): string {
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (envUrl && /^https?:\/\//.test(envUrl)) return envUrl.replace(/\/$/, '');
+  const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+  if (fwdHost && /^[a-z0-9.-]+(:\d{1,5})?$/i.test(fwdHost)) {
+    const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    const proto = fwdProto === 'http' || fwdProto === 'https' ? fwdProto : 'https';
+    return `${proto}://${fwdHost}`;
+  }
   try {
     return new URL(req.url).origin;
   } catch {
-    return 'http://localhost:3001';
+    return 'https://os.betterwaymortgages.com';
   }
 }
 

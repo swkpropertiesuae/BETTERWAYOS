@@ -249,7 +249,7 @@ export function MetricTile({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[18px] border p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_12px_28px_-20px_rgba(7,14,26,0.18)] dark:shadow-[0_14px_28px_-18px_rgba(0,0,0,0.68)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--bw-gold)] ${s.wrap}`}
+      className={`bw-metric-tile relative overflow-hidden rounded-[18px] border p-4 sm:p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_12px_28px_-20px_rgba(7,14,26,0.18)] dark:shadow-[0_14px_28px_-18px_rgba(0,0,0,0.68)] ${s.wrap}`}
     >
       <span aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 h-[2.5px] ${s.bar}`} />
       <div className="relative z-10 flex flex-col justify-between gap-2.5">

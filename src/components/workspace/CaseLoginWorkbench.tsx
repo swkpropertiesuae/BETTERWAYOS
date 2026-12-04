@@ -21,6 +21,7 @@ import {
   X,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { ResponsiveSidebarDrawer } from '@/components/os/ResponsiveSidebarDrawer';
 import { fmtAed, GlossyBlackCard, MetricTile, StatusPill } from '@/components/os/UiKit';
 import {
   calculateAssessedMonthlyIncome,
@@ -1110,222 +1111,218 @@ export function CaseLoginWorkbench({
       )}
 
       {/* 360° Case Login Management Drawer */}
-      {selected && (
-        <div className="fixed inset-0 z-[115] bg-[#070e1a]/55 backdrop-blur-sm flex justify-end no-print">
-          <div className="flex-1" onClick={() => setSelectedId(null)} />
-          <aside className="w-full max-w-3xl h-full bg-[var(--bw-card)] border-s border-[var(--bw-line-strong)] shadow-2xl flex flex-col overflow-hidden">
-            <div className="p-5 bg-[#070e1a] text-white border-b border-[#d7b158]/30 flex items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#ecd9a2]">
-                  <span>{selected.refId}</span>
-                  <span>·</span>
-                  <span>Created {selected.createdDateDubai} by {selected.createdByName}</span>
-                </div>
-                <h3 className="font-display text-lg font-extrabold mt-0.5">
-                  {selected.mainApplicant.fullName}
-                  {selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ' (Single Applicant)'}
-                </h3>
+      <ResponsiveSidebarDrawer
+        open={Boolean(selected)}
+        onClose={() => setSelectedId(null)}
+        ariaLabel="Case Login 360 Management"
+        maxWidthClass="max-w-3xl"
+        zIndexClass="z-[115]"
+        eyebrow={
+          selected ? (
+            <>
+              <span>{selected.refId}</span>
+              <span>·</span>
+              <span>Created {selected.createdDateDubai} by {selected.createdByName}</span>
+            </>
+          ) : null
+        }
+        title={
+          selected
+            ? `${selected.mainApplicant.fullName}${selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ' (Single Applicant)'}`
+            : ''
+        }
+      >
+        {selected && (
+          <div className="p-4 sm:p-5 space-y-5 text-xs">
+            {/* 12-Step Pipeline Stage Control */}
+            <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-4 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-extrabold uppercase tracking-wider text-[10.5px] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+                  12-Step Standard Mortgage Pipeline
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyPortalInvite(
+                      selected.refId,
+                      selected.clientPortal.tempPasswordPreview,
+                      selected.mainApplicant.fullName,
+                      selected.coBorrower?.fullName,
+                    )
+                  }
+                  className="bw-btn bw-btn-gold text-[11px] min-h-[28px] px-2.5 py-1"
+                >
+                  <Copy size={11} /> Copy Client Portal Invite
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                className="size-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-              >
-                <X size={16} />
-              </button>
+              <div className="flex flex-wrap gap-1.5">
+                {PIPELINE_STAGES.map((st) => {
+                  const active = selected.pipelineStage === st.code;
+                  return (
+                    <button
+                      key={st.code}
+                      type="button"
+                      onClick={() => void patchSelected({ pipelineStage: st.code }, `Stage updated to ${st.shortLabel}`)}
+                      className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
+                        active
+                          ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
+                          : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                      }`}
+                    >
+                      {st.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
-              {/* 12-Step Pipeline Stage Control */}
-              <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-extrabold uppercase tracking-wider text-[10.5px] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-                    12-Step Standard Mortgage Pipeline
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      copyPortalInvite(
-                        selected.refId,
-                        selected.clientPortal.tempPasswordPreview,
-                        selected.mainApplicant.fullName,
-                        selected.coBorrower?.fullName,
-                      )
-                    }
-                    className="bw-btn bw-btn-gold text-[11px] min-h-[28px] px-2.5 py-1"
-                  >
-                    <Copy size={11} /> Copy Client Portal Invite
-                  </button>
+            {/* Main Applicant + Optional Co-Borrower Cards */}
+            <div className={`grid gap-3 ${selected.coBorrower ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
+              {[
+                { title: 'Main Applicant', data: selected.mainApplicant, badge: 'PRIMARY' },
+                ...(selected.coBorrower
+                  ? [{ title: `Co-Borrower (${selected.coBorrower.relationshipToMain})`, data: selected.coBorrower, badge: 'CO-BORROWER' }]
+                  : []),
+              ].map((party) => (
+                <div key={party.badge} className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-1.5 bg-[var(--bw-card)]">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--bw-line)]">
+                    <span className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
+                      <UserCheck size={13} className="text-[var(--bw-primary)]" /> {party.title}
+                    </span>
+                    <StatusPill label={party.badge} tone={party.badge === 'PRIMARY' ? 'navy' : 'gold'} />
+                  </div>
+                  <div className="font-bold text-sm text-[var(--bw-ink)]">{party.data.fullName}</div>
+                  <div>Work Email: <strong className="font-mono-num text-[var(--bw-primary)]">{party.data.workEmail}</strong></div>
+                  <div>Phone: <span className="font-mono-num">{party.data.phone}</span> · Age {party.data.ageYears}</div>
+                  <div>Profile: <strong>{party.data.employmentType.replace(/_/g, ' ')}</strong> · {party.data.residency.replace(/_/g, ' ')}</div>
+                  <div>Company: {party.data.employerOrCompanyName || '—'} ({party.data.designationOrActivity || '—'})</div>
+                  <div className="font-mono-num">
+                    Income: <strong>{fmtAed(party.data.monthlyIncomeAed)}/mo</strong> · EMIs {fmtAed(party.data.existingEmisAed)} · CC {fmtAed(party.data.creditCardLimitsAed)}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {PIPELINE_STAGES.map((st) => {
-                    const active = selected.pipelineStage === st.code;
-                    return (
-                      <button
-                        key={st.code}
-                        type="button"
-                        onClick={() => void patchSelected({ pipelineStage: st.code }, `Stage updated to ${st.shortLabel}`)}
-                        className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
-                          active
-                            ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
-                            : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
-                        }`}
-                      >
-                        {st.shortLabel}
-                      </button>
-                    );
-                  })}
+              ))}
+            </div>
+
+            {/* Document Vault Checklist */}
+            <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-extrabold text-sm flex items-center gap-1.5">
+                  <FileText size={15} className="text-[var(--bw-primary)]" /> Document Vault Checklists
+                </div>
+                <div className="flex gap-1.5">
+                  {(
+                    [
+                      ['main_applicant', 'Main Applicant Docs'],
+                      ...(selected.coBorrower ? ([['co_borrower', 'Co-Borrower Docs']] as const) : []),
+                      ['property', 'Property Docs'],
+                    ] as Array<readonly ['main_applicant' | 'co_borrower' | 'property', string]>
+                  ).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setDocTab(k)}
+                      className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer border transition ${
+                        docTab === k
+                          ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
+                          : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)]'
+                      }`}
+                    >
+                      {lbl} ({selected.documents.filter((d) => d.owner === k).length})
+                    </button>
+                  ))}
                 </div>
               </div>
+              <div className="divide-y divide-[var(--bw-line)]">
+                {selected.documents
+                  .filter((d) => d.owner === docTab)
+                  .map((doc: CaseLoginDocument) => (
+                    <div key={doc.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-[var(--bw-ink)]">
+                          {doc.name}{' '}
+                          {doc.mandatory && <span className="text-[10px] text-[var(--bw-danger)]">*</span>}
+                        </div>
+                        <div className="text-[10.5px] text-[var(--bw-muted)]">
+                          {doc.category} {doc.fileName ? `· File: ${doc.fileName} (${doc.uploadedBy || 'staff'})` : '· Awaiting upload'}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <StatusPill
+                          label={doc.status.toUpperCase()}
+                          tone={doc.status === 'verified' ? 'emerald' : doc.status === 'uploaded' ? 'gold' : doc.status === 'rejected' ? 'red' : 'slate'}
+                        />
+                        {doc.status !== 'verified' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void patchSelected(
+                                {
+                                  documentUpdate: {
+                                    docId: doc.id,
+                                    status: 'verified',
+                                    fileName: doc.fileName || `${doc.owner}_verified.pdf`,
+                                  },
+                                },
+                                `Verified: ${doc.name}`,
+                              )
+                            }
+                            className="px-2.5 py-1 rounded-full bg-[#edf7f4] text-[#0a4a3e] border border-[#c5e4da] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <CheckCircle2 size={11} /> Verify
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
 
-              {/* Main Applicant + Optional Co-Borrower Cards */}
-              <div className={`grid gap-3 ${selected.coBorrower ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
-                {[
-                  { title: 'Main Applicant', data: selected.mainApplicant, badge: 'PRIMARY' },
-                  ...(selected.coBorrower
-                    ? [{ title: `Co-Borrower (${selected.coBorrower.relationshipToMain})`, data: selected.coBorrower, badge: 'CO-BORROWER' }]
-                    : []),
-                ].map((party) => (
-                  <div key={party.badge} className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-1.5 bg-[var(--bw-card)]">
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--bw-line)]">
-                      <span className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
-                        <UserCheck size={13} className="text-[var(--bw-primary)]" /> {party.title}
-                      </span>
-                      <StatusPill label={party.badge} tone={party.badge === 'PRIMARY' ? 'navy' : 'gold'} />
+            {/* Client Portal Message Thread */}
+            <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
+              <div className="font-extrabold text-sm flex items-center gap-1.5">
+                <Users size={15} className="text-[var(--bw-primary)]" /> Client Portal Live Activity &amp; Updates
+              </div>
+              <div className="space-y-2 max-h-48 overflow-y-auto">
+                {selected.notes.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`p-3 rounded-xl border text-xs ${
+                      n.authorType === 'client'
+                        ? 'bg-[#faf5e8] border-[#e6d6aa]'
+                        : 'bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--bw-muted)] mb-1">
+                      <span>{n.authorName} ({n.authorType === 'client' ? 'Client via Portal' : 'Betterway Staff'})</span>
+                      <span className="font-mono-num">{new Date(n.createdAt).toLocaleString('en-GB')}</span>
                     </div>
-                    <div className="font-bold text-sm text-[var(--bw-ink)]">{party.data.fullName}</div>
-                    <div>Work Email: <strong className="font-mono-num text-[var(--bw-primary)]">{party.data.workEmail}</strong></div>
-                    <div>Phone: <span className="font-mono-num">{party.data.phone}</span> · Age {party.data.ageYears}</div>
-                    <div>Profile: <strong>{party.data.employmentType.replace(/_/g, ' ')}</strong> · {party.data.residency.replace(/_/g, ' ')}</div>
-                    <div>Company: {party.data.employerOrCompanyName || '—'} ({party.data.designationOrActivity || '—'})</div>
-                    <div className="font-mono-num">
-                      Income: <strong>{fmtAed(party.data.monthlyIncomeAed)}/mo</strong> · EMIs {fmtAed(party.data.existingEmisAed)} · CC {fmtAed(party.data.creditCardLimitsAed)}
-                    </div>
+                    <p className="text-[var(--bw-ink)] leading-relaxed">{n.message}</p>
                   </div>
                 ))}
               </div>
-
-              {/* Document Vault Checklist */}
-              <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-extrabold text-sm flex items-center gap-1.5">
-                    <FileText size={15} className="text-[var(--bw-primary)]" /> Document Vault Checklists
-                  </div>
-                  <div className="flex gap-1.5">
-                    {(
-                      [
-                        ['main_applicant', 'Main Applicant Docs'],
-                        ...(selected.coBorrower ? ([['co_borrower', 'Co-Borrower Docs']] as const) : []),
-                        ['property', 'Property Docs'],
-                      ] as Array<readonly ['main_applicant' | 'co_borrower' | 'property', string]>
-                    ).map(([k, lbl]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => setDocTab(k)}
-                        className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer border transition ${
-                          docTab === k
-                            ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
-                            : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)]'
-                        }`}
-                      >
-                        {lbl} ({selected.documents.filter((d) => d.owner === k).length})
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="divide-y divide-[var(--bw-line)]">
-                  {selected.documents
-                    .filter((d) => d.owner === docTab)
-                    .map((doc: CaseLoginDocument) => (
-                      <div key={doc.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-bold text-[var(--bw-ink)]">
-                            {doc.name}{' '}
-                            {doc.mandatory && <span className="text-[10px] text-[var(--bw-danger)]">*</span>}
-                          </div>
-                          <div className="text-[10.5px] text-[var(--bw-muted)]">
-                            {doc.category} {doc.fileName ? `· File: ${doc.fileName} (${doc.uploadedBy || 'staff'})` : '· Awaiting upload'}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <StatusPill
-                            label={doc.status.toUpperCase()}
-                            tone={doc.status === 'verified' ? 'emerald' : doc.status === 'uploaded' ? 'gold' : doc.status === 'rejected' ? 'red' : 'slate'}
-                          />
-                          {doc.status !== 'verified' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void patchSelected(
-                                  {
-                                    documentUpdate: {
-                                      docId: doc.id,
-                                      status: 'verified',
-                                      fileName: doc.fileName || `${doc.owner}_verified.pdf`,
-                                    },
-                                  },
-                                  `Verified: ${doc.name}`,
-                                )
-                              }
-                              className="px-2.5 py-1 rounded-full bg-[#edf7f4] text-[#0a4a3e] border border-[#c5e4da] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
-                            >
-                              <CheckCircle2 size={11} /> Verify
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </div>
-
-              {/* Client Portal Message Thread */}
-              <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
-                <div className="font-extrabold text-sm flex items-center gap-1.5">
-                  <Users size={15} className="text-[var(--bw-primary)]" /> Client Portal Live Activity &amp; Updates
-                </div>
-                <div className="space-y-2 max-h-48 overflow-y-auto">
-                  {selected.notes.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`p-3 rounded-xl border text-xs ${
-                        n.authorType === 'client'
-                          ? 'bg-[#faf5e8] border-[#e6d6aa]'
-                          : 'bg-[var(--bw-soft)] border-[var(--bw-line)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--bw-muted)] mb-1">
-                        <span>{n.authorName} ({n.authorType === 'client' ? 'Client via Portal' : 'Betterway Staff'})</span>
-                        <span className="font-mono-num">{new Date(n.createdAt).toLocaleString('en-GB')}</span>
-                      </div>
-                      <p className="text-[var(--bw-ink)] leading-relaxed">{n.message}</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    value={staffReply}
-                    onChange={(e) => setStaffReply(e.target.value)}
-                    placeholder="Send a live status update to the client's portal..."
-                    className={`${inp} flex-1`}
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!staffReply.trim()) return;
-                      await patchSelected({ staffNote: staffReply }, 'Update sent to Client Portal');
-                      setStaffReply('');
-                    }}
-                    className="bw-btn bw-btn-obsidian text-xs"
-                  >
-                    <Send size={13} /> Post to Portal
-                  </button>
-                </div>
+              <div className="flex gap-2">
+                <input
+                  value={staffReply}
+                  onChange={(e) => setStaffReply(e.target.value)}
+                  placeholder="Send a live status update to the client's portal..."
+                  className={`${inp} flex-1`}
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!staffReply.trim()) return;
+                    await patchSelected({ staffNote: staffReply }, 'Update sent to Client Portal');
+                    setStaffReply('');
+                  }}
+                  className="bw-btn bw-btn-obsidian text-xs"
+                >
+                  <Send size={13} /> Post to Portal
+                </button>
               </div>
             </div>
-          </aside>
-        </div>
-      )}
+          </div>
+        )}
+      </ResponsiveSidebarDrawer>
     </section>
   );
 }

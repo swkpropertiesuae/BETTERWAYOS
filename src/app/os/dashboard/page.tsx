@@ -679,7 +679,7 @@ export default function DashboardPage() {
 
       {/* 3-Stage Betterway Mortgage Lifecycle Architecture Strip (1. Leads -> 2. Enquiry -> 3. Client) */}
       <section className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
-        <Link href="/os/crm" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-panel)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
+        <Link href="/os/crm" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-panel)] no-underline space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-muted)]">
               <span className="grid size-5 place-items-center rounded-md bg-[var(--bw-panel)] text-[#ecd9a2] font-mono-num text-[10px]">01</span>
@@ -688,13 +688,13 @@ export default function DashboardPage() {
             <StatusPill label={`+${lc.todayLeads} Today`} tone="navy" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-primary)] transition-colors">1. Leads</h2>
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">1. Leads</h2>
             <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-ink)]">{lc.totalLeads}</span>
           </div>
           <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Cold Calling &amp; all inbound prospects with Permanent BW-REF numbers.</p>
         </Link>
 
-        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
+        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-gold)] no-underline space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
               <span className="grid size-5 place-items-center rounded-md bg-[#faf5e8] border border-[#e6d6aa] text-[#8a6518] font-mono-num text-[10px]">02</span>
@@ -703,13 +703,13 @@ export default function DashboardPage() {
             <StatusPill label={`+${lc.todayEnquiries} Today`} tone="gold" />
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-gold-deep)] transition-colors">2. Enquiry</h2>
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">2. Enquiry</h2>
             <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{lc.totalEnquiries}</span>
           </div>
           <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Same Permanent Ref # carried into editable Stress DBR &amp; 3-bank quotes.</p>
         </Link>
 
-        <Link href="/os/coordinator" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
+        <Link href="/os/coordinator" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-primary)] no-underline space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
               <span className="grid size-5 place-items-center rounded-md bg-[#edf7f4] border border-[#c5e4da] text-[#0e6954] font-mono-num text-[10px]">03</span>

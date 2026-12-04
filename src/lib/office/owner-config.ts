@@ -201,6 +201,8 @@ export interface CompanyUiConfigSanitized {
   // Canvas & Ambient
   canvasPattern: CanvasPatternId;
   ambientMotion: boolean;
+  cardMotionEnabled: boolean;
+  showLiveWorkspacePopup: boolean;
   // Typography
   fontFamily: FontFamilyId;
   headingFontFamily: FontFamilyId;
@@ -269,6 +271,8 @@ const DEFAULTS: CompanyUiConfigSanitized = {
   inputBgColor: '#ffffff',
   canvasPattern: 'none',
   ambientMotion: false,
+  cardMotionEnabled: false,
+  showLiveWorkspacePopup: false,
   fontFamily: 'jakarta',
   headingFontFamily: 'jakarta',
   fontSizePct: 100,
@@ -284,7 +288,7 @@ const DEFAULTS: CompanyUiConfigSanitized = {
   cardBorderStyle: 'solid',
   cardShadow: 'subtle',
   cardBlur: 'none',
-  cardHoverEffect: 'border-accent',
+  cardHoverEffect: 'none',
   density: 'balanced',
   buttonStyle: 'solid-matte',
   buttonShape: 'rounded',
@@ -361,6 +365,8 @@ export function sanitizeCompanyUiConfig(raw: Record<string, unknown> | null | un
     inputBgColor: safeHex(raw.inputBgColor, DEFAULTS.inputBgColor),
     canvasPattern: pick(raw.canvasPattern, VALID_CANVAS_PATTERNS, DEFAULTS.canvasPattern),
     ambientMotion: Boolean(raw.ambientMotion),
+    cardMotionEnabled: Boolean(raw.cardMotionEnabled),
+    showLiveWorkspacePopup: Boolean(raw.showLiveWorkspacePopup),
     fontFamily: pick(raw.fontFamily, VALID_FONT_FAMILIES, DEFAULTS.fontFamily),
     headingFontFamily: pick(raw.headingFontFamily, VALID_FONT_FAMILIES, DEFAULTS.headingFontFamily),
     fontSizePct: clampInt(raw.fontSizePct, 85, 125, DEFAULTS.fontSizePct),

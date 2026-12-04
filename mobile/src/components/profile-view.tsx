@@ -105,7 +105,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
           <Divider inset={64} />
           <ListRow left={<IconBubble name="mail" color={t.info} />} title={COMPANY.supportEmail} onPress={() => Linking.openURL(`mailto:${COMPANY.supportEmail}`)} />
           <Divider inset={64} />
-          <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Open full Betterway OS" subtitle="Reports, HR, finance and studio" onPress={() => Linking.openURL('https://betterwayos.vercel.app/os')} />
+          <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Open full Betterway OS" subtitle="Reports, HR, finance and studio" onPress={() => Linking.openURL('https://os.betterwaymortgages.com/os')} />
         </Card>
 
         <Card padded={false} style={{ marginTop: space.xxl }}>

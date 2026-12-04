@@ -99,6 +99,76 @@ async function verifyEdgeSessionCookie(token: string): Promise<{ userId: string;
   }
 }
 
+const SAFE_HOST_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/i;
+
+function getConfiguredOrigins(): Set<string> {
+  const out = new Set<string>();
+  const add = (raw?: string) => {
+    const trimmed = raw?.trim();
+    if (!trimmed) return;
+    try {
+      out.add(new URL(trimmed).origin);
+    } catch {
+      /* ignore malformed env entry */
+    }
+  };
+  add(process.env.NEXT_PUBLIC_APP_URL);
+  const extra = process.env.BW_ALLOWED_ORIGINS || '';
+  for (const item of extra.split(',')) add(item);
+  return out;
+}
+
+function getForwardedProto(req: NextRequest): 'http' | 'https' {
+  const rawProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  if (rawProto === 'https' || rawProto === 'http') return rawProto;
+  const cfVisitor = req.headers.get('cf-visitor') || '';
+  if (cfVisitor.includes('"https"')) return 'https';
+  try {
+    return new URL(req.url).protocol === 'https:' ? 'https' : 'http';
+  } catch {
+    return 'https';
+  }
+}
+
+/**
+ * Resolves the canonical public origin for redirects behind Cloudflare -> AWS ALB / App Runner / ECS / Nginx,
+ * where internal container `req.url` can be `http://0.0.0.0:3001/...` or `http://127.0.0.1:3001/...`.
+ * Protects against Host / X-Forwarded-Host open-redirect poisoning by preferring configured origins in production.
+ */
+function resolvePublicOrigin(req: NextRequest): string {
+  const configuredOrigins = getConfiguredOrigins();
+  const proto = getForwardedProto(req);
+  const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || '';
+  const hostHeader = req.headers.get('host')?.split(',')[0]?.trim() || '';
+
+  const candidateHost =
+    (fwdHost && SAFE_HOST_RE.test(fwdHost) ? fwdHost : '') ||
+    (hostHeader && SAFE_HOST_RE.test(hostHeader) && !hostHeader.startsWith('0.0.0.0') ? hostHeader : '');
+
+  if (candidateHost) {
+    const candidateOrigin = `${proto}://${candidateHost}`;
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(candidateHost);
+    if (isLocal || configuredOrigins.size === 0 || configuredOrigins.has(candidateOrigin)) {
+      return candidateOrigin;
+    }
+  }
+
+  const configuredApp = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configuredApp) {
+    try {
+      return new URL(configuredApp).origin;
+    } catch {
+      /* fall through */
+    }
+  }
+
+  try {
+    return new URL(req.url).origin;
+  } catch {
+    return 'https://os.betterwaymortgages.com';
+  }
+}
+
 function isAllowedCsrfOrigin(req: NextRequest): boolean {
   const method = req.method.toUpperCase();
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
@@ -107,10 +177,17 @@ function isAllowedCsrfOrigin(req: NextRequest): boolean {
   try {
     const reqOrigin = new URL(req.url).origin;
     if (origin === reqOrigin) return true;
-    const configuredApp = process.env.NEXT_PUBLIC_APP_URL?.trim();
-    if (configuredApp && origin === new URL(configuredApp).origin) return true;
-    const host = req.headers.get('host');
-    if (host && (origin === `https://${host}` || origin === `http://${host}`)) return true;
+    if (getConfiguredOrigins().has(origin)) return true;
+    const host = req.headers.get('host')?.split(',')[0]?.trim();
+    if (host && SAFE_HOST_RE.test(host) && (origin === `https://${host}` || origin === `http://${host}`)) {
+      return true;
+    }
+    if (process.env.BW_TRUST_CLOUDFLARE === 'true' || process.env.BW_TRUST_PROXY === 'true') {
+      const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+      if (fwdHost && SAFE_HOST_RE.test(fwdHost) && (origin === `https://${fwdHost}` || origin === `http://${fwdHost}`)) {
+        return true;
+      }
+    }
   } catch {
     return false;
   }
@@ -119,11 +196,12 @@ function isAllowedCsrfOrigin(req: NextRequest): boolean {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const publicOrigin = resolvePublicOrigin(req);
 
   if (pathname === '/') {
     const raw = req.cookies.get('bw_os_session')?.value;
     const valid = raw ? await verifyEdgeSessionCookie(raw) : null;
-    return NextResponse.redirect(new URL(valid ? '/os' : '/login', req.url));
+    return NextResponse.redirect(new URL(valid ? '/os' : '/login', publicOrigin));
   }
 
   // CSRF origin check runs for every API mutation, including public ones (login CSRF, backup trigger).
@@ -143,7 +221,7 @@ export async function middleware(req: NextRequest) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
-    return NextResponse.redirect(new URL('/login', req.url));
+    return NextResponse.redirect(new URL('/login', publicOrigin));
   }
 
   if (OWNER_ONLY_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
@@ -151,7 +229,7 @@ export async function middleware(req: NextRequest) {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'OWNER_ONLY: Restricted to Warda Kapadia & Shabib Siraj' }, { status: 403 });
       }
-      return NextResponse.redirect(new URL('/os', req.url));
+      return NextResponse.redirect(new URL('/os', publicOrigin));
     }
   }
 

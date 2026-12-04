@@ -311,7 +311,7 @@ Welcome to Betterway Mortgages LLC! Your official mortgage Case Login has been c
 
 1. PRIVATE CLIENT APPLICATION PORTAL CREDENTIALS
 To track your live 12-stage bank milestones and securely upload documents for both Main Applicant and Co-Borrower, please activate your isolated Client Portal:
-- Portal URL: https://betterwayos.vercel.app/portal
+- Portal URL: https://os.betterwaymortgages.com/portal
 - Case Reference ID: [Case_Ref_ID]
 - One-Time Temporary Password: [Temp_Password]
 (You will be prompted to create your personal password on first sign-in. Your portal is cryptographically isolated to your application only.)

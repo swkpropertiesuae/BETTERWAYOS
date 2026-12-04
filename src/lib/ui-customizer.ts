@@ -71,6 +71,8 @@ export interface UiCustomConfig {
   // 21st.dev Canvas Pattern & Ambient
   canvasPattern: CanvasPatternId;
   ambientMotion?: boolean;
+  cardMotionEnabled?: boolean;
+  showLiveWorkspacePopup?: boolean;
   // Typography (18 body + 18 heading stacks)
   fontFamily: FontFamilyChoice;
   headingFontFamily: FontFamilyChoice;
@@ -177,6 +179,8 @@ export const DEFAULT_UI_CONFIG: UiCustomConfig = {
   inputBgColor: '#ffffff',
   canvasPattern: 'none',
   ambientMotion: true,
+  cardMotionEnabled: false,
+  showLiveWorkspacePopup: false,
   fontFamily: 'plex',
   headingFontFamily: 'switzer',
   fontSizePct: 100,
@@ -192,7 +196,7 @@ export const DEFAULT_UI_CONFIG: UiCustomConfig = {
   cardBorderStyle: 'solid',
   cardShadow: 'medium',
   cardBlur: 'none',
-  cardHoverEffect: 'border-accent',
+  cardHoverEffect: 'none',
   density: 'balanced',
   buttonStyle: 'solid-matte',
   buttonShape: 'rounded',
@@ -242,7 +246,8 @@ export const UI_PRESETS: UiPreset[] = [
       sidebarBgColor: '#fbfaf7', topbarBgColor: '#ffffff', textColor: '#0b1320', mutedColor: '#516075',
       highlightColor: '#0e6954', goldColor: '#d7b158', borderColor: '#dedad0', buttonBgColor: '#070e1a',
       buttonTextColor: '#ffffff', tableHeaderBgColor: '#f7f8fa', inputBgColor: '#ffffff',
-      canvasPattern: 'none', cardStyle: 'sovereign-clean', cardRadiusPx: 18, buttonStyle: 'solid-matte',
+      canvasPattern: 'none', cardStyle: 'sovereign-clean', cardRadiusPx: 18, cardHoverEffect: 'none',
+      cardMotionEnabled: false, buttonStyle: 'solid-matte',
       sidebarStyle: 'alabaster-rail', topbarStyle: 'clean-white', kpiTemplate: 'sovereign-4-tint',
     },
   },
@@ -661,8 +666,8 @@ export const STICKY_THEME_OPTIONS: Array<{ id: StickyThemeId; label: string }> =
   { id: 'crisp-bordered', label: 'Crisp Framed Block' },
 ];
 
-const STORAGE_KEY = 'bw_customise_ui_v8_studio';
-const LEGACY_STORAGE_KEY = 'bw_customise_ui_v7_sovereign_locked';
+const STORAGE_KEY = 'bw_customise_ui_v9_clean';
+const LEGACY_STORAGE_KEY = 'bw_customise_ui_v8_studio';
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -699,6 +704,8 @@ export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
   return {
     ...DEFAULT_UI_CONFIG,
     ...raw,
+    cardMotionEnabled: Boolean(raw.cardMotionEnabled ?? DEFAULT_UI_CONFIG.cardMotionEnabled),
+    showLiveWorkspacePopup: Boolean(raw.showLiveWorkspacePopup ?? DEFAULT_UI_CONFIG.showLiveWorkspacePopup),
     bgColor: safeHex(raw.bgColor, DEFAULT_UI_CONFIG.bgColor),
     cardBgColor: safeHex(raw.cardBgColor, DEFAULT_UI_CONFIG.cardBgColor),
     heroBgColor: safeHex(raw.heroBgColor, DEFAULT_UI_CONFIG.heroBgColor),
@@ -733,9 +740,18 @@ export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
 export function loadUiCustomConfig(): UiCustomConfig {
   if (typeof window === 'undefined') return DEFAULT_UI_CONFIG;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<UiCustomConfig>;
+    const current = window.localStorage.getItem(STORAGE_KEY);
+    if (current) {
+      return sanitizeUiConfig(JSON.parse(current) as Partial<UiCustomConfig>);
+    }
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as Partial<UiCustomConfig>;
+      // Migrate default sovereign-difc config to calm static cards (effects remain selectable in Customise UI)
+      if (!parsed.presetId || parsed.presetId === 'sovereign-difc') {
+        parsed.cardHoverEffect = 'none';
+        parsed.cardMotionEnabled = false;
+      }
       return sanitizeUiConfig(parsed);
     }
     return DEFAULT_UI_CONFIG;
@@ -839,6 +855,7 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
   root.dataset.bwCardShadow = cfg.cardShadow;
   root.dataset.bwCardBlur = cfg.cardBlur;
   root.dataset.bwCardHover = cfg.cardHoverEffect;
+  root.dataset.bwCardMotion = cfg.cardMotionEnabled ? 'on' : 'off';
   root.dataset.bwButtonStyle = cfg.buttonStyle;
   root.dataset.bwButtonShape = cfg.buttonShape;
   root.dataset.bwInputStyle = cfg.inputStyle;

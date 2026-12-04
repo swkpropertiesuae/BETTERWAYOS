@@ -4,7 +4,7 @@ import Constants from 'expo-constants';
 export const API_BASE_URL: string = (
   process.env.EXPO_PUBLIC_API_URL ||
   (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl ||
-  'https://betterwayos.vercel.app'
+  'https://os.betterwaymortgages.com'
 ).replace(/\/$/, '');
 
 // Public company details, mirrored from betterwaymortgages.com (src/data/site.ts).

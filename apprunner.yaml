@@ -1,0 +1,33 @@
+version: 1.0
+runtime: nodejs22
+build:
+  commands:
+    build:
+      - npm ci
+      - npm run build
+      - cp -r public .next/standalone/public
+      - mkdir -p .next/standalone/.next
+      - cp -r .next/static .next/standalone/.next/static
+run:
+  runtime-version: 22
+  command: node .next/standalone/server.js
+  network:
+    port: 3001
+    env: PORT
+  env:
+    - name: NODE_ENV
+      value: production
+    - name: HOSTNAME
+      value: "0.0.0.0"
+    - name: NEXT_TELEMETRY_DISABLED
+      value: "1"
+    - name: BW_TRUST_CLOUDFLARE
+      value: "true"
+    - name: BW_WEBSITE_URL
+      value: "https://betterwaymortgages.com"
+    - name: NEXT_PUBLIC_APP_URL
+      value: "https://os.betterwaymortgages.com"
+    - name: BW_ALLOWED_ORIGINS
+      value: "https://os.betterwaymortgages.com,https://betterwaymortgages.com"
+    - name: NEXT_PUBLIC_DEMO_MODE
+      value: "false"
