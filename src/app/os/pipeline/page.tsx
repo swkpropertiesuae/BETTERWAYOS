@@ -162,7 +162,7 @@ export default function PipelinePage() {
       />
 
       {/* Corporate Pipeline Case Logins, Ops Review & In-Platform Bank Mail Control */}
-      <CaseLoginWorkbench deskLabel="Corporate Case Logins, Ops Review & Bank Mail Pipeline" />
+      <CaseLoginWorkbench deskLabel="Client Case Desk" />
 
       {/* Exact Stage Counts Strip */}
       <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">

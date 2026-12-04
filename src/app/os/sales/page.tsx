@@ -128,7 +128,7 @@ export default function SalesAndServicesPage() {
       {/* 01 MORTGAGE DEAL FILES & CLIENT CASE LOGINS */}
       {subTab === 'deals' && (
         <div className="space-y-5">
-          <CaseLoginWorkbench deskLabel="Sales Advisor Client Case Logins (Creator-Isolated)" />
+          <CaseLoginWorkbench deskLabel="My Client Cases" />
           <GlossyBlackCard className="p-5 sm:p-6 space-y-4" accent="dual">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>

@@ -305,6 +305,42 @@ describe('Corporate Pipeline: Team Manager -> Operations Manager (Elton) -> Bank
     expect(clientView.bankConversationIntel).toBeUndefined();
   });
 
+  it('one-click "Alert concerned person" reaches Team Manager, Ops and Owners with the locked Case Ref #', async () => {
+    const teamManager = makeSessionUser('daniel@betterwaymortgages.com'); // USR-03
+    const opsManager = makeSessionUser('elton@betterwaymortgages.com'); // USR-04
+    const ownerWarda = makeSessionUser('warda@betterwaymortgages.com'); // USR-01
+    const advisorReshma = makeSessionUser('reshma@betterwaymortgages.com'); // USR-08
+
+    const created = await createCaseLogin(teamManager, buildCaseInput('BW-REF-2026-9902'));
+    const caseId = created.record.id;
+
+    // Elton reminds Daniel (Team Manager)
+    const afterTm = await updateCaseLoginByStaff(opsManager, caseId, {
+      notifyPerson: { target: 'TEAM_MANAGER', message: 'Please upload the latest salary certificate.' },
+    });
+    expect(afterTm.handoffAlerts?.[0]?.eventType).toBe('QUICK_ALERT_SENT');
+    expect(afterTm.handoffAlerts?.[0]?.audience).toBe('TEAM_MANAGER');
+    const danielNotices = await listCorporateNotificationsForUser(teamManager);
+    expect(danielNotices.some((n) => n.caseRefId === 'BW-REF-2026-9902' && n.title.includes('Alert from'))).toBe(true);
+
+    // Daniel briefs the Owners
+    await updateCaseLoginByStaff(teamManager, caseId, { notifyPerson: { target: 'OWNERS', message: 'Client is VIP, please prioritise.' } });
+    const wardaNotices = await listCorporateNotificationsForUser(ownerWarda);
+    expect(wardaNotices.some((n) => n.caseRefId === 'BW-REF-2026-9902' && n.title.includes('Alert from'))).toBe(true);
+
+    // Daniel pings Elton (Ops) -> Ops unread flag is raised
+    const afterOps = await updateCaseLoginByStaff(teamManager, caseId, { notifyPerson: { target: 'OPS_TEAM' } });
+    expect(afterOps.opsHandoff?.unreadByOps).toBe(true);
+
+    // Unknown recipient is rejected; advisors cannot alert on cases they do not own
+    await expect(
+      updateCaseLoginByStaff(teamManager, caseId, { notifyPerson: { target: 'EVERYONE' as unknown as 'OWNERS' } }),
+    ).rejects.toThrow(/BAD_REQUEST/);
+    await expect(
+      updateCaseLoginByStaff(advisorReshma, caseId, { notifyPerson: { target: 'OWNERS' } }),
+    ).rejects.toThrow(/FORBIDDEN/);
+  });
+
   it('extracts reference numbers, requested documents, and risk intent accurately from bank emails', () => {
     expect(extractRefIdFromText('Re: [BW-REF-2026-4105] Urgent Credit Query')).toBe('BW-REF-2026-4105');
     expect(extractRefIdFromText('Subject: Application BW-LGN-2026-7712 Pre-Approval')).toBe('BW-LGN-2026-7712');

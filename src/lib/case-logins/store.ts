@@ -2068,7 +2068,55 @@ export async function updateCaseLoginByStaff(
     });
   }
 
-  // 11. Acknowledge alerts addressed to current user
+  // 11. One-click "Alert concerned person" (Ops / Team Manager / Owners) with full case snapshot
+  if (patch.notifyPerson) {
+    const target = patch.notifyPerson.target;
+    if (target !== 'OPS_TEAM' && target !== 'TEAM_MANAGER' && target !== 'OWNERS') {
+      throw new Error('BAD_REQUEST: Unknown alert recipient.');
+    }
+    const message = clampString(patch.notifyPerson.message, 600);
+    const recipient =
+      target === 'OPS_TEAM'
+        ? {
+            id: next.operationsManagerId || CORPORATE_PIPELINE_DESKS.operationsManagerId,
+            name: next.operationsManagerName || CORPORATE_PIPELINE_DESKS.operationsManagerName,
+          }
+        : target === 'TEAM_MANAGER'
+          ? { id: tmUserId, name: tmName }
+          : { id: 'OWNERS', name: 'Owners (Warda Kapadia & Shabib Siraj)' };
+    const clientName = next.mainApplicant?.fullName || 'Client';
+    const quickAlert = createHandoffAlert({
+      record: next,
+      eventType: 'QUICK_ALERT_SENT',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: recipient.id,
+      toUserName: recipient.name,
+      audience: target,
+      severity: 'info',
+      title: `Alert from ${actor.name} · ${next.refId} (${clientName})`,
+      summary: `${actor.name} alerted ${recipient.name} on ${next.refId} (${clientName}): ${message || 'Please check this case and take the next step.'}`,
+      latestChange: message || 'Quick alert sent.',
+      createdAt: nowIso,
+    });
+    pushAlert(quickAlert);
+    if (target === 'OPS_TEAM' && next.opsHandoff) {
+      next.opsHandoff = { ...next.opsHandoff, unreadByOps: true, lastAlertedAt: nowIso, lastAlertedBy: actor.name };
+    }
+    if (target === 'OWNERS') {
+      await notifyBothOwnersBestEffort({ severity: 'info', title: quickAlert.title, body: quickAlert.summary, href: caseHref });
+    } else {
+      await pushSupabaseNotificationBestEffort({
+        recipientUserId: recipient.id,
+        severity: 'info',
+        title: quickAlert.title,
+        body: quickAlert.summary,
+        href: caseHref,
+      });
+    }
+  }
+
+  // 12. Acknowledge alerts addressed to current user
   if (patch.acknowledgeAlerts) {
     next.handoffAlerts = (next.handoffAlerts ?? []).map((a) => {
       const forMe =

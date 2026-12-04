@@ -254,7 +254,7 @@ export const NAV: NavSection[] = [
       { label: 'Eligibility', to: '/os/mortgage-desk?tab=matcher', icon: Zap, access: 'pipeline', desc: 'Which banks can lend, by CBUAE rules' },
       { label: 'Statements & DBR', to: '/os/mortgage-desk?tab=statement', icon: FileText, access: 'pipeline', desc: 'DBR, credit-card reducer and statements' },
       { label: 'Valuations', to: '/os/mortgage-desk?tab=schedule', icon: CalendarClock, access: 'pipeline', desc: 'Valuation schedule and bank deadlines' },
-      { label: 'Mortgage Cases', to: '/os/coordinator', icon: ClipboardList, access: 'pipeline', desc: 'Coordinator sheet: every bank file in 32 columns' },
+      { label: 'Mortgage Cases', to: '/os/coordinator', icon: ClipboardList, access: 'pipeline', desc: 'Case desk: who acts next on every case' },
       { label: 'Advisor logins', to: '/os/coordinator?tab=logins', icon: Users, access: 'pipeline', desc: 'Bank logins submitted by each advisor' },
       { label: 'Disbursed & payouts', to: '/os/coordinator?tab=disbursed', icon: Banknote, access: 'pipeline', desc: 'Monthly disbursals and bank DSA payouts' },
     ],

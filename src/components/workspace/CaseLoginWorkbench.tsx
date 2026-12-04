@@ -32,7 +32,7 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { ResponsiveSidebarDrawer } from '@/components/os/ResponsiveSidebarDrawer';
-import { fmtAed, GlossyBlackCard, MetricTile, StatusPill } from '@/components/os/UiKit';
+import { fmtAed, StatusPill } from '@/components/os/UiKit';
 import {
   calculateAssessedMonthlyIncome,
   calculateCbuaeEligibility,
@@ -125,6 +125,158 @@ function getCorporateStageMeta(stage?: string | null) {
     }
   }
   return CORPORATE_STAGE_META.CASE_LOGIN_OPENED;
+}
+
+// ── Simple, plain-English guidance layer: "where is the case → who acts next → one button" ──
+type NextStep = {
+  waitingOn: 'TEAM_MANAGER' | 'OPS' | 'BANK' | 'DONE';
+  who: string;
+  headline: string;
+  actionLabel: string;
+  action: 'alert_ops' | DrawerTab;
+  tone: 'alert' | 'gold' | 'ongoing' | 'emerald';
+};
+
+const SIMPLE_STEPS = [
+  { step: 1 as const, title: 'New case', sub: 'Team Manager opens it' },
+  { step: 2 as const, title: 'Sent to Ops', sub: 'Elton gets the alert' },
+  { step: 3 as const, title: 'Ops review', sub: 'Check docs & approve' },
+  { step: 4 as const, title: 'Sent to bank', sub: 'Emailed with same Ref #' },
+  { step: 5 as const, title: 'Bank reply', sub: 'Owners are briefed' },
+];
+
+const CREATE_STEPS = ['Client & loan', 'More details (optional)', 'Info sheet & send'] as const;
+
+function firstName(full?: string | null): string {
+  return String(full || '').trim().split(/\s+/)[0] || 'team';
+}
+
+function normalizeCorporateStage(stage?: string | null): CorporatePipelineStage {
+  if (stage && stage in CORPORATE_STAGE_META) return stage as CorporatePipelineStage;
+  if (stage && LEGACY_STAGE_ALIASES[stage]) return LEGACY_STAGE_ALIASES[stage];
+  return 'CASE_LOGIN_OPENED';
+}
+
+function getNextStep(item: StaffSafeCaseLogin): NextStep {
+  const tm = item.teamManagerName || item.createdByName || 'Team Manager';
+  const ops = item.operationsManagerName || 'Elton Frank';
+  const bank = item.bankLogins?.[0]?.bankName || 'the bank';
+  const reqs = Array.isArray(item.bankAdditionalDocRequests) ? item.bankAdditionalDocRequests : [];
+  const pending = reqs.filter((r) => r.status === 'PENDING').length;
+  switch (normalizeCorporateStage(item.corporateStage)) {
+    case 'CASE_LOGIN_OPENED':
+      return {
+        waitingOn: 'TEAM_MANAGER',
+        who: tm,
+        headline: `Collect the client's documents, then send the case to ${firstName(ops)} for review.`,
+        actionLabel: `Send to ${firstName(ops)}`,
+        action: 'alert_ops',
+        tone: 'alert',
+      };
+    case 'DOCS_UPDATED_TO_OPS':
+      return {
+        waitingOn: 'OPS',
+        who: ops,
+        headline: 'New case received. Check the documents and start the review.',
+        actionLabel: 'Review case',
+        action: 'ops_bank',
+        tone: 'gold',
+      };
+    case 'OPS_REVIEWING':
+      return {
+        waitingOn: 'OPS',
+        who: ops,
+        headline: 'Review in progress. Approve it, or ask the Team Manager for missing documents.',
+        actionLabel: 'Finish review',
+        action: 'ops_bank',
+        tone: 'gold',
+      };
+    case 'DOCS_QUERY_TO_TEAM_MANAGER':
+      return {
+        waitingOn: 'TEAM_MANAGER',
+        who: tm,
+        headline: `${firstName(ops)} needs more documents. Upload them – ${firstName(ops)} is alerted automatically.`,
+        actionLabel: 'Upload documents',
+        action: 'docs',
+        tone: 'alert',
+      };
+    case 'READY_FOR_BANK_LOGIN':
+      return {
+        waitingOn: 'OPS',
+        who: ops,
+        headline: 'Approved. Email the application to the bank (Ref # is added automatically).',
+        actionLabel: 'Email the bank',
+        action: 'ops_bank',
+        tone: 'gold',
+      };
+    case 'BANK_LOGIN_EMAILED':
+      return {
+        waitingOn: 'BANK',
+        who: bank,
+        headline: `Application sent to ${bank}. Waiting for the bank's reply.`,
+        actionLabel: 'See bank emails',
+        action: 'bank_mail',
+        tone: 'ongoing',
+      };
+    case 'BANK_REVERT_REPLIED':
+      return {
+        waitingOn: 'BANK',
+        who: bank,
+        headline: `Reply sent to ${bank}. Waiting for their answer.`,
+        actionLabel: 'See bank emails',
+        action: 'bank_mail',
+        tone: 'ongoing',
+      };
+    case 'BANK_REVERT_DOCS_REQUESTED':
+      if (pending > 0) {
+        return {
+          waitingOn: 'TEAM_MANAGER',
+          who: tm,
+          headline: `${bank} asked for ${pending} more document${pending === 1 ? '' : 's'}. Get ${pending === 1 ? 'it' : 'them'} from the client and upload.`,
+          actionLabel: `Upload ${pending} document${pending === 1 ? '' : 's'}`,
+          action: 'docs',
+          tone: 'alert',
+        };
+      }
+      return {
+        waitingOn: 'OPS',
+        who: ops,
+        headline: `The documents ${bank} asked for are uploaded. Reply to the bank with them.`,
+        actionLabel: 'Reply to bank',
+        action: 'bank_mail',
+        tone: 'gold',
+      };
+    case 'BANK_APPROVED_STAGE':
+    default:
+      return {
+        waitingOn: 'DONE',
+        who: bank,
+        headline: `Positive reply from ${bank}. Keep tracking it to disbursal.`,
+        actionLabel: 'See progress',
+        action: 'bank_mail',
+        tone: 'emerald',
+      };
+  }
+}
+
+function waitingLabel(ns: NextStep): string {
+  if (ns.waitingOn === 'DONE') return 'Approved';
+  if (ns.waitingOn === 'BANK') return 'Waiting on bank';
+  if (ns.waitingOn === 'OPS') return 'Waiting on Ops';
+  return 'Waiting on Team Manager';
+}
+
+function StepDots({ step }: { step: number }) {
+  return (
+    <span className="inline-flex items-center gap-1" aria-hidden="true">
+      {SIMPLE_STEPS.map((s) => (
+        <span
+          key={s.step}
+          className={`h-1.5 w-5 rounded-full ${s.step <= step ? 'bg-[var(--bw-primary)]' : 'bg-[var(--bw-line-strong)]'}`}
+        />
+      ))}
+    </span>
+  );
 }
 
 const inp =
@@ -459,7 +611,7 @@ function ApplicantFields({
 }
 
 export function CaseLoginWorkbench({
-  deskLabel = 'Corporate Case Login & Bank Mail Pipeline',
+  deskLabel = 'Client Case Desk',
   defaultOpenCreate = false,
   onLoginsLoaded,
 }: {
@@ -590,6 +742,11 @@ export function CaseLoginWorkbench({
     relationshipToMain: 'Spouse',
   }));
 
+  // Simple UX state: 3-step create form, one bank-email composer at a time, per-case busy guard
+  const [createStep, setCreateStep] = useState<1 | 2 | 3>(1);
+  const [composer, setComposer] = useState<'none' | 'reply' | 'revert'>('none');
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   const loadLogins = useCallback(async () => {
     try {
       const [r, lr] = await Promise.all([
@@ -718,6 +875,7 @@ export function CaseLoginWorkbench({
     });
 
     setOpsReviewRemarks(selected.opsHandoff?.opsReviewRemarks ?? '');
+    setComposer('none');
   }, [selected?.id, selected?.updatedAt]);
 
   const applyLeadToForm = (leadId: string) => {
@@ -790,12 +948,16 @@ export function CaseLoginWorkbench({
 
   const handleCreateLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createStep < 3) {
+      setCreateStep((s) => (s < 3 ? ((s + 1) as 1 | 2 | 3) : s));
+      return;
+    }
     if (!mainApplicant.fullName.trim() || !mainApplicant.workEmail.trim()) {
-      toast('Main Applicant name & official Work Email are mandatory.', 'err');
+      toast('Client name and work email are required (step 1).', 'err');
       return;
     }
     if (includeCoBorrower && (!coBorrower.fullName.trim() || !coBorrower.workEmail.trim())) {
-      toast('Complete Co-Borrower name & Work Email, or toggle Co-Borrower off to proceed as Single Applicant.', 'err');
+      toast('Fill in the joint applicant name and work email, or remove the joint applicant (step 2).', 'err');
       return;
     }
     setSubmitting(true);
@@ -838,7 +1000,7 @@ export function CaseLoginWorkbench({
         toast(d.error || 'Failed to create Case Login', 'err');
         return;
       }
-      toast(`Case Login ${d.clientPortalProvisioned.refId} opened, Information Sheet generated & Operations Manager (Elton) alerted!`);
+      toast(`Case ${d.clientPortalProvisioned.refId} created. Client portal is ready and Elton (Ops) has been alerted.`);
       setProvisionedModal({
         refId: d.clientPortalProvisioned.refId,
         tempPassword: d.clientPortalProvisioned.tempPassword,
@@ -863,27 +1025,74 @@ export function CaseLoginWorkbench({
         signedByClient: false,
       });
       setCreateOpen(false);
+      setCreateStep(1);
       await loadLogins();
     } finally {
       setSubmitting(false);
     }
   };
 
+  const patchCase = async (id: string, payload: Record<string, unknown>, okMsg: string): Promise<boolean> => {
+    setBusyId(id);
+    try {
+      const r = await fetch(`/api/v1/case-logins/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(d.error || 'Could not update the case', 'err');
+        return false;
+      }
+      toast(okMsg);
+      await loadLogins();
+      return true;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const patchSelected = async (payload: Record<string, unknown>, okMsg: string): Promise<boolean> => {
     if (!selected) return false;
-    const r = await fetch(`/api/v1/case-logins/${selected.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      toast(d.error || 'Could not update Case Login', 'err');
-      return false;
+    return patchCase(selected.id, payload, okMsg);
+  };
+
+  /** One-click alert to the concerned person (Ops / Team Manager / Owners). */
+  const sendAlert = async (item: StaffSafeCaseLogin, target: 'OPS_TEAM' | 'TEAM_MANAGER' | 'OWNERS', message?: string) => {
+    const opsName = item.operationsManagerName || 'Elton Frank';
+    const tmName = item.teamManagerName || item.createdByName || 'Team Manager';
+    const label = target === 'OPS_TEAM' ? opsName : target === 'TEAM_MANAGER' ? tmName : 'both Owners';
+    const stage = normalizeCorporateStage(item.corporateStage);
+    // Handing the case to Ops for the first time (or after a docs query) also moves it forward to "Sent to Ops".
+    if (target === 'OPS_TEAM' && (stage === 'CASE_LOGIN_OPENED' || stage === 'DOCS_QUERY_TO_TEAM_MANAGER')) {
+      return patchCase(
+        item.id,
+        { alertOpsUpdate: { note: message?.trim() || 'Case and documents ready for Ops review.' } },
+        `${item.refId} sent to ${opsName}. They have been alerted.`,
+      );
     }
-    toast(okMsg);
-    await loadLogins();
-    return true;
+    return patchCase(
+      item.id,
+      { notifyPerson: { target, message: message?.trim() || undefined } },
+      `Alert sent to ${label} for ${item.refId}.`,
+    );
+  };
+
+  const alertFromDrawer = async (target: 'OPS_TEAM' | 'TEAM_MANAGER' | 'OWNERS') => {
+    if (!selected) return;
+    const ok = await sendAlert(selected, target, opsAlertNote);
+    if (ok) setOpsAlertNote('');
+  };
+
+  /** Runs the single recommended next action for a case. */
+  const runNextStep = (item: StaffSafeCaseLogin) => {
+    const ns = getNextStep(item);
+    if (ns.action === 'alert_ops') {
+      void sendAlert(item, 'OPS_TEAM');
+      return;
+    }
+    openCaseDrawer(item.id, ns.action);
   };
 
   const openCaseDrawer = (id: string, tab: DrawerTab = 'docs') => {
@@ -922,17 +1131,6 @@ export function CaseLoginWorkbench({
     return counts;
   }, [logins]);
 
-  // Active Operations Alert & Bank Revert Priority Queue
-  const actionQueue = useMemo(() => {
-    return logins.filter(
-      (l) =>
-        Boolean(l.opsHandoff?.unreadByOps) ||
-        l.corporateStage === 'BANK_REVERT_DOCS_REQUESTED' ||
-        l.corporateStage === 'DOCS_QUERY_TO_TEAM_MANAGER' ||
-        (l.bankAdditionalDocRequests ?? []).some((d) => d.status !== 'SENT_TO_BANK'),
-    );
-  }, [logins]);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return logins.filter((l) => {
@@ -958,501 +1156,580 @@ export function CaseLoginWorkbench({
     });
   }, [logins, search, stageFilter, stepFilter]);
 
-  const totalLoanVol = logins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0);
-  const bankLoginsEmailedTotal = logins.reduce((s, l) => s + (l.bankLogins?.length ?? 0), 0);
-  const totalMailMessages = logins.reduce((s, l) => s + (l.bankMailThread?.length ?? 0), 0);
 
   const scopeBadgeText =
     scope === 'OWNER_ALL_COMPANY'
-      ? 'Owner Executive View · All Cases, Bank Mail & Briefings'
+      ? 'Owner view · all cases'
       : scope === 'OPERATIONS_TEAM_DESK'
-        ? 'Operations Manager / Coordinator Desk · Review & Bank Mail Active'
+        ? 'Ops desk · review & bank emails'
         : scope === 'TEAM_MANAGER_DESK'
-          ? 'Team Manager Desk · Customer Handling, Case Login & Ops Handoff'
-          : `Creator-Only Isolation · Only ${user?.name || 'Your'} Created Clients`;
+          ? 'Team Manager desk · your team\'s cases'
+          : `Only clients created by ${user?.name || 'you'}`;
+
+  // Cases where it is the signed-in person's turn to act
+  const isMyTurn = useCallback(
+    (item: StaffSafeCaseLogin): boolean => {
+      const ns = getNextStep(item);
+      if (ns.waitingOn === 'OPS') return canOperateBankDesk;
+      if (ns.waitingOn === 'TEAM_MANAGER') {
+        const me = (user?.name || '').trim().toLowerCase();
+        const tm = (item.teamManagerName || item.createdByName || '').trim().toLowerCase();
+        return !canOperateBankDesk || (Boolean(me) && me === tm);
+      }
+      return false;
+    },
+    [canOperateBankDesk, user?.name],
+  );
+  const myQueue = useMemo(() => logins.filter((l) => isMyTurn(l)), [logins, isMyTurn]);
 
   return (
     <section className="space-y-4">
-      {/* Corporate Pipeline Header */}
-      <GlossyBlackCard className="p-5" accent="gold">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#d7b158]/20 border border-[#d7b158]/40 text-[#ecd9a2] text-[10px] font-bold uppercase tracking-[0.14em] inline-flex items-center gap-1">
-                <Lock size={11} />
-                {scopeBadgeText}
-              </span>
-              {opsUnreadCount > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
-                  <Bell size={11} /> {opsUnreadCount} Ops Alert{opsUnreadCount === 1 ? '' : 's'}
-                </span>
-              )}
-              {openBankDocRequestsCount > 0 && (
-                <span className="px-2.5 py-0.5 rounded-full bg-red-500/25 border border-red-400/50 text-red-200 text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1">
-                  <AlertTriangle size={11} /> {openBankDocRequestsCount} Bank Doc Request{openBankDocRequestsCount === 1 ? '' : 's'}
-                </span>
-              )}
-            </div>
-            <h2 className="font-display text-xl font-extrabold text-white">{deskLabel}</h2>
-            <p className="text-xs text-slate-300 max-w-3xl">
-              <strong>Team Manager</strong> handles customers, leads &amp; opens Case Login → alerts{' '}
-              <strong className="text-[#ecd9a2]">Operations Manager (Elton Frank) / Coordinator</strong> with Case ID, docs &amp;{' '}
-              <strong>Information Sheet</strong> → Ops reviews &amp; applies for <strong>Bank Login via Platform Email</strong> (exact same Ref #) →{' '}
-              all <strong>Bank Reverts</strong> are analyzed inside the platform &amp; briefed live to <strong>Owners</strong>.
-            </p>
-          </div>
+      {/* ── Simple desk header: what this page is + the one main button ── */}
+      <div className="bw-card p-5 flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/portal"
-              target="_blank"
-              className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[#ecd9a2] border border-[#d7b158]/40 text-xs font-bold inline-flex items-center gap-1.5 transition"
-            >
-              <KeyRound size={14} /> Open Client Portal <ArrowRight size={13} />
-            </Link>
-            <button
-              type="button"
-              onClick={() => setCreateOpen((v) => !v)}
-              className="px-4 py-2 rounded-full bg-[#d7b158] hover:bg-[#e5c26b] text-[#070e1a] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
-            >
-              <Plus size={15} /> {createOpen ? 'Close Login Form' : 'Open Case Login & Alert Ops'}
-            </button>
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-[10.5px] font-bold text-[var(--bw-muted)] inline-flex items-center gap-1">
+              <Lock size={11} />
+              {scopeBadgeText}
+            </span>
+            {myQueue.length > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-[10.5px] font-bold inline-flex items-center gap-1">
+                <Bell size={11} /> {myQueue.length} waiting for you
+              </span>
+            )}
           </div>
+          <h2 className="font-display text-xl font-extrabold text-[var(--bw-ink)]">{deskLabel}</h2>
+          <p className="text-xs text-[var(--bw-muted)] max-w-2xl leading-relaxed">
+            Every client case moves through <strong className="text-[var(--bw-ink)]">5 simple steps</strong>. Each case shows{' '}
+            <strong className="text-[var(--bw-ink)]">who acts next</strong> and gives you <strong className="text-[var(--bw-ink)]">one button</strong> to do it.
+            The right person is alerted automatically.
+          </p>
         </div>
-      </GlossyBlackCard>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/portal" target="_blank" className="bw-btn bw-btn-outline text-xs">
+            <KeyRound size={14} /> Client Portal
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setCreateOpen((v) => !v);
+              setCreateStep(1);
+            }}
+            className="bw-btn bw-btn-obsidian text-xs px-4"
+          >
+            {createOpen ? <X size={15} /> : <Plus size={15} />} {createOpen ? 'Close form' : 'New Client Case'}
+          </button>
+        </div>
+      </div>
 
-      {/* 5-Step Corporate Pipeline Stepper (Interactive Filter) */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5" aria-label="Corporate pipeline flow">
-        {(
-          [
-            { step: 1 as const, label: '01 · Team Manager', sub: 'Case Login Opened', count: stepCounts[1] },
-            { step: 2 as const, label: '02 · Alerted to Ops', sub: 'Elton / Coordinator', count: stepCounts[2] },
-            { step: 3 as const, label: '03 · Ops Review', sub: 'Case + Info Sheet', count: stepCounts[3] },
-            { step: 4 as const, label: '04 · Bank Login Mail', sub: 'Same Case Ref #', count: stepCounts[4] },
-            { step: 5 as const, label: '05 · Bank Reverts', sub: 'Analyzed → Owners', count: stepCounts[5] },
-          ] as const
-        ).map((s) => {
+      {/* ── The 5 steps (click one to filter the list) ── */}
+      <nav aria-label="Case steps" className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {SIMPLE_STEPS.map((s) => {
           const active = stepFilter === s.step;
           return (
             <button
               key={s.step}
               type="button"
+              aria-pressed={active}
               onClick={() => setStepFilter((prev) => (prev === s.step ? 'ALL' : s.step))}
-              className={`rounded-2xl border p-3 text-start cursor-pointer transition ${
+              className={`rounded-xl border p-3 text-start cursor-pointer transition ${
                 active
-                  ? 'bg-[#070e1a] text-white border-[#d7b158]'
+                  ? 'bg-[var(--bw-panel)] text-white border-[var(--bw-gold)]'
                   : 'bg-[var(--bw-card)] text-[var(--bw-ink)] border-[var(--bw-line)] hover:border-[var(--bw-primary)]'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className={`text-[10px] font-extrabold uppercase tracking-wider ${active ? 'text-[#ecd9a2]' : 'text-[var(--bw-primary)]'}`}>
-                  {s.label}
-                </span>
                 <span
-                  className={`font-mono-num text-sm font-extrabold px-2 py-0.5 rounded-full ${
-                    active ? 'bg-[#d7b158] text-[#070e1a]' : 'bg-[var(--bw-soft)] text-[var(--bw-ink)]'
+                  className={`size-6 rounded-full grid place-items-center text-[11px] font-extrabold ${
+                    active ? 'bg-[var(--bw-gold)] text-[var(--bw-panel)]' : 'bg-[var(--bw-soft)] border border-[var(--bw-line-strong)]'
                   }`}
                 >
-                  {s.count}
+                  {s.step}
                 </span>
+                <span className="font-mono-num text-lg font-extrabold">{stepCounts[s.step]}</span>
               </div>
-              <div className={`text-[11px] mt-1 font-medium ${active ? 'text-slate-300' : 'text-[var(--bw-muted)]'}`}>{s.sub}</div>
+              <div className="mt-1.5 text-xs font-extrabold">{s.title}</div>
+              <div className={`text-[10.5px] ${active ? 'text-slate-300' : 'text-[var(--bw-muted)]'}`}>{s.sub}</div>
             </button>
           );
         })}
-      </div>
+      </nav>
 
-      {/* Live Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <MetricTile
-          label={scope === 'OWNER_ALL_COMPANY' ? 'All Corporate Cases' : 'Visible Case Logins'}
-          value={logins.length}
-          hint={opsUnreadCount > 0 ? `${opsUnreadCount} unread by Ops` : 'All synced to Ops'}
-          tone="navy"
-        />
-        <MetricTile label="Active Loan Volume" value={fmtAed(totalLoanVol, true)} hint="Requested bank finance" tone="emerald" />
-        <MetricTile
-          label="Bank Logins Emailed"
-          value={bankLoginsEmailedTotal}
-          hint={`${totalMailMessages} mail thread message(s)`}
-          tone="gold"
-        />
-        <MetricTile
-          label="Open Bank Doc Requests"
-          value={openBankDocRequestsCount}
-          hint="Auto-extracted from bank reverts"
-          tone="default"
-        />
-      </div>
-
-      {/* Active Operations Alert & Bank Revert Queue Strip */}
-      {actionQueue.length > 0 && (
-        <div className="bw-card p-4 space-y-3 border-l-4 border-l-[var(--bw-gold)]">
+      {/* ── Your to-do: only the cases where it is YOUR turn ── */}
+      {myQueue.length > 0 && (
+        <div className="bw-card p-4 space-y-2 border-l-4 border-l-[var(--bw-gold)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Bell size={15} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" />
-              <h3 className="font-display text-sm font-extrabold text-[var(--bw-ink)]">
-                Active Operations Alerts &amp; Bank Revert Queue ({actionQueue.length})
-              </h3>
-            </div>
-            <span className="text-[11px] text-[var(--bw-muted)]">
-              Every update carries exact Case Ref #, Information Sheet &amp; analyzed Bank Mail briefing
-            </span>
+            <h3 className="font-display text-sm font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
+              <Bell size={15} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" /> Your to-do ({myQueue.length})
+            </h3>
+            <span className="text-[11px] text-[var(--bw-muted)]">Do these first · one click each</span>
           </div>
-          <div className="grid gap-2.5 md:grid-cols-2">
-            {actionQueue.slice(0, 6).map((item) => {
-              const openReqs = (item.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK');
-              const meta = getCorporateStageMeta(item.corporateStage);
+          <ul className="divide-y divide-[var(--bw-line)]">
+            {myQueue.slice(0, 5).map((item) => {
+              const ns = getNextStep(item);
               return (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 p-3 flex flex-col justify-between gap-2.5 text-xs"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono-num font-extrabold text-[var(--bw-ink)]">{item.refId}</span>
-                        <span className="font-bold text-[var(--bw-ink)]">{item.mainApplicant?.fullName || 'Client'}</span>
-                      </div>
-                      <StatusPill label={meta.label} tone={meta.tone} />
+                <li key={item.id} className="py-2.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-[var(--bw-ink)]">
+                      <span className="font-mono-num">{item.refId}</span> · {item.mainApplicant?.fullName || 'Client'}
                     </div>
-                    <div className="text-[11px] text-[var(--bw-muted)]">
-                      TM: <strong>{item.teamManagerName || item.createdByName}</strong> → Ops:{' '}
-                      <strong>{item.operationsManagerName || 'Elton Frank'}</strong> ·{' '}
-                      <span className="font-mono-num font-bold text-[var(--bw-ink)]">{fmtAed(Number(item.propertyDetails?.requestedLoanAed || 0), true)}</span>
-                    </div>
-                    {openReqs.length > 0 ? (
-                      <div className="text-[11px] font-semibold text-red-700 dark:text-red-300">
-                        Bank Requested ({openReqs.length}): {openReqs.map((r) => `${r.docName} [${r.status === 'UPLOADED_BY_TM' ? 'Ready for Ops Reply' : 'Pending TM'}]`).join(', ')}
-                      </div>
-                    ) : (
-                      <div className="text-[11px] text-[var(--bw-body)] line-clamp-1">
-                        {item.bankConversationIntel?.ownerExecutiveSummary || item.opsHandoff?.latestDocumentSummary}
-                      </div>
-                    )}
+                    <div className="text-[11.5px] text-[var(--bw-body)]">{ns.headline}</div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openCaseDrawer(item.id, 'info_sheet')}
-                      className="px-2.5 py-1 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[10.5px] font-bold text-[var(--bw-ink)] cursor-pointer hover:border-[var(--bw-primary)]"
-                    >
-                      Info Sheet
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openCaseDrawer(item.id, 'ops_bank')}
-                      className="px-2.5 py-1 rounded-full bg-[#070e1a] text-[#ecd9a2] border border-[#d7b158]/50 text-[10.5px] font-bold cursor-pointer"
-                    >
-                      Ops Review &amp; Mail
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openCaseDrawer(item.id, 'bank_mail')}
-                      className="px-2.5 py-1 rounded-full bg-[#042c22] text-white text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
-                    >
-                      <Mail size={11} /> Bank Mail ({item.bankMailThread?.length ?? 0})
-                    </button>
-                  </div>
-                </div>
+                  <button
+                    type="button"
+                    disabled={busyId === item.id}
+                    onClick={() => runNextStep(item)}
+                    className="bw-btn bw-btn-obsidian text-[11px] min-h-[32px] px-3"
+                  >
+                    {busyId === item.id ? 'Working…' : ns.actionLabel} <ArrowRight size={12} />
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
+          {myQueue.length > 5 && (
+            <div className="text-[11px] text-[var(--bw-muted)]">+ {myQueue.length - 5} more marked “Your turn” in the list below.</div>
+          )}
         </div>
       )}
 
-      {/* Create New Client Case Login Form */}
+      {/* ── New Client Case: 3 short steps ── */}
       {createOpen && (
-        <form onSubmit={handleCreateLogin} className="bw-card p-5 space-y-5 border-t-2 border-t-[var(--bw-gold)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
+        <form onSubmit={handleCreateLogin} className="bw-card p-5 space-y-4 border-t-2 border-t-[var(--bw-gold)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-base font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
-                <UserPlus size={17} className="text-[var(--bw-primary)]" /> Open Case Login (Auto-Generates Information Sheet &amp; Alerts Elton)
+                <UserPlus size={17} className="text-[var(--bw-primary)]" /> New Client Case
               </h3>
-              <p className="text-xs text-[var(--bw-muted)]">
-                Carries your Lead’s permanent Reference Number (<code>BW-REF-...</code>) directly through Case Login, Information Sheet, and Bank Login Mail.
+              <p className="text-xs text-[var(--bw-muted)] m-0">
+                3 short steps. When you finish, the case is created, the client portal is set up and Ops is alerted.
               </p>
             </div>
-            <div className="px-3 py-1.5 rounded-xl bg-[var(--bw-panel)] text-white text-xs font-mono-num">
-              {includeCoBorrower ? 'Joint' : 'Applicant'} DBR:{' '}
-              <strong className={jointPreview.stressedDbrPct <= 50 ? 'text-[#8adbc4]' : 'text-[#f39191]'}>{jointPreview.stressedDbrPct}%</strong> · LTV {jointPreview.actualLtvPct}%
+            <div className="px-3 py-1.5 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] text-xs font-mono-num text-[var(--bw-ink)]">
+              DBR{' '}
+              <strong className={jointPreview.stressedDbrPct <= 50 ? 'text-[var(--bw-primary)]' : 'text-red-600'}>
+                {jointPreview.stressedDbrPct}%
+              </strong>{' '}
+              · LTV <strong>{jointPreview.actualLtvPct}%</strong>
             </div>
           </div>
 
-          {/* Carry Permanent Lead Reference Number Bar */}
-          <div className="rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/45 p-3.5 grid gap-3 sm:grid-cols-2 items-end text-xs">
-            <label className="space-y-1">
-              <span className="font-extrabold text-[var(--bw-primary-ink)]">Link Active Lead (Carries Same Permanent Ref #)</span>
-              <select
-                value={sourceLeadId}
-                onChange={(e) => applyLeadToForm(e.target.value)}
-                className={inp}
-              >
-                <option value="">— Standalone Case Login (or pick a Lead to carry Ref #) —</option>
-                {availableLeads.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.reference_code} · {l.contact_name} ({l.source_channel || 'Direct'} · {l.status || 'Active'})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span className="font-extrabold text-[var(--bw-primary-ink)]">Permanent Reference Number (Same for Lead, Case &amp; Bank Mail)</span>
-              <input
-                value={preferredRefId}
-                onChange={(e) => setPreferredRefId(e.target.value.toUpperCase())}
-                placeholder="e.g. BW-REF-2026-1002 (leave blank for auto BW-LGN)"
-                className={`${inp} font-mono font-bold`}
-              />
-            </label>
-          </div>
-
-          {/* Section 1: Property & Bank Routing */}
-          <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/60 p-4 space-y-3">
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] flex items-center gap-1.5">
-              <Building2 size={13} /> Section 1 — Property, Loan &amp; Standard Pipeline Routing
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-              <label className="space-y-1">
-                <span className="font-bold">Emirate</span>
-                <select value={emirate} onChange={(e) => setEmirate(e.target.value)} className={inp}>
-                  <option>Dubai</option>
-                  <option>Abu Dhabi</option>
-                  <option>Sharjah</option>
-                  <option>Ras Al Khaimah</option>
-                </select>
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Community *</span>
-                <input required value={community} onChange={(e) => setCommunity(e.target.value)} placeholder="e.g. Dubai Hills Estate" className={inp} />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Project / Building</span>
-                <input value={projectOrBuilding} onChange={(e) => setProjectOrBuilding(e.target.value)} placeholder="e.g. Sidra 2 / Address Opera" className={inp} />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Lead Origin Channel</span>
-                <select value={leadChannel} onChange={(e) => setLeadChannel(e.target.value)} className={inp}>
-                  <option>Cold Calling</option>
-                  <option>Property Finder</option>
-                  <option>Bayut</option>
-                  <option>Website</option>
-                  <option>WhatsApp</option>
-                  <option>Referral</option>
-                  <option>RERA Broker Partner</option>
-                  <option>Walk-in (Oud Metha)</option>
-                </select>
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Transaction Type</span>
-                <select value={transactionType} onChange={(e) => setTransactionType(e.target.value as (typeof MORTGAGE_TYPES)[number])} className={inp}>
-                  {MORTGAGE_TYPES.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Property Value (AED)</span>
-                <input type="number" min={100_000} value={propertyValueAed} onChange={(e) => setPropertyValueAed(num(e.target.value))} className={`${inp} font-mono-num font-bold`} />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Requested Loan (AED)</span>
-                <input type="number" min={0} value={requestedLoanAed} onChange={(e) => setRequestedLoanAed(num(e.target.value))} className={`${inp} font-mono-num font-bold`} />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Starting Pipeline Stage</span>
-                <select value={startingStage} onChange={(e) => setStartingStage(e.target.value as StageCode)} className={inp}>
-                  {PIPELINE_STAGES.map((st) => (
-                    <option key={st.code} value={st.code}>
-                      {st.shortLabel} — {st.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Property Type</span>
-                <select value={propertyType} onChange={(e) => setPropertyType(e.target.value as typeof propertyType)} className={inp}>
-                  <option>Villa</option>
-                  <option>Apartment</option>
-                  <option>Townhouse</option>
-                  <option>Commercial</option>
-                  <option>Land</option>
-                </select>
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Tenure (Years)</span>
-                <input type="number" min={1} max={25} value={tenureYears} onChange={(e) => setTenureYears(Math.min(25, Math.max(1, num(e.target.value))))} className={`${inp} font-mono-num`} />
-              </label>
-            </div>
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-[var(--bw-muted)]">Target Lending Banks (Pick up to 3)</span>
-              <div className="flex flex-wrap gap-1.5">
-                {BANK_CHOICES.map((b) => {
-                  const active = preferredBanks.includes(b);
-                  return (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => toggleBank(b)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition ${
-                        active
-                          ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
-                          : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+          <ol className="grid grid-cols-3 gap-2" aria-label="Form steps">
+            {CREATE_STEPS.map((label, i) => {
+              const n = (i + 1) as 1 | 2 | 3;
+              const state = n < createStep ? 'done' : n === createStep ? 'now' : 'next';
+              return (
+                <li key={label}>
+                  <button
+                    type="button"
+                    onClick={() => n < createStep && setCreateStep(n)}
+                    className={`w-full rounded-xl border px-3 py-2 text-start text-[11px] font-bold flex items-center gap-2 transition ${
+                      state === 'now'
+                        ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)]/40 text-[var(--bw-ink)]'
+                        : state === 'done'
+                          ? 'border-[var(--bw-line)] text-[var(--bw-primary)] cursor-pointer'
+                          : 'border-[var(--bw-line)] text-[var(--bw-muted)] cursor-default'
+                    }`}
+                  >
+                    <span
+                      className={`size-5 shrink-0 rounded-full grid place-items-center text-[10px] font-extrabold ${
+                        state === 'now' ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-soft)] border border-[var(--bw-line-strong)]'
                       }`}
                     >
-                      {b}
-                    </button>
-                  );
-                })}
+                      {state === 'done' ? <CheckCircle2 size={12} /> : n}
+                    </span>
+                    <span className="truncate">{label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+
+          {/* Step 1 — Client & loan basics */}
+          {createStep === 1 && (
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/35 p-3.5 grid gap-3 sm:grid-cols-2 items-end text-xs">
+                <label className="space-y-1">
+                  <span className="font-bold text-[var(--bw-ink)]">From an existing lead? (optional)</span>
+                  <select value={sourceLeadId} onChange={(e) => applyLeadToForm(e.target.value)} className={inp}>
+                    <option value="">No – new client</option>
+                    {availableLeads.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.reference_code} · {l.contact_name} ({l.source_channel || 'Direct'})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold text-[var(--bw-ink)]">Reference number (keeps the lead’s Ref #)</span>
+                  <input
+                    value={preferredRefId}
+                    onChange={(e) => setPreferredRefId(e.target.value.toUpperCase())}
+                    placeholder="Leave blank to create one automatically"
+                    className={`${inp} font-mono font-bold`}
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                <label className="space-y-1">
+                  <span className="font-bold">Client full name *</span>
+                  <input
+                    required
+                    value={mainApplicant.fullName}
+                    onChange={(e) => setMainApplicant({ ...mainApplicant, fullName: e.target.value })}
+                    placeholder="As per passport"
+                    className={inp}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Work email *</span>
+                  <input
+                    required
+                    type="email"
+                    value={mainApplicant.workEmail}
+                    onChange={(e) => setMainApplicant({ ...mainApplicant, workEmail: e.target.value })}
+                    placeholder="name@company.ae"
+                    className={inp}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Mobile / WhatsApp *</span>
+                  <input
+                    required
+                    value={mainApplicant.phone}
+                    onChange={(e) => setMainApplicant({ ...mainApplicant, phone: e.target.value })}
+                    className={inp}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Employment</span>
+                  <select
+                    value={mainApplicant.employmentType}
+                    onChange={(e) => {
+                      const synced = syncEmploymentAndResidency({
+                        changed: 'employment',
+                        employment: e.target.value as CbuaeBorrowerProfile,
+                        residency: mainApplicant.residency,
+                      });
+                      setMainApplicant({ ...mainApplicant, employmentType: synced.employment, residency: synced.residency });
+                    }}
+                    className={inp}
+                  >
+                    <option value="salaried">Salaried</option>
+                    <option value="self_employed_full">Self-employed (full documents)</option>
+                    <option value="self_employed_low_doc">Self-employed (low documents)</option>
+                    <option value="non_resident_salaried">Non-resident · salaried</option>
+                    <option value="non_resident_self_employed">Non-resident · self-employed</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Monthly income (AED)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={mainApplicant.monthlyIncomeAed}
+                    onChange={(e) => setMainApplicant({ ...mainApplicant, monthlyIncomeAed: num(e.target.value) })}
+                    className={`${inp} font-mono-num font-bold`}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Community *</span>
+                  <input required value={community} onChange={(e) => setCommunity(e.target.value)} placeholder="e.g. Dubai Hills Estate" className={inp} />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Property value (AED)</span>
+                  <input
+                    type="number"
+                    min={100_000}
+                    value={propertyValueAed}
+                    onChange={(e) => setPropertyValueAed(num(e.target.value))}
+                    className={`${inp} font-mono-num font-bold`}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Loan needed (AED)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={requestedLoanAed}
+                    onChange={(e) => setRequestedLoanAed(num(e.target.value))}
+                    className={`${inp} font-mono-num font-bold`}
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Purchase type</span>
+                  <select
+                    value={transactionType}
+                    onChange={(e) => setTransactionType(e.target.value as (typeof MORTGAGE_TYPES)[number])}
+                    className={inp}
+                  >
+                    {MORTGAGE_TYPES.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
             </div>
-          </div>
-
-          {/* Section 2: Main Applicant */}
-          <ApplicantFields
-            title="Main Applicant — Full KYC, Income & Official Work Email"
-            badge="APPLICANT 1 · MAIN"
-            value={mainApplicant}
-            onChange={setMainApplicant}
-          />
-
-          {/* Section 3: Optional Co-Borrower */}
-          <div className="rounded-2xl border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/50 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-xs font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
-                <Users size={15} className="text-[var(--bw-primary)]" />
-                Co-Borrower (Optional — Can Be Neglected)
-              </div>
-              <p className="m-0 mt-0.5 text-[11.5px] text-[var(--bw-muted)]">
-                {includeCoBorrower
-                  ? 'Joint application enabled — complete Co-Borrower details below for combined DBR & checklist.'
-                  : 'Single-applicant mode active — Co-Borrower is skipped. Turn on only if applying with a joint borrower.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIncludeCoBorrower((v) => !v)}
-              className={`px-3.5 py-2 rounded-full text-xs font-bold border cursor-pointer transition ${
-                includeCoBorrower
-                  ? 'bg-red-50 text-red-700 border-red-300 hover:bg-red-600 hover:text-white'
-                  : 'bg-[#074637] text-white border-[#074637] hover:bg-[#0b5c48]'
-              }`}
-            >
-              {includeCoBorrower ? 'Remove / Neglect Co-Borrower' : '+ Add Optional Co-Borrower'}
-            </button>
-          </div>
-
-          {includeCoBorrower && (
-            <ApplicantFields
-              title="Co-Borrower (Optional Joint Applicant) — Details, Documents & Work Email"
-              badge="APPLICANT 2 · CO-BORROWER (OPTIONAL)"
-              value={coBorrower}
-              onChange={(next) => setCoBorrower({ ...next, relationshipToMain: coBorrower.relationshipToMain })}
-              relationship={coBorrower.relationshipToMain}
-              onRelationshipChange={(rel) => setCoBorrower({ ...coBorrower, relationshipToMain: rel })}
-            />
           )}
 
-          {/* Section 4: Corporate Information Sheet & Operations Handoff Alert */}
-          <div className="rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/60 p-4 space-y-3">
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-primary)] flex items-center gap-1.5">
-              <ClipboardCheck size={13} /> Section 4 — Corporate Information Sheet &amp; Alert to Operations Manager (Elton Frank)
+          {/* Step 2 — Optional details */}
+          {createStep === 2 && (
+            <div className="space-y-3">
+              <p className="text-[11.5px] text-[var(--bw-muted)] m-0">
+                Everything here is optional. Fill what you know now – you can update it later from the case.
+              </p>
+              <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/60 p-4 space-y-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] flex items-center gap-1.5">
+                  <Building2 size={13} /> Property & banks
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+                  <label className="space-y-1">
+                    <span className="font-bold">Emirate</span>
+                    <select value={emirate} onChange={(e) => setEmirate(e.target.value)} className={inp}>
+                      <option>Dubai</option>
+                      <option>Abu Dhabi</option>
+                      <option>Sharjah</option>
+                      <option>Ras Al Khaimah</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Project / building</span>
+                    <input value={projectOrBuilding} onChange={(e) => setProjectOrBuilding(e.target.value)} placeholder="e.g. Sidra 2" className={inp} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Property type</span>
+                    <select value={propertyType} onChange={(e) => setPropertyType(e.target.value as typeof propertyType)} className={inp}>
+                      <option>Villa</option>
+                      <option>Apartment</option>
+                      <option>Townhouse</option>
+                      <option>Commercial</option>
+                      <option>Land</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Loan period (years)</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={25}
+                      value={tenureYears}
+                      onChange={(e) => setTenureYears(Math.min(25, Math.max(1, num(e.target.value))))}
+                      className={`${inp} font-mono-num`}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Where the client came from</span>
+                    <select value={leadChannel} onChange={(e) => setLeadChannel(e.target.value)} className={inp}>
+                      <option>Cold Calling</option>
+                      <option>Property Finder</option>
+                      <option>Bayut</option>
+                      <option>Website</option>
+                      <option>WhatsApp</option>
+                      <option>Referral</option>
+                      <option>RERA Broker Partner</option>
+                      <option>Walk-in (Oud Metha)</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Starting stage</span>
+                    <select value={startingStage} onChange={(e) => setStartingStage(e.target.value as StageCode)} className={inp}>
+                      {PIPELINE_STAGES.map((st) => (
+                        <option key={st.code} value={st.code}>
+                          {st.shortLabel} — {st.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-bold text-[var(--bw-muted)]">Preferred banks (up to 3)</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {BANK_CHOICES.map((b) => {
+                      const active = preferredBanks.includes(b);
+                      return (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => toggleBank(b)}
+                          aria-pressed={active}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition ${
+                            active
+                              ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
+                              : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                          }`}
+                        >
+                          {b}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <ApplicantFields title="Client details" badge="Main applicant" value={mainApplicant} onChange={setMainApplicant} />
+
+              <div className="rounded-2xl border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs">
+                  <div className="font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
+                    <Users size={15} className="text-[var(--bw-primary)]" /> Joint applicant (optional)
+                  </div>
+                  <p className="m-0 mt-0.5 text-[11.5px] text-[var(--bw-muted)]">
+                    {includeCoBorrower ? 'Joint application on – fill the second person below.' : 'Single applicant. Add a second person only if applying jointly.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIncludeCoBorrower((v) => !v)}
+                  className={`bw-btn text-xs ${includeCoBorrower ? 'bw-btn-outline' : 'bw-btn-obsidian'}`}
+                >
+                  {includeCoBorrower ? 'Remove joint applicant' : '+ Add joint applicant'}
+                </button>
+              </div>
+
+              {includeCoBorrower && (
+                <ApplicantFields
+                  title="Joint applicant details"
+                  badge="Joint applicant"
+                  value={coBorrower}
+                  onChange={(next) => setCoBorrower({ ...next, relationshipToMain: coBorrower.relationshipToMain })}
+                  relationship={coBorrower.relationshipToMain}
+                  onRelationshipChange={(rel) => setCoBorrower({ ...coBorrower, relationshipToMain: rel })}
+                />
+              )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-              <label className="space-y-1">
-                <span className="font-bold">Liabilities Breakdown (Cards / Auto / Personal Loans)</span>
-                <input
-                  value={createInfoSheet.liabilitiesBreakdown}
-                  onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, liabilitiesBreakdown: e.target.value })}
-                  placeholder="e.g. ENBD Card AED 25K, Zero Auto Loans"
-                  className={inp}
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Existing UAE Banking Relationship</span>
-                <input
-                  value={createInfoSheet.bankingRelationship}
-                  onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, bankingRelationship: e.target.value })}
-                  placeholder="e.g. Salary transferred to Emirates NBD Priority"
-                  className={inp}
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Source of Down Payment &amp; Fees</span>
-                <input
-                  value={createInfoSheet.sourceOfDownPayment}
-                  onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, sourceOfDownPayment: e.target.value })}
-                  placeholder="e.g. Verified UAE savings account"
-                  className={inp}
-                />
-              </label>
-              <label className="space-y-1">
-                <span className="font-bold">Special Conditions / Rate Notes</span>
-                <input
-                  value={createInfoSheet.specialConditions}
-                  onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, specialConditions: e.target.value })}
-                  placeholder="e.g. Requesting 3Y Fixed 3.99% + zero valuation fee"
-                  className={inp}
-                />
-              </label>
-              <label className="space-y-1 sm:col-span-2">
-                <span className="font-bold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-                  Alert Note for Operations Manager (Elton Frank) &amp; Coordinator Desk
+          )}
+
+          {/* Step 3 — Information sheet & send */}
+          {createStep === 3 && (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/60 p-4 space-y-3">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-primary)] flex items-center gap-1.5">
+                  <ClipboardCheck size={13} /> Information sheet (for Ops and the bank)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label className="space-y-1">
+                    <span className="font-bold">Existing loans & cards</span>
+                    <input
+                      value={createInfoSheet.liabilitiesBreakdown}
+                      onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, liabilitiesBreakdown: e.target.value })}
+                      placeholder="e.g. ENBD card AED 25K, no car loan"
+                      className={inp}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Current bank</span>
+                    <input
+                      value={createInfoSheet.bankingRelationship}
+                      onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, bankingRelationship: e.target.value })}
+                      placeholder="e.g. Salary goes to Emirates NBD"
+                      className={inp}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Down payment comes from</span>
+                    <input
+                      value={createInfoSheet.sourceOfDownPayment}
+                      onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, sourceOfDownPayment: e.target.value })}
+                      className={inp}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-bold">Special requests</span>
+                    <input
+                      value={createInfoSheet.specialConditions}
+                      onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, specialConditions: e.target.value })}
+                      placeholder="e.g. Wants 3-year fixed rate"
+                      className={inp}
+                    />
+                  </label>
+                </div>
+                <label className="inline-flex items-center gap-2 font-bold text-[var(--bw-ink)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={createInfoSheet.signedByClient}
+                    onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, signedByClient: e.target.checked })}
+                  />
+                  Client has read and signed the information sheet
+                </label>
+              </div>
+              <label className="space-y-1 block">
+                <span className="font-bold text-[var(--bw-ink)] flex items-center gap-1.5">
+                  <Bell size={12} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" /> Message for Ops (Elton)
                 </span>
                 <input
                   value={teamManagerUpdateNote}
                   onChange={(e) => setTeamManagerUpdateNote(e.target.value)}
-                  placeholder="Brief Elton on document readiness, client timeline, or bank priority..."
+                  placeholder="e.g. Passport and salary certificate collected, client wants pre-approval this week"
                   className={inp}
                 />
               </label>
+              <label className="space-y-1 block">
+                <span className="font-bold text-[var(--bw-ink)]">Welcome message for the client portal (optional)</span>
+                <input
+                  value={initialNote}
+                  onChange={(e) => setInitialNote(e.target.value)}
+                  placeholder="e.g. We are targeting pre-approval within 5 working days"
+                  className={inp}
+                />
+              </label>
+              <div className="rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-3 text-[11.5px] text-[var(--bw-body)] leading-relaxed">
+                <strong className="text-[var(--bw-ink)]">When you click “Create case”:</strong> the case gets its Ref #, the information sheet is generated, the client portal
+                login is created for <strong>{mainApplicant.fullName || 'the client'}</strong>, and <strong>Elton (Ops)</strong> is alerted.
+              </div>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--bw-ink)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={createInfoSheet.signedByClient}
-                onChange={(e) => setCreateInfoSheet({ ...createInfoSheet, signedByClient: e.target.checked })}
-              />
-              Client has reviewed &amp; signed the Information Sheet
-            </label>
-          </div>
+          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--bw-line)]">
-            <input
-              value={initialNote}
-              onChange={(e) => setInitialNote(e.target.value)}
-              placeholder="Optional welcome note visible in Client Portal (e.g. target pre-approval timeline)..."
-              className={`${inp} flex-1 min-w-[260px]`}
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--bw-line)]">
+            <button
+              type="button"
+              onClick={() => {
+                setCreateOpen(false);
+                setCreateStep(1);
+              }}
+              className="bw-btn bw-btn-outline text-xs"
+            >
+              Cancel
+            </button>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setCreateOpen(false)} className="bw-btn bw-btn-outline text-xs">
-                Cancel
-              </button>
+              {createStep > 1 && (
+                <button type="button" onClick={() => setCreateStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s))} className="bw-btn bw-btn-outline text-xs">
+                  Back
+                </button>
+              )}
               <button type="submit" disabled={submitting} className="bw-btn bw-btn-obsidian text-xs px-5">
-                <ShieldCheck size={14} />
-                {submitting ? 'Opening Case & Alerting Ops…' : 'Open Case Login, Alert Elton & Provision Portal'}
+                {createStep < 3 ? (
+                  <>
+                    Next <ArrowRight size={13} />
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={14} /> {submitting ? 'Creating…' : 'Create case & alert Elton'}
+                  </>
+                )}
               </button>
             </div>
           </div>
         </form>
       )}
 
-      {/* Search & Filter Bar */}
-      <div className="bw-card p-3.5 flex flex-wrap items-center gap-2.5">
+      {/* ── Search ── */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
           <Search size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by Reference ID (BW-REF / BW-LGN), Applicant, Work Email, Bank, or Community..."
-            className={`${inp} ps-9`}
+            placeholder="Search by Ref #, client name, email, bank or community"
+            className={`${inp} !h-10 ps-9`}
           />
         </div>
         <select
           value={stageFilter}
           onChange={(e) => setStageFilter(e.target.value as 'ALL' | StageCode)}
-          className={`${inp} !w-auto min-w-[180px]`}
+          className={`${inp} !h-10 !w-auto min-w-[170px]`}
+          aria-label="Detailed stage filter"
         >
-          <option value="ALL">All 12 Pipeline Stages</option>
+          <option value="ALL">All detailed stages</option>
           {PIPELINE_STAGES.map((s) => (
             <option key={s.code} value={s.code}>
               {s.shortLabel}
@@ -1463,160 +1740,102 @@ export function CaseLoginWorkbench({
           <button
             type="button"
             onClick={() => setStepFilter('ALL')}
-            className="px-3 py-1.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer"
+            className="px-3 py-2 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer"
           >
-            Clear Step 0{stepFilter} Filter ×
+            Step {stepFilter}: {SIMPLE_STEPS[stepFilter - 1]?.title} ×
           </button>
         )}
       </div>
 
-      {/* Case Logins Table */}
-      <div className="bw-card overflow-x-auto">
-        <table className="w-full min-w-[1040px] text-xs">
-          <thead>
-            <tr className="bg-[var(--bw-soft)] text-[10.5px] uppercase tracking-wider text-[var(--bw-muted)]">
-              <th className="py-3 px-4 text-start font-bold">Case Ref # &amp; TM</th>
-              <th className="py-3 px-4 text-start font-bold">Applicants &amp; Work Email</th>
-              <th className="py-3 px-4 text-start font-bold">Property &amp; Loan</th>
-              <th className="py-3 px-4 text-start font-bold">Corporate Stage &amp; Ops</th>
-              <th className="py-3 px-4 text-start font-bold">Bank Mail &amp; Analysis</th>
-              <th className="py-3 px-4 text-start font-bold">Client Portal</th>
-              <th className="py-3 px-4 text-end font-bold">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[var(--bw-line)]">
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-10 px-4 text-center text-[var(--bw-muted)]">
-                  No Client Case Logins found under your current filter. Click <strong>Open Case Login &amp; Alert Ops</strong> above to start a case.
-                </td>
-              </tr>
-            ) : (
-              filtered.map((item) => {
-                const st = PIPELINE_STAGES.find((s) => s.code === item.pipelineStage);
-                const docs = Array.isArray(item.documents) ? item.documents : [];
-                const docsTotal = docs.length;
-                const docsDone = docs.filter((d) => d.status === 'uploaded' || d.status === 'verified').length;
-                const meta = getCorporateStageMeta(item.corporateStage);
-                const mailCount = item.bankMailThread?.length ?? 0;
-                const openReqs = (item.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length;
-                const intel = item.bankConversationIntel;
+      {/* ── Case list: one clear card per client ── */}
+      <div className="space-y-2.5">
+        <div className="text-[11px] font-bold text-[var(--bw-muted)]">
+          {filtered.length} case{filtered.length === 1 ? '' : 's'}
+        </div>
+        {filtered.length === 0 ? (
+          <div className="bw-card p-8 text-center text-xs text-[var(--bw-muted)]">
+            No cases here yet. Click <strong className="text-[var(--bw-ink)]">New Client Case</strong> to start one.
+          </div>
+        ) : (
+          filtered.map((item) => {
+            const ns = getNextStep(item);
+            const meta = getCorporateStageMeta(item.corporateStage);
+            const mine = isMyTurn(item);
+            const docs = Array.isArray(item.documents) ? item.documents : [];
+            const docsDone = docs.filter((d) => d.status === 'uploaded' || d.status === 'verified').length;
+            const isNewForOps = Boolean(item.opsHandoff?.unreadByOps) && canOperateBankDesk;
+            return (
+              <article
+                key={item.id}
+                className={`bw-card p-4 grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_auto] md:items-center ${
+                  mine ? 'border-l-4 border-l-[var(--bw-gold)]' : ''
+                }`}
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono-num text-[11px] font-extrabold px-2 py-0.5 rounded-md bg-[var(--bw-soft)] border border-[var(--bw-line)] text-[var(--bw-ink)]">
+                      {item.refId}
+                    </span>
+                    {mine && <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">Your turn</span>}
+                    {isNewForOps && <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">New alert</span>}
+                  </div>
+                  <div className="text-sm font-extrabold text-[var(--bw-ink)] truncate">
+                    {item.mainApplicant?.fullName || 'Client'}
+                    {item.coBorrower ? <span className="font-semibold text-[var(--bw-muted)]"> & {item.coBorrower.fullName}</span> : null}
+                  </div>
+                  <div className="text-[11px] text-[var(--bw-muted)] truncate">
+                    {item.propertyDetails?.community || 'Dubai'} ·{' '}
+                    <span className="font-mono-num font-bold text-[var(--bw-ink)]">{fmtAed(Number(item.propertyDetails?.requestedLoanAed || 0), true)}</span> · Docs{' '}
+                    {docsDone}/{docs.length} · {item.teamManagerName || item.createdByName}
+                  </div>
+                </div>
 
-                return (
-                  <tr key={item.id} className="hover:bg-[var(--bw-soft)]/70">
-                    <td className="py-3 px-4">
-                      <div className="font-mono-num font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
-                        {item.refId}
-                        {item.opsHandoff?.unreadByOps && (
-                          <span className="size-2 rounded-full bg-amber-500 inline-block" title="Unread alert for Operations Manager" />
-                        )}
-                      </div>
-                      <div className="text-[10.5px] text-[var(--bw-muted)]">
-                        {item.createdDateDubai} · TM: {item.teamManagerName || item.createdByName}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-[var(--bw-ink)]">
-                        {item.mainApplicant?.fullName || 'Client'}
-                        {item.coBorrower ? (
-                          <span className="text-[10.5px] font-semibold text-[var(--bw-muted)]"> + {item.coBorrower.fullName}</span>
-                        ) : null}
-                      </div>
-                      <div className="text-[10.5px] text-[var(--bw-primary)] font-mono-num">{item.mainApplicant?.workEmail || '—'}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-[var(--bw-ink)]">{item.propertyDetails?.community || 'Dubai'}</div>
-                      <div className="font-mono-num text-[11px] text-[var(--bw-muted)]">
-                        {fmtAed(Number(item.propertyDetails?.requestedLoanAed || 0), true)} ({Number(item.propertyDetails?.ltvPct || 0)}% LTV)
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusPill label={meta.label} tone={meta.tone} />
-                      <div className="text-[10px] text-[var(--bw-muted)] mt-1">
-                        {st?.shortLabel || item.pipelineStage} · Docs {docsDone}/{docsTotal}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      {mailCount > 0 ? (
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <StatusPill
-                              label={`${item.bankLogins?.length ?? 1} Bank · ${mailCount} Mail${mailCount === 1 ? '' : 's'}`}
-                              tone={
-                                intel?.overallHealth === 'AT_RISK' || intel?.overallHealth === 'DOCS_PENDING'
-                                  ? 'alert'
-                                  : intel?.overallHealth === 'APPROVED_PROGRESS'
-                                    ? 'emerald'
-                                    : 'gold'
-                              }
-                            />
-                            {openReqs > 0 && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[9.5px] font-extrabold">
-                                {openReqs} doc req
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-[10px] text-[var(--bw-muted)] max-w-[200px] truncate">
-                            Next: <strong>{intel?.whoHoldsAction || 'Operations'}</strong>
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-[10.5px] text-[var(--bw-muted)]">
-                          Not emailed · Ops: {item.opsHandoff?.opsReviewStatus ?? 'PENDING'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusPill
-                        label={item.clientPortal?.activated ? 'Portal Active' : 'Awaiting Signup'}
-                        tone={item.clientPortal?.activated ? 'ongoing' : 'followup'}
-                      />
-                      {item.clientPortal?.tempPasswordPreview && (
-                        <div className="text-[10px] font-mono-num text-[var(--bw-muted)] mt-1">
-                          Temp: <strong>{item.clientPortal.tempPasswordPreview}</strong>
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-end">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => openCaseDrawer(item.id, mailCount > 0 ? 'bank_mail' : 'info_sheet')}
-                          className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-2.5 py-1"
-                          title={mailCount > 0 ? 'Open In-Platform Bank Mail Thread' : 'Open Corporate Information Sheet'}
-                        >
-                          {mailCount > 0 ? <Mail size={12} /> : <FileText size={12} />} {mailCount > 0 ? 'Mail' : 'Sheet'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copyPortalInvite(
-                              item.refId,
-                              item.clientPortal?.tempPasswordPreview,
-                              item.mainApplicant?.fullName || 'Client',
-                              item.coBorrower?.fullName,
-                            )
-                          }
-                          className="bw-btn bw-btn-gold text-[11px] min-h-[30px] px-2.5 py-1"
-                          title="Copy Client Portal WhatsApp Invite"
-                        >
-                          <Copy size={12} /> Invite
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openCaseDrawer(item.id, 'docs')}
-                          className="bw-btn bw-btn-obsidian text-[11px] min-h-[30px] px-3 py-1"
-                        >
-                          Manage 360°
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StepDots step={meta.step} />
+                    <span className="text-[10.5px] font-bold text-[var(--bw-muted)]">
+                      Step {meta.step} of 5 · {SIMPLE_STEPS[meta.step - 1]?.title}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusPill label={waitingLabel(ns)} tone={ns.tone} />
+                    <span className="text-[11.5px] text-[var(--bw-body)]">{ns.headline}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 md:justify-end">
+                  {mine ? (
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => runNextStep(item)}
+                      className="bw-btn bw-btn-obsidian text-[11px] min-h-[32px] px-3"
+                    >
+                      {busyId === item.id ? 'Working…' : ns.actionLabel}
+                    </button>
+                  ) : ns.waitingOn === 'OPS' || ns.waitingOn === 'TEAM_MANAGER' ? (
+                    <button
+                      type="button"
+                      disabled={busyId === item.id}
+                      onClick={() => void sendAlert(item, ns.waitingOn === 'OPS' ? 'OPS_TEAM' : 'TEAM_MANAGER')}
+                      className="bw-btn bw-btn-outline text-[11px] min-h-[32px] px-3"
+                      title={`Send ${ns.who} a reminder about ${item.refId}`}
+                    >
+                      <Bell size={12} /> Remind {firstName(ns.who)}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => openCaseDrawer(item.id, 'docs')}
+                    className="bw-btn bw-btn-outline text-[11px] min-h-[32px] px-3"
+                  >
+                    Open <ArrowRight size={12} />
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
 
       {/* Auto-Provisioned Client Portal Credentials Modal */}
@@ -1626,9 +1845,9 @@ export function CaseLoginWorkbench({
             <div className="p-5 bg-[#070e1a] text-white flex items-center justify-between gap-3 border-b border-[#d7b158]/30">
               <div>
                 <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#d7b158]">
-                  Operations Manager (Elton) Alerted · Client Portal Provisioned
+                  Case created · Elton (Ops) has been alerted
                 </div>
-                <h3 className="font-display text-lg font-extrabold mt-0.5">Case Login Ready — {provisionedModal.refId}</h3>
+                <h3 className="font-display text-lg font-extrabold mt-0.5">Send these login details to the client · {provisionedModal.refId}</h3>
               </div>
               <button
                 type="button"
@@ -1703,37 +1922,130 @@ export function CaseLoginWorkbench({
             <>
               <span className="font-mono-num font-extrabold">{selected.refId}</span>
               <span>·</span>
-              <span>TM: {selected.teamManagerName || selected.createdByName}</span>
-              <span>→</span>
+              <span>Team Manager: {selected.teamManagerName || selected.createdByName}</span>
+              <span>·</span>
               <span>Ops: {selected.operationsManagerName || 'Elton Frank'}</span>
             </>
           ) : null
         }
         title={
           selected
-            ? `${selected.mainApplicant?.fullName || 'Client'}${selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ' (Single Applicant)'}`
+            ? `${selected.mainApplicant?.fullName || 'Client'}${selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ''}`
             : ''
         }
       >
         {selected && (
           <div className="p-4 sm:p-5 space-y-4 text-xs">
-            {/* 5-Tab Corporate Drawer Navigation */}
-            <div className="flex flex-wrap gap-1.5 pb-3 border-b border-[var(--bw-line)]">
+            {/* ── Pinned guide: where the case is, who acts now, one button, and alerts ── */}
+            {(() => {
+              const ns = getNextStep(selected);
+              const meta = getCorporateStageMeta(selected.corporateStage);
+              const mine = isMyTurn(selected);
+              const opsName = selected.operationsManagerName || 'Elton Frank';
+              const tmName = selected.teamManagerName || selected.createdByName || 'Team Manager';
+              const me = (user?.name || '').trim().toLowerCase();
+              const lastAlert = selected.handoffAlerts?.[0];
+              return (
+                <div className="rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 p-4 space-y-3">
+                  <ol className="grid grid-cols-5 gap-1.5" aria-label={`Step ${meta.step} of 5`}>
+                    {SIMPLE_STEPS.map((s) => {
+                      const reached = s.step <= meta.step;
+                      const now = s.step === meta.step;
+                      return (
+                        <li key={s.step} className="space-y-1">
+                          <div className={`h-1.5 rounded-full ${reached ? 'bg-[var(--bw-primary)]' : 'bg-[var(--bw-line-strong)]'}`} />
+                          <div className={`text-[10px] leading-tight ${now ? 'font-extrabold text-[var(--bw-ink)]' : 'font-semibold text-[var(--bw-muted)]'}`}>
+                            {s.step}. {s.title}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+
+                  <div className="rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusPill label={waitingLabel(ns)} tone={ns.tone} />
+                        {ns.waitingOn !== 'DONE' && (
+                          <span className="text-[11px] font-bold text-[var(--bw-muted)]">Next: {mine ? 'You' : ns.who}</span>
+                        )}
+                      </div>
+                      <div className="text-[12.5px] font-bold text-[var(--bw-ink)]">{ns.headline}</div>
+                    </div>
+                    {mine ? (
+                      <button
+                        type="button"
+                        disabled={busyId === selected.id}
+                        onClick={() => runNextStep(selected)}
+                        className="bw-btn bw-btn-obsidian text-xs"
+                      >
+                        {busyId === selected.id ? 'Working…' : ns.actionLabel} <ArrowRight size={13} />
+                      </button>
+                    ) : ns.waitingOn === 'OPS' || ns.waitingOn === 'TEAM_MANAGER' ? (
+                      <span className="text-[11px] text-[var(--bw-muted)]">Not your step – use “Alert” below if it is stuck.</span>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
+                      <Bell size={13} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" /> Alert someone about this case
+                    </div>
+                    <input
+                      value={opsAlertNote}
+                      onChange={(e) => setOpsAlertNote(e.target.value)}
+                      placeholder="Optional message, e.g. “Client sent the salary certificate”"
+                      className={inp}
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {opsName.trim().toLowerCase() !== me && (
+                        <button
+                          type="button"
+                          disabled={busyId === selected.id}
+                          onClick={() => void alertFromDrawer('OPS_TEAM')}
+                          className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-3"
+                        >
+                          <Send size={12} /> Alert {firstName(opsName)} (Ops)
+                        </button>
+                      )}
+                      {tmName.trim().toLowerCase() !== me && (
+                        <button
+                          type="button"
+                          disabled={busyId === selected.id}
+                          onClick={() => void alertFromDrawer('TEAM_MANAGER')}
+                          className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-3"
+                        >
+                          <Send size={12} /> Alert {firstName(tmName)} (Team Manager)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={busyId === selected.id}
+                        onClick={() => void alertFromDrawer('OWNERS')}
+                        className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-3"
+                      >
+                        <Send size={12} /> Brief Owners
+                      </button>
+                    </div>
+                    {lastAlert && (
+                      <div className="text-[10.5px] text-[var(--bw-muted)]">
+                        Last alert: <strong className="text-[var(--bw-ink)]">{lastAlert.title}</strong> → {lastAlert.toUserName} ·{' '}
+                        {new Date(lastAlert.createdAt).toLocaleString('en-GB')}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Drawer sections */}
+            <div className="flex flex-wrap gap-1.5 pb-3 border-b border-[var(--bw-line)]" role="tablist">
               {(
                 [
-                  { id: 'docs' as const, label: '1. Case & Docs (TM → Ops)', icon: FileText },
-                  { id: 'info_sheet' as const, label: '2. Information Sheet', icon: ClipboardCheck },
-                  { id: 'ops_bank' as const, label: '3. Ops Review & Bank Login (Mail)', icon: Landmark },
-                  {
-                    id: 'bank_mail' as const,
-                    label: `4. Bank Mail & Analysis (${selected.bankMailThread?.length ?? 0})`,
-                    icon: Mail,
-                  },
-                  {
-                    id: 'alerts_portal' as const,
-                    label: `5. Alerts & Portal (${selected.handoffAlerts?.length ?? 0})`,
-                    icon: Bell,
-                  },
+                  { id: 'docs' as const, label: 'Overview & Documents', icon: FileText },
+                  { id: 'info_sheet' as const, label: 'Info Sheet', icon: ClipboardCheck },
+                  { id: 'ops_bank' as const, label: 'Review & Send to Bank', icon: Landmark },
+                  { id: 'bank_mail' as const, label: `Bank Emails (${selected.bankMailThread?.length ?? 0})`, icon: Mail },
+                  { id: 'alerts_portal' as const, label: `History & Client (${selected.handoffAlerts?.length ?? 0})`, icon: Bell },
                 ] as const
               ).map((t) => {
                 const Icon = t.icon;
@@ -1742,11 +2054,13 @@ export function CaseLoginWorkbench({
                   <button
                     key={t.id}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     onClick={() => setDrawerTab(t.id)}
                     className={`px-3 py-1.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition ${
                       active
-                        ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
-                        : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                        ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
+                        : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
                     }`}
                   >
                     <Icon size={12} /> {t.label}
@@ -1758,46 +2072,25 @@ export function CaseLoginWorkbench({
             {/* ==================== TAB 1: CASE & DOCS (TEAM MANAGER -> OPS) ==================== */}
             {drawerTab === 'docs' && (
               <div className="space-y-4">
-                {/* 12-Step Pipeline Stage Control */}
-                <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-extrabold uppercase tracking-wider text-[10.5px] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-                      12-Step Standard Mortgage Pipeline · Locked Ref {selected.refId}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyPortalInvite(
-                          selected.refId,
-                          selected.clientPortal?.tempPasswordPreview,
-                          selected.mainApplicant?.fullName || 'Client',
-                          selected.coBorrower?.fullName,
-                        )
-                      }
-                      className="bw-btn bw-btn-gold text-[11px] min-h-[28px] px-2.5 py-1"
-                    >
-                      <Copy size={11} /> Copy Client Portal Invite
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {PIPELINE_STAGES.map((st) => {
-                      const active = selected.pipelineStage === st.code;
-                      return (
-                        <button
-                          key={st.code}
-                          type="button"
-                          onClick={() => void patchSelected({ pipelineStage: st.code }, `Stage updated to ${st.shortLabel}`)}
-                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
-                            active
-                              ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
-                              : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
-                          }`}
-                        >
-                          {st.shortLabel}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--bw-muted)]">
+                    Created {selected.createdDateDubai} by {selected.createdByName} · Portal:{' '}
+                    <strong className="text-[var(--bw-ink)]">{selected.clientPortal?.activated ? 'client has signed in' : 'waiting for client sign-up'}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyPortalInvite(
+                        selected.refId,
+                        selected.clientPortal?.tempPasswordPreview,
+                        selected.mainApplicant?.fullName || 'Client',
+                        selected.coBorrower?.fullName,
+                      )
+                    }
+                    className="bw-btn bw-btn-gold text-[11px] min-h-[28px] px-2.5 py-1"
+                  >
+                    <Copy size={11} /> Copy client portal invite
+                  </button>
                 </div>
 
                 {/* Bank-Requested Additional Documents (Extracted from Bank Reverts) */}
@@ -1875,39 +2168,6 @@ export function CaseLoginWorkbench({
                   </div>
                 )}
 
-                {/* Team Manager -> Operations Manager (Elton) Explicit Alert Box */}
-                <div className="rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/35 p-4 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
-                      <Bell size={14} className="text-[var(--bw-primary)]" /> Alert Operations Manager (Elton Frank) / Coordinator Desk
-                    </div>
-                    <span className="text-[10.5px] text-[var(--bw-muted)]">
-                      Sends Case ID <strong>{selected.refId}</strong> + full applicant, CBUAE DBR/LTV &amp; document status snapshot
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <input
-                      value={opsAlertNote}
-                      onChange={(e) => setOpsAlertNote(e.target.value)}
-                      placeholder="Update Elton on collected documents, Information Sheet readiness, or urgent bank deadline..."
-                      className={`${inp} flex-1 min-w-[240px]`}
-                    />
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await patchSelected(
-                          { alertOpsUpdate: { note: opsAlertNote.trim() || 'Documents & Case dossier updated for Operations review.' } },
-                          `Operations Manager (Elton) alerted with full Case ${selected.refId} snapshot!`,
-                        );
-                        if (ok) setOpsAlertNote('');
-                      }}
-                      className="bw-btn bw-btn-obsidian text-xs"
-                    >
-                      <Send size={12} /> Alert Elton with Case ID &amp; Docs
-                    </button>
-                  </div>
-                </div>
-
                 {/* Main Applicant + Optional Co-Borrower Cards */}
                 <div className={`grid gap-3 ${selected.coBorrower ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
                   {[
@@ -1939,7 +2199,7 @@ export function CaseLoginWorkbench({
                 <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-extrabold text-sm flex items-center gap-1.5">
-                      <FileText size={15} className="text-[var(--bw-primary)]" /> Document Vault Checklists (Auto-Alerts Elton on Update)
+                      <FileText size={15} className="text-[var(--bw-primary)]" /> Documents checklist
                     </div>
                     <div className="flex gap-1.5">
                       {(
@@ -2028,6 +2288,31 @@ export function CaseLoginWorkbench({
                       ))}
                   </div>
                 </div>
+                {/* Advanced: detailed 12-step stage (kept for power users, hidden by default) */}
+                <details className="rounded-2xl border border-[var(--bw-line)] p-4 group">
+                  <summary className="cursor-pointer font-bold text-[var(--bw-ink)] select-none">
+                    Advanced · change detailed stage (now: {PIPELINE_STAGES.find((s) => s.code === selected.pipelineStage)?.shortLabel || selected.pipelineStage})
+                  </summary>
+                  <div className="flex flex-wrap gap-1.5 pt-3">
+                    {PIPELINE_STAGES.map((st) => {
+                      const active = selected.pipelineStage === st.code;
+                      return (
+                        <button
+                          key={st.code}
+                          type="button"
+                          onClick={() => void patchSelected({ pipelineStage: st.code }, `Stage updated to ${st.shortLabel}`)}
+                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
+                            active
+                              ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
+                              : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                          }`}
+                        >
+                          {st.shortLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
               </div>
             )}
 
@@ -2177,9 +2462,8 @@ export function CaseLoginWorkbench({
               <div className="space-y-4">
                 {!canOperateBankDesk && (
                   <div className="rounded-xl border border-amber-300 bg-[#faf5e8] px-4 py-3 text-[#7c5812] font-semibold">
-                    Segregation of Duties: Operations review and Bank Login email applications are performed by the{' '}
-                    <strong>Operations Manager (Elton Frank)</strong>, <strong>Coordinator Desk</strong>, or <strong>Owners</strong>.
-                    You can track all submitted bank applications and mail threads below.
+                    Only <strong>Ops (Elton Frank)</strong>, the <strong>Coordinator</strong> or the <strong>Owners</strong> can approve a case and email the bank.
+                    You can follow every step and bank email from here.
                   </div>
                 )}
 
@@ -2187,7 +2471,7 @@ export function CaseLoginWorkbench({
                 <div className="rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="font-extrabold text-sm text-[var(--bw-ink)] flex items-center gap-1.5">
-                      <FileCheck2 size={15} className="text-[var(--bw-primary)]" /> Step A — Operations Manager / Coordinator Review (Case + Information Sheet)
+                      <FileCheck2 size={15} className="text-[var(--bw-primary)]" /> Step 1 · Review the case and information sheet
                     </div>
                     <StatusPill
                       label={`Ops Status: ${selected.opsHandoff?.opsReviewStatus ?? 'PENDING'}`}
@@ -2220,7 +2504,7 @@ export function CaseLoginWorkbench({
                         }
                         className="bw-btn bw-btn-outline text-xs"
                       >
-                        Start Ops Review
+                        Start review
                       </button>
                       <button
                         type="button"
@@ -2232,7 +2516,7 @@ export function CaseLoginWorkbench({
                         }
                         className="px-3.5 py-2 rounded-full bg-red-50 text-red-700 border border-red-300 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition"
                       >
-                        Request Missing Docs → Team Manager
+                        Ask Team Manager for missing docs
                       </button>
                       <button
                         type="button"
@@ -2244,7 +2528,7 @@ export function CaseLoginWorkbench({
                         }
                         className="px-3.5 py-2 rounded-full bg-[#042c22] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
                       >
-                        <CheckCircle2 size={13} /> Approve Case &amp; Info Sheet
+                        <CheckCircle2 size={13} /> Approve – ready for bank
                       </button>
                     </div>
                   )}
@@ -2256,10 +2540,10 @@ export function CaseLoginWorkbench({
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--bw-line)]">
                       <div>
                         <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-                          Step B — Official Bank Login via Platform Mail
+                          Step 2 · Email the bank
                         </div>
                         <h4 className="font-display text-sm font-extrabold text-[var(--bw-ink)]">
-                          Apply to Partner Bank Carrying Locked Case Ref <span className="font-mono-num text-[var(--bw-primary)]">{selected.refId}</span>
+                          Email the application to the bank · Ref <span className="font-mono-num text-[var(--bw-primary)]">{selected.refId}</span> is added automatically
                         </h4>
                       </div>
                       <span className="px-2.5 py-1 rounded-full bg-[#070e1a] text-[#ecd9a2] font-mono-num text-[10.5px] font-extrabold">
@@ -2385,7 +2669,7 @@ export function CaseLoginWorkbench({
                         }}
                         className="bw-btn bw-btn-obsidian text-xs px-4"
                       >
-                        <Mail size={13} /> Send Bank Login Email &amp; Log Submission
+                        <Mail size={13} /> Send to bank
                       </button>
                     </div>
                   </div>
@@ -2394,7 +2678,7 @@ export function CaseLoginWorkbench({
                 {/* Submitted Bank Logins List */}
                 <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 space-y-3">
                   <div className="font-extrabold text-sm text-[var(--bw-ink)] flex items-center gap-1.5">
-                    <Landmark size={15} className="text-[var(--bw-primary)]" /> Bank Logins Submitted Under Case Ref {selected.refId} ({selected.bankLogins?.length ?? 0})
+                    <Landmark size={15} className="text-[var(--bw-primary)]" /> Banks applied to ({selected.bankLogins?.length ?? 0})
                   </div>
                   {(selected.bankLogins?.length ?? 0) === 0 ? (
                     <div className="py-4 text-center text-[var(--bw-muted)]">
@@ -2463,7 +2747,7 @@ export function CaseLoginWorkbench({
                 <div className="rounded-2xl border border-[#d7b158]/60 bg-[#070e1a] text-white p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ecd9a2]">
-                      Automated Bank Mail Intelligence · Owners Automatically Briefed
+                      Summary of bank emails · Owners receive this automatically
                     </div>
                     <div className="flex items-center gap-1.5">
                       <StatusPill
@@ -2518,7 +2802,7 @@ export function CaseLoginWorkbench({
 
                   {(selected.bankMailThread?.length ?? 0) === 0 ? (
                     <div className="rounded-2xl border border-dashed border-[var(--bw-line-strong)] p-6 text-center text-[var(--bw-muted)]">
-                      No bank emails on this Case Ref # yet. Switch to <strong>Tab 3 (Ops Review &amp; Bank Login)</strong> to send the Bank Login Application email.
+                      No bank emails yet. Go to <strong>Review &amp; Send to Bank</strong> to email the bank.
                     </div>
                   ) : (
                     <div className="space-y-3 max-h-[380px] overflow-y-auto pe-1">
@@ -2601,8 +2885,25 @@ export function CaseLoginWorkbench({
 
                 {/* Operations Manager Composers: Reply to Bank + Record / Receive Bank Revert */}
                 {canOperateBankDesk && (
-                  <div className="grid lg:grid-cols-2 gap-4 pt-2">
+                  <div className="space-y-3 pt-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setComposer((c) => (c === 'reply' ? 'none' : 'reply'))}
+                        className={`bw-btn text-xs ${composer === 'reply' ? 'bw-btn-obsidian' : 'bw-btn-outline'}`}
+                      >
+                        <Reply size={13} /> Reply to bank
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setComposer((c) => (c === 'revert' ? 'none' : 'revert'))}
+                        className={`bw-btn text-xs ${composer === 'revert' ? 'bw-btn-obsidian' : 'bw-btn-outline'}`}
+                      >
+                        <Mail size={13} /> Add an email the bank sent us
+                      </button>
+                    </div>
                     {/* Reply to Bank inside exact same thread */}
+                    {composer === 'reply' && (
                     <div className="rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-card)] p-4 space-y-2.5">
                       <div className="font-extrabold text-sm text-[var(--bw-ink)] flex items-center gap-1.5">
                         <Reply size={14} className="text-[var(--bw-primary)]" /> Reply to Bank (Same [{selected.refId}] Thread)
@@ -2677,8 +2978,10 @@ export function CaseLoginWorkbench({
                         <Send size={13} /> Send Reply to Bank &amp; Update Owners
                       </button>
                     </div>
+                    )}
 
                     {/* Log / Receive Inbound Bank Revert Email */}
+                    {composer === 'revert' && (
                     <div className="rounded-2xl border border-[#d7b158] bg-[#faf5e8]/60 dark:bg-amber-950/20 p-4 space-y-2.5">
                       <div className="font-extrabold text-sm text-[var(--bw-ink)] flex items-center gap-1.5">
                         <Mail size={14} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" /> Receive / Log Bank Revert Email
@@ -2751,6 +3054,7 @@ export function CaseLoginWorkbench({
                         <CheckCircle2 size={13} /> Record Bank Revert → Auto-Analyze &amp; Brief Owners
                       </button>
                     </div>
+                    )}
                   </div>
                 )}
               </div>

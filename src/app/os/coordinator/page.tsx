@@ -1,10 +1,10 @@
 'use client';
 
 import { useUrlTab } from '@/lib/use-url-tab';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardList, Download, Landmark, Plus, Receipt } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
-import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
+import { fmtAed, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { CaseLoginWorkbench, type StaffSafeCaseLogin } from '@/components/workspace/CaseLoginWorkbench';
 import { filesToLocalAttachments, uploadFilesToScope, type AttachmentItem } from '@/lib/workspace/attachments-types';
@@ -139,8 +139,8 @@ const INITIAL_ROWS: CoordinatorLoginRow[] = [
 
 export default function CoordinatorAndLoginsPage() {
   const { user, toast } = useOs();
-  // Sheet comes from ?tab= (SWKOS sidebar and workflow stepper).
-  const [section] = useUrlTab<'coordinator' | 'logins' | 'disbursed'>(['coordinator', 'logins', 'disbursed'], 'coordinator');
+  // Section comes from ?tab= (sidebar links keep working: ?tab=coordinator | logins | disbursed). Default = simple Case Desk.
+  const [section, setSection] = useUrlTab<'cases' | 'coordinator' | 'logins' | 'disbursed'>(['cases', 'coordinator', 'logins', 'disbursed'], 'cases');
   const [rows, setRows] = useState<CoordinatorLoginRow[]>(INITIAL_ROWS);
   const [liveCaseLogins, setLiveCaseLogins] = useState<StaffSafeCaseLogin[]>([]);
   const [loginFiles, setLoginFiles] = useState<File[]>([]);
@@ -167,6 +167,20 @@ export default function CoordinatorAndLoginsPage() {
     propertyMortgaged: '',
     bankPayoutPct: 0.85,
   });
+
+  useEffect(() => {
+    if (section === 'cases') return;
+    let cancelled = false;
+    void fetch('/api/v1/case-logins', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { caseLogins?: StaffSafeCaseLogin[] } | null) => {
+        if (!cancelled && d?.caseLogins) setLiveCaseLogins(d.caseLogins);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, [section]);
 
   // Live synced Bank Logins emailed by Operations Manager (Elton) under exact same Case Ref #
   const allRows = useMemo<CoordinatorLoginRow[]>(() => {
@@ -311,63 +325,87 @@ export default function CoordinatorAndLoginsPage() {
   const totalDisb = allRows.reduce((s, r) => s + r.disbursedAmountAed, 0);
   const totalPayout = allRows.reduce((s, r) => s + Math.round((r.loanAmountAed * r.bankPayoutPct) / 100), 0);
 
+  const TABS = [
+    { id: 'cases' as const, label: 'Case Desk', hint: 'Who acts next on every case' },
+    { id: 'coordinator' as const, label: 'Master Sheet', hint: 'All bank files in one table' },
+    { id: 'logins' as const, label: 'Bank Logins', hint: 'Applications sent to banks' },
+    { id: 'disbursed' as const, label: 'Disbursed & Payouts', hint: 'Money released & commissions' },
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--bw-line-strong)] pb-4">
+    <div className="space-y-5">
+      {/* Simple page header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-            Corporate Mortgage Pipeline · Team Manager → Operations Manager (Elton) → Bank Login via Mail → Owner Intelligence
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--bw-ink)] mt-1">
-            Operations, Case Logins &amp; In-Platform Bank Mail
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--bw-muted)] mt-1">
-            Team Manager opens Case Logins &amp; updates documents; Operations Manager (Elton) / Coordinator reviews the Information Sheet, applies for Bank Login via Platform Email under the exact same Reference #, manages all Bank Reverts inside the platform, and automatically briefs Owners.
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--bw-ink)]">Mortgage Cases</h1>
+          <p className="text-xs sm:text-sm text-[var(--bw-muted)] mt-1 max-w-2xl">
+            Team Manager opens the case → Elton (Ops) reviews → the bank is emailed with the same Ref # → bank replies are tracked here and Owners are briefed.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-gold text-xs py-1.5 min-h-[36px]">
-            <Download size={13} /> Full Excel
-          </a>
+        <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-outline text-xs py-1.5 min-h-[36px]">
+          <Download size={13} /> Download Excel
+        </a>
+      </div>
+
+      {/* One clear tab bar */}
+      <div role="tablist" aria-label="Mortgage cases sections" className="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-[var(--bw-soft)] border border-[var(--bw-line)] w-fit max-w-full">
+        {TABS.map((t) => {
+          const active = section === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              title={t.hint}
+              onClick={() => setSection(t.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition ${
+                active ? 'bg-[var(--bw-card)] text-[var(--bw-ink)] shadow-sm border border-[var(--bw-line-strong)]' : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)] border border-transparent'
+              }`}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* CASE DESK: the simple guided workflow */}
+      {section === 'cases' && <CaseLoginWorkbench deskLabel="Client Case Desk" onLoginsLoaded={setLiveCaseLogins} />}
+
+      {/* Summary cards for the sheets */}
+      {section !== 'cases' && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="bw-card p-4 space-y-1">
+            <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">Bank files</div>
+            <div className="font-display text-2xl font-extrabold text-[var(--bw-ink)] font-mono-num">{allRows.length}</div>
+            <div className="text-[11px] text-[var(--bw-primary)]">{allRows.filter((r) => r.docsFull === 'Yes').length} with full documents</div>
+          </div>
+          <div className="bw-card p-4 space-y-1">
+            <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">Loan volume</div>
+            <div className="font-display text-2xl font-extrabold text-[var(--bw-ink)] font-mono-num">{fmtAed(totalLoanVol, true)}</div>
+            <div className="text-[11px] text-[var(--bw-muted)]">All logged files</div>
+          </div>
+          <div className="bw-card p-4 space-y-1">
+            <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">Disbursed</div>
+            <div className="font-display text-2xl font-extrabold text-[var(--bw-primary)] font-mono-num">{fmtAed(totalDisb, true)}</div>
+            <div className="text-[11px] text-[var(--bw-muted)]">Money released by banks</div>
+          </div>
+          <div className="bw-card p-4 space-y-1">
+            <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">Expected payouts</div>
+            <div className="font-display text-2xl font-extrabold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] font-mono-num">{fmtAed(totalPayout, true)}</div>
+            <div className="text-[11px] text-[var(--bw-muted)]">Bank commission (before splits)</div>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Live Corporate Pipeline Case Logins, Information Sheet, Ops Review & In-Platform Bank Mail Workbench */}
-      <CaseLoginWorkbench
-        deskLabel="Corporate Case Login, Information Sheet & Bank Mail Desk"
-        onLoginsLoaded={setLiveCaseLogins}
-      />
-
-      {/* Split 4-Card Shining Black KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <GlossyBlackCard className="p-4 space-y-1" accent="emerald">
-          <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Logged Bank Files</div>
-          <div className="font-display text-2xl font-extrabold text-white font-mono-num">{allRows.length}</div>
-          <div className="text-[11px] text-[var(--bw-primary-bright)]">{allRows.filter((r) => r.docsFull === 'Yes').length} docs complete</div>
-        </GlossyBlackCard>
-        <GlossyBlackCard className="p-4 space-y-1" accent="dual">
-          <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Logged Loan Volume</div>
-          <div className="font-display text-2xl font-extrabold text-[var(--bw-primary-bright)] font-mono-num">{fmtAed(totalLoanVol, true)}</div>
-          <div className="text-[11px] text-slate-300">Synced with Platform Mail</div>
-        </GlossyBlackCard>
-        <GlossyBlackCard className="p-4 space-y-1" accent="gold">
-          <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Disbursed Volume</div>
-          <div className="font-display text-2xl font-extrabold text-[var(--bw-gold-soft)] font-mono-num">{fmtAed(totalDisb, true)}</div>
-          <div className="text-[11px] text-slate-300">Transferred &amp; Title Deed</div>
-        </GlossyBlackCard>
-        <GlossyBlackCard className="p-4 space-y-1" accent="emerald">
-          <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Expected Bank Payouts</div>
-          <div className="font-display text-2xl font-extrabold text-white font-mono-num">{fmtAed(totalPayout, true)}</div>
-          <div className="text-[11px] text-[var(--bw-primary-bright)]">Advisor + 3rd Party split</div>
-        </GlossyBlackCard>
-      </div>
-
-      {/* Add New Bank Login Form (Split Clean Card) */}
-      <section className="bw-card p-5 space-y-4">
-        <h2 className="font-display text-sm font-extrabold flex items-center gap-2">
-          <Plus size={16} className="text-[var(--bw-primary)]" /> Log New Bank Submission (Full CRM Requirement Fields)
-        </h2>
-        <form onSubmit={addLogin} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+      {/* Manual entry: only on the Master Sheet, hidden until needed */}
+      {section === 'coordinator' && (
+        <details className="bw-card p-5 group">
+          <summary className="cursor-pointer font-display text-sm font-extrabold flex items-center gap-2 select-none">
+            <Plus size={16} className="text-[var(--bw-primary)]" /> Add a bank file manually
+            <span className="text-[11px] font-semibold text-[var(--bw-muted)]">(only for files that did not go through the Case Desk)</span>
+          </summary>
+        <form onSubmit={addLogin} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs pt-4">
           <input value={form.clientName} onChange={(e) => setForm({ ...form, clientName: e.target.value })} placeholder="Client Name *" className="h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
           <input value={form.clientPhone} onChange={(e) => setForm({ ...form, clientPhone: e.target.value })} placeholder="Client Phone" className="h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
           <input value={form.clientEmail} onChange={(e) => setForm({ ...form, clientEmail: e.target.value })} placeholder="Client Email" className="h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
@@ -413,7 +451,8 @@ export default function CoordinatorAndLoginsPage() {
             <AttachmentPicker files={loginFiles} onChange={setLoginFiles} label="Attach Bank Login Pack (Application Form, EID, Statements, FOL)" compact />
           </div>
         </form>
-      </section>
+        </details>
+      )}
 
       {/* SECTION VIEW: COORDINATOR 32-COL MASTER OR ADVISOR LOGINS OR DISBURSED & PAYOUTS */}
       {section === 'coordinator' && (

@@ -295,6 +295,7 @@ export type CaseHandoffEventType =
   | 'BANK_ADDITIONAL_DOC_UPLOADED'
   | 'BANK_LOGIN_STATUS_UPDATED'
   | 'OWNER_BRIEFING_ISSUED'
+  | 'QUICK_ALERT_SENT'
   | 'STAGE_UPDATED';
 
 export interface CaseHandoffAlertSnapshot {
@@ -495,4 +496,9 @@ export interface UpdateCaseLoginStaffPatch {
   };
   /** Mark unread alerts addressed to the current user as read. */
   acknowledgeAlerts?: boolean;
+  /** One-click "Alert concerned person": pings Ops (Elton), the Team Manager, or both Owners with the full case snapshot. */
+  notifyPerson?: {
+    target: 'OPS_TEAM' | 'TEAM_MANAGER' | 'OWNERS';
+    message?: string;
+  };
 }
