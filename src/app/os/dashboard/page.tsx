@@ -12,6 +12,7 @@ import {
   FileLock2,
   FileText,
   LayoutGrid,
+  Mail,
   MapPin,
   MessageSquarePlus,
   Paperclip,
@@ -61,6 +62,35 @@ const EMPTY_DASHBOARD = {
     todayClientsLogins: 0,
     caseLoginsLoanVolumeAed: 0,
     activatedPortalsCount: 0,
+  },
+  ownerBankIntelligence: {
+    totalBankMailThreads: 0,
+    bankLoginsEmailedCount: 0,
+    bankRevertsAwaitingDocsCount: 0,
+    pendingAdditionalDocsCount: 0,
+    atRiskCount: 0,
+    opsUnreadAlertsCount: 0,
+    recentBriefings: [] as Array<{
+      caseLoginId: string;
+      refId: string;
+      clientName: string;
+      teamManagerName: string;
+      operationsManagerName: string;
+      loanAmountAed: number;
+      bankName: string;
+      direction: 'OUTBOUND_TO_BANK' | 'INBOUND_FROM_BANK';
+      intent: string;
+      urgency: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+      sentiment: 'POSITIVE' | 'NEUTRAL' | 'ACTION_REQUIRED' | 'RISK';
+      overallHealth: string;
+      whoHoldsAction: string;
+      requestedDocuments: string[];
+      openAdditionalDocs: Array<{ id: string; docName: string; status: string; bankName: string; fileName?: string }>;
+      ownerBriefingHeadline: string;
+      ownerBriefingSummary: string;
+      totalMailMessages: number;
+      sentAt: string;
+    }>,
   },
   leadStatusMonitor: [] as Array<{
     id: string;
@@ -372,6 +402,123 @@ export default function DashboardPage() {
           </>
         }
       />
+
+      {/* ================================================================= OWNER LIVE BANK MAIL INTELLIGENCE & CORPORATE PIPELINE BRIEFING */}
+      {(() => {
+        const bankIntel = data.ownerBankIntelligence ?? EMPTY_DASHBOARD.ownerBankIntelligence;
+        if (!bankIntel || (bankIntel.recentBriefings.length === 0 && bankIntel.bankLoginsEmailedCount === 0)) {
+          return null;
+        }
+        return (
+          <section className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] overflow-hidden shadow-sm" aria-label="Owner Bank Mail Intelligence">
+            <div className="bg-[#070e1a] text-white px-5 py-4 border-b border-[#d7b158]/35 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="grid size-9 place-items-center rounded-xl bg-[#d7b158]/20 border border-[#d7b158]/50 text-[#ecd9a2]">
+                  <Mail size={18} />
+                </span>
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ecd9a2]">
+                    {user?.isOwner
+                      ? 'Owner Live Bank Mail Intelligence · Automatically Analyzed'
+                      : 'Live Bank Mail Conversation Analysis · Corporate Pipeline'}
+                  </div>
+                  <h2 className="m-0 font-display text-[17px] font-extrabold text-white">
+                    {bankIntel.bankLoginsEmailedCount} Bank Login{bankIntel.bankLoginsEmailedCount === 1 ? '' : 's'} Emailed ·{' '}
+                    {bankIntel.pendingAdditionalDocsCount} Pending Bank Doc Request{bankIntel.pendingAdditionalDocsCount === 1 ? '' : 's'}
+                    {bankIntel.atRiskCount > 0 ? ` · ${bankIntel.atRiskCount} At Risk` : ''}
+                  </h2>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold text-slate-200">
+                  Team Manager → Ops (Elton) → Bank Mail → Owners
+                </span>
+                <Link
+                  href="/os/coordinator"
+                  className="rounded-full bg-[#d7b158] hover:bg-[#e5c26b] text-[#070e1a] px-3.5 py-1.5 text-[11px] font-extrabold no-underline inline-flex items-center gap-1 transition"
+                >
+                  Open Operations &amp; Mail Desk <ArrowRight size={12} />
+                </Link>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 grid gap-3 md:grid-cols-2">
+              {bankIntel.recentBriefings.map((b: (typeof EMPTY_DASHBOARD.ownerBankIntelligence.recentBriefings)[number]) => {
+                const isRisk = b.overallHealth === 'AT_RISK' || b.sentiment === 'RISK';
+                const isDocsNeeded = b.overallHealth === 'DOCS_PENDING' || b.openAdditionalDocs.length > 0;
+                return (
+                  <div
+                    key={b.caseLoginId}
+                    className={`rounded-2xl border p-4 space-y-2.5 text-xs ${
+                      isRisk
+                        ? 'border-red-400/70 bg-red-50/60 dark:bg-red-950/20'
+                        : isDocsNeeded
+                          ? 'border-[#d7b158] bg-[#faf5e8]/65 dark:bg-amber-950/20'
+                          : 'border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/50'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-[#070e1a] text-[#ecd9a2] px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold">
+                            {b.refId}
+                          </span>
+                          <span className="font-extrabold text-[13.5px] text-[var(--bw-ink)]">{b.clientName}</span>
+                          <StatusPill
+                            label={b.bankName}
+                            tone={isRisk ? 'alert' : isDocsNeeded ? 'gold' : 'emerald'}
+                          />
+                        </div>
+                        <div className="text-[11px] text-[var(--bw-muted)]">
+                          TM: <strong>{b.teamManagerName}</strong> → Ops: <strong>{b.operationsManagerName}</strong> ·{' '}
+                          <span className="font-mono-num font-bold text-[var(--bw-ink)]">{fmtAed(b.loanAmountAed, true)}</span> ·{' '}
+                          {b.totalMailMessages} mail{b.totalMailMessages === 1 ? '' : 's'}
+                        </div>
+                      </div>
+                      <Link
+                        href={`/os/coordinator?caseId=${encodeURIComponent(b.caseLoginId)}&tab=bank_mail`}
+                        className="rounded-full bg-[#042c22] hover:bg-[#0b5c48] text-white px-3 py-1.5 text-[10.5px] font-bold no-underline inline-flex items-center gap-1 shrink-0 transition"
+                      >
+                        Open Mail Thread <ArrowRight size={11} />
+                      </Link>
+                    </div>
+
+                    <div className="font-bold text-[var(--bw-ink)]">{b.ownerBriefingHeadline}</div>
+                    <p className="text-[11.5px] text-[var(--bw-body)] leading-relaxed m-0">{b.ownerBriefingSummary}</p>
+
+                    {b.openAdditionalDocs.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-[10.5px] font-extrabold text-red-700 dark:text-red-300">Bank Requested Docs:</span>
+                        {b.openAdditionalDocs.map((d) => (
+                          <span
+                            key={d.id}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              d.status === 'UPLOADED_BY_TM'
+                                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                                : 'bg-white text-red-700 border-red-300'
+                            }`}
+                          >
+                            {d.docName} · {d.status === 'UPLOADED_BY_TM' ? 'Uploaded (Ready for Ops)' : 'Pending TM'}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--bw-line)] text-[10.5px] text-[var(--bw-muted)]">
+                      <span>
+                        Next Action: <strong className="text-[var(--bw-ink)]">{b.whoHoldsAction}</strong>
+                      </span>
+                      <span className="font-mono-num">
+                        Urgency: <strong className={b.urgency === 'CRITICAL' || b.urgency === 'HIGH' ? 'text-red-600' : 'text-[var(--bw-ink)]'}>{b.urgency}</strong>
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* ================================================================= LIVE LEAD STATUS MONITOR (CREATOR · MAIN MANAGER · OWNER) */}
       <section className="space-y-4" aria-label="Live Lead Status Monitor">

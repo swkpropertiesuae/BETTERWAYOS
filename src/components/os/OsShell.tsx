@@ -6,7 +6,7 @@
  * a collapsible sidebar for the open section, a numbered workflow stepper with Prev / Next, and a phone tab bar.
  * Sections, names and order come from src/lib/os-nav.ts.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -96,13 +96,19 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Notice[]>([]);
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false));
-  useEffect(() => {
+
+  const refreshNotices = useCallback(() => {
     if (!enabled) return;
-    fetch('/api/v1/notifications')
+    fetch('/api/v1/notifications', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d?.notifications && setRows(d.notifications))
       .catch(() => {});
-  }, [enabled, pathname]);
+  }, [enabled]);
+
+  useEffect(() => {
+    refreshNotices();
+  }, [refreshNotices, pathname]);
+
   const unread = rows.filter((n) => !n.is_read).length;
   const readAll = async () => {
     try {
@@ -114,14 +120,23 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
   };
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className="swk-tbtn" onClick={() => setOpen((o) => !o)} aria-label={`Notifications, ${unread} unread`}>
+      <button
+        type="button"
+        className="swk-tbtn"
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          if (next) refreshNotices();
+        }}
+        aria-label={`Notifications, ${unread} unread`}
+      >
         <Bell size={17} />
         {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="swk-menu" style={{ width: 372, padding: 0, overflow: 'hidden' }}>
+        <div className="swk-menu" style={{ width: 400, padding: 0, overflow: 'hidden' }}>
           <div className="flex items-center px-4 py-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)]">
-            <b className="font-display text-[14.5px] text-[var(--bw-ink)]">Notifications</b>
+            <b className="font-display text-[14.5px] text-[var(--bw-ink)]">Corporate Alerts &amp; Briefings</b>
             <div className="flex-1" />
             {unread > 0 && (
               <button type="button" className="btn ghost sm" onClick={() => void readAll()}>
@@ -146,8 +161,8 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
                   <div className="flex gap-2.5 items-start">
                     {!n.is_read && <span className="w-2 h-2 rounded-full bg-[var(--bw-panel)] dark:bg-[var(--bw-gold-soft)] mt-1.5 flex-none" />}
                     <div className="min-w-0">
-                      <div className="text-[13.5px] font-semibold text-[var(--bw-ink)]">{n.title}</div>
-                      {n.body && <div className="text-xs text-[var(--bw-muted)] line-clamp-2 mt-0.5">{n.body}</div>}
+                      <div className="text-[13px] font-semibold text-[var(--bw-ink)]">{n.title}</div>
+                      {n.body && <div className="text-xs text-[var(--bw-muted)] line-clamp-3 mt-0.5 leading-relaxed">{n.body}</div>}
                     </div>
                   </div>
                 </button>

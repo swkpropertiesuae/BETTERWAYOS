@@ -397,10 +397,10 @@ export default function CrmPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Permanent Reference Workflow · Cold Calling / All Sources → Leads (Permanent Ref #) → Enquiry → Case Login (Same Ref #)"
+        eyebrow="Corporate Pipeline · Team Manager (Leads & Case Login) → Operations Manager (Elton) → Bank Login via Mail → Owner Intelligence"
         title="CRM: Leads,"
         accent="Enquiries & Clients"
-        subtitle="Capture leads from Cold Calling and every channel with an immutable Permanent Reference Number (BW-REF), then proceed directly to Enquiry and Case Login carrying the exact same Ref #."
+        subtitle="Team Manager captures leads with an immutable Permanent Reference Number (BW-REF), handles customer onboarding, and opens Case Logins carrying the exact same Ref # directly to Operations Manager (Elton) & Coordinator."
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/os/cold-calling" className="bw-btn bw-btn-outline text-xs min-h-[34px] no-underline">
@@ -410,7 +410,7 @@ export default function CrmPage() {
               Stage 2: Enquiry DBR &amp; Banks <ArrowRight size={13} />
             </Link>
             <Link href="/os/coordinator" className="bw-btn bw-btn-obsidian text-xs min-h-[34px] no-underline">
-              Stage 3: Create Client Case Login <ArrowRight size={13} />
+              Stage 3: Open Case Login &amp; Alert Ops <ArrowRight size={13} />
             </Link>
           </div>
         }

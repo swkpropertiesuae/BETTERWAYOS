@@ -9,20 +9,47 @@ import { clampString, isAllowedUploadFileName, parseFiniteNumber } from '@/lib/s
 import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { markLeadCaseLoggedIn } from '@/lib/leads/store';
 import { assertSingleClientAccess, sanitizeCaseLoginForClient, type ClientPortalSession } from './portal-auth';
+import {
+  buildInformationSheet,
+  CORPORATE_PIPELINE_DESKS,
+  createHandoffAlert,
+  hydrateCorporatePipeline,
+  isOperationsTeamReviewer,
+  isTeamManagerUser,
+  notifyBothOwnersBestEffort,
+  pushSupabaseNotificationBestEffort,
+  summarizeDocuments,
+} from './corporate-helpers';
+import {
+  analyzeBankMailMessage,
+  dispatchPlatformEmailBestEffort,
+  extractRefIdFromText,
+  formatBankMailSubject,
+  resolveDefaultBankEmail,
+  summarizeCaseBankConversation,
+} from './mail-analyzer';
 import type {
   ApplicantProfile,
+  BankAdditionalDocRequest,
+  BankLoginApplication,
+  BankMailAttachment,
+  BankMailMessage,
+  CaseHandoffAlert,
   CaseLoginDocument,
   CaseLoginRecord,
   ClientSafeCaseLogin,
   CoBorrowerProfile,
   CreateCaseLoginInput,
+  UpdateCaseLoginStaffPatch,
 } from './types';
+
+export { CORPORATE_PIPELINE_DESKS, isOperationsTeamReviewer, isTeamManagerUser };
 
 const SETTING_PREFIX = 'case_login:';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const VALID_STAGES = new Set<StageCode>(PIPELINE_STAGES.map((s) => s.code));
 
-const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-case-logins-v41.json');
+const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-case-logins-v42.json');
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -418,7 +445,241 @@ function buildSeedCaseLogins(): CaseLoginRecord[] {
         lengthOfServiceOrBusinessYears: 6,
       },
     }),
-  ];
+    // Live Corporate Pipeline Seed: Team Manager -> Elton (Ops Manager) -> Bank Login via Mail -> Emirates NBD Revert -> Analyzed & Owners Briefed
+    (() => {
+      const seed = hydrateCorporatePipeline(
+        makeSeed({
+          id: 'lgn-seed-05',
+          refId: 'BW-REF-2026-4105',
+          tempPass: 'BW-DEMO-4105',
+          creatorId: CORPORATE_PIPELINE_DESKS.teamManagerUserId,
+          creatorName: CORPORATE_PIPELINE_DESKS.teamManagerName,
+          creatorRole: 'TEAM_MANAGER',
+          when: d0,
+          stage: '05_SUBMIT',
+          leadChannel: 'Website',
+          community: 'Dubai Creek Harbour',
+          project: 'Creek Palace Residence',
+          value: 3_450_000,
+          loan: 2_760_000,
+          banks: ['Emirates NBD', 'ADIB', 'FAB'],
+          main: {
+            fullName: 'Karim Al-Hashimi',
+            workEmail: 'karim.hashimi@dpworld.com',
+            personalEmail: 'karim.h@icloud.com',
+            phone: '+971 50 612 7781',
+            nationality: 'UAE Expat (Jordan)',
+            emiratesId: '784-1987-5521908-1',
+            passportNo: 'JOR8812405',
+            ageYears: 39,
+            residency: 'expat_resident',
+            employmentType: 'salaried',
+            employerOrCompanyName: 'DP World PJSC',
+            designationOrActivity: 'Director Commercial Operations',
+            companySharePct: 0,
+            monthlyIncomeAed: 54_000,
+            annualTurnover12mAed: 0,
+            industryMarginPct: 0,
+            existingEmisAed: 2_200,
+            creditCardLimitsAed: 35_000,
+            lengthOfServiceOrBusinessYears: 6,
+          },
+          co: {
+            fullName: 'Layla Al-Hashimi',
+            relationshipToMain: 'Spouse',
+            workEmail: 'layla.hashimi@etisalat.ae',
+            personalEmail: 'layla.h@icloud.com',
+            phone: '+971 50 612 7782',
+            nationality: 'UAE Expat (Jordan)',
+            emiratesId: '784-1990-3321904-2',
+            passportNo: 'JOR8812406',
+            ageYears: 35,
+            residency: 'expat_resident',
+            employmentType: 'salaried',
+            employerOrCompanyName: 'e& (Etisalat UAE)',
+            designationOrActivity: 'Principal Product Manager',
+            companySharePct: 0,
+            monthlyIncomeAed: 32_000,
+            annualTurnover12mAed: 0,
+            industryMarginPct: 0,
+            existingEmisAed: 0,
+            creditCardLimitsAed: 20_000,
+            lengthOfServiceOrBusinessYears: 5,
+          },
+        }),
+      );
+
+      const outboundSubj = formatBankMailSubject(seed.refId, 'Emirates NBD', seed.mainApplicant.fullName);
+      const outboundBody = `Dear Emirates NBD Mortgage Desk,\n\nPlease find attached the Bank Login Application under permanent Case Reference ${seed.refId} for ${seed.mainApplicant.fullName} & ${seed.coBorrower?.fullName} (DP World PJSC / e& UAE).\n\nRequested Loan: AED 2,760,000 (80% LTV on AED 3,450,000 Creek Palace Residence).\nAttached: Signed Corporate Information Sheet (${seed.refId}) + verified KYC, salary credits & 6-month bank statements.\n\nBest regards,\nElton Frank — Operations Manager\nBetterway Mortgages LLC, Dubai`;
+      const outboundAnalysis = analyzeBankMailMessage({
+        direction: 'OUTBOUND_TO_BANK',
+        bankName: 'Emirates NBD',
+        caseRefId: seed.refId,
+        clientName: seed.mainApplicant.fullName,
+        subject: outboundSubj,
+        body: outboundBody,
+        loanAmountAed: 2_760_000,
+        attachmentsCount: 7,
+        isInitialSubmission: true,
+      });
+
+      const inboundSubj = `Re: ${outboundSubj}`;
+      const inboundBody = `Dear Elton,\n\nThank you for submitting application ${seed.refId} for Karim Al-Hashimi. Initial credit review is positive, however before Pre-Approval sign-off please provide:\n1. Updated Salary Certificate addressed to Emirates NBD dated within 30 days.\n2. Updated AECB Credit Bureau Report reflecting current credit card limits.\n\nRegards,\nEmirates NBD Mortgage Credit Underwriting`;
+      const inboundAnalysis = analyzeBankMailMessage({
+        direction: 'INBOUND_FROM_BANK',
+        bankName: 'Emirates NBD',
+        caseRefId: seed.refId,
+        clientName: seed.mainApplicant.fullName,
+        subject: inboundSubj,
+        body: inboundBody,
+        loanAmountAed: 2_760_000,
+      });
+
+      const blId = 'bl-seed-4105';
+      const mailOutId = 'mail-seed-4105-out';
+      const mailInId = 'mail-seed-4105-in';
+      const outTime = new Date(Date.now() - 4 * 3_600_000).toISOString();
+      const inTime = new Date(Date.now() - 1 * 3_600_000).toISOString();
+
+      seed.corporateStage = 'BANK_REVERT_DOCS_REQUESTED';
+      seed.informationSheet = {
+        ...seed.informationSheet!,
+        signedByClient: true,
+        informationSheetReady: true,
+        reviewedByOps: true,
+        reviewedByName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+        reviewedAt: outTime,
+        opsReviewNotes: 'CBUAE DBR verified under 50%, Information Sheet cleared and emailed to Emirates NBD.',
+      };
+      seed.opsHandoff = {
+        ...seed.opsHandoff!,
+        status: 'BANK_REVERT_ACTION_REQUIRED',
+        unreadByOps: true,
+        opsReviewStatus: 'APPROVED',
+        opsReviewRemarks: 'Bank Login emailed to Emirates NBD under BW-REF-2026-4105; bank reverted requesting 2 docs.',
+        teamManagerUpdateNote: 'DP World & e& UAE joint salaried pack verified — ready for ENBD.',
+      };
+      seed.bankLogins = [
+        {
+          id: blId,
+          caseRefId: seed.refId,
+          bankName: 'Emirates NBD',
+          bankRmName: 'ENBD Priority Mortgage Desk',
+          bankEmail: 'mortgages@emiratesnbd.com',
+          productType: '3-Year Fixed 3.99% STL',
+          ratePct: 3.99,
+          loanAmountAed: 2_760_000,
+          bankPortalRef: 'ENBD-2026-4105',
+          informationSheetAttached: true,
+          documentsSnapshotCount: 6,
+          appliedViaMailId: mailOutId,
+          appliedByUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+          appliedByName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+          appliedAt: outTime,
+          status: 'Bank Revert — Docs Requested',
+          notes: 'Submitted via platform mail with Information Sheet; bank requested updated Salary Cert & AECB.',
+        },
+      ];
+      seed.bankMailThread = [
+        {
+          id: mailInId,
+          caseLoginId: seed.id,
+          caseRefId: seed.refId,
+          bankLoginId: blId,
+          bankName: 'Emirates NBD',
+          direction: 'INBOUND_FROM_BANK',
+          fromName: 'Emirates NBD Credit Underwriting',
+          fromEmail: 'mortgages@emiratesnbd.com',
+          toEmail: CORPORATE_PIPELINE_DESKS.operationsManagerEmail,
+          ccEmails: [CORPORATE_PIPELINE_DESKS.teamManagerEmail],
+          subject: inboundSubj,
+          body: inboundBody,
+          attachments: [],
+          deliveryMode: 'PLATFORM_MAILBOX',
+          sentAt: inTime,
+          analysis: inboundAnalysis,
+        },
+        {
+          id: mailOutId,
+          caseLoginId: seed.id,
+          caseRefId: seed.refId,
+          bankLoginId: blId,
+          bankName: 'Emirates NBD',
+          direction: 'OUTBOUND_TO_BANK',
+          fromName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+          fromEmail: CORPORATE_PIPELINE_DESKS.operationsManagerEmail,
+          toEmail: 'mortgages@emiratesnbd.com',
+          ccEmails: [CORPORATE_PIPELINE_DESKS.teamManagerEmail],
+          subject: outboundSubj,
+          body: outboundBody,
+          attachments: [
+            { name: `Corporate-Information-Sheet-${seed.refId}.pdf`, kind: 'INFORMATION_SHEET' },
+            { name: 'main_applicant_kyc_pack.pdf', kind: 'CASE_DOCUMENT' },
+            { name: '6m_bank_statements.pdf', kind: 'CASE_DOCUMENT' },
+          ],
+          deliveryMode: 'PLATFORM_MAILBOX',
+          sentByUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+          sentByName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+          sentAt: outTime,
+          analysis: outboundAnalysis,
+        },
+      ];
+      seed.bankAdditionalDocRequests = inboundAnalysis.requestedDocuments.map((docName, idx) => ({
+        id: `breq-seed-4105-${idx + 1}`,
+        bankName: 'Emirates NBD',
+        mailMessageId: mailInId,
+        docName,
+        requestedAt: inTime,
+        status: 'PENDING',
+      }));
+      seed.handoffAlerts = [
+        createHandoffAlert({
+          record: seed,
+          eventType: 'OWNER_BRIEFING_ISSUED',
+          fromUserId: 'bank:emirates-nbd',
+          fromUserName: 'Platform Mail Intelligence',
+          toUserId: 'OWNERS',
+          toUserName: 'Owners (Warda Kapadia & Shabib Siraj)',
+          audience: 'OWNERS',
+          severity: 'warning',
+          title: inboundAnalysis.ownerBriefingHeadline,
+          summary: inboundAnalysis.ownerBriefingSummary,
+          latestChange: `Bank requested: ${inboundAnalysis.requestedDocuments.join(', ')}`,
+          createdAt: inTime,
+        }),
+        createHandoffAlert({
+          record: seed,
+          eventType: 'BANK_REVERT_RECEIVED',
+          fromUserId: 'bank:emirates-nbd',
+          fromUserName: 'Emirates NBD Credit Underwriting',
+          toUserId: CORPORATE_PIPELINE_DESKS.teamManagerUserId,
+          toUserName: CORPORATE_PIPELINE_DESKS.teamManagerName,
+          audience: 'TEAM_MANAGER',
+          severity: 'warning',
+          title: `Bank Revert (${seed.refId}) · Collect ${inboundAnalysis.requestedDocuments.length} Additional Doc(s)`,
+          summary: inboundAnalysis.ownerBriefingSummary,
+          latestChange: `Emirates NBD requested: ${inboundAnalysis.requestedDocuments.join(', ')}`,
+          createdAt: inTime,
+        }),
+        createHandoffAlert({
+          record: seed,
+          eventType: 'CASE_LOGIN_OPENED',
+          fromUserId: CORPORATE_PIPELINE_DESKS.teamManagerUserId,
+          fromUserName: CORPORATE_PIPELINE_DESKS.teamManagerName,
+          toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+          toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+          audience: 'OPS_TEAM',
+          severity: 'info',
+          title: `Case Login Opened · ${seed.refId} (${seed.mainApplicant.fullName})`,
+          summary: `Team Manager opened Case Login ${seed.refId} and alerted Operations Manager (Elton Frank) with full case dossier & Information Sheet.`,
+          latestChange: 'Case Login opened and alerted to Operations Manager.',
+          createdAt: outTime,
+        }),
+      ];
+      seed.bankConversationIntel = summarizeCaseBankConversation(seed);
+      return seed;
+    })(),
+  ].map(hydrateCorporatePipeline);
 }
 
 // Local fallback store (for offline dev / Vitest when Supabase is not provisioned)
@@ -431,7 +692,7 @@ function readLocalStore(): CaseLoginRecord[] {
       const raw = fs.readFileSync(LOCAL_STORE_PATH, 'utf8');
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        memoryCache = parsed as CaseLoginRecord[];
+        memoryCache = (parsed as CaseLoginRecord[]).map(hydrateCorporatePipeline);
         return memoryCache;
       }
     }
@@ -465,7 +726,9 @@ async function readAllCaseLoginsRaw(): Promise<CaseLoginRecord[]> {
   if (isSupabaseConfigured()) {
     try {
       const map = await listSettings<CaseLoginRecord>(SETTING_PREFIX);
-      const rows = Object.values(map).filter((r) => Boolean(r && r.id && r.refId));
+      const rows = Object.values(map)
+        .filter((r) => Boolean(r && r.id && r.refId))
+        .map(hydrateCorporatePipeline);
       return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     } catch {
       return readLocalStore();
@@ -478,37 +741,46 @@ async function readCaseLoginByIdRaw(id: string): Promise<CaseLoginRecord | null>
   if (isSupabaseConfigured()) {
     try {
       const row = await readSetting<CaseLoginRecord | null>(`${SETTING_PREFIX}${id}`, null);
-      if (row) return row;
+      if (row) return hydrateCorporatePipeline(row);
     } catch {
       /* fallback */
     }
   }
-  return readLocalStore().find((r) => r.id === id) ?? null;
+  const hit = readLocalStore().find((r) => r.id === id) ?? null;
+  return hit ? hydrateCorporatePipeline(hit) : null;
 }
 
 async function writeCaseLoginRaw(record: CaseLoginRecord, updatedBy: string): Promise<void> {
+  const hydrated = hydrateCorporatePipeline(record);
   if (isSupabaseConfigured()) {
-    await writeSetting(`${SETTING_PREFIX}${record.id}`, record, updatedBy);
+    await writeSetting(`${SETTING_PREFIX}${hydrated.id}`, hydrated, updatedBy);
     return;
   }
   const all = readLocalStore();
-  const idx = all.findIndex((r) => r.id === record.id);
-  const next = idx >= 0 ? all.map((r, i) => (i === idx ? record : r)) : [record, ...all];
+  const idx = all.findIndex((r) => r.id === hydrated.id);
+  const next = idx >= 0 ? all.map((r, i) => (i === idx ? hydrated : r)) : [hydrated, ...all];
   persistLocalStore(next);
 }
 
 /**
- * HARDCODED CREATOR-ONLY ISOLATION POLICY:
- * - Owner accounts (Warda Kapadia & Shabib Siraj) see ALL Case Logins across the firm.
- * - Every other staff member (Advisor, Sales, Coordinator, Ops, etc.) ONLY sees Case Logins they created.
+ * CORPORATE PIPELINE VISIBILITY & ISOLATION POLICY:
+ * - Owners (Warda Kapadia & Shabib Siraj): full visibility across ALL cases, mail threads & briefings.
+ * - Operations Manager (Elton Frank) & Coordinator / Office Admin Desk: full access to review alerted Case Logins,
+ *   verify Information Sheets, and handle Bank Login emails & bank reverts.
+ * - Team Manager (Daniel Xavier): manages own/handled customer cases & document handoffs.
+ * - Advisors (Asif Khan, Reshma): STRICT CREATOR-ONLY ISOLATION (can ONLY view/edit Case Logins they created).
  */
 export function canUserViewCaseLogin(user: SessionUser, record: CaseLoginRecord): boolean {
   if (user.role === 'OWNER') return true;
+  if (isOperationsTeamReviewer(user)) return true;
+  if (isTeamManagerUser(user) && record.teamManagerUserId === user.id) return true;
   return record.createdByUserId === user.id;
 }
 
 export function canUserEditCaseLogin(user: SessionUser, record: CaseLoginRecord): boolean {
   if (user.role === 'OWNER') return true;
+  if (isOperationsTeamReviewer(user)) return true;
+  if (isTeamManagerUser(user) && record.teamManagerUserId === user.id) return true;
   return record.createdByUserId === user.id;
 }
 
@@ -724,9 +996,61 @@ export async function createCaseLogin(
         createdAt: nowIso,
       },
     ],
+    teamManagerUserId: actor.id,
+    teamManagerName: actor.name,
+    operationsManagerId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+    operationsManagerName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+    corporateStage: 'CASE_LOGIN_OPENED',
+    bankLogins: [],
+    bankMailThread: [],
+    bankAdditionalDocRequests: [],
+    handoffAlerts: [],
   };
 
+  // Auto-generate Corporate Information Sheet & immediately alert Operations Manager (Elton Frank) with full Case ID details
+  const infoSheet = buildInformationSheet(record, input.informationSheet);
+  const docStats = summarizeDocuments(record.documents);
+  record.informationSheet = infoSheet;
+  record.opsHandoff = {
+    status: 'ALERTED_TO_OPS',
+    lastAlertedAt: nowIso,
+    lastAlertedBy: actor.name,
+    alertCount: 1,
+    unreadByOps: true,
+    latestDocumentSummary: docStats.summary,
+    missingMandatoryDocs: docStats.missingMandatoryDocs,
+    teamManagerUpdateNote: clampString(input.teamManagerUpdateNote, 600) || undefined,
+    opsReviewStatus: 'PENDING',
+  };
+
+  const openAlert = createHandoffAlert({
+    record,
+    eventType: 'CASE_LOGIN_OPENED',
+    fromUserId: actor.id,
+    fromUserName: actor.name,
+    toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+    toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+    audience: 'OPS_TEAM',
+    severity: 'info',
+    title: `New Case Login ${refId} · ${mainApplicant.fullName} (AED ${reqLoan.toLocaleString('en-US')})`,
+    summary: `${actor.name} opened Case Login ${refId} for ${partyLabel} · ${record.propertyDetails.community} · Loan AED ${reqLoan.toLocaleString('en-US')} (${record.propertyDetails.ltvPct}% LTV · DBR ${infoSheet.cbuaeMetrics.stressedDbrPct}%). Target Banks: ${record.propertyDetails.preferredBanks.join(', ')}. Docs: ${docStats.summary}. Information Sheet ready.${
+      input.teamManagerUpdateNote ? ` Note: ${clampString(input.teamManagerUpdateNote, 240)}` : ''
+    }`,
+    latestChange: `Case Login ${refId} opened by ${actor.name} and alerted with full dossier + Information Sheet.`,
+    createdAt: nowIso,
+  });
+  record.handoffAlerts = [openAlert];
+  record.bankConversationIntel = summarizeCaseBankConversation(record);
+
   await writeCaseLoginRaw(record, actor.id);
+  await pushSupabaseNotificationBestEffort({
+    recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+    severity: 'info',
+    title: openAlert.title,
+    body: openAlert.summary,
+    href: `/os/coordinator?caseId=${encodeURIComponent(record.id)}`,
+  });
+
   // If this Case Login carries a Lead's permanent Ref #, automatically sync the Lead status to "Logged In"
   if (cleanedPreferred) {
     await markLeadCaseLoggedIn(refId, actor).catch(() => null);
@@ -741,25 +1065,270 @@ export async function createCaseLogin(
   };
 }
 
+/** Internal shared processor for inbound bank revert emails (used by both staff UI and inbound webhook). */
+async function applyInboundBankRevertToRecord(
+  rec: CaseLoginRecord,
+  revert: NonNullable<UpdateCaseLoginStaffPatch['recordBankRevertMail']>,
+  actorId: string,
+): Promise<CaseLoginRecord> {
+  const nowIso = new Date().toISOString();
+  const bankName = clampString(revert.bankName, 100) || rec.bankLogins?.[0]?.bankName || 'Partner Bank';
+  const fromEmail = clampString(revert.fromEmail, 160).toLowerCase() || resolveDefaultBankEmail(bankName);
+  const fromName = clampString(revert.fromName, 120) || `${bankName} Mortgage Underwriting`;
+  const subject = formatBankMailSubject(rec.refId, bankName, rec.mainApplicant.fullName, revert.subject);
+  const body = clampString(revert.body, 6000);
+  if (!body) throw new Error('BAD_REQUEST: Bank revert email body is required.');
+
+  const next: CaseLoginRecord = {
+    ...rec,
+    updatedAt: nowIso,
+    stageHistory: [...rec.stageHistory],
+    documents: rec.documents.map((d) => ({ ...d })),
+    notes: [...rec.notes],
+    bankLogins: (rec.bankLogins ?? []).map((b) => ({ ...b })),
+    bankMailThread: [...(rec.bankMailThread ?? [])],
+    bankAdditionalDocRequests: [...(rec.bankAdditionalDocRequests ?? [])],
+    handoffAlerts: [...(rec.handoffAlerts ?? [])],
+  };
+
+  const matchedBl =
+    (revert.bankLoginId ? next.bankLogins!.find((b) => b.id === revert.bankLoginId) : undefined) ??
+    next.bankLogins!.find((b) => b.bankName.toLowerCase() === bankName.toLowerCase()) ??
+    next.bankLogins![0];
+
+  const analysis = analyzeBankMailMessage({
+    direction: 'INBOUND_FROM_BANK',
+    bankName,
+    caseRefId: next.refId,
+    clientName: next.mainApplicant.fullName,
+    subject,
+    body,
+    loanAmountAed: matchedBl?.loanAmountAed ?? next.propertyDetails.requestedLoanAed,
+    attachmentsCount: revert.attachments?.length ?? 0,
+  });
+
+  const mailMsgId = `mail-${crypto.randomUUID().slice(0, 10)}`;
+  const mailAttachments: BankMailAttachment[] = (revert.attachments ?? [])
+    .map((n) => clampString(n, 160))
+    .filter(Boolean)
+    .map((name) => ({ name, kind: 'BANK_ATTACHMENT' }));
+
+  const inboundMsg: BankMailMessage = {
+    id: mailMsgId,
+    caseLoginId: next.id,
+    caseRefId: next.refId,
+    bankLoginId: matchedBl?.id,
+    bankName,
+    direction: 'INBOUND_FROM_BANK',
+    fromName,
+    fromEmail,
+    toEmail: CORPORATE_PIPELINE_DESKS.operationsManagerEmail,
+    ccEmails: [CORPORATE_PIPELINE_DESKS.teamManagerEmail],
+    subject,
+    body,
+    attachments: mailAttachments,
+    deliveryMode: revert.deliveryMode ?? 'PLATFORM_MAILBOX',
+    sentAt: nowIso,
+    analysis,
+  };
+  next.bankMailThread!.unshift(inboundMsg);
+
+  // Auto-create trackable additional doc requests extracted by the analyzer
+  if (analysis.requestedDocuments.length > 0) {
+    const existingOpen = new Set(
+      next.bankAdditionalDocRequests!
+        .filter((r) => r.status !== 'SENT_TO_BANK' && r.bankName.toLowerCase() === bankName.toLowerCase())
+        .map((r) => r.docName.toLowerCase()),
+    );
+    for (const docName of analysis.requestedDocuments) {
+      if (!existingOpen.has(docName.toLowerCase())) {
+        next.bankAdditionalDocRequests!.unshift({
+          id: `breq-${crypto.randomUUID().slice(0, 10)}`,
+          bankName,
+          mailMessageId: mailMsgId,
+          docName,
+          requestedAt: nowIso,
+          status: 'PENDING',
+        });
+      }
+    }
+  }
+
+  // Auto-sync BankLoginApplication status + corporateStage + pipelineStage from analyzed intent
+  if (matchedBl) {
+    if (analysis.intent === 'ADDITIONAL_DOCS_REQUESTED') matchedBl.status = 'Bank Revert — Docs Requested';
+    else if (analysis.intent === 'PRE_APPROVAL_ISSUED') matchedBl.status = 'Pre-Approved';
+    else if (analysis.intent === 'VALUATION_SCHEDULED') matchedBl.status = 'Valuation';
+    else if (analysis.intent === 'FOL_ISSUED') matchedBl.status = 'FOL Issued';
+    else if (analysis.intent === 'DISBURSAL_CONFIRMED') matchedBl.status = 'Disbursed';
+    else if (analysis.intent === 'DECLINED_OR_RISK') matchedBl.status = 'Declined';
+  }
+
+  if (analysis.intent === 'ADDITIONAL_DOCS_REQUESTED' || analysis.intent === 'CLARIFICATION_QUERY') {
+    next.corporateStage = 'BANK_REVERT_DOCS_REQUESTED';
+  } else if (
+    analysis.intent === 'PRE_APPROVAL_ISSUED' ||
+    analysis.intent === 'VALUATION_SCHEDULED' ||
+    analysis.intent === 'FOL_ISSUED' ||
+    analysis.intent === 'DISBURSAL_CONFIRMED'
+  ) {
+    next.corporateStage = 'BANK_APPROVED_STAGE';
+  }
+
+  const stageFromIntent: Partial<Record<typeof analysis.intent, StageCode>> = {
+    PRE_APPROVAL_ISSUED: '06_PRE_APPROVAL',
+    VALUATION_SCHEDULED: '07_VALUATION',
+    FOL_ISSUED: '08_FOL',
+    DISBURSAL_CONFIRMED: '10_DISBURSAL',
+  };
+  const nextPipe = stageFromIntent[analysis.intent];
+  if (nextPipe && nextPipe !== next.pipelineStage) {
+    next.pipelineStage = nextPipe;
+    next.stageHistory.push({
+      stage: nextPipe,
+      updatedAt: nowIso,
+      updatedBy: `${bankName} (Mail Analysis)`,
+      note: analysis.ownerBriefingHeadline,
+    });
+  }
+
+  const docStats = summarizeDocuments(next.documents);
+  next.opsHandoff = {
+    ...(next.opsHandoff ?? {
+      status: 'BANK_REVERT_ACTION_REQUIRED',
+      alertCount: 0,
+      unreadByOps: true,
+      latestDocumentSummary: docStats.summary,
+      missingMandatoryDocs: docStats.missingMandatoryDocs,
+      opsReviewStatus: 'APPROVED',
+    }),
+    status:
+      analysis.intent === 'ADDITIONAL_DOCS_REQUESTED' || analysis.intent === 'CLARIFICATION_QUERY' || analysis.intent === 'DECLINED_OR_RISK'
+        ? 'BANK_REVERT_ACTION_REQUIRED'
+        : 'BANK_LOGGED_IN',
+    lastAlertedAt: nowIso,
+    lastAlertedBy: fromName,
+    alertCount: (next.opsHandoff?.alertCount ?? 0) + 1,
+    unreadByOps: true,
+    latestDocumentSummary: docStats.summary,
+    missingMandatoryDocs: docStats.missingMandatoryDocs,
+  };
+
+  // 1. Alert Operations Manager (Elton Frank)
+  const opsAlert = createHandoffAlert({
+    record: next,
+    eventType: 'BANK_REVERT_RECEIVED',
+    fromUserId: `bank:${bankName.toLowerCase().replace(/\s+/g, '-')}`,
+    fromUserName: fromName,
+    toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+    toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+    audience: 'OPS_TEAM',
+    severity: analysis.sentiment === 'RISK' || analysis.sentiment === 'ACTION_REQUIRED' ? 'warning' : 'success',
+    title: `Bank Revert (${bankName}) · ${next.refId}`,
+    summary: analysis.ownerBriefingSummary,
+    latestChange: analysis.ownerBriefingHeadline,
+    createdAt: nowIso,
+  });
+
+  // 2. Alert Team Manager when bank asks for more documents or clarifications
+  const tmUserId = next.teamManagerUserId || next.createdByUserId || CORPORATE_PIPELINE_DESKS.teamManagerUserId;
+  const tmName = next.teamManagerName || next.createdByName || CORPORATE_PIPELINE_DESKS.teamManagerName;
+  const tmAlert = createHandoffAlert({
+    record: next,
+    eventType: 'BANK_REVERT_RECEIVED',
+    fromUserId: `bank:${bankName.toLowerCase().replace(/\s+/g, '-')}`,
+    fromUserName: fromName,
+    toUserId: tmUserId,
+    toUserName: tmName,
+    audience: 'TEAM_MANAGER',
+    severity: analysis.sentiment === 'RISK' || analysis.sentiment === 'ACTION_REQUIRED' ? 'warning' : 'success',
+    title:
+      analysis.requestedDocuments.length > 0
+        ? `Bank Asked ${analysis.requestedDocuments.length} Additional Doc(s) · ${next.refId} (${bankName})`
+        : `${bankName} Reverted on ${next.refId}`,
+    summary: analysis.ownerBriefingSummary,
+    latestChange:
+      analysis.requestedDocuments.length > 0
+        ? `Requested: ${analysis.requestedDocuments.join(', ')}`
+        : analysis.ownerBriefingHeadline,
+    createdAt: nowIso,
+  });
+
+  // 3. Automatically brief BOTH Owners (Warda Kapadia & Shabib Siraj) with analyzed summary of what is happening!
+  const ownerAlert = createHandoffAlert({
+    record: next,
+    eventType: 'OWNER_BRIEFING_ISSUED',
+    fromUserId: 'system:mail-analyzer',
+    fromUserName: 'Bank Mail Intelligence',
+    toUserId: 'OWNERS',
+    toUserName: 'Owners (Warda Kapadia & Shabib Siraj)',
+    audience: 'OWNERS',
+    severity: analysis.sentiment === 'RISK' ? 'warning' : analysis.sentiment === 'ACTION_REQUIRED' ? 'warning' : 'success',
+    title: analysis.ownerBriefingHeadline,
+    summary: analysis.ownerBriefingSummary,
+    latestChange: `Next: ${analysis.nextActorLabel}`,
+    createdAt: nowIso,
+  });
+
+  next.handoffAlerts = [ownerAlert, tmAlert, opsAlert, ...next.handoffAlerts!].slice(0, 80);
+  next.bankConversationIntel = summarizeCaseBankConversation(next);
+
+  await writeCaseLoginRaw(next, actorId);
+
+  const mailHref = `/os/coordinator?caseId=${encodeURIComponent(next.id)}&tab=bank_mail`;
+  await Promise.all([
+    pushSupabaseNotificationBestEffort({
+      recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      severity: opsAlert.severity,
+      title: opsAlert.title,
+      body: opsAlert.summary,
+      href: mailHref,
+    }),
+    pushSupabaseNotificationBestEffort({
+      recipientUserId: tmUserId,
+      severity: tmAlert.severity,
+      title: tmAlert.title,
+      body: tmAlert.summary,
+      href: mailHref,
+    }),
+    notifyBothOwnersBestEffort({
+      severity: ownerAlert.severity,
+      title: ownerAlert.title,
+      body: ownerAlert.summary,
+      href: mailHref,
+    }),
+  ]);
+
+  return next;
+}
+
 export async function updateCaseLoginByStaff(
   actor: SessionUser,
   id: string,
-  patch: {
-    pipelineStage?: StageCode;
-    stageNote?: string;
-    documentUpdate?: {
-      docId: string;
-      status: CaseLoginDocument['status'];
-      fileName?: string;
-      notes?: string;
-    };
-    staffNote?: string;
-  },
+  patch: UpdateCaseLoginStaffPatch,
 ): Promise<CaseLoginRecord> {
   const rec = await readCaseLoginByIdRaw(id);
   if (!rec) throw new Error('NOT_FOUND: Case Login not found.');
   if (!canUserEditCaseLogin(actor, rec)) {
-    throw new Error('FORBIDDEN: Only the Case Login creator or Owners can update this client file.');
+    throw new Error('FORBIDDEN: You do not have permission to update this client file.');
+  }
+
+  // Enforce Corporate Segregation of Duties: Operations Review, Bank Login via Mail & Bank Replies belong strictly to Ops Manager / Coordinator / Owners
+  if (
+    (patch.opsReview || patch.bankLoginViaMail || patch.replyBankMail || patch.bankLoginStatusUpdate) &&
+    !isOperationsTeamReviewer(actor)
+  ) {
+    throw new Error(
+      'FORBIDDEN: Operations review, Bank Login mail applications, and Bank replies are restricted to the Operations Manager (Elton Frank), Coordinator Desk, or Owners.',
+    );
+  }
+
+  // Inbound bank revert shortcut (delegates cleanly to shared analyzer + Owner briefing processor)
+  if (patch.recordBankRevertMail) {
+    if (!isOperationsTeamReviewer(actor)) {
+      throw new Error('FORBIDDEN: Only Operations Manager / Coordinator / Owners can log inbound bank revert emails.');
+    }
+    return applyInboundBankRevertToRecord(rec, patch.recordBankRevertMail, actor.id);
   }
 
   const nowIso = new Date().toISOString();
@@ -769,8 +1338,22 @@ export async function updateCaseLoginByStaff(
     stageHistory: [...rec.stageHistory],
     documents: rec.documents.map((d) => ({ ...d })),
     notes: [...rec.notes],
+    bankLogins: (rec.bankLogins ?? []).map((b) => ({ ...b })),
+    bankMailThread: [...(rec.bankMailThread ?? [])],
+    bankAdditionalDocRequests: (rec.bankAdditionalDocRequests ?? []).map((r) => ({ ...r })),
+    handoffAlerts: [...(rec.handoffAlerts ?? [])],
   };
 
+  const pushAlert = (alert: CaseHandoffAlert) => {
+    next.handoffAlerts = [alert, ...(next.handoffAlerts ?? [])].slice(0, 80);
+  };
+
+  const tmUserId = next.teamManagerUserId || next.createdByUserId || CORPORATE_PIPELINE_DESKS.teamManagerUserId;
+  const tmName = next.teamManagerName || next.createdByName || CORPORATE_PIPELINE_DESKS.teamManagerName;
+  const caseHref = `/os/coordinator?caseId=${encodeURIComponent(next.id)}`;
+  const mailHref = `${caseHref}&tab=bank_mail`;
+
+  // 1. Pipeline Stage update
   if (patch.pipelineStage && VALID_STAGES.has(patch.pipelineStage) && patch.pipelineStage !== rec.pipelineStage) {
     next.pipelineStage = patch.pipelineStage;
     next.stageHistory.push({
@@ -781,6 +1364,7 @@ export async function updateCaseLoginByStaff(
     });
   }
 
+  // 2. Document update (auto-alerts Elton Frank / Ops Team with full Case ID snapshot)
   if (patch.documentUpdate?.docId) {
     const targetDoc = next.documents.find((d) => d.id === patch.documentUpdate!.docId);
     if (!targetDoc) throw new Error('NOT_FOUND: Document checklist item not found.');
@@ -796,8 +1380,684 @@ export async function updateCaseLoginByStaff(
     if (patch.documentUpdate.notes !== undefined) {
       targetDoc.notes = clampString(patch.documentUpdate.notes, 400);
     }
+
+    const docStats = summarizeDocuments(next.documents);
+    if (next.corporateStage === 'CASE_LOGIN_OPENED' || next.corporateStage === 'DOCS_QUERY_TO_TEAM_MANAGER') {
+      next.corporateStage = 'DOCS_UPDATED_TO_OPS';
+    }
+    next.opsHandoff = {
+      ...(next.opsHandoff ?? {
+        status: 'ALERTED_TO_OPS',
+        alertCount: 0,
+        unreadByOps: true,
+        latestDocumentSummary: docStats.summary,
+        missingMandatoryDocs: docStats.missingMandatoryDocs,
+        opsReviewStatus: 'PENDING',
+      }),
+      lastAlertedAt: nowIso,
+      lastAlertedBy: actor.name,
+      alertCount: (next.opsHandoff?.alertCount ?? 0) + 1,
+      unreadByOps: true,
+      latestDocumentSummary: docStats.summary,
+      missingMandatoryDocs: docStats.missingMandatoryDocs,
+    };
+
+    const docAlert = createHandoffAlert({
+      record: next,
+      eventType: 'DOCUMENT_UPDATED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+      audience: 'OPS_TEAM',
+      severity: 'info',
+      title: `Document Updated (${next.refId}) · ${targetDoc.name} → ${targetDoc.status.toUpperCase()}`,
+      summary: `${actor.name} updated "${targetDoc.name}"${targetDoc.fileName ? ` (${targetDoc.fileName})` : ''} to ${targetDoc.status} on Case ${next.refId} (${next.mainApplicant.fullName}). Docs: ${docStats.summary}.`,
+      latestChange: `${targetDoc.name} marked ${targetDoc.status}`,
+      createdAt: nowIso,
+    });
+    pushAlert(docAlert);
+    await pushSupabaseNotificationBestEffort({
+      recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      severity: 'info',
+      title: docAlert.title,
+      body: docAlert.summary,
+      href: caseHref,
+    });
   }
 
+  // 3. Information Sheet update (auto-alerts Elton Frank / Ops Team)
+  if (patch.informationSheetUpdate) {
+    next.informationSheet = buildInformationSheet(next, patch.informationSheetUpdate);
+    const docStats = summarizeDocuments(next.documents);
+    next.opsHandoff = {
+      ...(next.opsHandoff ?? {
+        status: 'ALERTED_TO_OPS',
+        alertCount: 0,
+        unreadByOps: true,
+        latestDocumentSummary: docStats.summary,
+        missingMandatoryDocs: docStats.missingMandatoryDocs,
+        opsReviewStatus: 'PENDING',
+      }),
+      lastAlertedAt: nowIso,
+      lastAlertedBy: actor.name,
+      alertCount: (next.opsHandoff?.alertCount ?? 0) + 1,
+      unreadByOps: true,
+      latestDocumentSummary: docStats.summary,
+      missingMandatoryDocs: docStats.missingMandatoryDocs,
+    };
+    const infoAlert = createHandoffAlert({
+      record: next,
+      eventType: 'INFO_SHEET_UPDATED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+      audience: 'OPS_TEAM',
+      severity: 'info',
+      title: `Information Sheet Updated · ${next.refId} (${next.mainApplicant.fullName})`,
+      summary: `${actor.name} updated the Corporate Information Sheet for ${next.refId} (DBR ${next.informationSheet.cbuaeMetrics.stressedDbrPct}% · LTV ${next.informationSheet.cbuaeMetrics.actualLtvPct}% · Client Signed: ${next.informationSheet.signedByClient ? 'Yes' : 'Pending'}).`,
+      latestChange: 'Corporate Information Sheet updated.',
+      createdAt: nowIso,
+    });
+    pushAlert(infoAlert);
+  }
+
+  // 4. Explicit Team Manager -> Operations Manager / Coordinator Full Case & Document Alert
+  if (patch.alertOpsUpdate) {
+    const note = clampString(patch.alertOpsUpdate.note, 600);
+    const docStats = summarizeDocuments(next.documents);
+    if (next.corporateStage === 'CASE_LOGIN_OPENED' || next.corporateStage === 'DOCS_QUERY_TO_TEAM_MANAGER') {
+      next.corporateStage = 'DOCS_UPDATED_TO_OPS';
+    }
+    next.opsHandoff = {
+      ...(next.opsHandoff ?? {
+        status: 'ALERTED_TO_OPS',
+        alertCount: 0,
+        unreadByOps: true,
+        latestDocumentSummary: docStats.summary,
+        missingMandatoryDocs: docStats.missingMandatoryDocs,
+        opsReviewStatus: 'PENDING',
+      }),
+      status: 'ALERTED_TO_OPS',
+      lastAlertedAt: nowIso,
+      lastAlertedBy: actor.name,
+      alertCount: (next.opsHandoff?.alertCount ?? 0) + 1,
+      unreadByOps: true,
+      latestDocumentSummary: docStats.summary,
+      missingMandatoryDocs: docStats.missingMandatoryDocs,
+      teamManagerUpdateNote: note || next.opsHandoff?.teamManagerUpdateNote,
+    };
+    const handoffAlert = createHandoffAlert({
+      record: next,
+      eventType: 'HANDOFF_SENT_TO_OPS',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+      audience: 'OPS_TEAM',
+      severity: 'info',
+      title: `Case & Docs Alert to Operations · ${next.refId} (${next.mainApplicant.fullName})`,
+      summary: `${actor.name} alerted Operations Manager (${CORPORATE_PIPELINE_DESKS.operationsManagerName}) & Coordinator Desk on ${next.refId} · Loan AED ${next.propertyDetails.requestedLoanAed.toLocaleString('en-US')} · Docs: ${docStats.summary}.${note ? ` Update: ${note}` : ''}`,
+      latestChange: note || 'Full Case ID & document packet sent to Operations Manager.',
+      createdAt: nowIso,
+    });
+    pushAlert(handoffAlert);
+    await pushSupabaseNotificationBestEffort({
+      recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      severity: 'info',
+      title: handoffAlert.title,
+      body: handoffAlert.summary,
+      href: caseHref,
+    });
+  }
+
+  // 5. Team Manager uploads a bank-requested additional document -> alerts Operations Manager (Elton) to reply to the bank
+  if (patch.resolveAdditionalDoc) {
+    const reqItem = next.bankAdditionalDocRequests!.find((r) => r.id === patch.resolveAdditionalDoc!.requestId);
+    if (!reqItem) throw new Error('NOT_FOUND: Bank additional document request not found.');
+    const cleanFile = clampString(patch.resolveAdditionalDoc.fileName, 180);
+    if (!isAllowedUploadFileName(cleanFile)) {
+      throw new Error('BAD_REQUEST: Blocked or invalid file extension.');
+    }
+    reqItem.status = 'UPLOADED_BY_TM';
+    reqItem.fileName = cleanFile;
+    reqItem.notes = clampString(patch.resolveAdditionalDoc.notes, 400) || undefined;
+    reqItem.updatedAt = nowIso;
+    reqItem.updatedBy = actor.name;
+
+    const uploadedAlert = createHandoffAlert({
+      record: next,
+      eventType: 'BANK_ADDITIONAL_DOC_UPLOADED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+      audience: 'OPS_TEAM',
+      severity: 'success',
+      title: `Bank-Requested Doc Uploaded (${next.refId}) · ${reqItem.docName}`,
+      summary: `${actor.name} uploaded "${cleanFile}" for ${reqItem.bankName}'s request ("${reqItem.docName}") on ${next.refId}. Ready for Operations Manager to reply inside the Bank Mail thread.`,
+      latestChange: `Uploaded ${cleanFile} for ${reqItem.bankName}`,
+      createdAt: nowIso,
+    });
+    pushAlert(uploadedAlert);
+    await pushSupabaseNotificationBestEffort({
+      recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      severity: 'success',
+      title: uploadedAlert.title,
+      body: uploadedAlert.summary,
+      href: mailHref,
+    });
+  }
+
+  // 6. Operations Manager / Coordinator / Owner Review of Case + Information Sheet
+  if (patch.opsReview) {
+    const decision = patch.opsReview.decision;
+    const remarks = clampString(patch.opsReview.remarks, 800);
+    const docStats = summarizeDocuments(next.documents);
+
+    next.opsHandoff = {
+      ...(next.opsHandoff ?? {
+        status: 'UNDER_OPS_REVIEW',
+        alertCount: 1,
+        unreadByOps: false,
+        latestDocumentSummary: docStats.summary,
+        missingMandatoryDocs: docStats.missingMandatoryDocs,
+        opsReviewStatus: 'IN_REVIEW',
+      }),
+      unreadByOps: false,
+      opsAcknowledgedAt: nowIso,
+      opsReviewStatus: decision,
+      opsReviewRemarks: remarks || next.opsHandoff?.opsReviewRemarks,
+      status:
+        decision === 'APPROVED'
+          ? 'APPROVED_FOR_BANK_LOGIN'
+          : decision === 'NEEDS_DOCS'
+            ? 'CHANGES_REQUESTED'
+            : 'UNDER_OPS_REVIEW',
+    };
+
+    if (decision === 'IN_REVIEW') {
+      next.corporateStage = 'OPS_REVIEWING';
+      pushAlert(
+        createHandoffAlert({
+          record: next,
+          eventType: 'OPS_REVIEW_STARTED',
+          fromUserId: actor.id,
+          fromUserName: actor.name,
+          toUserId: tmUserId,
+          toUserName: tmName,
+          audience: 'TEAM_MANAGER',
+          severity: 'info',
+          title: `Operations Review Started · ${next.refId}`,
+          summary: `${actor.name} opened full Operations review of Case ${next.refId} and its Corporate Information Sheet.${remarks ? ` Note: ${remarks}` : ''}`,
+          latestChange: `Operations review started by ${actor.name}`,
+          createdAt: nowIso,
+        }),
+      );
+    } else if (decision === 'NEEDS_DOCS') {
+      next.corporateStage = 'DOCS_QUERY_TO_TEAM_MANAGER';
+      const queryAlert = createHandoffAlert({
+        record: next,
+        eventType: 'OPS_DOCS_QUERY',
+        fromUserId: actor.id,
+        fromUserName: actor.name,
+        toUserId: tmUserId,
+        toUserName: tmName,
+        audience: 'TEAM_MANAGER',
+        severity: 'warning',
+        title: `Ops Docs Query · ${next.refId} (${next.mainApplicant.fullName})`,
+        summary: `${actor.name} requested missing/updated documents on ${next.refId}: ${remarks || 'Please review pending mandatory documents and re-alert Operations.'}`,
+        latestChange: remarks || 'Missing documents queried by Operations Manager.',
+        createdAt: nowIso,
+      });
+      pushAlert(queryAlert);
+      await pushSupabaseNotificationBestEffort({
+        recipientUserId: tmUserId,
+        severity: 'warning',
+        title: queryAlert.title,
+        body: queryAlert.summary,
+        href: caseHref,
+      });
+    } else if (decision === 'APPROVED') {
+      next.corporateStage = 'READY_FOR_BANK_LOGIN';
+      next.informationSheet = {
+        ...(next.informationSheet ?? buildInformationSheet(next)),
+        reviewedByOps: true,
+        reviewedByName: actor.name,
+        reviewedAt: nowIso,
+        opsReviewNotes: remarks || 'Case documents & Corporate Information Sheet cleared for Bank Login.',
+      };
+      const approvedAlert = createHandoffAlert({
+        record: next,
+        eventType: 'OPS_REVIEW_APPROVED',
+        fromUserId: actor.id,
+        fromUserName: actor.name,
+        toUserId: tmUserId,
+        toUserName: tmName,
+        audience: 'TEAM_MANAGER',
+        severity: 'success',
+        title: `Case & Info Sheet Approved for Bank Login · ${next.refId}`,
+        summary: `${actor.name} approved Case ${next.refId} & Information Sheet. Ready for Bank Login submission via email under exact same Case Ref #.${remarks ? ` Note: ${remarks}` : ''}`,
+        latestChange: `Approved for Bank Login by ${actor.name}`,
+        createdAt: nowIso,
+      });
+      pushAlert(approvedAlert);
+      await pushSupabaseNotificationBestEffort({
+        recipientUserId: tmUserId,
+        severity: 'success',
+        title: approvedAlert.title,
+        body: approvedAlert.summary,
+        href: caseHref,
+      });
+    }
+  }
+
+  // 7. Operations Manager / Team applies for Bank Login via Platform Email (LOCKED to exact same Case Ref #!)
+  if (patch.bankLoginViaMail) {
+    const bankName = clampString(patch.bankLoginViaMail.bankName, 100);
+    if (!bankName) throw new Error('BAD_REQUEST: Select a partner bank for Bank Login.');
+    const bankEmail = clampString(patch.bankLoginViaMail.bankEmail, 160).toLowerCase() || resolveDefaultBankEmail(bankName);
+    if (!EMAIL_RE.test(bankEmail)) throw new Error('BAD_REQUEST: Provide a valid Bank Mortgage Desk email address.');
+
+    const info = next.informationSheet ?? buildInformationSheet(next);
+    const loanAmt = parseFiniteNumber(patch.bankLoginViaMail.loanAmountAed, {
+      fallback: next.propertyDetails.requestedLoanAed,
+      min: 100_000,
+      max: 500_000_000,
+    });
+    const ratePct = parseFiniteNumber(patch.bankLoginViaMail.ratePct, {
+      fallback: next.mainApplicant.residency === 'non_resident' ? 4.99 : 3.99,
+      min: 0.5,
+      max: 20,
+    });
+    const productType = clampString(patch.bankLoginViaMail.productType, 100) || '3Y Fixed · UAE Mortgage';
+    const subject = formatBankMailSubject(next.refId, bankName, next.mainApplicant.fullName, patch.bankLoginViaMail.subject);
+    const uploadedDocs = next.documents.filter((d) => d.status === 'verified' || d.status === 'uploaded');
+    const attachments: BankMailAttachment[] = [
+      { name: `Corporate-Information-Sheet-${next.refId}.pdf`, kind: 'INFORMATION_SHEET' },
+      ...uploadedDocs.map((d) => ({
+        name: d.fileName || `${d.name.replace(/\s+/g, '_')}.pdf`,
+        kind: 'CASE_DOCUMENT' as const,
+      })),
+    ];
+
+    const defaultBody = [
+      `Dear ${patch.bankLoginViaMail.bankRmName || `${bankName} Mortgage Desk`},`,
+      '',
+      `Please find attached our formal Bank Login Application under Case Reference Number ${next.refId}.`,
+      `• Main Applicant: ${next.mainApplicant.fullName} (${next.mainApplicant.employerOrCompanyName || 'Verified Employer'})`,
+      next.coBorrower ? `• Co-Borrower: ${next.coBorrower.fullName} (${next.coBorrower.relationshipToMain})` : null,
+      `• Property: ${next.propertyDetails.projectOrBuilding || next.propertyDetails.propertyType}, ${next.propertyDetails.community} (Value AED ${next.propertyDetails.propertyValueAed.toLocaleString('en-US')})`,
+      `• Requested Loan: AED ${loanAmt.toLocaleString('en-US')} (${next.propertyDetails.ltvPct}% LTV · ${productType} @ ${ratePct}%)`,
+      `• CBUAE Stressed DBR: ${info.cbuaeMetrics.stressedDbrPct}% (Assessed Monthly Income AED ${info.cbuaeMetrics.assessedMonthlyIncomeAed.toLocaleString('en-US')})`,
+      '',
+      `Attached: Corporate Information Sheet (${next.refId}) and ${uploadedDocs.length} verified/uploaded supporting document(s).`,
+      `Kindly reply on this email thread quoting ${next.refId} if any additional documents or clarifications are required.`,
+      '',
+      `Best regards,`,
+      `${actor.name} — ${actor.designation}`,
+      `Betterway Mortgages LLC, Dubai`,
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
+
+    const body = clampString(patch.bankLoginViaMail.body, 6000) || defaultBody;
+    const ccEmails = Array.from(
+      new Set(
+        [
+          ...(patch.bankLoginViaMail.ccEmails ?? []),
+          CORPORATE_PIPELINE_DESKS.teamManagerEmail,
+          ...CORPORATE_PIPELINE_DESKS.owners.map((o) => o.email),
+        ]
+          .map((e) => e.trim().toLowerCase())
+          .filter((e) => EMAIL_RE.test(e)),
+      ),
+    );
+
+    const deliveryMode = await dispatchPlatformEmailBestEffort({
+      fromName: actor.name,
+      toEmail: bankEmail,
+      ccEmails,
+      subject,
+      body,
+    });
+
+    const blId = `bl-${crypto.randomUUID().slice(0, 10)}`;
+    const mailId = `mail-${crypto.randomUUID().slice(0, 10)}`;
+
+    const analysis = analyzeBankMailMessage({
+      direction: 'OUTBOUND_TO_BANK',
+      bankName,
+      caseRefId: next.refId,
+      clientName: next.mainApplicant.fullName,
+      subject,
+      body,
+      loanAmountAed: loanAmt,
+      attachmentsCount: attachments.length,
+      isInitialSubmission: true,
+    });
+
+    const bankLogin: BankLoginApplication = {
+      id: blId,
+      caseRefId: next.refId, // HARD-LOCKED TO EXACT SAME CASE REFERENCE NUMBER
+      bankName,
+      bankRmName: clampString(patch.bankLoginViaMail.bankRmName, 100) || undefined,
+      bankEmail,
+      productType,
+      ratePct,
+      loanAmountAed: loanAmt,
+      bankPortalRef: clampString(patch.bankLoginViaMail.bankPortalRef, 80) || undefined,
+      informationSheetAttached: true,
+      documentsSnapshotCount: uploadedDocs.length,
+      appliedViaMailId: mailId,
+      appliedByUserId: actor.id,
+      appliedByName: actor.name,
+      appliedAt: nowIso,
+      status: 'Emailed to Bank',
+      notes: clampString(patch.bankLoginViaMail.notes, 400) || undefined,
+    };
+
+    const mailMessage: BankMailMessage = {
+      id: mailId,
+      caseLoginId: next.id,
+      caseRefId: next.refId,
+      bankLoginId: blId,
+      bankName,
+      direction: 'OUTBOUND_TO_BANK',
+      fromName: actor.name,
+      fromEmail: actor.email,
+      toEmail: bankEmail,
+      ccEmails,
+      subject,
+      body,
+      attachments,
+      deliveryMode,
+      sentByUserId: actor.id,
+      sentByName: actor.name,
+      sentAt: nowIso,
+      analysis,
+    };
+
+    next.bankLogins = [bankLogin, ...(next.bankLogins ?? [])];
+    next.bankMailThread = [mailMessage, ...(next.bankMailThread ?? [])];
+    next.corporateStage = 'BANK_LOGIN_EMAILED';
+    next.informationSheet = {
+      ...info,
+      reviewedByOps: true,
+      reviewedByName: info.reviewedByName || actor.name,
+      reviewedAt: info.reviewedAt || nowIso,
+    };
+    next.opsHandoff = {
+      ...(next.opsHandoff ?? {
+        status: 'BANK_LOGGED_IN',
+        alertCount: 1,
+        unreadByOps: false,
+        latestDocumentSummary: summarizeDocuments(next.documents).summary,
+        missingMandatoryDocs: summarizeDocuments(next.documents).missingMandatoryDocs,
+        opsReviewStatus: 'APPROVED',
+      }),
+      status: 'BANK_LOGGED_IN',
+      unreadByOps: false,
+      opsAcknowledgedAt: nowIso,
+      opsReviewStatus: 'APPROVED',
+    };
+
+    if (['01_ENQUIRY', '02_ELIGIBILITY', '03_PICK_BANKS', '04_COLLECT_PAPERS'].includes(next.pipelineStage)) {
+      next.pipelineStage = '05_SUBMIT';
+      next.stageHistory.push({
+        stage: '05_SUBMIT',
+        updatedAt: nowIso,
+        updatedBy: actor.name,
+        note: `Bank Login emailed to ${bankName} (${bankEmail}) carrying exact same Case Ref ${next.refId}`,
+      });
+    }
+
+    // Notify Team Manager & brief BOTH Owners automatically!
+    const tmAlert = createHandoffAlert({
+      record: next,
+      eventType: 'BANK_LOGIN_EMAILED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: tmUserId,
+      toUserName: tmName,
+      audience: 'TEAM_MANAGER',
+      severity: 'success',
+      title: `Bank Login Emailed (${bankName}) · Same Ref ${next.refId}`,
+      summary: analysis.ownerBriefingSummary,
+      latestChange: `Bank Login emailed to ${bankName} (${bankEmail})`,
+      createdAt: nowIso,
+    });
+
+    const ownerBriefing = createHandoffAlert({
+      record: next,
+      eventType: 'OWNER_BRIEFING_ISSUED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: 'OWNERS',
+      toUserName: 'Owners (Warda Kapadia & Shabib Siraj)',
+      audience: 'OWNERS',
+      severity: 'success',
+      title: analysis.ownerBriefingHeadline,
+      summary: analysis.ownerBriefingSummary,
+      latestChange: `Emailed ${bankName} via ${deliveryMode}`,
+      createdAt: nowIso,
+    });
+
+    pushAlert(tmAlert);
+    pushAlert(ownerBriefing);
+
+    await Promise.all([
+      pushSupabaseNotificationBestEffort({
+        recipientUserId: tmUserId,
+        severity: 'success',
+        title: tmAlert.title,
+        body: tmAlert.summary,
+        href: mailHref,
+      }),
+      notifyBothOwnersBestEffort({
+        severity: 'success',
+        title: ownerBriefing.title,
+        body: ownerBriefing.summary,
+        href: mailHref,
+      }),
+    ]);
+  }
+
+  // 8. Operations Manager / Coordinator replies to Bank inside the exact same platform mail thread
+  if (patch.replyBankMail) {
+    const bankName = clampString(patch.replyBankMail.bankName, 100) || next.bankLogins?.[0]?.bankName || 'Partner Bank';
+    const toEmail = clampString(patch.replyBankMail.toEmail, 160).toLowerCase() || resolveDefaultBankEmail(bankName);
+    if (!EMAIL_RE.test(toEmail)) throw new Error('BAD_REQUEST: Valid bank recipient email is required.');
+    const body = clampString(patch.replyBankMail.body, 6000);
+    if (!body) throw new Error('BAD_REQUEST: Reply email body cannot be empty.');
+
+    const matchedBl =
+      (patch.replyBankMail.bankLoginId ? next.bankLogins!.find((b) => b.id === patch.replyBankMail!.bankLoginId) : undefined) ??
+      next.bankLogins!.find((b) => b.bankName.toLowerCase() === bankName.toLowerCase()) ??
+      next.bankLogins![0];
+
+    const subject = formatBankMailSubject(
+      next.refId,
+      bankName,
+      next.mainApplicant.fullName,
+      patch.replyBankMail.subject || `Re: [${next.refId}] Bank Login Application — ${bankName} — ${next.mainApplicant.fullName}`,
+    );
+
+    // Mark resolved bank-requested additional documents as SENT_TO_BANK
+    const explicitIds = new Set(patch.replyBankMail.resolveAdditionalDocIds ?? []);
+    const sentDocNames: string[] = [...(patch.replyBankMail.attachedDocNames ?? [])];
+    for (const reqItem of next.bankAdditionalDocRequests!) {
+      const shouldResolve =
+        explicitIds.has(reqItem.id) ||
+        (explicitIds.size === 0 &&
+          reqItem.bankName.toLowerCase() === bankName.toLowerCase() &&
+          reqItem.status === 'UPLOADED_BY_TM');
+      if (shouldResolve) {
+        reqItem.status = 'SENT_TO_BANK';
+        reqItem.updatedAt = nowIso;
+        reqItem.updatedBy = actor.name;
+        if (reqItem.fileName && !sentDocNames.includes(reqItem.fileName)) {
+          sentDocNames.push(reqItem.fileName);
+        }
+      }
+    }
+
+    const attachments: BankMailAttachment[] = sentDocNames
+      .map((n) => clampString(n, 160))
+      .filter(Boolean)
+      .map((name) => ({ name, kind: 'CASE_DOCUMENT' }));
+
+    const ccEmails = Array.from(
+      new Set(
+        [
+          ...(patch.replyBankMail.ccEmails ?? []),
+          CORPORATE_PIPELINE_DESKS.teamManagerEmail,
+          ...CORPORATE_PIPELINE_DESKS.owners.map((o) => o.email),
+        ]
+          .map((e) => e.trim().toLowerCase())
+          .filter((e) => EMAIL_RE.test(e)),
+      ),
+    );
+
+    const deliveryMode = await dispatchPlatformEmailBestEffort({
+      fromName: actor.name,
+      toEmail,
+      ccEmails,
+      subject,
+      body,
+    });
+
+    const analysis = analyzeBankMailMessage({
+      direction: 'OUTBOUND_TO_BANK',
+      bankName,
+      caseRefId: next.refId,
+      clientName: next.mainApplicant.fullName,
+      subject,
+      body,
+      loanAmountAed: matchedBl?.loanAmountAed ?? next.propertyDetails.requestedLoanAed,
+      attachmentsCount: attachments.length,
+      isInitialSubmission: false,
+    });
+
+    const replyMsg: BankMailMessage = {
+      id: `mail-${crypto.randomUUID().slice(0, 10)}`,
+      caseLoginId: next.id,
+      caseRefId: next.refId,
+      bankLoginId: matchedBl?.id,
+      bankName,
+      direction: 'OUTBOUND_TO_BANK',
+      fromName: actor.name,
+      fromEmail: actor.email,
+      toEmail,
+      ccEmails,
+      subject,
+      body,
+      attachments,
+      deliveryMode,
+      sentByUserId: actor.id,
+      sentByName: actor.name,
+      sentAt: nowIso,
+      analysis,
+    };
+
+    next.bankMailThread = [replyMsg, ...(next.bankMailThread ?? [])];
+    next.corporateStage = 'BANK_REVERT_REPLIED';
+    if (matchedBl && matchedBl.status === 'Bank Revert — Docs Requested') {
+      matchedBl.status = 'Underwriting';
+    }
+    if (next.opsHandoff) {
+      next.opsHandoff.status = 'BANK_LOGGED_IN';
+      next.opsHandoff.unreadByOps = false;
+    }
+
+    const ownerBriefing = createHandoffAlert({
+      record: next,
+      eventType: 'OWNER_BRIEFING_ISSUED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: 'OWNERS',
+      toUserName: 'Owners (Warda Kapadia & Shabib Siraj)',
+      audience: 'OWNERS',
+      severity: 'info',
+      title: analysis.ownerBriefingHeadline,
+      summary: analysis.ownerBriefingSummary,
+      latestChange: `Replied to ${bankName} (${attachments.length} attachment(s))`,
+      createdAt: nowIso,
+    });
+    const tmReplyAlert = createHandoffAlert({
+      record: next,
+      eventType: 'BANK_REPLY_SENT',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: tmUserId,
+      toUserName: tmName,
+      audience: 'TEAM_MANAGER',
+      severity: 'info',
+      title: `Replied to ${bankName} · ${next.refId}`,
+      summary: analysis.ownerBriefingSummary,
+      latestChange: `Operations replied to ${bankName}`,
+      createdAt: nowIso,
+    });
+
+    pushAlert(tmReplyAlert);
+    pushAlert(ownerBriefing);
+
+    await Promise.all([
+      pushSupabaseNotificationBestEffort({
+        recipientUserId: tmUserId,
+        severity: 'info',
+        title: tmReplyAlert.title,
+        body: tmReplyAlert.summary,
+        href: mailHref,
+      }),
+      notifyBothOwnersBestEffort({
+        severity: 'info',
+        title: ownerBriefing.title,
+        body: ownerBriefing.summary,
+        href: mailHref,
+      }),
+    ]);
+  }
+
+  // 9. Bank Login Status update
+  if (patch.bankLoginStatusUpdate) {
+    const bl = next.bankLogins!.find((b) => b.id === patch.bankLoginStatusUpdate!.bankLoginId);
+    if (!bl) throw new Error('NOT_FOUND: Bank Login entry not found.');
+    bl.status = patch.bankLoginStatusUpdate.status;
+    if (patch.bankLoginStatusUpdate.bankPortalRef !== undefined) {
+      bl.bankPortalRef = clampString(patch.bankLoginStatusUpdate.bankPortalRef, 80) || undefined;
+    }
+    if (patch.bankLoginStatusUpdate.notes !== undefined) {
+      bl.notes = clampString(patch.bankLoginStatusUpdate.notes, 400) || undefined;
+    }
+    if (['Pre-Approved', 'Valuation', 'FOL Issued', 'Disbursed'].includes(bl.status)) {
+      next.corporateStage = 'BANK_APPROVED_STAGE';
+    }
+    const statusAlert = createHandoffAlert({
+      record: next,
+      eventType: 'BANK_LOGIN_STATUS_UPDATED',
+      fromUserId: actor.id,
+      fromUserName: actor.name,
+      toUserId: 'OWNERS',
+      toUserName: 'Owners & Team Manager',
+      audience: 'OWNERS',
+      severity: bl.status === 'Declined' ? 'warning' : 'success',
+      title: `${bl.bankName} Status → ${bl.status} (${next.refId})`,
+      summary: `${actor.name} updated ${bl.bankName} Bank Login (${next.refId} · ${next.mainApplicant.fullName}) to "${bl.status}".${bl.notes ? ` Note: ${bl.notes}` : ''}`,
+      latestChange: `${bl.bankName} → ${bl.status}`,
+      createdAt: nowIso,
+    });
+    pushAlert(statusAlert);
+    await notifyBothOwnersBestEffort({
+      severity: statusAlert.severity,
+      title: statusAlert.title,
+      body: statusAlert.summary,
+      href: mailHref,
+    });
+  }
+
+  // 10. Staff Portal note
   if (patch.staffNote && patch.staffNote.trim()) {
     next.notes.push({
       id: `note-${crypto.randomUUID().slice(0, 10)}`,
@@ -808,8 +2068,158 @@ export async function updateCaseLoginByStaff(
     });
   }
 
+  // 11. Acknowledge alerts addressed to current user
+  if (patch.acknowledgeAlerts) {
+    next.handoffAlerts = (next.handoffAlerts ?? []).map((a) => {
+      const forMe =
+        a.toUserId === actor.id ||
+        (a.audience === 'OPS_TEAM' && isOperationsTeamReviewer(actor)) ||
+        (a.audience === 'OWNERS' && actor.role === 'OWNER');
+      return forMe ? { ...a, readByRecipient: true } : a;
+    });
+    if (isOperationsTeamReviewer(actor) && next.opsHandoff) {
+      next.opsHandoff.unreadByOps = false;
+      next.opsHandoff.opsAcknowledgedAt = nowIso;
+    }
+  }
+
+  next.bankConversationIntel = summarizeCaseBankConversation(next);
   await writeCaseLoginRaw(next, actor.id);
   return next;
+}
+
+/**
+ * Ingests an inbound bank email (e.g., from a webhook forwarding Resend/Cloudflare Email Routing)
+ * by extracting the locked Case Reference Number (`BW-REF-...` or `BW-LGN-...`) from subject/body.
+ */
+export async function ingestInboundBankMailByRef(payload: {
+  caseRefId?: string;
+  bankName?: string;
+  fromName?: string;
+  fromEmail: string;
+  subject: string;
+  body: string;
+  attachments?: string[];
+}): Promise<CaseLoginRecord> {
+  const ref =
+    (payload.caseRefId ? clampString(payload.caseRefId, 40).toUpperCase() : null) ||
+    extractRefIdFromText(`${payload.subject}\n${payload.body}`);
+  if (!ref) {
+    throw new Error('BAD_REQUEST: Could not find a valid Betterway Case Reference Number (BW-REF / BW-LGN) in subject or body.');
+  }
+  const rec = await findCaseLoginByRefId(ref);
+  if (!rec) {
+    throw new Error(`NOT_FOUND: No Case Login found matching Reference Number ${ref}.`);
+  }
+  return applyInboundBankRevertToRecord(
+    rec,
+    {
+      bankName: payload.bankName || rec.bankLogins?.[0]?.bankName || 'Partner Bank',
+      fromName: payload.fromName,
+      fromEmail: payload.fromEmail,
+      subject: payload.subject,
+      body: payload.body,
+      attachments: payload.attachments,
+      deliveryMode: 'INBOUND_WEBHOOK',
+    },
+    'webhook:bank-mail',
+  );
+}
+
+/** Lists targeted corporate handoff & Owner Bank Mail Intelligence alerts for the global Notification Bell. */
+export async function listCorporateNotificationsForUser(user: SessionUser): Promise<
+  Array<{
+    id: string;
+    caseLoginId: string;
+    caseRefId: string;
+    title: string;
+    body: string;
+    severity: 'info' | 'warning' | 'success';
+    href: string;
+    is_read: boolean;
+    created_at: string;
+  }>
+> {
+  const visible = await listCaseLoginsForUser(user);
+  const out: Array<{
+    id: string;
+    caseLoginId: string;
+    caseRefId: string;
+    title: string;
+    body: string;
+    severity: 'info' | 'warning' | 'success';
+    href: string;
+    is_read: boolean;
+    created_at: string;
+  }> = [];
+
+  for (const rec of visible) {
+    for (const a of rec.handoffAlerts ?? []) {
+      const matchesUser =
+        (user.role === 'OWNER' && (a.audience === 'OWNERS' || a.toUserId === 'OWNERS' || a.toUserId === user.id)) ||
+        (user.role !== 'OWNER' &&
+          isOperationsTeamReviewer(user) &&
+          (a.audience === 'OPS_TEAM' || a.toUserId === CORPORATE_PIPELINE_DESKS.operationsManagerId || a.toUserId === user.id)) ||
+        (a.audience === 'TEAM_MANAGER' && (a.toUserId === user.id || isTeamManagerUser(user))) ||
+        a.toUserId === user.id;
+
+      if (!matchesUser) continue;
+
+      const isMailEvent =
+        a.eventType === 'OWNER_BRIEFING_ISSUED' ||
+        a.eventType === 'BANK_LOGIN_EMAILED' ||
+        a.eventType === 'BANK_REVERT_RECEIVED' ||
+        a.eventType === 'BANK_REPLY_SENT' ||
+        a.eventType === 'BANK_ADDITIONAL_DOC_UPLOADED';
+
+      out.push({
+        id: a.id,
+        caseLoginId: rec.id,
+        caseRefId: rec.refId,
+        title: a.title,
+        body: a.summary,
+        severity: a.severity,
+        href: isMailEvent
+          ? `/os/coordinator?caseId=${encodeURIComponent(rec.id)}&tab=bank_mail`
+          : `/os/coordinator?caseId=${encodeURIComponent(rec.id)}`,
+        is_read: Boolean(a.readByRecipient),
+        created_at: a.createdAt,
+      });
+    }
+  }
+
+  return out.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 40);
+}
+
+export async function markCorporateNotificationsReadForUser(user: SessionUser): Promise<void> {
+  const visible = await listCaseLoginsForUser(user);
+  for (const rec of visible) {
+    let changed = false;
+    const updatedAlerts = (rec.handoffAlerts ?? []).map((a) => {
+      const matchesUser =
+        (user.role === 'OWNER' && (a.audience === 'OWNERS' || a.toUserId === 'OWNERS' || a.toUserId === user.id)) ||
+        (user.role !== 'OWNER' &&
+          isOperationsTeamReviewer(user) &&
+          (a.audience === 'OPS_TEAM' || a.toUserId === CORPORATE_PIPELINE_DESKS.operationsManagerId || a.toUserId === user.id)) ||
+        (a.audience === 'TEAM_MANAGER' && (a.toUserId === user.id || isTeamManagerUser(user))) ||
+        a.toUserId === user.id;
+      if (matchesUser && !a.readByRecipient) {
+        changed = true;
+        return { ...a, readByRecipient: true };
+      }
+      return a;
+    });
+    const clearOps = isOperationsTeamReviewer(user) && Boolean(rec.opsHandoff?.unreadByOps);
+    if (!changed && !clearOps) continue;
+    const updated: CaseLoginRecord = {
+      ...rec,
+      handoffAlerts: updatedAlerts,
+      opsHandoff: clearOps
+        ? { ...rec.opsHandoff!, unreadByOps: false, opsAcknowledgedAt: new Date().toISOString() }
+        : rec.opsHandoff,
+    };
+    await writeCaseLoginRaw(updated, user.id);
+  }
 }
 
 // ======================================================================================
@@ -883,7 +2293,6 @@ export async function signInClientPortalAccount(params: {
     throw new Error('UNAUTHORIZED: Invalid Reference ID or password.');
   }
   if (!rec.clientPortal.activated || !rec.clientPortal.passwordHash) {
-    // Allow checking temp password to guide first-time users cleanly without leaking account validity
     const matchesTemp = verifyPassword(pw, rec.clientPortal.tempPasswordHash);
     if (matchesTemp) {
       throw new Error('ACTIVATION_REQUIRED: First-time login detected. Switch to "First-Time Portal Signup" to set your personal password.');
@@ -908,7 +2317,6 @@ export async function signInClientPortalAccount(params: {
 export async function getClientOwnApplication(session: ClientPortalSession): Promise<ClientSafeCaseLogin> {
   const rec = await readCaseLoginByIdRaw(session.caseLoginId);
   if (!rec) throw new Error('NOT_FOUND: Application record not found.');
-  // HARDCODED SINGLE-APPLICATION ISOLATION GUARD
   assertSingleClientAccess(session, rec.id, rec.refId);
   return sanitizeCaseLoginForClient(rec);
 }
@@ -924,7 +2332,6 @@ export async function uploadDocumentFromClientPortal(
     notes?: string;
   },
 ): Promise<ClientSafeCaseLogin> {
-  // Even if a malicious client passes another caseLoginId in body, strictly block it!
   const targetId = payload.targetCaseLoginId ? String(payload.targetCaseLoginId) : session.caseLoginId;
   assertSingleClientAccess(session, targetId);
 
@@ -950,12 +2357,54 @@ export async function uploadDocumentFromClientPortal(
   targetDoc.uploadedBy = 'client';
   if (payload.notes) targetDoc.notes = clampString(payload.notes, 400);
 
+  const docStats = summarizeDocuments(docs);
   const updated: CaseLoginRecord = {
     ...rec,
     updatedAt: nowIso,
     documents: docs,
+    opsHandoff: {
+      ...(rec.opsHandoff ?? {
+        status: 'ALERTED_TO_OPS',
+        alertCount: 0,
+        unreadByOps: true,
+        latestDocumentSummary: docStats.summary,
+        missingMandatoryDocs: docStats.missingMandatoryDocs,
+        opsReviewStatus: 'PENDING',
+      }),
+      lastAlertedAt: nowIso,
+      lastAlertedBy: `${rec.mainApplicant.fullName} (Client Portal)`,
+      alertCount: (rec.opsHandoff?.alertCount ?? 0) + 1,
+      unreadByOps: true,
+      latestDocumentSummary: docStats.summary,
+      missingMandatoryDocs: docStats.missingMandatoryDocs,
+    },
   };
+
+  // Auto-alert Operations Manager (Elton Frank) whenever a client uploads a document on /portal
+  const portalAlert = createHandoffAlert({
+    record: updated,
+    eventType: 'DOCUMENT_UPDATED',
+    fromUserId: `client:${rec.refId}`,
+    fromUserName: `${rec.mainApplicant.fullName} (Client Portal)`,
+    toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+    toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+    audience: 'OPS_TEAM',
+    severity: 'info',
+    title: `Client Uploaded Document · ${rec.refId} (${targetDoc.name})`,
+    summary: `${rec.mainApplicant.fullName} uploaded "${cleanFileName}" for "${targetDoc.name}" on ${rec.refId}. ${docStats.summary}.`,
+    latestChange: `Client uploaded ${cleanFileName} via Portal`,
+    createdAt: nowIso,
+  });
+  updated.handoffAlerts = [portalAlert, ...(rec.handoffAlerts ?? [])].slice(0, 80);
+
   await writeCaseLoginRaw(updated, `client:${rec.refId}`);
+  await pushSupabaseNotificationBestEffort({
+    recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+    severity: 'info',
+    title: portalAlert.title,
+    body: portalAlert.summary,
+    href: `/os/coordinator?caseId=${encodeURIComponent(rec.id)}`,
+  });
   return sanitizeCaseLoginForClient(updated);
 }
 

@@ -127,10 +127,10 @@ export default function PipelinePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Step 1 → Step 12 Mortgage Execution Playbook"
+        eyebrow="Corporate Mortgage Pipeline · Team Manager → Operations Manager (Elton) → Bank Login via Mail → Owner Intelligence"
         title="12-Step Mortgage"
         accent="Pipeline"
-        subtitle="Enquiry → Eligibility → Pick Banks → Collect Papers → Submit → Pre-Approval → Valuation → Final Offer (FOL) → Developer NOC → Transfer & Disbursal → Commission → Client Care."
+        subtitle="Team Manager opens Case Logins & alerts Operations Manager (Elton); Ops verifies the Information Sheet, emails Bank Logins under the exact same Case Ref #, and manages all Bank Reverts inside the platform."
         actions={
           <>
             <FormCustomiser form="page:pipeline_cases" builtIns={PIPELINE_BUILTINS} />
@@ -161,8 +161,8 @@ export default function PipelinePage() {
         }
       />
 
-      {/* Creator-Isolated Client Case Logins & 12-Step Application Control */}
-      <CaseLoginWorkbench deskLabel="Client Case Logins & 12-Step Pipeline Intake" />
+      {/* Corporate Pipeline Case Logins, Ops Review & In-Platform Bank Mail Control */}
+      <CaseLoginWorkbench deskLabel="Corporate Case Logins, Ops Review & Bank Mail Pipeline" />
 
       {/* Exact Stage Counts Strip */}
       <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">

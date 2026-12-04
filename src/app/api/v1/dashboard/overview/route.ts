@@ -391,6 +391,69 @@ export async function GET() {
       ? 'MANAGER_ALL_LEADS'
       : 'CREATOR_ONLY';
 
+  // Live Bank Mail Conversation Analysis & Owner Executive Intelligence across visible Case Logins
+  const casesWithMail = caseLogins.filter((c) => (c.bankMailThread?.length ?? 0) > 0 || (c.bankLogins?.length ?? 0) > 0);
+  const bankLoginsEmailedCount = caseLogins.reduce((sum, c) => sum + (c.bankLogins?.length ?? 0), 0);
+  const pendingAdditionalDocsCount = caseLogins.reduce(
+    (sum, c) => sum + (c.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length,
+    0,
+  );
+  const bankRevertsAwaitingDocsCount = caseLogins.filter(
+    (c) =>
+      c.bankConversationIntel?.overallHealth === 'DOCS_PENDING' ||
+      c.bankConversationIntel?.overallHealth === 'CLARIFICATION_OPEN' ||
+      (c.bankAdditionalDocRequests ?? []).some((d) => d.status !== 'SENT_TO_BANK'),
+  ).length;
+  const atRiskCount = caseLogins.filter((c) => c.bankConversationIntel?.overallHealth === 'AT_RISK').length;
+  const opsUnreadAlertsCount = caseLogins.filter((c) => Boolean(c.opsHandoff?.unreadByOps)).length;
+
+  const recentBriefings = caseLogins
+    .filter((c) => (c.bankMailThread?.length ?? 0) > 0)
+    .map((c) => {
+      const latestMail = c.bankMailThread![0];
+      const intel = c.bankConversationIntel;
+      const openDocs = (c.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK');
+      return {
+        caseLoginId: c.id,
+        refId: c.refId,
+        clientName: c.mainApplicant.fullName,
+        teamManagerName: c.teamManagerName || c.createdByName,
+        operationsManagerName: c.operationsManagerName || 'Elton Frank',
+        loanAmountAed: c.propertyDetails.requestedLoanAed,
+        bankName: latestMail.bankName,
+        direction: latestMail.direction,
+        intent: latestMail.analysis.intent,
+        urgency: latestMail.analysis.urgency,
+        sentiment: latestMail.analysis.sentiment,
+        overallHealth: intel?.overallHealth ?? 'ON_TRACK',
+        whoHoldsAction: intel?.whoHoldsAction ?? latestMail.analysis.nextActorLabel,
+        requestedDocuments: latestMail.analysis.requestedDocuments,
+        openAdditionalDocs: openDocs.map((d) => ({
+          id: d.id,
+          docName: d.docName,
+          status: d.status,
+          bankName: d.bankName,
+          fileName: d.fileName,
+        })),
+        ownerBriefingHeadline: latestMail.analysis.ownerBriefingHeadline,
+        ownerBriefingSummary: intel?.ownerExecutiveSummary || latestMail.analysis.ownerBriefingSummary,
+        totalMailMessages: c.bankMailThread?.length ?? 0,
+        sentAt: latestMail.sentAt,
+      };
+    })
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .slice(0, 12);
+
+  const ownerBankIntelligence = {
+    totalBankMailThreads: casesWithMail.length,
+    bankLoginsEmailedCount,
+    bankRevertsAwaitingDocsCount,
+    pendingAdditionalDocsCount,
+    atRiskCount,
+    opsUnreadAlertsCount,
+    recentBriefings,
+  };
+
   return NextResponse.json({
     user: auth.user,
     todayDubai,
@@ -425,6 +488,7 @@ export async function GET() {
       caseLoginsLoanVolumeAed: caseLogins.reduce((s, l) => s + (l.propertyDetails.requestedLoanAed || 0), 0),
       activatedPortalsCount: caseLogins.filter((l) => l.clientPortal.activated).length,
     },
+    ownerBankIntelligence,
     leadStatusMonitor,
     dayByDayLedger,
     ownerCreatorBreakdown,

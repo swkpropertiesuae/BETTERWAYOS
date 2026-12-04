@@ -1,0 +1,109 @@
+import crypto from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { getCurrentSessionUser } from '@/lib/auth/session';
+import {
+  caseLoginErrorStatus,
+  ingestInboundBankMailByRef,
+  isOperationsTeamReviewer,
+  sanitizeCaseLoginForStaff,
+} from '@/lib/case-logins/store';
+
+function hasValidWebhookSecret(req: Request): boolean {
+  const configured = process.env.BW_BANK_MAIL_WEBHOOK_SECRET?.trim();
+  if (!configured) return false;
+  const provided =
+    req.headers.get('x-webhook-secret')?.trim() ||
+    req.headers.get('x-betterway-mail-secret')?.trim() ||
+    '';
+  if (!provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(configured);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function parseFromHeader(raw: string): { name?: string; email: string } {
+  const s = String(raw || '').trim();
+  const angle = s.match(/^(.*?)<([^>]+)>$/);
+  if (angle) {
+    return {
+      name: angle[1].replace(/^["']|["']$/g, '').trim() || undefined,
+      email: angle[2].trim().toLowerCase(),
+    };
+  }
+  return { email: s.toLowerCase() };
+}
+
+/**
+ * Inbound Bank Email Webhook (supports Resend Inbound, Cloudflare Email Routing Workers, or internal Ops Desk ingestion).
+ * Automatically matches the permanent Case Reference Number (`BW-REF-...` / `BW-LGN-...`), appends the bank's revert
+ * to the in-platform Bank Mail thread, runs automated intent & document extraction analysis, alerts Team Manager + Elton,
+ * and sends a plain-English Owner Briefing to BOTH Owners (Warda Kapadia & Shabib Siraj).
+ */
+export async function POST(req: Request) {
+  const secretOk = hasValidWebhookSecret(req);
+  if (!secretOk) {
+    const user = await getCurrentSessionUser();
+    if (!user || !isOperationsTeamReviewer(user)) {
+      return NextResponse.json(
+        {
+          error:
+            'UNAUTHORIZED: Provide a valid x-webhook-secret header or an authenticated Operations Manager / Owner session.',
+        },
+        { status: 401 },
+      );
+    }
+  }
+
+  try {
+    const raw = (await req.json()) as Record<string, unknown>;
+    const parsedFrom = parseFromHeader(String(raw.fromEmail || raw.from || ''));
+    const fromEmail = parsedFrom.email;
+    const fromName = String(raw.fromName || parsedFrom.name || '').trim() || undefined;
+    const subject = String(raw.subject || '').trim();
+    const body = String(raw.body || raw.text || raw.plain || raw.html || '').trim();
+    const bankName = String(raw.bankName || '').trim() || undefined;
+    const caseRefId = String(raw.caseRefId || raw.refId || '').trim() || undefined;
+
+    const attachments = Array.isArray(raw.attachments)
+      ? raw.attachments
+          .map((item) => {
+            if (typeof item === 'string') return item;
+            if (item && typeof item === 'object' && 'filename' in item) return String((item as { filename?: unknown }).filename || '');
+            if (item && typeof item === 'object' && 'name' in item) return String((item as { name?: unknown }).name || '');
+            return '';
+          })
+          .filter(Boolean)
+      : [];
+
+    if (!subject && !body) {
+      return NextResponse.json({ error: 'BAD_REQUEST: Inbound email subject or body is required.' }, { status: 400 });
+    }
+
+    const updated = await ingestInboundBankMailByRef({
+      caseRefId,
+      bankName,
+      fromName,
+      fromEmail: fromEmail || 'underwriting@bank.ae',
+      subject: subject || `Bank Revert ${caseRefId ?? ''}`.trim(),
+      body: body || subject,
+      attachments,
+    });
+
+    const latestMessage = updated.bankMailThread?.[0] ?? null;
+
+    return NextResponse.json(
+      {
+        ok: true,
+        caseLoginId: updated.id,
+        caseRefId: updated.refId,
+        analysis: latestMessage?.analysis ?? null,
+        bankConversationIntel: updated.bankConversationIntel ?? null,
+        caseLogin: sanitizeCaseLoginForStaff(updated),
+      },
+      { status: 201 },
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Unable to ingest inbound bank email';
+    return NextResponse.json({ error: msg }, { status: caseLoginErrorStatus(msg) });
+  }
+}

@@ -1,12 +1,12 @@
 'use client';
 
 import { useUrlTab } from '@/lib/use-url-tab';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { CheckCircle2, ClipboardList, Download, Landmark, Plus, Receipt } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
-import { CaseLoginWorkbench } from '@/components/workspace/CaseLoginWorkbench';
+import { CaseLoginWorkbench, type StaffSafeCaseLogin } from '@/components/workspace/CaseLoginWorkbench';
 import { filesToLocalAttachments, uploadFilesToScope, type AttachmentItem } from '@/lib/workspace/attachments-types';
 
 const TX_TYPES = ['Resale', 'Handover', 'Buyout', 'Equity', 'Buy+EQ', 'Handover + Equity', 'Buyout + Equity'] as const;
@@ -15,6 +15,9 @@ const LOAN_TYPES = ['Residence', 'Commercial', 'Retail', 'Plots', 'Construction'
 interface CoordinatorLoginRow {
   id: string;
   no: number;
+  caseRefId?: string;
+  appliedBy?: string;
+  bankMailSummary?: string;
   date: string;
   docsFull: 'Yes' | 'No';
   docsIncompleteNote: string;
@@ -55,6 +58,9 @@ const INITIAL_ROWS: CoordinatorLoginRow[] = [
   {
     id: 'cl-1',
     no: 1,
+    caseRefId: 'BW-REF-2026-2001',
+    appliedBy: 'Elton Frank',
+    bankMailSummary: 'FOL Issued · Mail Closed',
     date: '2026-11-24',
     docsFull: 'Yes',
     docsIncompleteNote: 'All 6m statements & AECB verified',
@@ -92,6 +98,9 @@ const INITIAL_ROWS: CoordinatorLoginRow[] = [
   {
     id: 'cl-2',
     no: 2,
+    caseRefId: 'BW-REF-2026-2002',
+    appliedBy: 'Elton Frank',
+    bankMailSummary: 'Underwriting via Platform Mail',
     date: '2026-11-26',
     docsFull: 'No',
     docsIncompleteNote: 'Pending 2025 audited financials + VAT Q3',
@@ -133,12 +142,13 @@ export default function CoordinatorAndLoginsPage() {
   // Sheet comes from ?tab= (SWKOS sidebar and workflow stepper).
   const [section] = useUrlTab<'coordinator' | 'logins' | 'disbursed'>(['coordinator', 'logins', 'disbursed'], 'coordinator');
   const [rows, setRows] = useState<CoordinatorLoginRow[]>(INITIAL_ROWS);
+  const [liveCaseLogins, setLiveCaseLogins] = useState<StaffSafeCaseLogin[]>([]);
   const [loginFiles, setLoginFiles] = useState<File[]>([]);
   const [form, setForm] = useState({
     clientName: '',
     clientPhone: '+971 50 ',
     clientEmail: '',
-    advisor: user?.name || 'Asif Khan',
+    advisor: user?.name || 'Daniel Xavier',
     thirdPartyName: '',
     thirdPartyPhone: '',
     otherPartnerName: '',
@@ -158,13 +168,79 @@ export default function CoordinatorAndLoginsPage() {
     bankPayoutPct: 0.85,
   });
 
+  // Live synced Bank Logins emailed by Operations Manager (Elton) under exact same Case Ref #
+  const allRows = useMemo<CoordinatorLoginRow[]>(() => {
+    const synced: CoordinatorLoginRow[] = [];
+    for (const c of liveCaseLogins) {
+      for (const bl of c.bankLogins ?? []) {
+        const missingMandatory = c.documents.filter((d) => d.mandatory && d.status === 'pending').length;
+        const openReqs = (c.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length;
+        const gross = Math.round((bl.loanAmountAed * 0.85) / 100);
+        synced.push({
+          id: `live-${c.id}-${bl.id}`,
+          no: synced.length + 1,
+          caseRefId: bl.caseRefId,
+          appliedBy: bl.appliedByName,
+          bankMailSummary: `${bl.status} · ${c.bankMailThread?.length ?? 1} mail(s)${openReqs > 0 ? ` · ${openReqs} doc req` : ''}`,
+          date: bl.appliedAt.slice(0, 10),
+          docsFull: missingMandatory === 0 ? 'Yes' : 'No',
+          docsIncompleteNote:
+            missingMandatory === 0
+              ? `Info Sheet + ${bl.documentsSnapshotCount} docs emailed (${bl.bankEmail})`
+              : `${missingMandatory} mandatory doc(s) pending · ${bl.bankEmail}`,
+          advisor: c.teamManagerName || c.createdByName,
+          thirdPartyName: c.leadChannel || 'Direct',
+          thirdPartyPhone: '-',
+          otherPartnerName: bl.appliedByName,
+          clientName: c.mainApplicant.fullName,
+          clientPhone: c.mainApplicant.phone,
+          clientEmail: c.mainApplicant.workEmail,
+          txType: c.propertyDetails.transactionType.includes('Buy-Out')
+            ? 'Buyout'
+            : c.propertyDetails.transactionType.includes('Handover')
+              ? 'Handover'
+              : c.propertyDetails.transactionType.includes('Equity')
+                ? 'Equity'
+                : 'Resale',
+          loanType: c.propertyDetails.propertyType === 'Commercial' ? 'Commercial' : 'Residence',
+          loanAmountAed: bl.loanAmountAed,
+          withPersonalLoan: c.mainApplicant.existingEmisAed > 0 ? 'Yes' : 'No',
+          employment: c.mainApplicant.employmentType.includes('self_employed') ? 'Self-Employed' : 'Salaried',
+          residency: c.mainApplicant.residency === 'non_resident' ? 'Non-Resident' : 'Resident',
+          bank1: bl.bankName,
+          bank2: c.propertyDetails.preferredBanks[1] || '',
+          bank3: c.propertyDetails.preferredBanks[2] || '',
+          otherBank: bl.bankPortalRef || '',
+          preApprovalDate: bl.status === 'Pre-Approved' || bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? bl.appliedAt.slice(0, 10) : 'Pending',
+          preApprovalAmountAed: bl.status === 'Pre-Approved' || bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? bl.loanAmountAed : 0,
+          valuationDate: bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? bl.appliedAt.slice(0, 10) : 'Pending',
+          valuationAmountAed: bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? c.propertyDetails.propertyValueAed : 0,
+          propertyMortgaged: `${c.propertyDetails.projectOrBuilding || c.propertyDetails.propertyType}, ${c.propertyDetails.community}`,
+          folStatus: bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? 'Issued' : 'Pending',
+          disbursedAmountAed: bl.status === 'Disbursed' ? bl.loanAmountAed : 0,
+          transferred: bl.status === 'Disbursed' ? 'Completed' : 'Pending',
+          titleDeedReceived: bl.status === 'Disbursed' ? 'Received' : 'Pending',
+          bankPayoutPct: 0.85,
+          payAdvisorAed: Math.round(gross * 0.4),
+          payThirdPartyAed: 0,
+          disbursedMonth: bl.appliedAt.slice(0, 7),
+        });
+      }
+    }
+    const baseOffset = synced.length;
+    return [
+      ...synced,
+      ...rows.map((r, i) => ({ ...r, no: baseOffset + i + 1 })),
+    ];
+  }, [liveCaseLogins, rows]);
+
   const addLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.clientName.trim()) {
       toast('Enter client name first', 'err');
       return;
     }
-    const nextNo = rows.length + 1;
+    const nextNo = allRows.length + 1;
     const rowId = `cl-${Date.now()}`;
     const localAtts = loginFiles.length > 0 ? await filesToLocalAttachments(loginFiles, 'coordinator', rowId, user?.name) : [];
     if (loginFiles.length > 0) {
@@ -175,6 +251,7 @@ export default function CoordinatorAndLoginsPage() {
       {
         id: rowId,
         no: nextNo,
+        appliedBy: user?.name || 'Operations Manager',
         date: new Date().toISOString().slice(0, 10),
         docsFull: form.docsFull,
         docsIncompleteNote: form.docsIncompleteNote || (form.docsFull === 'Yes' ? 'Complete pack' : 'Awaiting docs'),
@@ -217,22 +294,22 @@ export default function CoordinatorAndLoginsPage() {
     toast(`Bank Login #${nextNo} logged into Coordinator Master Sheet${localAtts.length > 0 ? ` (${localAtts.length} attachment)` : ''}!`);
   };
 
-  const totalLoanVol = rows.reduce((s, r) => s + r.loanAmountAed, 0);
-  const totalDisb = rows.reduce((s, r) => s + r.disbursedAmountAed, 0);
-  const totalPayout = rows.reduce((s, r) => s + Math.round((r.loanAmountAed * r.bankPayoutPct) / 100), 0);
+  const totalLoanVol = allRows.reduce((s, r) => s + r.loanAmountAed, 0);
+  const totalDisb = allRows.reduce((s, r) => s + r.disbursedAmountAed, 0);
+  const totalPayout = allRows.reduce((s, r) => s + Math.round((r.loanAmountAed * r.bankPayoutPct) / 100), 0);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--bw-line-strong)] pb-4">
         <div>
           <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-            Stage 3 · Client Case Login Desk · Creator-Isolated &amp; Mandatory Co-Borrower Parity
+            Corporate Mortgage Pipeline · Team Manager → Operations Manager (Elton) → Bank Login via Mail → Owner Intelligence
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--bw-ink)] mt-1">
-            Coordinator, Client Case Logins &amp; Bank Tracking
+            Operations, Case Logins &amp; In-Platform Bank Mail
           </h1>
           <p className="text-xs sm:text-sm text-[var(--bw-muted)] mt-1">
-            Open official Client Case Logins with unique Reference IDs, identical Main Applicant &amp; Co-Borrower KYC + Work Emails, automatic Client Portal provisioning, and 32-column Disbursal &amp; Payout tracking.
+            Team Manager opens Case Logins &amp; updates documents; Operations Manager (Elton) / Coordinator reviews the Information Sheet, applies for Bank Login via Platform Email under the exact same Reference #, manages all Bank Reverts inside the platform, and automatically briefs Owners.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -242,20 +319,23 @@ export default function CoordinatorAndLoginsPage() {
         </div>
       </div>
 
-      {/* Live Creator-Isolated Case Logins & Auto-Provisioned Client Portal Workbench */}
-      <CaseLoginWorkbench deskLabel="Coordinator Client Case Logins & Dual-Applicant Vault" />
+      {/* Live Corporate Pipeline Case Logins, Information Sheet, Ops Review & In-Platform Bank Mail Workbench */}
+      <CaseLoginWorkbench
+        deskLabel="Corporate Case Login, Information Sheet & Bank Mail Desk"
+        onLoginsLoaded={setLiveCaseLogins}
+      />
 
       {/* Split 4-Card Shining Black KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <GlossyBlackCard className="p-4 space-y-1" accent="emerald">
           <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Logged Bank Files</div>
-          <div className="font-display text-2xl font-extrabold text-white font-mono-num">{rows.length}</div>
-          <div className="text-[11px] text-[var(--bw-primary-bright)]">{rows.filter((r) => r.docsFull === 'Yes').length} docs complete</div>
+          <div className="font-display text-2xl font-extrabold text-white font-mono-num">{allRows.length}</div>
+          <div className="text-[11px] text-[var(--bw-primary-bright)]">{allRows.filter((r) => r.docsFull === 'Yes').length} docs complete</div>
         </GlossyBlackCard>
         <GlossyBlackCard className="p-4 space-y-1" accent="dual">
           <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Logged Loan Volume</div>
           <div className="font-display text-2xl font-extrabold text-[var(--bw-primary-bright)] font-mono-num">{fmtAed(totalLoanVol, true)}</div>
-          <div className="text-[11px] text-slate-300">Across Banks 1 / 2 / 3</div>
+          <div className="text-[11px] text-slate-300">Synced with Platform Mail</div>
         </GlossyBlackCard>
         <GlossyBlackCard className="p-4 space-y-1" accent="gold">
           <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-400">Disbursed Volume</div>
@@ -327,25 +407,25 @@ export default function CoordinatorAndLoginsPage() {
         <section className="bw-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[var(--bw-line)] flex items-center justify-between">
             <h2 className="font-display text-sm font-extrabold flex items-center gap-2">
-              <ClipboardList size={16} className="text-[var(--bw-primary)]" /> Coordinator Master Sheet (Documents + Full 32-Column Bank Login Ledger)
+              <ClipboardList size={16} className="text-[var(--bw-primary)]" /> Coordinator Master Sheet (Case Ref # + Bank Mail Sync + Full 32-Column Ledger)
             </h2>
-            <StatusPill label="32 Columns Live" tone="navy" />
+            <StatusPill label={`${allRows.length} Files Synced`} tone="navy" />
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-[11.5px] min-w-[1680px]">
+            <table className="w-full text-[11.5px] min-w-[1760px]">
               <thead>
                 <tr className="bg-[var(--bw-panel)] text-white text-[10px] uppercase tracking-wider">
-                  <th className="py-2.5 px-2.5 text-start">No</th>
+                  <th className="py-2.5 px-2.5 text-start">No / Ref #</th>
                   <th className="py-2.5 px-2.5 text-start">Date</th>
-                  <th className="py-2.5 px-2.5 text-start">Docs Full / Incomplete</th>
-                  <th className="py-2.5 px-2.5 text-start">Advisor</th>
+                  <th className="py-2.5 px-2.5 text-start">Docs &amp; Bank Mail</th>
+                  <th className="py-2.5 px-2.5 text-start">TM → Ops Applied</th>
                   <th className="py-2.5 px-2.5 text-start">3rd Party &amp; Partner</th>
                   <th className="py-2.5 px-2.5 text-start">Client / Phone / Email</th>
                   <th className="py-2.5 px-2.5 text-start">Type · Loan Type</th>
                   <th className="py-2.5 px-2.5 text-end">Loan AED</th>
                   <th className="py-2.5 px-2.5 text-center">P.Loan</th>
                   <th className="py-2.5 px-2.5 text-start">Profile / Res</th>
-                  <th className="py-2.5 px-2.5 text-start">Banks 1 / 2 / 3 / Other</th>
+                  <th className="py-2.5 px-2.5 text-start">Banks 1 / 2 / 3 / Ref</th>
                   <th className="py-2.5 px-2.5 text-start">Pre-Approval</th>
                   <th className="py-2.5 px-2.5 text-start">Valuation</th>
                   <th className="py-2.5 px-2.5 text-start">Property Mortgaged</th>
@@ -356,16 +436,23 @@ export default function CoordinatorAndLoginsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bw-line)]">
-                {rows.map((r) => (
+                {allRows.map((r) => (
                   <tr key={r.id} className="hover:bg-[var(--bw-hover)]">
-                    <td className="py-2.5 px-2.5 font-mono-num font-bold">#{r.no}</td>
+                    <td className="py-2.5 px-2.5">
+                      <div className="font-mono-num font-bold">#{r.no}</div>
+                      {r.caseRefId && <div className="font-mono-num text-[10px] font-extrabold text-[var(--bw-primary)]">{r.caseRefId}</div>}
+                    </td>
                     <td className="py-2.5 px-2.5 font-mono-num">{r.date}</td>
                     <td className="py-2.5 px-2.5">
                       <StatusPill label={r.docsFull === 'Yes' ? 'Docs Full' : 'Incomplete'} tone={r.docsFull === 'Yes' ? 'emerald' : 'red'} />
-                      <div className="text-[10px] text-[var(--bw-muted)] mt-0.5 max-w-[140px] truncate">{r.docsIncompleteNote}</div>
+                      <div className="text-[10px] text-[var(--bw-muted)] mt-0.5 max-w-[160px] truncate">{r.docsIncompleteNote}</div>
+                      {r.bankMailSummary && <div className="text-[10px] font-bold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{r.bankMailSummary}</div>}
                       {r.attachments && r.attachments.length > 0 && <AttachmentChips attachments={r.attachments} compact />}
                     </td>
-                    <td className="py-2.5 px-2.5 font-bold">{r.advisor}</td>
+                    <td className="py-2.5 px-2.5">
+                      <div className="font-bold">{r.advisor}</div>
+                      {r.appliedBy && <div className="text-[10px] text-[var(--bw-muted)]">Ops: {r.appliedBy}</div>}
+                    </td>
                     <td className="py-2.5 px-2.5">
                       <div className="font-semibold">{r.thirdPartyName}</div>
                       <div className="text-[10px] text-[var(--bw-muted)]">{r.thirdPartyPhone} · {r.otherPartnerName}</div>
@@ -415,38 +502,44 @@ export default function CoordinatorAndLoginsPage() {
         <section className="bw-card overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[var(--bw-line)]">
             <h2 className="font-display text-sm font-extrabold flex items-center gap-2">
-              <Landmark size={16} className="text-[var(--bw-primary)]" /> Advisor Bank Logins Sheet
+              <Landmark size={16} className="text-[var(--bw-primary)]" /> Bank Logins Sheet (Exact Same Case Ref #)
             </h2>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[1050px]">
+            <table className="w-full text-xs min-w-[1120px]">
               <thead>
                 <tr className="bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-[10.5px] font-bold text-[var(--bw-muted)]">
-                  <th className="py-2.5 px-3 text-start">Date</th>
+                  <th className="py-2.5 px-3 text-start">Case Ref # &amp; Date</th>
                   <th className="py-2.5 px-3 text-start">Client Name</th>
-                  <th className="py-2.5 px-3 text-start">Type</th>
-                  <th className="py-2.5 px-3 text-start">Loan Type</th>
-                  <th className="py-2.5 px-3 text-center">Personal Loan</th>
+                  <th className="py-2.5 px-3 text-start">TM → Ops Applied</th>
+                  <th className="py-2.5 px-3 text-start">Type · Loan Type</th>
                   <th className="py-2.5 px-3 text-start">Profile / Res</th>
                   <th className="py-2.5 px-3 text-start">Bank 1 / 2 / 3</th>
                   <th className="py-2.5 px-3 text-end">Loan Amount</th>
-                  <th className="py-2.5 px-3 text-center">Valuation</th>
+                  <th className="py-2.5 px-3 text-start">Bank Mail Status</th>
                   <th className="py-2.5 px-3 text-center">FOL</th>
                   <th className="py-2.5 px-3 text-end">Disbursed</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bw-line)]">
-                {rows.map((r) => (
+                {allRows.map((r) => (
                   <tr key={r.id} className="hover:bg-[var(--bw-hover)]">
-                    <td className="py-2.5 px-3 font-mono-num">{r.date}</td>
+                    <td className="py-2.5 px-3 font-mono-num">
+                      <div className="font-extrabold text-[var(--bw-primary)]">{r.caseRefId || `#${r.no}`}</div>
+                      <div className="text-[10px] text-[var(--bw-muted)]">{r.date}</div>
+                    </td>
                     <td className="py-2.5 px-3 font-bold">{r.clientName}</td>
-                    <td className="py-2.5 px-3 font-bold text-[var(--bw-primary-ink)]">{r.txType}</td>
-                    <td className="py-2.5 px-3">{r.loanType}</td>
-                    <td className="py-2.5 px-3 text-center">{r.withPersonalLoan}</td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold">{r.advisor}</div>
+                      {r.appliedBy && <div className="text-[10px] text-[var(--bw-muted)]">Ops: {r.appliedBy}</div>}
+                    </td>
+                    <td className="py-2.5 px-3 font-bold text-[var(--bw-primary-ink)]">{r.txType} · {r.loanType}</td>
                     <td className="py-2.5 px-3">{r.employment} · {r.residency}</td>
                     <td className="py-2.5 px-3 font-bold">{[r.bank1, r.bank2, r.bank3].filter(Boolean).join(' · ')}</td>
                     <td className="py-2.5 px-3 text-end font-mono-num font-extrabold">{fmtAed(r.loanAmountAed)}</td>
-                    <td className="py-2.5 px-3 text-center">{r.valuationDate}</td>
+                    <td className="py-2.5 px-3 text-[11px] font-semibold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+                      {r.bankMailSummary || 'Logged'}
+                    </td>
                     <td className="py-2.5 px-3 text-center">{r.folStatus}</td>
                     <td className="py-2.5 px-3 text-end font-mono-num font-bold text-[var(--bw-primary)]">{fmtAed(r.disbursedAmountAed)}</td>
                   </tr>
@@ -467,16 +560,19 @@ export default function CoordinatorAndLoginsPage() {
               <thead>
                 <tr className="bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-[10.5px] font-bold text-[var(--bw-muted)]">
                   <th className="py-2.5 px-4 text-start">Month</th>
-                  <th className="py-2.5 px-4 text-start">Client Name</th>
+                  <th className="py-2.5 px-4 text-start">Client · Case Ref #</th>
                   <th className="py-2.5 px-4 text-end">Amount (AED)</th>
                   <th className="py-2.5 px-4 text-start">Other</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bw-line)]">
-                {rows.map((r) => (
+                {allRows.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2.5 px-4 font-bold">{r.disbursedMonth}</td>
-                    <td className="py-2.5 px-4 font-bold">{r.clientName}</td>
+                    <td className="py-2.5 px-4">
+                      <div className="font-bold">{r.clientName}</div>
+                      {r.caseRefId && <div className="font-mono-num text-[10px] text-[var(--bw-muted)]">{r.caseRefId}</div>}
+                    </td>
                     <td className="py-2.5 px-4 text-end font-mono-num font-extrabold text-[var(--bw-primary)]">{fmtAed(r.disbursedAmountAed || r.loanAmountAed)}</td>
                     <td className="py-2.5 px-4 text-[var(--bw-muted)]">{r.bank1} · {r.txType}</td>
                   </tr>
@@ -502,13 +598,13 @@ export default function CoordinatorAndLoginsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--bw-line)]">
-                {rows.map((r) => {
+                {allRows.map((r) => {
                   const gross = Math.round((r.loanAmountAed * r.bankPayoutPct) / 100);
                   return (
                     <tr key={r.id}>
                       <td className="py-2.5 px-3">
                         <div className="font-bold">{r.clientName}</div>
-                        <div className="text-[10.5px] text-[var(--bw-muted)]">{r.bank1} · {r.advisor}</div>
+                        <div className="text-[10.5px] text-[var(--bw-muted)]">{r.bank1} · {r.advisor} {r.caseRefId ? `· ${r.caseRefId}` : ''}</div>
                       </td>
                       <td className="py-2.5 px-3 text-center font-mono-num font-bold">{r.bankPayoutPct}%</td>
                       <td className="py-2.5 px-3 text-end font-mono-num font-extrabold">{fmtAed(gross)}</td>

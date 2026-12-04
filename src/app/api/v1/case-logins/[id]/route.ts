@@ -6,8 +6,7 @@ import {
   sanitizeCaseLoginForStaff,
   updateCaseLoginByStaff,
 } from '@/lib/case-logins/store';
-import type { StageCode } from '@/lib/domain/types';
-import type { CaseLoginDocument } from '@/lib/case-logins/types';
+import type { UpdateCaseLoginStaffPatch } from '@/lib/case-logins/types';
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
@@ -28,17 +27,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if ('error' in auth) return auth.error;
   try {
     const { id } = await ctx.params;
-    const body = (await req.json()) as {
-      pipelineStage?: StageCode;
-      stageNote?: string;
-      documentUpdate?: {
-        docId: string;
-        status: CaseLoginDocument['status'];
-        fileName?: string;
-        notes?: string;
-      };
-      staffNote?: string;
-    };
+    const body = (await req.json()) as UpdateCaseLoginStaffPatch;
     const updated = await updateCaseLoginByStaff(auth.user, id, body);
     return NextResponse.json({ ok: true, caseLogin: sanitizeCaseLoginForStaff(updated) });
   } catch (err) {

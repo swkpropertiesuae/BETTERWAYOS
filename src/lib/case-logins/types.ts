@@ -95,6 +95,249 @@ export interface CaseLoginPortalCredentials {
   lastLoginAt?: string;
 }
 
+// ======================================================================================
+// CORPORATE PIPELINE TYPES (TEAM MANAGER -> OPS MANAGER / COORDINATOR -> BANK MAIL -> OWNERS)
+// ======================================================================================
+
+export type CorporatePipelineStage =
+  | 'CASE_LOGIN_OPENED'
+  | 'DOCS_UPDATED_TO_OPS'
+  | 'OPS_REVIEWING'
+  | 'DOCS_QUERY_TO_TEAM_MANAGER'
+  | 'READY_FOR_BANK_LOGIN'
+  | 'BANK_LOGIN_EMAILED'
+  | 'BANK_REVERT_DOCS_REQUESTED'
+  | 'BANK_REVERT_REPLIED'
+  | 'BANK_APPROVED_STAGE';
+
+export interface CaseInformationSheet {
+  /** Strictly locked to the exact same permanent Case Reference Number. */
+  caseRefId: string;
+  preparedBy: string;
+  preparedAt: string;
+  updatedAt: string;
+  clientSummary: string;
+  coBorrowerSummary: string;
+  propertySummary: string;
+  cbuaeMetrics: {
+    assessedMonthlyIncomeAed: number;
+    existingEmisAed: number;
+    cardMonthly5PctAed: number;
+    stressedRatePct: number;
+    stressedMonthlyEmiAed: number;
+    stressedDbrPct: number;
+    maxLtvPct: number;
+    actualLtvPct: number;
+    eligible: boolean;
+  };
+  liabilitiesBreakdown: string;
+  bankingRelationship: string;
+  sourceOfDownPayment: string;
+  targetBanks: string[];
+  specialConditions: string;
+  signedByClient: boolean;
+  informationSheetReady: boolean;
+  reviewedByOps: boolean;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  opsReviewNotes?: string;
+}
+
+export interface OpsHandoffState {
+  status:
+    | 'ALERTED_TO_OPS'
+    | 'UNDER_OPS_REVIEW'
+    | 'CHANGES_REQUESTED'
+    | 'APPROVED_FOR_BANK_LOGIN'
+    | 'BANK_LOGGED_IN'
+    | 'BANK_REVERT_ACTION_REQUIRED';
+  lastAlertedAt?: string;
+  lastAlertedBy?: string;
+  alertCount: number;
+  unreadByOps: boolean;
+  latestDocumentSummary: string;
+  missingMandatoryDocs: string[];
+  teamManagerUpdateNote?: string;
+  opsAcknowledgedAt?: string;
+  opsReviewStatus: 'PENDING' | 'IN_REVIEW' | 'NEEDS_DOCS' | 'APPROVED';
+  opsReviewRemarks?: string;
+}
+
+export type BankLoginStatus =
+  | 'Emailed to Bank'
+  | 'Bank Revert — Docs Requested'
+  | 'Underwriting'
+  | 'Pre-Approved'
+  | 'Valuation'
+  | 'FOL Issued'
+  | 'Disbursed'
+  | 'Declined';
+
+export interface BankLoginApplication {
+  id: string;
+  /** Strictly locked to the exact same Case Reference Number as Lead & Case Login. */
+  caseRefId: string;
+  bankName: string;
+  bankRmName?: string;
+  bankEmail: string;
+  productType: string;
+  ratePct: number;
+  loanAmountAed: number;
+  bankPortalRef?: string;
+  informationSheetAttached: boolean;
+  documentsSnapshotCount: number;
+  appliedViaMailId?: string;
+  appliedByUserId: string;
+  appliedByName: string;
+  appliedAt: string;
+  status: BankLoginStatus;
+  notes?: string;
+}
+
+export type BankMailIntent =
+  | 'BANK_LOGIN_APPLICATION'
+  | 'ADDITIONAL_DOCS_REQUESTED'
+  | 'CLARIFICATION_QUERY'
+  | 'PRE_APPROVAL_ISSUED'
+  | 'VALUATION_SCHEDULED'
+  | 'FOL_ISSUED'
+  | 'DISBURSAL_CONFIRMED'
+  | 'DECLINED_OR_RISK'
+  | 'OPS_REPLY_SENT';
+
+export type BankMailUrgency = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export type BankMailNextActor =
+  | 'TEAM_MANAGER'
+  | 'OPERATIONS_MANAGER'
+  | 'BANK_UNDERWRITING'
+  | 'OWNER_ATTENTION'
+  | 'COMPLETED';
+
+export interface BankMailAnalysis {
+  intent: BankMailIntent;
+  urgency: BankMailUrgency;
+  sentiment: 'POSITIVE' | 'NEUTRAL' | 'ACTION_REQUIRED' | 'RISK';
+  nextActor: BankMailNextActor;
+  nextActorLabel: string;
+  requestedDocuments: string[];
+  actionItems: string[];
+  ownerBriefingHeadline: string;
+  ownerBriefingSummary: string;
+  analyzedAt: string;
+}
+
+export interface BankMailAttachment {
+  name: string;
+  kind: 'INFORMATION_SHEET' | 'CASE_DOCUMENT' | 'BANK_ATTACHMENT';
+}
+
+export interface BankMailMessage {
+  id: string;
+  caseLoginId: string;
+  caseRefId: string;
+  bankLoginId?: string;
+  bankName: string;
+  direction: 'OUTBOUND_TO_BANK' | 'INBOUND_FROM_BANK';
+  fromName: string;
+  fromEmail: string;
+  toEmail: string;
+  ccEmails: string[];
+  /** Always contains [BW-REF-...] so the entire bank thread stays bound to the exact same Case Ref #. */
+  subject: string;
+  body: string;
+  attachments: BankMailAttachment[];
+  deliveryMode: 'PLATFORM_MAILBOX' | 'RESEND_LIVE' | 'INBOUND_WEBHOOK';
+  sentByUserId?: string;
+  sentByName?: string;
+  sentAt: string;
+  analysis: BankMailAnalysis;
+}
+
+export interface BankAdditionalDocRequest {
+  id: string;
+  bankName: string;
+  mailMessageId: string;
+  docName: string;
+  requestedAt: string;
+  status: 'PENDING' | 'UPLOADED_BY_TM' | 'SENT_TO_BANK';
+  fileName?: string;
+  notes?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export interface BankConversationIntelligence {
+  totalMessages: number;
+  inboundBankReverts: number;
+  outboundOpsReplies: number;
+  openAdditionalDocRequests: number;
+  resolvedAdditionalDocRequests: number;
+  latestIntent?: BankMailIntent;
+  latestUrgency: BankMailUrgency;
+  overallHealth: 'NOT_EMAILED' | 'ON_TRACK' | 'DOCS_PENDING' | 'CLARIFICATION_OPEN' | 'APPROVED_PROGRESS' | 'AT_RISK';
+  whoHoldsAction: string;
+  ownerExecutiveSummary: string;
+  lastBankActivityAt?: string;
+}
+
+export type CaseHandoffEventType =
+  | 'CASE_LOGIN_OPENED'
+  | 'DOCUMENT_UPDATED'
+  | 'INFO_SHEET_UPDATED'
+  | 'HANDOFF_SENT_TO_OPS'
+  | 'OPS_REVIEW_STARTED'
+  | 'OPS_DOCS_QUERY'
+  | 'OPS_REVIEW_APPROVED'
+  | 'BANK_LOGIN_EMAILED'
+  | 'BANK_REVERT_RECEIVED'
+  | 'BANK_REPLY_SENT'
+  | 'BANK_ADDITIONAL_DOC_UPLOADED'
+  | 'BANK_LOGIN_STATUS_UPDATED'
+  | 'OWNER_BRIEFING_ISSUED'
+  | 'STAGE_UPDATED';
+
+export interface CaseHandoffAlertSnapshot {
+  caseRefId: string;
+  applicantName: string;
+  coBorrowerName: string | null;
+  workEmail: string;
+  phone: string;
+  community: string;
+  propertyValueAed: number;
+  requestedLoanAed: number;
+  ltvPct: number;
+  stressedDbrPct: number;
+  preferredBanks: string[];
+  docsVerifiedCount: number;
+  docsUploadedCount: number;
+  docsPendingCount: number;
+  docsTotalCount: number;
+  missingMandatoryDocs: string[];
+  informationSheetReady: boolean;
+  pipelineStage: StageCode;
+  latestChange: string;
+}
+
+export interface CaseHandoffAlert {
+  id: string;
+  caseLoginId: string;
+  caseRefId: string;
+  eventType: CaseHandoffEventType;
+  fromUserId: string;
+  fromUserName: string;
+  toUserId: string;
+  toUserName: string;
+  /** Optional explicit audience tag so Owners & Operations Team both receive relevant briefings. */
+  audience?: 'OPS_TEAM' | 'TEAM_MANAGER' | 'OWNERS';
+  severity: 'info' | 'warning' | 'success';
+  title: string;
+  summary: string;
+  fullCaseSnapshot: CaseHandoffAlertSnapshot;
+  readByRecipient: boolean;
+  createdAt: string;
+}
+
 export interface CaseLoginRecord {
   id: string;
   refId: string;
@@ -116,9 +359,22 @@ export interface CaseLoginRecord {
   documents: CaseLoginDocument[];
   clientPortal: CaseLoginPortalCredentials;
   notes: CaseLoginNote[];
+  /** Corporate Pipeline: Team Manager (Customer Handling & Case Login) -> Operations Manager / Coordinator -> Bank Login via Mail -> Owner Briefings */
+  teamManagerUserId?: string;
+  teamManagerName?: string;
+  operationsManagerId?: string;
+  operationsManagerName?: string;
+  corporateStage?: CorporatePipelineStage;
+  informationSheet?: CaseInformationSheet;
+  opsHandoff?: OpsHandoffState;
+  bankLogins?: BankLoginApplication[];
+  bankMailThread?: BankMailMessage[];
+  bankAdditionalDocRequests?: BankAdditionalDocRequest[];
+  bankConversationIntel?: BankConversationIntelligence;
+  handoffAlerts?: CaseHandoffAlert[];
 }
 
-/** Client-safe view returned to /portal (never includes hashes or other clients' data). */
+/** Client-safe view returned to /portal (never includes hashes, internal mail threads, Owner briefings, or other clients' data). */
 export interface ClientSafeCaseLogin {
   id: string;
   refId: string;
@@ -140,7 +396,7 @@ export interface ClientSafeCaseLogin {
 
 export interface CreateCaseLoginInput {
   sourceLeadId?: string;
-  /** Optional permanent Lead Ref # (e.g. BW-REF-2026-1002) carried verbatim into the Case Login. */
+  /** Optional permanent Lead Ref # (e.g. BW-REF-2026-1002) carried verbatim into the Case Login & Bank Login Mail. */
   preferredRefId?: string;
   leadChannel?: string;
   pipelineStage?: StageCode;
@@ -149,4 +405,94 @@ export interface CreateCaseLoginInput {
   hasCoBorrower?: boolean;
   coBorrower?: CoBorrowerProfile | null;
   initialNote?: string;
+  informationSheet?: {
+    liabilitiesBreakdown?: string;
+    bankingRelationship?: string;
+    sourceOfDownPayment?: string;
+    specialConditions?: string;
+    signedByClient?: boolean;
+    informationSheetReady?: boolean;
+  };
+  teamManagerUpdateNote?: string;
+}
+
+export interface UpdateCaseLoginStaffPatch {
+  pipelineStage?: StageCode;
+  stageNote?: string;
+  documentUpdate?: {
+    docId: string;
+    status: CaseLoginDocument['status'];
+    fileName?: string;
+    notes?: string;
+  };
+  staffNote?: string;
+  /** Team Manager alerts Operations Manager (Elton) & Coordinator team with full Case ID + latest documents. */
+  alertOpsUpdate?: {
+    note?: string;
+  };
+  /** Update Corporate Information Sheet (auto-alerts Elton / Ops team). */
+  informationSheetUpdate?: {
+    liabilitiesBreakdown?: string;
+    bankingRelationship?: string;
+    sourceOfDownPayment?: string;
+    specialConditions?: string;
+    signedByClient?: boolean;
+    informationSheetReady?: boolean;
+  };
+  /** Operations Manager (Elton) / Coordinator team / Owner reviews case + Information Sheet. */
+  opsReview?: {
+    decision: 'IN_REVIEW' | 'NEEDS_DOCS' | 'APPROVED';
+    remarks?: string;
+  };
+  /** Operations Manager / Team applies for Bank Login via Platform Mail carrying exact same Case Ref #. */
+  bankLoginViaMail?: {
+    bankName: string;
+    bankRmName?: string;
+    bankEmail: string;
+    ccEmails?: string[];
+    productType?: string;
+    ratePct?: number;
+    loanAmountAed?: number;
+    bankPortalRef?: string;
+    subject?: string;
+    body?: string;
+    notes?: string;
+  };
+  /** Record / ingest an inbound revert email from the Bank inside the platform thread (auto-analyzed & informs Owners). */
+  recordBankRevertMail?: {
+    bankName: string;
+    bankLoginId?: string;
+    fromName?: string;
+    fromEmail: string;
+    subject: string;
+    body: string;
+    attachments?: string[];
+    deliveryMode?: 'PLATFORM_MAILBOX' | 'INBOUND_WEBHOOK';
+  };
+  /** Operations Manager / Team replies to Bank inside the exact same mail thread (auto-analyzed & informs Owners). */
+  replyBankMail?: {
+    bankName: string;
+    bankLoginId?: string;
+    toEmail: string;
+    ccEmails?: string[];
+    subject?: string;
+    body: string;
+    attachedDocNames?: string[];
+    resolveAdditionalDocIds?: string[];
+  };
+  /** Team Manager uploads a bank-requested additional document so Ops Manager can reply to the Bank. */
+  resolveAdditionalDoc?: {
+    requestId: string;
+    fileName: string;
+    notes?: string;
+  };
+  /** Update status on an existing Bank Login submission. */
+  bankLoginStatusUpdate?: {
+    bankLoginId: string;
+    status: BankLoginStatus;
+    bankPortalRef?: string;
+    notes?: string;
+  };
+  /** Mark unread alerts addressed to the current user as read. */
+  acknowledgeAlerts?: boolean;
 }
