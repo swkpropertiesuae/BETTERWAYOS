@@ -15,7 +15,8 @@ import {
 } from '@/lib/case-logins/store';
 import { sanitizeCaseLoginForClient } from '@/lib/case-logins/portal-auth';
 import { analyzeBankMailMessage, extractRefIdFromText, extractRequestedDocuments } from '@/lib/case-logins/mail-analyzer';
-import type { CreateCaseLoginInput } from '@/lib/case-logins/types';
+import { hydrateCorporatePipeline, normalizeCorporateStage } from '@/lib/case-logins/corporate-helpers';
+import type { CaseLoginRecord, CreateCaseLoginInput } from '@/lib/case-logins/types';
 
 function makeSessionUser(email: string) {
   const s = OFFICIAL_ROSTER.find((u) => u.email.toLowerCase() === email.toLowerCase());
@@ -330,6 +331,132 @@ describe('Corporate Pipeline: Team Manager -> Operations Manager (Elton) -> Bank
     expect(riskAnalysis.nextActor).toBe('OWNER_ATTENTION');
   });
 
+  it('safely migrates legacy df4431d Supabase case_login records without crashing client UI lookups', () => {
+    // Verify every legacy corporateStage string maps cleanly to a canonical stage
+    expect(normalizeCorporateStage('DOCS_UPDATED_TO_ELTON')).toBe('DOCS_UPDATED_TO_OPS');
+    expect(normalizeCorporateStage('ELTON_REVIEWING')).toBe('OPS_REVIEWING');
+    expect(normalizeCorporateStage('DOCS_QUERY_TO_DANIEL')).toBe('DOCS_QUERY_TO_TEAM_MANAGER');
+    expect(normalizeCorporateStage('BANK_LOGIN_SUBMITTED')).toBe('BANK_LOGIN_EMAILED');
+    expect(normalizeCorporateStage('UNKNOWN_LEGACY_STAGE')).toBe('CASE_LOGIN_OPENED');
+
+    // Simulate a raw legacy df4431d row saved in Supabase app_settings
+    const legacyRow = {
+      id: 'case-legacy-df4431d',
+      refId: 'BW-LGN-2026-4431',
+      createdByUserId: 'USR-03',
+      createdByName: 'Daniel Xavier',
+      createdByRole: 'TEAM_MANAGER',
+      createdDateDubai: '2026-12-04',
+      createdAt: '2026-12-04T09:00:00.000Z',
+      updatedAt: '2026-12-04T10:00:00.000Z',
+      leadChannel: 'Cold Calling',
+      lifecycleStage: 'CLIENT_CASE_LOGIN',
+      pipelineStage: '05_BANK_LOGIN',
+      stageHistory: undefined,
+      propertyDetails: {
+        emirate: 'Dubai',
+        community: 'Dubai Hills Estate',
+        projectOrBuilding: 'Sidra 2',
+        propertyType: 'Villa',
+        transactionType: 'Resale Purchase (Secondary)',
+        isFirstHome: true,
+        isOffPlan: false,
+        propertyValueAed: 4_200_000,
+        requestedLoanAed: 3_360_000,
+        ltvPct: 80,
+        tenureYears: 25,
+        preferredBanks: ['Emirates NBD'],
+      },
+      mainApplicant: {
+        fullName: 'Legacy Client',
+        workEmail: 'legacy.client@company.ae',
+        personalEmail: '',
+        phone: '+971 50 111 2233',
+        nationality: 'UAE Expat',
+        emiratesId: '784-1988-1111111-1',
+        passportNo: 'P112233',
+        ageYears: 38,
+        residency: 'expat_resident',
+        employmentType: 'salaried',
+        employerOrCompanyName: 'Legacy Corp',
+        designationOrActivity: 'Director',
+        companySharePct: 0,
+        monthlyIncomeAed: 55_000,
+        annualTurnover12mAed: 0,
+        industryMarginPct: 12,
+        existingEmisAed: 0,
+        creditCardLimitsAed: 20_000,
+        lengthOfServiceOrBusinessYears: 5,
+      },
+      documents: undefined,
+      notes: undefined,
+      clientPortal: undefined,
+      corporateStage: 'DOCS_UPDATED_TO_ELTON',
+      eltonHandoff: {
+        status: 'ALERTED_TO_ELTON',
+        unreadByElton: true,
+        eltonReviewStatus: 'IN_REVIEW',
+        eltonReviewRemarks: 'Checking salary transfer letter',
+        danielUpdateNote: 'All 6m statements uploaded',
+        alertCount: 2,
+      },
+      informationSheet: {
+        reviewedByElton: true,
+        eltonReviewNotes: 'Looks strong',
+        signedByClient: true,
+      },
+      bankLogins: [
+        {
+          id: 'bl-old-1',
+          bankName: 'Emirates NBD',
+          status: 'Submitted to Bank',
+          loanAmountAed: 3_360_000,
+        },
+      ],
+      bankMailThread: [
+        {
+          id: 'mail-old-1',
+          bankName: 'Emirates NBD',
+          direction: 'INBOUND_FROM_BANK',
+          subject: 'Re: [BW-LGN-2026-4431] Bank Query',
+          body: 'Please provide updated Salary Certificate and 6-month bank statements.',
+        },
+      ],
+      handoffAlerts: [
+        {
+          id: 'al-old-1',
+          toUserId: 'USR-04',
+          title: 'Legacy Alert to Elton',
+          summary: 'Documents updated',
+        },
+      ],
+    } as unknown as CaseLoginRecord;
+
+    const hydrated = hydrateCorporatePipeline(legacyRow);
+
+    expect(hydrated.corporateStage).toBe('DOCS_UPDATED_TO_OPS');
+    expect(hydrated.opsHandoff?.status).toBe('ALERTED_TO_OPS');
+    expect(hydrated.opsHandoff?.unreadByOps).toBe(true);
+    expect(hydrated.opsHandoff?.opsReviewStatus).toBe('IN_REVIEW');
+    expect(hydrated.opsHandoff?.opsReviewRemarks).toBe('Checking salary transfer letter');
+    expect(hydrated.opsHandoff?.teamManagerUpdateNote).toBe('All 6m statements uploaded');
+    expect(hydrated.informationSheet?.reviewedByOps).toBe(true);
+    expect(hydrated.informationSheet?.opsReviewNotes).toBe('Looks strong');
+    expect(hydrated.informationSheet?.cbuaeMetrics.stressedDbrPct).toBeGreaterThan(0);
+    expect(hydrated.bankLogins?.[0].status).toBe('Emailed to Bank');
+    expect(hydrated.bankLogins?.[0].bankEmail).toBe('mortgages@emiratesnbd.com');
+    expect(hydrated.bankLogins?.[0].appliedAt).toBeTruthy();
+    expect(hydrated.bankLogins?.[0].caseRefId).toBe('BW-LGN-2026-4431');
+    expect(Array.isArray(hydrated.bankMailThread?.[0].attachments)).toBe(true);
+    expect(hydrated.bankMailThread?.[0].analysis.intent).toBe('ADDITIONAL_DOCS_REQUESTED');
+    expect(hydrated.handoffAlerts?.[0].audience).toBe('OPS_TEAM');
+    expect(hydrated.handoffAlerts?.[0].fullCaseSnapshot.caseRefId).toBe('BW-LGN-2026-4431');
+    expect(Array.isArray(hydrated.documents)).toBe(true);
+    expect(Array.isArray(hydrated.notes)).toBe(true);
+    expect(hydrated.clientPortal.refId).toBe('BW-LGN-2026-4431');
+    expect(hydrated.bankConversationIntel?.overallHealth).toBe('DOCS_PENDING');
+  });
+
   it('maintains Betterway Sovereign brand hygiene with zero banned neon hexes or AI cliché icons in all corporate pipeline files', () => {
     const filesToCheck = [
       'src/lib/case-logins/types.ts',
@@ -343,6 +470,7 @@ describe('Corporate Pipeline: Team Manager -> Operations Manager (Elton) -> Bank
       'src/components/workspace/CaseLoginWorkbench.tsx',
       'src/app/os/coordinator/page.tsx',
       'src/app/os/dashboard/page.tsx',
+      'src/app/os/error.tsx',
     ];
     const bannedHexes = ['#34f0bc', '#22e2ad', '#34dfac', '#e1b84c', '#fbf6e6', '#fbe8a4', '#0284c7', '#6d28d9'];
     const bannedStrings = ['Sparkles', 'BrainCircuit', 'Super-Hub'];

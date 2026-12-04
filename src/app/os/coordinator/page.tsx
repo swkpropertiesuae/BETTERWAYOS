@@ -172,58 +172,71 @@ export default function CoordinatorAndLoginsPage() {
   const allRows = useMemo<CoordinatorLoginRow[]>(() => {
     const synced: CoordinatorLoginRow[] = [];
     for (const c of liveCaseLogins) {
+      if (!c) continue;
+      const docs = Array.isArray(c.documents) ? c.documents : [];
+      const prefBanks = Array.isArray(c.propertyDetails?.preferredBanks) ? c.propertyDetails.preferredBanks : [];
+      const txRaw = String(c.propertyDetails?.transactionType || 'Resale');
+      const empRaw = String(c.mainApplicant?.employmentType || 'salaried');
+      const reqLoanFallback = Number(c.propertyDetails?.requestedLoanAed || 0);
+      const propVal = Number(c.propertyDetails?.propertyValueAed || 0);
       for (const bl of c.bankLogins ?? []) {
-        const missingMandatory = c.documents.filter((d) => d.mandatory && d.status === 'pending').length;
-        const openReqs = (c.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length;
-        const gross = Math.round((bl.loanAmountAed * 0.85) / 100);
+        if (!bl) continue;
+        const missingMandatory = docs.filter((d) => d && d.mandatory && d.status === 'pending').length;
+        const openReqs = (c.bankAdditionalDocRequests ?? []).filter((d) => d && d.status !== 'SENT_TO_BANK').length;
+        const loanAmt = Number(bl.loanAmountAed || reqLoanFallback || 0);
+        const appliedIso = String(bl.appliedAt || c.updatedAt || c.createdAt || '');
+        const appliedDate = appliedIso ? appliedIso.slice(0, 10) : '—';
+        const appliedMonth = appliedIso ? appliedIso.slice(0, 7) : '—';
+        const bankEmailLabel = bl.bankEmail || 'Platform Mail';
+        const gross = Math.round((loanAmt * 0.85) / 100);
         synced.push({
           id: `live-${c.id}-${bl.id}`,
           no: synced.length + 1,
-          caseRefId: bl.caseRefId,
-          appliedBy: bl.appliedByName,
-          bankMailSummary: `${bl.status} · ${c.bankMailThread?.length ?? 1} mail(s)${openReqs > 0 ? ` · ${openReqs} doc req` : ''}`,
-          date: bl.appliedAt.slice(0, 10),
+          caseRefId: bl.caseRefId || c.refId,
+          appliedBy: bl.appliedByName || c.operationsManagerName || 'Operations Manager',
+          bankMailSummary: `${bl.status || 'Emailed to Bank'} · ${c.bankMailThread?.length ?? 1} mail(s)${openReqs > 0 ? ` · ${openReqs} doc req` : ''}`,
+          date: appliedDate,
           docsFull: missingMandatory === 0 ? 'Yes' : 'No',
           docsIncompleteNote:
             missingMandatory === 0
-              ? `Info Sheet + ${bl.documentsSnapshotCount} docs emailed (${bl.bankEmail})`
-              : `${missingMandatory} mandatory doc(s) pending · ${bl.bankEmail}`,
-          advisor: c.teamManagerName || c.createdByName,
+              ? `Info Sheet + ${Number(bl.documentsSnapshotCount || 0)} docs emailed (${bankEmailLabel})`
+              : `${missingMandatory} mandatory doc(s) pending · ${bankEmailLabel}`,
+          advisor: c.teamManagerName || c.createdByName || 'Team Manager',
           thirdPartyName: c.leadChannel || 'Direct',
           thirdPartyPhone: '-',
-          otherPartnerName: bl.appliedByName,
-          clientName: c.mainApplicant.fullName,
-          clientPhone: c.mainApplicant.phone,
-          clientEmail: c.mainApplicant.workEmail,
-          txType: c.propertyDetails.transactionType.includes('Buy-Out')
+          otherPartnerName: bl.appliedByName || 'Operations',
+          clientName: c.mainApplicant?.fullName || 'Client',
+          clientPhone: c.mainApplicant?.phone || '-',
+          clientEmail: c.mainApplicant?.workEmail || '-',
+          txType: txRaw.includes('Buy-Out')
             ? 'Buyout'
-            : c.propertyDetails.transactionType.includes('Handover')
+            : txRaw.includes('Handover')
               ? 'Handover'
-              : c.propertyDetails.transactionType.includes('Equity')
+              : txRaw.includes('Equity')
                 ? 'Equity'
                 : 'Resale',
-          loanType: c.propertyDetails.propertyType === 'Commercial' ? 'Commercial' : 'Residence',
-          loanAmountAed: bl.loanAmountAed,
-          withPersonalLoan: c.mainApplicant.existingEmisAed > 0 ? 'Yes' : 'No',
-          employment: c.mainApplicant.employmentType.includes('self_employed') ? 'Self-Employed' : 'Salaried',
-          residency: c.mainApplicant.residency === 'non_resident' ? 'Non-Resident' : 'Resident',
-          bank1: bl.bankName,
-          bank2: c.propertyDetails.preferredBanks[1] || '',
-          bank3: c.propertyDetails.preferredBanks[2] || '',
+          loanType: c.propertyDetails?.propertyType === 'Commercial' ? 'Commercial' : 'Residence',
+          loanAmountAed: loanAmt,
+          withPersonalLoan: Number(c.mainApplicant?.existingEmisAed || 0) > 0 ? 'Yes' : 'No',
+          employment: empRaw.includes('self_employed') ? 'Self-Employed' : 'Salaried',
+          residency: c.mainApplicant?.residency === 'non_resident' ? 'Non-Resident' : 'Resident',
+          bank1: bl.bankName || prefBanks[0] || 'Partner Bank',
+          bank2: prefBanks[1] || '',
+          bank3: prefBanks[2] || '',
           otherBank: bl.bankPortalRef || '',
-          preApprovalDate: bl.status === 'Pre-Approved' || bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? bl.appliedAt.slice(0, 10) : 'Pending',
-          preApprovalAmountAed: bl.status === 'Pre-Approved' || bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? bl.loanAmountAed : 0,
-          valuationDate: bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? bl.appliedAt.slice(0, 10) : 'Pending',
-          valuationAmountAed: bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? c.propertyDetails.propertyValueAed : 0,
-          propertyMortgaged: `${c.propertyDetails.projectOrBuilding || c.propertyDetails.propertyType}, ${c.propertyDetails.community}`,
+          preApprovalDate: bl.status === 'Pre-Approved' || bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? appliedDate : 'Pending',
+          preApprovalAmountAed: bl.status === 'Pre-Approved' || bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? loanAmt : 0,
+          valuationDate: bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? appliedDate : 'Pending',
+          valuationAmountAed: bl.status === 'Valuation' || bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? propVal : 0,
+          propertyMortgaged: `${c.propertyDetails?.projectOrBuilding || c.propertyDetails?.propertyType || 'Property'}, ${c.propertyDetails?.community || 'Dubai'}`,
           folStatus: bl.status === 'FOL Issued' || bl.status === 'Disbursed' ? 'Issued' : 'Pending',
-          disbursedAmountAed: bl.status === 'Disbursed' ? bl.loanAmountAed : 0,
+          disbursedAmountAed: bl.status === 'Disbursed' ? loanAmt : 0,
           transferred: bl.status === 'Disbursed' ? 'Completed' : 'Pending',
           titleDeedReceived: bl.status === 'Disbursed' ? 'Received' : 'Pending',
           bankPayoutPct: 0.85,
           payAdvisorAed: Math.round(gross * 0.4),
           payThirdPartyAed: 0,
-          disbursedMonth: bl.appliedAt.slice(0, 7),
+          disbursedMonth: appliedMonth,
         });
       }
     }

@@ -21,9 +21,9 @@ import { MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
 import type { UserRole } from '@/lib/domain/types';
 import {
   ALL_ROLES,
+  getRoleMeta,
   PERMISSION_CATALOG,
   PERMISSION_MODULES,
-  ROLE_META,
   type AccessAuditEntry,
   type PermissionKey,
 } from '@/lib/hr/staff-master-types';
@@ -112,7 +112,7 @@ function printRoleMatrixSheet(data: RoleAccessApiResponse) {
     <thead>
       <tr>
         <th style="text-align:left;width:36%">Module / Permission</th>
-        ${ALL_ROLES.map((r) => `<th>${escapeHtml(ROLE_META[r].label)}</th>`).join('')}
+        ${ALL_ROLES.map((r) => `<th>${escapeHtml(getRoleMeta(r).label)}</th>`).join('')}
       </tr>
     </thead>
     <tbody>
@@ -233,7 +233,7 @@ export function RoleAccessChecklistClient() {
         return;
       }
       setData(out as RoleAccessApiResponse);
-      toast(`Saved Role & Access Checklist for ${ROLE_META[selectedRole].label}!`);
+      toast(`Saved Role & Access Checklist for ${getRoleMeta(selectedRole).label}!`);
     } finally {
       setSaving(false);
     }
@@ -262,7 +262,7 @@ export function RoleAccessChecklistClient() {
       setData(out as RoleAccessApiResponse);
       toast(
         resetToRoleDefault
-          ? `Reset ${selectedStaff.fullName} to ${ROLE_META[staffRoleDraft].label} role defaults.`
+          ? `Reset ${selectedStaff.fullName} to ${getRoleMeta(staffRoleDraft).label} role defaults.`
           : `Saved individual Access Checklist for ${selectedStaff.fullName}!`,
       );
     } finally {
@@ -429,7 +429,7 @@ export function RoleAccessChecklistClient() {
                       Active Checklist · {selectedRole}
                     </div>
                     <h2 className="font-display text-lg font-extrabold m-0">
-                      {ROLE_META[selectedRole].label} ({PERMISSION_CATALOG.filter((p) => roleDraft[p.key]).length}/{PERMISSION_CATALOG.length} Checked)
+                      {getRoleMeta(selectedRole).label} ({PERMISSION_CATALOG.filter((p) => roleDraft[p.key]).length}/{PERMISSION_CATALOG.length} Checked)
                     </h2>
                   </div>
                   {canEditCurrentRole ? (
@@ -532,7 +532,7 @@ export function RoleAccessChecklistClient() {
                     <th className="py-3 px-4 text-start w-[34%]">Module &amp; Permission Control</th>
                     {ALL_ROLES.map((r) => (
                       <th key={r} className="py-3 px-2 text-center">
-                        <div>{ROLE_META[r].label.split(' ')[0]}</div>
+                        <div>{getRoleMeta(r).label.split(' ')[0]}</div>
                         <div className="text-[9px] font-normal text-[#ecd9a2]">{r}</div>
                       </th>
                     ))}
@@ -605,7 +605,7 @@ export function RoleAccessChecklistClient() {
                         </span>
                       </div>
                       <div className={`text-[11px] mt-0.5 ${active ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
-                        {st.empCode} · {st.designation} · {ROLE_META[st.role].label}
+                        {st.empCode} · {st.designation} · {getRoleMeta(st.role).label}
                       </div>
                       {customCount > 0 && (
                         <div className="text-[10px] font-bold text-amber-400 mt-1">
@@ -674,7 +674,7 @@ export function RoleAccessChecklistClient() {
                       >
                         {ALL_ROLES.map((r) => (
                           <option key={r} value={r} className="text-black">
-                            {ROLE_META[r].label} ({r})
+                            {getRoleMeta(r).label} ({r})
                           </option>
                         ))}
                       </select>

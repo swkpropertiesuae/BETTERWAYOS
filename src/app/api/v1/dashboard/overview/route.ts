@@ -179,7 +179,7 @@ export async function GET() {
     id: l.id,
     case_code: l.refId,
     stage_code: l.pipelineStage,
-    requested_loan_aed: l.propertyDetails.requestedLoanAed,
+    requested_loan_aed: Number(l.propertyDetails?.requestedLoanAed || 0),
     dsa_rate_pct: 0.85,
     created_date_dubai: l.createdDateDubai,
     advisor_id: l.createdByUserId,
@@ -218,7 +218,7 @@ export async function GET() {
     const dayLogins = caseLogins.filter((l) => l.createdDateDubai === date);
     const dayCases = cases.filter((c) => String(c.created_at || '').slice(0, 10) === date);
     const dayAllDeals = [
-      ...dayLogins.map((l) => ({ stage: l.pipelineStage, loan: l.propertyDetails.requestedLoanAed })),
+      ...dayLogins.map((l) => ({ stage: l.pipelineStage, loan: Number(l.propertyDetails?.requestedLoanAed || 0) })),
       ...dayCases.map((c) => ({ stage: c.stage_code, loan: Number(c.requested_loan_aed || 0) })),
     ];
 
@@ -309,8 +309,8 @@ export async function GET() {
           if (lg.pipelineStage === '10_DISBURSAL' || lg.pipelineStage === '11_COMMISSION' || lg.pipelineStage === '12_CLIENT_CARE') {
             row.disbursedCount += 1;
           }
-          row.loanVolumeAed += lg.propertyDetails.requestedLoanAed || 0;
-          if (lg.clientPortal.activated) row.portalsActivated += 1;
+          row.loanVolumeAed += Number(lg.propertyDetails?.requestedLoanAed || 0);
+          if (lg.clientPortal?.activated) row.portalsActivated += 1;
         }
 
         return [...byCreator.values()].sort(
@@ -416,18 +416,18 @@ export async function GET() {
       return {
         caseLoginId: c.id,
         refId: c.refId,
-        clientName: c.mainApplicant.fullName,
+        clientName: c.mainApplicant?.fullName || 'Client',
         teamManagerName: c.teamManagerName || c.createdByName,
         operationsManagerName: c.operationsManagerName || 'Elton Frank',
-        loanAmountAed: c.propertyDetails.requestedLoanAed,
-        bankName: latestMail.bankName,
+        loanAmountAed: Number(c.propertyDetails?.requestedLoanAed || 0),
+        bankName: latestMail.bankName || 'Partner Bank',
         direction: latestMail.direction,
-        intent: latestMail.analysis.intent,
-        urgency: latestMail.analysis.urgency,
-        sentiment: latestMail.analysis.sentiment,
+        intent: latestMail.analysis?.intent ?? 'OPS_REPLY_SENT',
+        urgency: latestMail.analysis?.urgency ?? 'LOW',
+        sentiment: latestMail.analysis?.sentiment ?? 'NEUTRAL',
         overallHealth: intel?.overallHealth ?? 'ON_TRACK',
-        whoHoldsAction: intel?.whoHoldsAction ?? latestMail.analysis.nextActorLabel,
-        requestedDocuments: latestMail.analysis.requestedDocuments,
+        whoHoldsAction: intel?.whoHoldsAction ?? latestMail.analysis?.nextActorLabel ?? 'Operations Manager',
+        requestedDocuments: Array.isArray(latestMail.analysis?.requestedDocuments) ? latestMail.analysis.requestedDocuments : [],
         openAdditionalDocs: openDocs.map((d) => ({
           id: d.id,
           docName: d.docName,
@@ -435,13 +435,13 @@ export async function GET() {
           bankName: d.bankName,
           fileName: d.fileName,
         })),
-        ownerBriefingHeadline: latestMail.analysis.ownerBriefingHeadline,
-        ownerBriefingSummary: intel?.ownerExecutiveSummary || latestMail.analysis.ownerBriefingSummary,
+        ownerBriefingHeadline: latestMail.analysis?.ownerBriefingHeadline || `Bank mail update on ${c.refId}`,
+        ownerBriefingSummary: intel?.ownerExecutiveSummary || latestMail.analysis?.ownerBriefingSummary || '',
         totalMailMessages: c.bankMailThread?.length ?? 0,
-        sentAt: latestMail.sentAt,
+        sentAt: latestMail.sentAt || c.updatedAt || c.createdAt || '',
       };
     })
-    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))
     .slice(0, 12);
 
   const ownerBankIntelligence = {
@@ -471,7 +471,7 @@ export async function GET() {
       todayQualifiedEnquiriesCount: todayEnquiriesList.length,
       todayCaseLoginsCount: todayCaseLoginsList.length,
       totalCaseLoginsCount: caseLogins.length,
-      activatedPortalsCount: caseLogins.filter((l) => l.clientPortal.activated).length,
+      activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
       checkedInCount: checkedInUserIds.size,
       totalStaffCount: staffList.length,
       activeFieldVisitsCount: activeFieldVisits.length,
@@ -485,8 +485,8 @@ export async function GET() {
       todayEnquiries: todayEnquiriesList.length,
       totalClientsLogins: caseLogins.length + cases.length,
       todayClientsLogins: todayCaseLoginsList.length,
-      caseLoginsLoanVolumeAed: caseLogins.reduce((s, l) => s + (l.propertyDetails.requestedLoanAed || 0), 0),
-      activatedPortalsCount: caseLogins.filter((l) => l.clientPortal.activated).length,
+      caseLoginsLoanVolumeAed: caseLogins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0),
+      activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
     },
     ownerBankIntelligence,
     leadStatusMonitor,

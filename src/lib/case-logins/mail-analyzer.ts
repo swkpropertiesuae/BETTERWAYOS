@@ -27,7 +27,8 @@ export const DEFAULT_BANK_SUBMISSION_EMAILS: Record<string, string> = {
 };
 
 export function resolveDefaultBankEmail(bankName: string): string {
-  const trimmed = bankName.trim();
+  const trimmed = String(bankName || '').trim();
+  if (!trimmed) return 'mortgages@emiratesnbd.com';
   if (DEFAULT_BANK_SUBMISSION_EMAILS[trimmed]) return DEFAULT_BANK_SUBMISSION_EMAILS[trimmed];
   const lower = trimmed.toLowerCase();
   for (const [k, v] of Object.entries(DEFAULT_BANK_SUBMISSION_EMAILS)) {
@@ -313,12 +314,15 @@ export function analyzeBankMailMessage(input: {
 
 /** Computes a live case-level Bank Conversation Intelligence rollup for Owners & Operations. */
 export function summarizeCaseBankConversation(record: CaseLoginRecord): BankConversationIntelligence {
-  const msgs: BankMailMessage[] = record.bankMailThread ?? [];
-  const docReqs: BankAdditionalDocRequest[] = record.bankAdditionalDocRequests ?? [];
-  const openDocs = docReqs.filter((d) => d.status !== 'SENT_TO_BANK');
-  const resolvedDocs = docReqs.filter((d) => d.status === 'SENT_TO_BANK');
-  const inbound = msgs.filter((m) => m.direction === 'INBOUND_FROM_BANK');
-  const outbound = msgs.filter((m) => m.direction === 'OUTBOUND_TO_BANK');
+  const msgs: BankMailMessage[] = Array.isArray(record.bankMailThread) ? record.bankMailThread : [];
+  const docReqs: BankAdditionalDocRequest[] = Array.isArray(record.bankAdditionalDocRequests)
+    ? record.bankAdditionalDocRequests
+    : [];
+  const openDocs = docReqs.filter((d) => d && d.status !== 'SENT_TO_BANK');
+  const resolvedDocs = docReqs.filter((d) => d && d.status === 'SENT_TO_BANK');
+  const inbound = msgs.filter((m) => m && m.direction === 'INBOUND_FROM_BANK');
+  const outbound = msgs.filter((m) => m && m.direction === 'OUTBOUND_TO_BANK');
+  const applicantName = record.mainApplicant?.fullName || 'Client';
 
   if (msgs.length === 0) {
     return {
@@ -330,12 +334,24 @@ export function summarizeCaseBankConversation(record: CaseLoginRecord): BankConv
       latestUrgency: 'LOW',
       overallHealth: 'NOT_EMAILED',
       whoHoldsAction: record.opsHandoff?.opsReviewStatus === 'NEEDS_DOCS' ? 'Team Manager (Docs Query)' : 'Operations Manager (Review & Email Bank)',
-      ownerExecutiveSummary: `Case ${record.refId} (${record.mainApplicant.fullName}) is in internal review before Bank Login email submission.`,
+      ownerExecutiveSummary: `Case ${record.refId} (${applicantName}) is in internal review before Bank Login email submission.`,
     };
   }
 
   const latest = msgs[0];
-  const latestIntent = latest.analysis.intent;
+  const latestAnalysis =
+    latest?.analysis ??
+    analyzeBankMailMessage({
+      direction: latest?.direction === 'INBOUND_FROM_BANK' ? 'INBOUND_FROM_BANK' : 'OUTBOUND_TO_BANK',
+      bankName: latest?.bankName || 'Partner Bank',
+      caseRefId: record.refId,
+      clientName: applicantName,
+      subject: latest?.subject || `[${record.refId}] Bank Correspondence`,
+      body: latest?.body || '',
+      loanAmountAed: record.propertyDetails?.requestedLoanAed,
+      attachmentsCount: Array.isArray(latest?.attachments) ? latest.attachments.length : 0,
+    });
+  const latestIntent = latestAnalysis.intent;
   let overallHealth: BankConversationIntelligence['overallHealth'] = 'ON_TRACK';
   if (latestIntent === 'DECLINED_OR_RISK') {
     overallHealth = 'AT_RISK';
@@ -355,7 +371,7 @@ export function summarizeCaseBankConversation(record: CaseLoginRecord): BankConv
   const uploadedWaitingOps = openDocs.filter((d) => d.status === 'UPLOADED_BY_TM').length;
   const stillPendingTm = openDocs.filter((d) => d.status === 'PENDING').length;
 
-  let whoHoldsAction = latest.analysis.nextActorLabel;
+  let whoHoldsAction = latestAnalysis.nextActorLabel || 'Operations Manager';
   if (stillPendingTm > 0) {
     whoHoldsAction = `Team Manager (${stillPendingTm} bank-requested doc${stillPendingTm > 1 ? 's' : ''} pending)`;
   } else if (uploadedWaitingOps > 0) {
@@ -369,11 +385,11 @@ export function summarizeCaseBankConversation(record: CaseLoginRecord): BankConv
     openAdditionalDocRequests: openDocs.length,
     resolvedAdditionalDocRequests: resolvedDocs.length,
     latestIntent,
-    latestUrgency: latest.analysis.urgency,
+    latestUrgency: latestAnalysis.urgency || 'LOW',
     overallHealth,
     whoHoldsAction,
-    ownerExecutiveSummary: latest.analysis.ownerBriefingSummary,
-    lastBankActivityAt: latest.sentAt,
+    ownerExecutiveSummary: latestAnalysis.ownerBriefingSummary || `Active bank correspondence on ${record.refId}.`,
+    lastBankActivityAt: latest?.sentAt,
   };
 }
 

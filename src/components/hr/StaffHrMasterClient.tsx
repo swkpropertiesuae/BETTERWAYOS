@@ -38,9 +38,9 @@ import { fmtAed, GlossyBlackCard, MetricTile, PageHeader, StaffAvatar, StatusPil
 import type { UserRole } from '@/lib/domain/types';
 import {
   ALL_ROLES,
+  getRoleMeta,
   PERMISSION_CATALOG,
   PERMISSION_MODULES,
-  ROLE_META,
   type HrDocumentStatus,
   type PermissionKey,
   type StaffComplianceExpiryAlert,
@@ -120,7 +120,7 @@ function printStaffDossierPdf(s: EnrichedStaffRow) {
     </div>
     <div class="badge">
       <div style="font-family:monospace;font-size:14px;font-weight:800;">${escapeHtml(s.empCode)}</div>
-      <div class="sub">${escapeHtml(s.employmentStatus)} · ${escapeHtml(ROLE_META[s.role].label)}</div>
+      <div class="sub">${escapeHtml(s.employmentStatus)} · ${escapeHtml(getRoleMeta(s.role).label)}</div>
     </div>
   </div>
 
@@ -390,7 +390,7 @@ export function StaffHrMasterClient() {
       }
       toast(
         resetToRoleDefault
-          ? `Reset ${selected.fullName}'s access checklist to ${ROLE_META[draft.role].label} role defaults.`
+          ? `Reset ${selected.fullName}'s access checklist to ${getRoleMeta(draft.role).label} role defaults.`
           : `Saved individual Role & Access Checklist for ${selected.fullName}!`,
       );
       await loadAll();
@@ -504,7 +504,7 @@ export function StaffHrMasterClient() {
               <select value={newStaff.role} onChange={(e) => setNewStaff({ ...newStaff, role: e.target.value as UserRole })} className={inp}>
                 {ALL_ROLES.map((r) => (
                   <option key={r} value={r}>
-                    {ROLE_META[r].label} ({r})
+                    {getRoleMeta(r).label} ({r})
                   </option>
                 ))}
               </select>
@@ -583,7 +583,7 @@ export function StaffHrMasterClient() {
         <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as 'ALL' | UserRole)} className={`${inp} !w-auto min-w-[160px]`}>
           <option value="ALL">All 7 Roles</option>
           {ALL_ROLES.map((r) => (
-            <option key={r} value={r}>{ROLE_META[r].label}</option>
+            <option key={r} value={r}>{getRoleMeta(r).label}</option>
           ))}
         </select>
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${inp} !w-auto min-w-[140px]`}>
@@ -648,7 +648,7 @@ export function StaffHrMasterClient() {
                     </td>
                     <td className="py-3 px-3">
                       <StatusPill
-                        label={ROLE_META[s.role].label}
+                        label={getRoleMeta(s.role).label}
                         tone={s.role === 'OWNER' ? 'gold' : s.role === 'OPERATIONS_MANAGER' || s.role === 'TEAM_MANAGER' ? 'navy' : 'ongoing'}
                       />
                       <div className="text-[10.5px] text-[var(--bw-muted)] mt-1">
@@ -758,7 +758,7 @@ export function StaffHrMasterClient() {
             <>
               <span className="font-mono-num font-extrabold">{selected.empCode}</span>
               <span>·</span>
-              <span>{ROLE_META[selected.role].label}</span>
+              <span>{getRoleMeta(selected.role).label}</span>
               <span>·</span>
               <span>{selected.department}</span>
             </>
@@ -853,7 +853,7 @@ export function StaffHrMasterClient() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     <label className="space-y-1"><span className="font-bold">Corporate Role</span>
                       <select disabled={!canManageAccess} value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as UserRole })} className={inp}>
-                        {ALL_ROLES.map((r) => <option key={r} value={r}>{ROLE_META[r].label} ({r})</option>)}
+                        {ALL_ROLES.map((r) => <option key={r} value={r}>{getRoleMeta(r).label} ({r})</option>)}
                       </select>
                     </label>
                     <label className="space-y-1"><span className="font-bold">Designation</span><input disabled={!canManageHr} value={draft.designation} onChange={(e) => setDraft({ ...draft, designation: e.target.value })} className={inp} /></label>
@@ -1457,7 +1457,7 @@ export function StaffHrMasterClient() {
                       Dedicated Staff Access Checklist · Synced With Role Matrix
                     </div>
                     <div className="font-display text-sm font-extrabold mt-0.5">
-                      {selected.fullName} — Role: {ROLE_META[draft.role].label} ({PERMISSION_CATALOG.filter((p) => accessDraft[p.key]).length}/{PERMISSION_CATALOG.length} Granted)
+                      {selected.fullName} — Role: {getRoleMeta(draft.role).label} ({PERMISSION_CATALOG.filter((p) => accessDraft[p.key]).length}/{PERMISSION_CATALOG.length} Granted)
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

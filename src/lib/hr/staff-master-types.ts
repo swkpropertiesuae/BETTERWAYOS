@@ -668,6 +668,18 @@ export const ROLE_META: Record<UserRole, { label: string; badge: string; scopeSu
   },
 };
 
+export function getRoleMeta(role?: string | null): { label: string; badge: string; scopeSummary: string } {
+  if (role && role in ROLE_META) {
+    return ROLE_META[role as UserRole];
+  }
+  const fallback = String(role || 'Staff').replace(/_/g, ' ');
+  return {
+    label: fallback,
+    badge: 'Staff',
+    scopeSummary: 'Assigned corporate workspace role.',
+  };
+}
+
 export function makeDefaultRolePermissions(): Record<UserRole, Record<PermissionKey, boolean>> {
   const build = (granted: PermissionKey[]): Record<PermissionKey, boolean> => {
     const set = new Set<PermissionKey>(granted);

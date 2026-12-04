@@ -798,13 +798,13 @@ export function sanitizeCaseLoginForStaff(record: CaseLoginRecord): Omit<CaseLog
   return {
     ...record,
     clientPortal: {
-      refId: record.clientPortal.refId,
-      activated: record.clientPortal.activated,
-      activatedAt: record.clientPortal.activatedAt,
-      lastLoginAt: record.clientPortal.lastLoginAt,
+      refId: record.clientPortal?.refId || record.refId,
+      activated: Boolean(record.clientPortal?.activated),
+      activatedAt: record.clientPortal?.activatedAt,
+      lastLoginAt: record.clientPortal?.lastLoginAt,
       portalUrl: '/portal',
       // Only show temp password to staff until the client completes signup & sets permanent password.
-      tempPasswordPreview: record.clientPortal.activated ? undefined : record.clientPortal.tempPasswordIssuedOnce,
+      tempPasswordPreview: record.clientPortal?.activated ? undefined : record.clientPortal?.tempPasswordIssuedOnce,
     },
   };
 }

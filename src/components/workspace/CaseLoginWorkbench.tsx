@@ -107,6 +107,26 @@ const CORPORATE_STAGE_META: Record<
   BANK_APPROVED_STAGE: { label: '05 · Bank Approved / Progress', step: 5, tone: 'emerald' },
 };
 
+const LEGACY_STAGE_ALIASES: Record<string, CorporatePipelineStage> = {
+  DOCS_UPDATED_TO_ELTON: 'DOCS_UPDATED_TO_OPS',
+  ELTON_REVIEWING: 'OPS_REVIEWING',
+  DOCS_QUERY_TO_DANIEL: 'DOCS_QUERY_TO_TEAM_MANAGER',
+  BANK_LOGIN_SUBMITTED: 'BANK_LOGIN_EMAILED',
+};
+
+function getCorporateStageMeta(stage?: string | null) {
+  if (stage) {
+    if (stage in CORPORATE_STAGE_META) {
+      return CORPORATE_STAGE_META[stage as CorporatePipelineStage];
+    }
+    const mapped = LEGACY_STAGE_ALIASES[stage];
+    if (mapped) {
+      return CORPORATE_STAGE_META[mapped];
+    }
+  }
+  return CORPORATE_STAGE_META.CASE_LOGIN_OPENED;
+}
+
 const inp =
   'w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-xs text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
 const ta =
@@ -150,9 +170,17 @@ function escapeHtml(raw: string): string {
 function printInformationSheetWindow(item: StaffSafeCaseLogin): void {
   if (typeof window === 'undefined') return;
   const info = item.informationSheet;
-  const verifiedDocs = item.documents.filter((d) => d.status === 'verified').length;
-  const uploadedDocs = item.documents.filter((d) => d.status === 'uploaded').length;
-  const pendingDocs = item.documents.filter((d) => d.status === 'pending').length;
+  const docs = Array.isArray(item.documents) ? item.documents : [];
+  const verifiedDocs = docs.filter((d) => d.status === 'verified').length;
+  const uploadedDocs = docs.filter((d) => d.status === 'uploaded').length;
+  const pendingDocs = docs.filter((d) => d.status === 'pending').length;
+  const reqLoan = Number(item.propertyDetails?.requestedLoanAed || 0);
+  const propVal = Number(item.propertyDetails?.propertyValueAed || 0);
+  const targetBanks = Array.isArray(info?.targetBanks)
+    ? info.targetBanks
+    : Array.isArray(item.propertyDetails?.preferredBanks)
+      ? item.propertyDetails.preferredBanks
+      : [];
 
   const html = `<!doctype html>
 <html>
@@ -195,22 +223,22 @@ function printInformationSheetWindow(item: StaffSafeCaseLogin): void {
 
   <h2>1. CBUAE 2026 Eligibility &amp; Financial Snapshot</h2>
   <div class="grid">
-    <div class="box"><div class="lbl">Assessed Monthly Income</div><div class="val">AED ${Number(info?.cbuaeMetrics.assessedMonthlyIncomeAed ?? 0).toLocaleString('en-US')}</div></div>
-    <div class="box"><div class="lbl">Stressed DBR (@ ${info?.cbuaeMetrics.stressedRatePct ?? 6}% Stress)</div><div class="val">${info?.cbuaeMetrics.stressedDbrPct ?? 0}% (${info?.cbuaeMetrics.eligible ? 'WITHIN 50% CAP' : 'REVIEW REQUIRED'})</div></div>
-    <div class="box"><div class="lbl">Requested Loan &amp; LTV</div><div class="val">AED ${item.propertyDetails.requestedLoanAed.toLocaleString('en-US')} (${item.propertyDetails.ltvPct}% / Max ${info?.cbuaeMetrics.maxLtvPct ?? 80}%)</div></div>
+    <div class="box"><div class="lbl">Assessed Monthly Income</div><div class="val">AED ${Number(info?.cbuaeMetrics?.assessedMonthlyIncomeAed ?? 0).toLocaleString('en-US')}</div></div>
+    <div class="box"><div class="lbl">Stressed DBR (@ ${info?.cbuaeMetrics?.stressedRatePct ?? 6}% Stress)</div><div class="val">${info?.cbuaeMetrics?.stressedDbrPct ?? 0}% (${info?.cbuaeMetrics?.eligible ? 'WITHIN 50% CAP' : 'REVIEW REQUIRED'})</div></div>
+    <div class="box"><div class="lbl">Requested Loan &amp; LTV</div><div class="val">AED ${reqLoan.toLocaleString('en-US')} (${Number(item.propertyDetails?.ltvPct ?? 0)}% / Max ${info?.cbuaeMetrics?.maxLtvPct ?? 80}%)</div></div>
   </div>
 
   <h2>2. Applicant &amp; Property Summary</h2>
   <table>
-    <tr><th style="width:24%">Main Applicant</th><td>${escapeHtml(info?.clientSummary || item.mainApplicant.fullName)} · Work Email: ${escapeHtml(item.mainApplicant.workEmail)} · Phone: ${escapeHtml(item.mainApplicant.phone)}</td></tr>
+    <tr><th style="width:24%">Main Applicant</th><td>${escapeHtml(info?.clientSummary || item.mainApplicant?.fullName || 'Client')} · Work Email: ${escapeHtml(item.mainApplicant?.workEmail || '—')} · Phone: ${escapeHtml(item.mainApplicant?.phone || '—')}</td></tr>
     <tr><th>Co-Borrower</th><td>${escapeHtml(info?.coBorrowerSummary || (item.coBorrower ? item.coBorrower.fullName : 'Single Applicant'))}</td></tr>
-    <tr><th>Property &amp; Loan</th><td>${escapeHtml(info?.propertySummary || item.propertyDetails.community)} · Value AED ${item.propertyDetails.propertyValueAed.toLocaleString('en-US')} · Tenure ${item.propertyDetails.tenureYears} yrs</td></tr>
-    <tr><th>Target Banks</th><td>${escapeHtml((info?.targetBanks ?? item.propertyDetails.preferredBanks).join(', '))}</td></tr>
+    <tr><th>Property &amp; Loan</th><td>${escapeHtml(info?.propertySummary || item.propertyDetails?.community || 'Dubai')} · Value AED ${propVal.toLocaleString('en-US')} · Tenure ${Number(item.propertyDetails?.tenureYears ?? 25)} yrs</td></tr>
+    <tr><th>Target Banks</th><td>${escapeHtml(targetBanks.join(', '))}</td></tr>
     <tr><th>Liabilities Breakdown</th><td>${escapeHtml(info?.liabilitiesBreakdown || 'Declared in CBUAE profile')}</td></tr>
     <tr><th>Banking Relationship</th><td>${escapeHtml(info?.bankingRelationship || 'Standard UAE salary transfer / banking')}</td></tr>
     <tr><th>Source of Down Payment</th><td>${escapeHtml(info?.sourceOfDownPayment || 'Verified personal liquid savings')}</td></tr>
     <tr><th>Special Conditions</th><td>${escapeHtml(info?.specialConditions || 'None')}</td></tr>
-    <tr><th>Documents Status</th><td>${verifiedDocs} Verified · ${uploadedDocs} Uploaded · ${pendingDocs} Pending (Total ${item.documents.length})</td></tr>
+    <tr><th>Documents Status</th><td>${verifiedDocs} Verified · ${uploadedDocs} Uploaded · ${pendingDocs} Pending (Total ${docs.length})</td></tr>
     <tr><th>Operations Review</th><td>${info?.reviewedByOps ? `APPROVED by ${escapeHtml(info.reviewedByName || 'Elton Frank')}` : 'Pending Operations Review'} ${info?.opsReviewNotes ? `— ${escapeHtml(info.opsReviewNotes)}` : ''}</td></tr>
   </table>
 
@@ -654,19 +682,20 @@ export function CaseLoginWorkbench({
       signedByClient: Boolean(info?.signedByClient),
       informationSheetReady: info?.informationSheetReady !== false,
     });
-    const primaryBank = selected.bankLogins?.[0]?.bankName || selected.propertyDetails.preferredBanks?.[0] || 'Emirates NBD';
+    const primaryBank = selected.bankLogins?.[0]?.bankName || selected.propertyDetails?.preferredBanks?.[0] || 'Emirates NBD';
     const primaryEmail = selected.bankLogins?.[0]?.bankEmail || resolveDefaultBankEmail(primaryBank);
-    const rateDefault = selected.mainApplicant.residency === 'non_resident' ? 4.99 : 3.99;
+    const rateDefault = selected.mainApplicant?.residency === 'non_resident' ? 4.99 : 3.99;
+    const clientName = selected.mainApplicant?.fullName || 'Client';
 
     setBankMailForm({
       bankName: primaryBank,
       bankRmName: selected.bankLogins?.[0]?.bankRmName || `${primaryBank} Mortgage Desk`,
       bankEmail: primaryEmail,
-      productType: selected.mainApplicant.residency === 'non_resident' ? '3-Year Fixed · 4.99% Non-Res' : '3-Year Fixed · 3.99% STL',
+      productType: selected.mainApplicant?.residency === 'non_resident' ? '3-Year Fixed · 4.99% Non-Res' : '3-Year Fixed · 3.99% STL',
       ratePct: rateDefault,
-      loanAmountAed: selected.propertyDetails.requestedLoanAed,
+      loanAmountAed: Number(selected.propertyDetails?.requestedLoanAed || 0),
       bankPortalRef: '',
-      subject: `[${selected.refId}] Bank Login Application — ${primaryBank} — ${selected.mainApplicant.fullName}`,
+      subject: `[${selected.refId}] Bank Login Application — ${primaryBank} — ${clientName}`,
       body: '',
       notes: '',
     });
@@ -674,7 +703,7 @@ export function CaseLoginWorkbench({
     setReplyMailForm({
       bankName: primaryBank,
       toEmail: primaryEmail,
-      subject: `Re: [${selected.refId}] Bank Login Application — ${primaryBank} — ${selected.mainApplicant.fullName}`,
+      subject: `Re: [${selected.refId}] Bank Login Application — ${primaryBank} — ${clientName}`,
       body: '',
       extraAttachment: '',
     });
@@ -683,7 +712,7 @@ export function CaseLoginWorkbench({
       bankName: primaryBank,
       fromName: `${primaryBank} Mortgage Credit Underwriting`,
       fromEmail: primaryEmail,
-      subject: `Re: [${selected.refId}] Bank Login Application — ${primaryBank} — ${selected.mainApplicant.fullName}`,
+      subject: `Re: [${selected.refId}] Bank Login Application — ${primaryBank} — ${clientName}`,
       body: '',
       attachmentsCsv: '',
     });
@@ -887,7 +916,7 @@ export function CaseLoginWorkbench({
   const stepCounts = useMemo(() => {
     const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     for (const l of logins) {
-      const meta = CORPORATE_STAGE_META[l.corporateStage ?? 'CASE_LOGIN_OPENED'];
+      const meta = getCorporateStageMeta(l.corporateStage);
       counts[meta.step as 1 | 2 | 3 | 4 | 5] += 1;
     }
     return counts;
@@ -909,19 +938,19 @@ export function CaseLoginWorkbench({
     return logins.filter((l) => {
       if (stageFilter !== 'ALL' && l.pipelineStage !== stageFilter) return false;
       if (stepFilter !== 'ALL') {
-        const meta = CORPORATE_STAGE_META[l.corporateStage ?? 'CASE_LOGIN_OPENED'];
+        const meta = getCorporateStageMeta(l.corporateStage);
         if (meta.step !== stepFilter) return false;
       }
       if (!q) return true;
       return [
         l.refId,
-        l.mainApplicant.fullName,
-        l.mainApplicant.workEmail,
+        l.mainApplicant?.fullName ?? '',
+        l.mainApplicant?.workEmail ?? '',
         l.coBorrower?.fullName ?? '',
         l.coBorrower?.workEmail ?? '',
-        l.propertyDetails.community,
-        l.createdByName,
-        ...(l.bankLogins ?? []).map((b) => `${b.bankName} ${b.bankEmail}`),
+        l.propertyDetails?.community ?? '',
+        l.createdByName ?? '',
+        ...(l.bankLogins ?? []).map((b) => `${b.bankName ?? ''} ${b.bankEmail ?? ''}`),
       ]
         .join(' ')
         .toLowerCase()
@@ -929,7 +958,7 @@ export function CaseLoginWorkbench({
     });
   }, [logins, search, stageFilter, stepFilter]);
 
-  const totalLoanVol = logins.reduce((s, l) => s + (l.propertyDetails.requestedLoanAed || 0), 0);
+  const totalLoanVol = logins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0);
   const bankLoginsEmailedTotal = logins.reduce((s, l) => s + (l.bankLogins?.length ?? 0), 0);
   const totalMailMessages = logins.reduce((s, l) => s + (l.bankMailThread?.length ?? 0), 0);
 
@@ -1072,7 +1101,7 @@ export function CaseLoginWorkbench({
           <div className="grid gap-2.5 md:grid-cols-2">
             {actionQueue.slice(0, 6).map((item) => {
               const openReqs = (item.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK');
-              const meta = CORPORATE_STAGE_META[item.corporateStage ?? 'CASE_LOGIN_OPENED'];
+              const meta = getCorporateStageMeta(item.corporateStage);
               return (
                 <div
                   key={item.id}
@@ -1082,14 +1111,14 @@ export function CaseLoginWorkbench({
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono-num font-extrabold text-[var(--bw-ink)]">{item.refId}</span>
-                        <span className="font-bold text-[var(--bw-ink)]">{item.mainApplicant.fullName}</span>
+                        <span className="font-bold text-[var(--bw-ink)]">{item.mainApplicant?.fullName || 'Client'}</span>
                       </div>
                       <StatusPill label={meta.label} tone={meta.tone} />
                     </div>
                     <div className="text-[11px] text-[var(--bw-muted)]">
                       TM: <strong>{item.teamManagerName || item.createdByName}</strong> → Ops:{' '}
                       <strong>{item.operationsManagerName || 'Elton Frank'}</strong> ·{' '}
-                      <span className="font-mono-num font-bold text-[var(--bw-ink)]">{fmtAed(item.propertyDetails.requestedLoanAed, true)}</span>
+                      <span className="font-mono-num font-bold text-[var(--bw-ink)]">{fmtAed(Number(item.propertyDetails?.requestedLoanAed || 0), true)}</span>
                     </div>
                     {openReqs.length > 0 ? (
                       <div className="text-[11px] font-semibold text-red-700 dark:text-red-300">
@@ -1465,9 +1494,10 @@ export function CaseLoginWorkbench({
             ) : (
               filtered.map((item) => {
                 const st = PIPELINE_STAGES.find((s) => s.code === item.pipelineStage);
-                const docsTotal = item.documents.length;
-                const docsDone = item.documents.filter((d) => d.status === 'uploaded' || d.status === 'verified').length;
-                const meta = CORPORATE_STAGE_META[item.corporateStage ?? 'CASE_LOGIN_OPENED'];
+                const docs = Array.isArray(item.documents) ? item.documents : [];
+                const docsTotal = docs.length;
+                const docsDone = docs.filter((d) => d.status === 'uploaded' || d.status === 'verified').length;
+                const meta = getCorporateStageMeta(item.corporateStage);
                 const mailCount = item.bankMailThread?.length ?? 0;
                 const openReqs = (item.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length;
                 const intel = item.bankConversationIntel;
@@ -1487,17 +1517,17 @@ export function CaseLoginWorkbench({
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-bold text-[var(--bw-ink)]">
-                        {item.mainApplicant.fullName}
+                        {item.mainApplicant?.fullName || 'Client'}
                         {item.coBorrower ? (
                           <span className="text-[10.5px] font-semibold text-[var(--bw-muted)]"> + {item.coBorrower.fullName}</span>
                         ) : null}
                       </div>
-                      <div className="text-[10.5px] text-[var(--bw-primary)] font-mono-num">{item.mainApplicant.workEmail}</div>
+                      <div className="text-[10.5px] text-[var(--bw-primary)] font-mono-num">{item.mainApplicant?.workEmail || '—'}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-bold text-[var(--bw-ink)]">{item.propertyDetails.community}</div>
+                      <div className="font-bold text-[var(--bw-ink)]">{item.propertyDetails?.community || 'Dubai'}</div>
                       <div className="font-mono-num text-[11px] text-[var(--bw-muted)]">
-                        {fmtAed(item.propertyDetails.requestedLoanAed, true)} ({item.propertyDetails.ltvPct}% LTV)
+                        {fmtAed(Number(item.propertyDetails?.requestedLoanAed || 0), true)} ({Number(item.propertyDetails?.ltvPct || 0)}% LTV)
                       </div>
                     </td>
                     <td className="py-3 px-4">
@@ -1538,10 +1568,10 @@ export function CaseLoginWorkbench({
                     </td>
                     <td className="py-3 px-4">
                       <StatusPill
-                        label={item.clientPortal.activated ? 'Portal Active' : 'Awaiting Signup'}
-                        tone={item.clientPortal.activated ? 'ongoing' : 'followup'}
+                        label={item.clientPortal?.activated ? 'Portal Active' : 'Awaiting Signup'}
+                        tone={item.clientPortal?.activated ? 'ongoing' : 'followup'}
                       />
-                      {item.clientPortal.tempPasswordPreview && (
+                      {item.clientPortal?.tempPasswordPreview && (
                         <div className="text-[10px] font-mono-num text-[var(--bw-muted)] mt-1">
                           Temp: <strong>{item.clientPortal.tempPasswordPreview}</strong>
                         </div>
@@ -1562,8 +1592,8 @@ export function CaseLoginWorkbench({
                           onClick={() =>
                             copyPortalInvite(
                               item.refId,
-                              item.clientPortal.tempPasswordPreview,
-                              item.mainApplicant.fullName,
+                              item.clientPortal?.tempPasswordPreview,
+                              item.mainApplicant?.fullName || 'Client',
                               item.coBorrower?.fullName,
                             )
                           }
@@ -1681,7 +1711,7 @@ export function CaseLoginWorkbench({
         }
         title={
           selected
-            ? `${selected.mainApplicant.fullName}${selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ' (Single Applicant)'}`
+            ? `${selected.mainApplicant?.fullName || 'Client'}${selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ' (Single Applicant)'}`
             : ''
         }
       >
@@ -1739,8 +1769,8 @@ export function CaseLoginWorkbench({
                       onClick={() =>
                         copyPortalInvite(
                           selected.refId,
-                          selected.clientPortal.tempPasswordPreview,
-                          selected.mainApplicant.fullName,
+                          selected.clientPortal?.tempPasswordPreview,
+                          selected.mainApplicant?.fullName || 'Client',
                           selected.coBorrower?.fullName,
                         )
                       }
@@ -1881,7 +1911,7 @@ export function CaseLoginWorkbench({
                 {/* Main Applicant + Optional Co-Borrower Cards */}
                 <div className={`grid gap-3 ${selected.coBorrower ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
                   {[
-                    { title: 'Main Applicant', data: selected.mainApplicant, badge: 'PRIMARY' },
+                    ...(selected.mainApplicant ? [{ title: 'Main Applicant', data: selected.mainApplicant, badge: 'PRIMARY' }] : []),
                     ...(selected.coBorrower
                       ? [{ title: `Co-Borrower (${selected.coBorrower.relationshipToMain})`, data: selected.coBorrower, badge: 'CO-BORROWER' }]
                       : []),
@@ -1893,13 +1923,13 @@ export function CaseLoginWorkbench({
                         </span>
                         <StatusPill label={party.badge} tone={party.badge === 'PRIMARY' ? 'navy' : 'gold'} />
                       </div>
-                      <div className="font-bold text-sm text-[var(--bw-ink)]">{party.data.fullName}</div>
-                      <div>Work Email: <strong className="font-mono-num text-[var(--bw-primary)]">{party.data.workEmail}</strong></div>
-                      <div>Phone: <span className="font-mono-num">{party.data.phone}</span> · Age {party.data.ageYears}</div>
-                      <div>Profile: <strong>{party.data.employmentType.replace(/_/g, ' ')}</strong> · {party.data.residency.replace(/_/g, ' ')}</div>
+                      <div className="font-bold text-sm text-[var(--bw-ink)]">{party.data.fullName || 'Applicant'}</div>
+                      <div>Work Email: <strong className="font-mono-num text-[var(--bw-primary)]">{party.data.workEmail || '—'}</strong></div>
+                      <div>Phone: <span className="font-mono-num">{party.data.phone || '—'}</span> · Age {party.data.ageYears || '—'}</div>
+                      <div>Profile: <strong>{String(party.data.employmentType || 'salaried').replace(/_/g, ' ')}</strong> · {String(party.data.residency || 'expat_resident').replace(/_/g, ' ')}</div>
                       <div>Company: {party.data.employerOrCompanyName || '—'} ({party.data.designationOrActivity || '—'})</div>
                       <div className="font-mono-num">
-                        Income: <strong>{fmtAed(party.data.monthlyIncomeAed)}/mo</strong> · EMIs {fmtAed(party.data.existingEmisAed)} · CC {fmtAed(party.data.creditCardLimitsAed)}
+                        Income: <strong>{fmtAed(Number(party.data.monthlyIncomeAed || 0))}/mo</strong> · EMIs {fmtAed(Number(party.data.existingEmisAed || 0))} · CC {fmtAed(Number(party.data.creditCardLimitsAed || 0))}
                       </div>
                     </div>
                   ))}
@@ -1929,13 +1959,13 @@ export function CaseLoginWorkbench({
                               : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)]'
                           }`}
                         >
-                          {lbl} ({selected.documents.filter((d) => d.owner === k).length})
+                          {lbl} ({(selected.documents ?? []).filter((d) => d.owner === k).length})
                         </button>
                       ))}
                     </div>
                   </div>
                   <div className="divide-y divide-[var(--bw-line)]">
-                    {selected.documents
+                    {(selected.documents ?? [])
                       .filter((d) => d.owner === docTab)
                       .map((doc: CaseLoginDocument) => (
                         <div key={doc.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1950,7 +1980,7 @@ export function CaseLoginWorkbench({
                           </div>
                           <div className="flex items-center gap-1.5">
                             <StatusPill
-                              label={doc.status.toUpperCase()}
+                              label={String(doc.status || 'pending').toUpperCase()}
                               tone={doc.status === 'verified' ? 'emerald' : doc.status === 'uploaded' ? 'gold' : doc.status === 'rejected' ? 'red' : 'slate'}
                             />
                             {doc.status === 'pending' && (
@@ -1962,7 +1992,7 @@ export function CaseLoginWorkbench({
                                       documentUpdate: {
                                         docId: doc.id,
                                         status: 'uploaded',
-                                        fileName: `${doc.owner}_${doc.category.toLowerCase().replace(/\s+/g, '_')}.pdf`,
+                                        fileName: `${doc.owner}_${String(doc.category || 'doc').toLowerCase().replace(/\s+/g, '_')}.pdf`,
                                       },
                                     },
                                     `Uploaded ${doc.name} & alerted Elton!`,
@@ -2011,13 +2041,13 @@ export function CaseLoginWorkbench({
                         Corporate Information Sheet · Locked Reference {selected.refId}
                       </div>
                       <h4 className="font-display text-base font-extrabold text-[var(--bw-ink)]">
-                        {selected.mainApplicant.fullName}
+                        {selected.mainApplicant?.fullName || 'Client'}
                         {selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ''}
                       </h4>
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusPill
-                        label={selected.informationSheet?.reviewedByOps ? `Ops Approved (${selected.informationSheet.reviewedByName})` : 'Awaiting Ops Review'}
+                        label={selected.informationSheet?.reviewedByOps ? `Ops Approved (${selected.informationSheet.reviewedByName || 'Elton Frank'})` : 'Awaiting Ops Review'}
                         tone={selected.informationSheet?.reviewedByOps ? 'emerald' : 'gold'}
                       />
                       <button
@@ -2031,7 +2061,7 @@ export function CaseLoginWorkbench({
                   </div>
 
                   {/* Live CBUAE Metrics Grid */}
-                  {selected.informationSheet && (
+                  {selected.informationSheet?.cbuaeMetrics && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                       <div className="rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-3">
                         <div className="text-[10px] font-bold uppercase text-[var(--bw-muted)]">Assessed Income</div>
@@ -2329,7 +2359,7 @@ export function CaseLoginWorkbench({
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="text-[11px] text-[var(--bw-muted)] flex items-center gap-1.5">
                         <Paperclip size={12} /> Auto-attaches <strong>Corporate-Information-Sheet-{selected.refId}.pdf</strong> +{' '}
-                        <strong>{selected.documents.filter((d) => d.status === 'verified' || d.status === 'uploaded').length}</strong> uploaded/verified doc(s) · CC: Team Manager &amp; Owners
+                        <strong>{(selected.documents ?? []).filter((d) => d.status === 'verified' || d.status === 'uploaded').length}</strong> uploaded/verified doc(s) · CC: Team Manager &amp; Owners
                       </div>
                       <button
                         type="button"
@@ -2529,10 +2559,10 @@ export function CaseLoginWorkbench({
                               {m.body}
                             </pre>
 
-                            {m.attachments.length > 0 && (
+                            {(m.attachments ?? []).length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
                                 <Paperclip size={11} className="text-[var(--bw-muted)]" />
-                                {m.attachments.map((att, idx) => (
+                                {(m.attachments ?? []).map((att, idx) => (
                                   <span
                                     key={`${att.name}-${idx}`}
                                     className="px-2 py-0.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] font-mono-num font-semibold"
@@ -2544,22 +2574,24 @@ export function CaseLoginWorkbench({
                             )}
 
                             {/* Automated Analysis & Owner Briefing Tag */}
-                            <div className="rounded-xl bg-[#070e1a]/95 text-white p-3 space-y-1 text-[11px]">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-extrabold text-[#ecd9a2]">
-                                  Analysis: {m.analysis.intent.replace(/_/g, ' ')} · Urgency: {m.analysis.urgency}
-                                </span>
-                                <span className="text-slate-300">Next Action: <strong>{m.analysis.nextActorLabel}</strong></span>
-                              </div>
-                              <div className="text-slate-200">
-                                <strong>Owner Briefing Sent:</strong> {m.analysis.ownerBriefingSummary}
-                              </div>
-                              {m.analysis.requestedDocuments.length > 0 && (
-                                <div className="text-amber-300 font-semibold">
-                                  Extracted Docs Requested: {m.analysis.requestedDocuments.join(' · ')}
+                            {m.analysis && (
+                              <div className="rounded-xl bg-[#070e1a]/95 text-white p-3 space-y-1 text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-extrabold text-[#ecd9a2]">
+                                    Analysis: {String(m.analysis.intent || 'UPDATE').replace(/_/g, ' ')} · Urgency: {m.analysis.urgency || 'LOW'}
+                                  </span>
+                                  <span className="text-slate-300">Next Action: <strong>{m.analysis.nextActorLabel || 'Operations'}</strong></span>
                                 </div>
-                              )}
-                            </div>
+                                <div className="text-slate-200">
+                                  <strong>Owner Briefing Sent:</strong> {m.analysis.ownerBriefingSummary}
+                                </div>
+                                {(m.analysis.requestedDocuments ?? []).length > 0 && (
+                                  <div className="text-amber-300 font-semibold">
+                                    Extracted Docs Requested: {(m.analysis.requestedDocuments ?? []).join(' · ')}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -2755,12 +2787,14 @@ export function CaseLoginWorkbench({
                           <span className="font-mono-num text-[var(--bw-muted)]">{new Date(a.createdAt).toLocaleString('en-GB')}</span>
                         </div>
                         <p className="text-[11.5px] text-[var(--bw-body)] m-0 leading-relaxed">{a.summary}</p>
-                        <div className="text-[10px] font-mono-num text-[var(--bw-muted)] flex flex-wrap gap-2 pt-0.5">
-                          <span>Ref: <strong>{a.fullCaseSnapshot.caseRefId}</strong></span>
-                          <span>Loan: {fmtAed(a.fullCaseSnapshot.requestedLoanAed, true)} ({a.fullCaseSnapshot.ltvPct}% LTV)</span>
-                          <span>DBR: {a.fullCaseSnapshot.stressedDbrPct}%</span>
-                          <span>Docs: {a.fullCaseSnapshot.docsVerifiedCount}V / {a.fullCaseSnapshot.docsUploadedCount}U / {a.fullCaseSnapshot.docsPendingCount}P</span>
-                        </div>
+                        {a.fullCaseSnapshot && (
+                          <div className="text-[10px] font-mono-num text-[var(--bw-muted)] flex flex-wrap gap-2 pt-0.5">
+                            <span>Ref: <strong>{a.fullCaseSnapshot.caseRefId || a.caseRefId}</strong></span>
+                            <span>Loan: {fmtAed(Number(a.fullCaseSnapshot.requestedLoanAed || 0), true)} ({Number(a.fullCaseSnapshot.ltvPct || 0)}% LTV)</span>
+                            <span>DBR: {Number(a.fullCaseSnapshot.stressedDbrPct || 0)}%</span>
+                            <span>Docs: {Number(a.fullCaseSnapshot.docsVerifiedCount || 0)}V / {Number(a.fullCaseSnapshot.docsUploadedCount || 0)}U / {Number(a.fullCaseSnapshot.docsPendingCount || 0)}P</span>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -2772,7 +2806,7 @@ export function CaseLoginWorkbench({
                     <Users size={15} className="text-[var(--bw-primary)]" /> Client Portal Live Activity &amp; Updates (Strictly Isolated From Internal Bank Mail)
                   </div>
                   <div className="space-y-2 max-h-48 overflow-y-auto">
-                    {selected.notes.map((n) => (
+                    {(selected.notes ?? []).map((n) => (
                       <div
                         key={n.id}
                         className={`p-3 rounded-xl border text-xs ${
