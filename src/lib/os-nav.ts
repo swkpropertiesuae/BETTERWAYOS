@@ -322,6 +322,8 @@ export const NAV: NavSection[] = [
     key: 'team',
     label: 'Team',
     items: [
+      { label: 'Staff Master List & Full HR', to: '/os/staff', icon: ClipboardCheck, desc: 'Dedicated staff list with complete UAE HR dossiers, visas, WPS, docs & access' },
+      { label: 'Role & Access Checklist', to: '/os/roles-access', icon: ShieldCheck, desc: 'Dedicated interactive checklist of roles, 40 permissions & staff access overrides' },
       { label: 'Team Directory', to: '/os/employees', icon: Contact, desc: 'Profiles, bios and role access' },
       { label: 'Staff & HR Records', to: '/os/employees?tab=records', icon: Users, desc: 'Employee master directory' },
       { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
@@ -355,7 +357,7 @@ export const NAV: NavSection[] = [
       { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: '40+ official mortgage, ops, HR & compliance templates on editable letterhead' },
       { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
       { label: 'Document templates', to: '/os/utilities?tab=letters', icon: FileText, desc: 'Bank letters, quotes and agreements' },
-      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Merge, split, watermark PDFs, image-to-PDF & OCR extractor' },
+      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID, passport or salary certificate, merge & split PDFs' },
       { label: 'Translator', to: '/os/utilities?tab=translate', icon: Languages, desc: 'Translate with UAE mortgage terms' },
       { label: 'Calculators', to: '/os/calculators', icon: Calculator, desc: 'EMI, DBR, LTV, DLD cash-to-close and buyout' },
       { label: 'UAE Tools & QR', to: '/os/utilities?tab=calc_qr', icon: QrCode, desc: 'IBAN/EID validator, AED in words, SLA dates, FX & WhatsApp QR' },
@@ -369,7 +371,8 @@ export const NAV: NavSection[] = [
     label: 'Settings',
     items: [
       { label: 'Company settings', to: '/os/settings', icon: Settings, access: 'admin', desc: 'Office Wi-Fi, geofence, reception QR and website sync' },
-      { label: 'Roles & access', to: '/os/master-log/roles_permissions', icon: Settings2, access: 'admin', desc: 'Who can see and change what' },
+      { label: 'Role & Access Checklist', to: '/os/roles-access', icon: ShieldCheck, access: 'admin', desc: 'Interactive 40-permission checklist for all 7 roles & individual staff' },
+      { label: 'Roles & access', to: '/os/master-log/roles_permissions', icon: Settings2, access: 'admin', desc: 'Master Log role permission registry' },
     ],
   },
 ];

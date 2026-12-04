@@ -315,9 +315,17 @@ export default function EmployeesPage() {
         accent="Live Attendance"
         subtitle="Full 8-module people & attendance suite for Betterway Mortgages LLC in Al Nasr Plaza, Oud Metha, Dubai."
         actions={
-          <Link href="/os/inside" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px]">
-            <MessagesSquare size={13} className="text-[var(--bw-primary-bright)]" /> Open #attendance-checkin
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href="/os/staff" className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline">
+              <ClipboardCheck size={13} /> Dedicated Staff List &amp; Full HR
+            </Link>
+            <Link href="/os/roles-access" className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px] no-underline">
+              <Users size={13} /> Role &amp; Access Checklist
+            </Link>
+            <Link href="/os/inside" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
+              <MessagesSquare size={13} className="text-[var(--bw-primary-bright)]" /> Open #attendance-checkin
+            </Link>
+          </div>
         }
       />
 
