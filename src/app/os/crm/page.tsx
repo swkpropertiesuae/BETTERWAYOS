@@ -5,7 +5,9 @@ import { ExtraChips, ExtraFormFields, useCustomRecords } from '@/components/offi
 import { FormCustomiser } from '@/components/office/FormCustomiser';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   ArrowRight,
   Briefcase,
   CalendarCheck,
@@ -22,6 +24,8 @@ import {
   Target,
   UserPlus,
   Users,
+  X,
+  XCircle,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, GlossyBlackCard, MetricTile, PageHeader, StatusPill } from '@/components/os/UiKit';
@@ -49,7 +53,7 @@ type CrmSubTab =
   | 'routing';
 
 const CRM_SUB_TABS: ReadonlyArray<SubFeatureItem<CrmSubTab>> = [
-  { id: 'leads', num: '01', label: 'Leads & Enquiries', icon: UserPlus },
+  { id: 'leads', num: '01', label: 'Leads & Permanent Ref #', icon: UserPlus },
   { id: 'contacts', num: '02', label: 'Contacts & Clients', icon: Users },
   { id: 'vault', num: '03', label: 'CRM Collateral Vault', icon: ShieldCheck },
   { id: 'assigned', num: '04', label: 'My Assigned Deals', icon: Briefcase },
@@ -77,11 +81,21 @@ const WHATSAPP_TEMPLATES = [
 
 export default function CrmPage() {
   const { user, capabilities, toast } = useOs();
+  const router = useRouter();
   const canAccessPipeline = capabilities?.pipelineScope !== 'NONE';
   const [subTab, setSubTab] = useUrlTab<CrmSubTab>(CRM_SUB_TABS.map((t) => t.id), 'leads');
-  const [data, setData] = useState<{ todayDubai: string; todayCount: number; leads: any[]; vaultLeads: any[] }>({
+  const [data, setData] = useState<{
+    todayDubai: string;
+    todayCount: number;
+    ongoingCount?: number;
+    cancelledLostCount?: number;
+    leads: any[];
+    vaultLeads: any[];
+  }>({
     todayDubai: '',
     todayCount: 0,
+    ongoingCount: 0,
+    cancelledLostCount: 0,
     leads: [],
     vaultLeads: [],
   });
@@ -93,6 +107,16 @@ export default function CrmPage() {
   const [followUpTasks, setFollowUpTasks] = useState<FollowUpTaskItem[]>([]);
   const [activeFollowUpTask, setActiveFollowUpTask] = useState<FollowUpTaskItem | null>(null);
   const [dateFilter, setDateFilter] = useState('');
+  const [channelFilter, setChannelFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ONGOING' | 'CANCELLED_LOST' | 'NEW_FOLLOWUP'>('ALL');
+  const [cancelModalLead, setCancelModalLead] = useState<{
+    id: string;
+    reference_code: string;
+    contact_name: string;
+    mode: 'Cancelled' | 'Lost';
+  } | null>(null);
+  const [cancelNotice, setCancelNotice] = useState('');
+  const [cancelReason, setCancelReason] = useState('');
   const [contactSearch, setContactSearch] = useState('');
   const [leadFiles, setLeadFiles] = useState<File[]>([]);
   const [emailFiles, setEmailFiles] = useState<File[]>([]);
@@ -116,11 +140,12 @@ export default function CrmPage() {
     contactName: '',
     contactPhone: '+971 50 ',
     contactEmail: '',
-    sourceChannel: 'Website',
+    sourceChannel: 'Cold Calling',
     referrerName: '',
     community: 'Dubai Hills Estate',
     propertyPriceAed: 2_500_000,
     monthlyIncomeAed: 40_000,
+    followUpCondition: 'Initial qualification & eligibility check',
     notes: '',
   });
 
@@ -261,6 +286,101 @@ export default function CrmPage() {
     }
   };
 
+  const updateLeadStatus = async (
+    leadId: string,
+    patch: { status: string; statusNotice?: string; cancellationReason?: string; followUpCondition?: string },
+    okMsg?: string,
+  ) => {
+    const r = await fetch('/api/v1/crm/leads', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId, ...patch }),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      toast(out.error || 'Could not update lead status', 'err');
+      return false;
+    }
+    if (okMsg) toast(okMsg);
+    await load();
+    return true;
+  };
+
+  const proceedToEnquiry = async (l: any) => {
+    await updateLeadStatus(l.id, {
+      status: 'Enquiry',
+      statusNotice: `Enquiry in process under permanent Ref # ${l.reference_code}.`,
+      followUpCondition: 'Running CBUAE Eligibility & 3-Bank Comparison',
+    });
+    const qs = new URLSearchParams({
+      tab: 'matcher',
+      ref: String(l.reference_code || ''),
+      name: String(l.contact_name || ''),
+      price: String(l.property_price_aed || 2_500_000),
+      income: String(l.monthly_income_aed || 40_000),
+    });
+    router.push(`/os/mortgage-desk?${qs.toString()}`);
+  };
+
+  const buildCaseLoginHref = (l: any) => {
+    const qs = new URLSearchParams({
+      create: '1',
+      ref: String(l.reference_code || ''),
+      leadId: String(l.id || ''),
+      name: String(l.contact_name || ''),
+      phone: String(l.contact_phone || ''),
+      email: String(l.contact_email || ''),
+      channel: String(l.source_channel || 'Website'),
+      community: String(l.community || 'Dubai'),
+      price: String(l.property_price_aed || 2_500_000),
+      income: String(l.monthly_income_aed || 40_000),
+    });
+    return `/os/coordinator?${qs.toString()}`;
+  };
+
+  const submitCancelOrLost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelModalLead) return;
+    if (cancelReason.trim().length < 3) {
+      toast('Please enter the cancellation / lost reason.', 'err');
+      return;
+    }
+    const ok = await updateLeadStatus(
+      cancelModalLead.id,
+      {
+        status: cancelModalLead.mode,
+        statusNotice:
+          cancelNotice.trim() ||
+          `${cancelModalLead.mode.toUpperCase()} ALERT (${cancelModalLead.reference_code}): ${cancelReason.trim()}`,
+        cancellationReason: cancelReason.trim(),
+      },
+      `${cancelModalLead.reference_code} marked ${cancelModalLead.mode} — RED alert raised on Dashboard.`,
+    );
+    if (ok) {
+      setCancelModalLead(null);
+      setCancelNotice('');
+      setCancelReason('');
+    }
+  };
+
+  const filteredLeads = useMemo(() => {
+    return data.leads.filter((l) => {
+      if (channelFilter !== 'ALL' && l.source_channel !== channelFilter) return false;
+      const hl = l.status_highlight || (['Cancelled', 'Lost'].includes(l.status) ? 'CANCELLED_LOST' : l.status === 'New' ? 'NEW_FOLLOWUP' : 'ONGOING');
+      if (statusFilter !== 'ALL' && hl !== statusFilter) return false;
+      return true;
+    });
+  }, [data.leads, channelFilter, statusFilter]);
+
+  const ongoingCount = useMemo(
+    () => data.leads.filter((l) => (l.status_highlight || '') === 'ONGOING' || ['In Process', 'Ongoing', 'Enquiry', 'Proposal Sent', 'Logged In', 'Pre-Approved', 'Converted'].includes(l.status)).length,
+    [data.leads],
+  );
+  const cancelledLostCount = useMemo(
+    () => data.leads.filter((l) => (l.status_highlight || '') === 'CANCELLED_LOST' || ['Cancelled', 'Lost'].includes(l.status)).length,
+    [data.leads],
+  );
+
   const filteredContacts = useMemo(() => {
     const q = contactSearch.trim().toLowerCase();
     return data.leads.filter(
@@ -277,16 +397,19 @@ export default function CrmPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Mortgage Lifecycle · 1. Leads → 2. Enquiry (DBR & Proposals) → 3. Client (Case Login)"
+        eyebrow="Permanent Reference Workflow · Cold Calling / All Sources → Leads (Permanent Ref #) → Enquiry → Case Login (Same Ref #)"
         title="CRM: Leads,"
         accent="Enquiries & Clients"
-        subtitle="1. Capture every raw Lead from all channels · 2. Convert interested Leads into Enquiries (CBUAE DBR, Self-Employed CTO & 3-bank proposals) · 3. Convert committed Enquiries into Clients via Case Logins."
+        subtitle="Capture leads from Cold Calling and every channel with an immutable Permanent Reference Number (BW-REF), then proceed directly to Enquiry and Case Login carrying the exact same Ref #."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link href="/os/mortgage-desk?tab=matcher" className="bw-btn bw-btn-gold text-xs min-h-[34px]">
+            <Link href="/os/cold-calling" className="bw-btn bw-btn-outline text-xs min-h-[34px] no-underline">
+              Cold Calling Sheet
+            </Link>
+            <Link href="/os/mortgage-desk?tab=matcher" className="bw-btn bw-btn-gold text-xs min-h-[34px] no-underline">
               Stage 2: Enquiry DBR &amp; Banks <ArrowRight size={13} />
             </Link>
-            <Link href="/os/coordinator" className="bw-btn bw-btn-obsidian text-xs min-h-[34px]">
+            <Link href="/os/coordinator" className="bw-btn bw-btn-obsidian text-xs min-h-[34px] no-underline">
               Stage 3: Create Client Case Login <ArrowRight size={13} />
             </Link>
           </div>
@@ -297,25 +420,25 @@ export default function CrmPage() {
       <div className="grid md:grid-cols-3 gap-3">
         <div className="bw-card p-3.5 border-s-4 border-s-[var(--bw-panel)] flex items-start justify-between gap-2">
           <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">Stage 01 · Inbound Capture</div>
-            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">1. Leads</div>
-            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Customer prospects from Portals, Website, WhatsApp, Social &amp; Referrals.</div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">Stage 01 · Permanent Ref #</div>
+            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">1. Leads (Cold Calling + All Sources)</div>
+            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Every new lead mints a permanent BW-REF-YYYY-XXXX carried through the entire deal.</div>
           </div>
           <StatusPill label={`${data.leads.length} Leads`} tone="navy" />
         </div>
         <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-gold)] flex items-start justify-between gap-2 no-underline hover:-translate-y-0.5">
           <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">Stage 02 · Advisory &amp; Structuring</div>
-            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">2. Enquiry (Calc, DBR &amp; Suggestions)</div>
-            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Interested lead moving into CBUAE DBR, Self-Employed CTO &amp; 3-bank proposals.</div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">Stage 02 · Same Ref # Advisory</div>
+            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">2. Enquiry (Eligibility, Stress &amp; Banks)</div>
+            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Proceed with the same permanent Ref # into custom stress DBR &amp; 3-bank quotes.</div>
           </div>
           <StatusPill label="Run DBR →" tone="gold" />
         </Link>
         <Link href="/os/coordinator" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-primary)] flex items-start justify-between gap-2 no-underline hover:-translate-y-0.5">
           <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Stage 03 · Main Target Application</div>
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Stage 03 · Same Ref # Application</div>
             <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">3. Client (Case Login + Portal)</div>
-            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Committed borrower applying with Ref ID, Co-Borrower + Work Email &amp; Client Portal.</div>
+            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Carry the exact same Ref # into Case Login (Co-Borrower optional) &amp; Client Portal.</div>
           </div>
           <StatusPill label={`${cases.length} Active`} tone="emerald" />
         </Link>
@@ -324,18 +447,18 @@ export default function CrmPage() {
       <SubFeatureTabs sectionTitle="CRM" items={CRM_SUB_TABS} activeId={subTab} onSelect={setSubTab} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <MetricTile label={`Today's New Leads (${data.todayDubai || 'GST'})`} value={data.todayCount} hint="100% daily reconciliation" tone="emerald" />
-        <MetricTile label="Total Leads & Enquiries" value={data.leads.length} hint="Scoped by RBAC role" tone="navy" />
-        <MetricTile label="Protected Collateral Vault" value={data.vaultLeads.length} hint="Hard-masked PDPL outreach" tone="gold" />
-        <MetricTile label="Active Client Deals" value={cases.length} hint="Live in 12-Step Pipeline" />
+        <MetricTile label={`Today's New Leads (${data.todayDubai || 'GST'})`} value={data.todayCount} hint="Mints permanent BW-REF #" tone="navy" />
+        <MetricTile label="In Process / Ongoing" value={ongoingCount} hint="Highlighted glossing GREEN" tone="emerald" />
+        <MetricTile label="Cancelled / Lost Alerts" value={cancelledLostCount} hint="Highlighted RED with reason" tone="red" />
+        <MetricTile label="Active Client Deals" value={cases.length} hint="Live in 12-Step Pipeline" tone="gold" />
       </div>
 
-      {/* 01 LEADS & ENQUIRIES */}
+      {/* 01 LEADS & PERMANENT REF # */}
       {subTab === 'leads' && (
         <div className="grid lg:grid-cols-12 gap-6">
           <form onSubmit={logEnquiry} className="lg:col-span-4 bw-card p-5 space-y-3 text-xs">
             <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-              <Plus size={15} className="text-[var(--bw-primary)]" /> Log Daily Enquiry (100% Capture)
+              <Plus size={15} className="text-[var(--bw-primary)]" /> Add Lead (Creates Permanent Ref #)
               <span className="ms-auto">
                 <FormCustomiser
                   form="page:crm_leads"
@@ -350,24 +473,33 @@ export default function CrmPage() {
                 />
               </span>
             </h3>
+            <p className="m-0 text-[11px] text-[var(--bw-muted)]">
+              Add leads from <b>Cold Calling</b> or any source — an immutable <b>BW-REF</b> permanent number is generated automatically for Enquiry &amp; Case Login.
+            </p>
             <div>
               <label className="font-bold block mb-1">Borrower Full Name *</label>
-              <input required value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
-            </div>
-            <div>
-              <label className="font-bold block mb-1">Phone Number *</label>
-              <input required value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
+              <input required value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} placeholder="Full legal name" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="font-bold block mb-1">Channel *</label>
+                <label className="font-bold block mb-1">Phone Number *</label>
+                <input required value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono" />
+              </div>
+              <div>
+                <label className="font-bold block mb-1">Email</label>
+                <input type="email" value={form.contactEmail} onChange={(e) => setForm({ ...form, contactEmail: e.target.value })} placeholder="client@company.ae" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-bold block mb-1">Lead Source *</label>
                 <select value={form.sourceChannel} onChange={(e) => setForm({ ...form, sourceChannel: e.target.value })} className="w-full h-9 px-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]">
                   {ENQUIRY_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               {leadsCustom.show('referrerName') && <div>
-                <label className="font-bold block mb-1">Referrer / Staff</label>
-                <input value={form.referrerName} onChange={(e) => setForm({ ...form, referrerName: e.target.value })} placeholder="Referrer name" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
+                <label className="font-bold block mb-1">Referrer / List</label>
+                <input value={form.referrerName} onChange={(e) => setForm({ ...form, referrerName: e.target.value })} placeholder="Source / staff" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
               </div>}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -380,18 +512,46 @@ export default function CrmPage() {
                 <input type="number" value={form.propertyPriceAed} onChange={(e) => setForm({ ...form, propertyPriceAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
               </div>}
             </div>
-            {leadsCustom.show('notes') && <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Mortgage goal, residency, bank preference..." className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="font-bold block mb-1">Monthly Income (AED)</label>
+                <input type="number" value={form.monthlyIncomeAed} onChange={(e) => setForm({ ...form, monthlyIncomeAed: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
+              </div>
+              <div>
+                <label className="font-bold block mb-1">Follow-Up Condition</label>
+                <input value={form.followUpCondition} onChange={(e) => setForm({ ...form, followUpCondition: e.target.value })} placeholder="Next step / condition" className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />
+              </div>
+            </div>
+            {leadsCustom.show('notes') && <textarea rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Mortgage goal, residency, bank preference, cold-calling remarks..." className="w-full p-2.5 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]" />}
             <ExtraFormFields c={leadsCustom} />
             {leadsCustom.show('attachments') && <AttachmentPicker files={leadFiles} onChange={setLeadFiles} label="Attach Passport / Salary Cert / Quote" />}
-            <button type="submit" className="bw-btn bw-btn-obsidian w-full text-xs">
-              Record Daily Enquiry
+            <button type="submit" className="bw-btn bw-btn-primary w-full text-xs cursor-pointer">
+              Create Lead &amp; Generate Permanent Ref #
             </button>
           </form>
 
           <div className="lg:col-span-8 bw-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold">Exact Daily Enquiries Register</h3>
-              <div className="flex items-center gap-2 text-xs">
+              <h3 className="text-sm font-extrabold">Leads Register · Permanent Ref # ({filteredLeads.length})</h3>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  value={channelFilter}
+                  onChange={(e) => setChannelFilter(e.target.value)}
+                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)] font-semibold"
+                >
+                  <option value="ALL">All Sources</option>
+                  {ENQUIRY_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+                  className="h-8 px-2.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)] font-semibold"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="ONGOING">In Process / Ongoing (Green)</option>
+                  <option value="CANCELLED_LOST">Cancelled / Lost (Red Alert)</option>
+                  <option value="NEW_FOLLOWUP">New / Follow-Up</option>
+                </select>
                 <input type="date" value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)]" />
                 {dateFilter && (
                   <button type="button" onClick={() => setDateFilter('')} className="text-[var(--bw-primary)] font-bold cursor-pointer">All Dates</button>
@@ -399,44 +559,214 @@ export default function CrmPage() {
               </div>
             </div>
 
-            <div className="space-y-2.5 max-h-[540px] overflow-y-auto">
-              {data.leads.length === 0 ? (
-                <div className="py-10 text-center text-xs text-[var(--bw-muted)]">No enquiries logged for this filter yet.</div>
+            <div className="space-y-3 max-h-[620px] overflow-y-auto pe-1">
+              {filteredLeads.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[var(--bw-muted)]">No leads match this filter yet.</div>
               ) : (
-                data.leads.map((l) => (
-                  <div key={l.id} className="p-3.5 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono-num font-bold text-[var(--bw-primary)]">{l.reference_code}</span>
-                        <span className="font-extrabold text-sm">{l.contact_name}</span>
-                        {leadsCustom.show('source_channel') && <StatusPill label={l.source_channel} tone="blue" />}
-                        <StatusPill label={l.status} tone={l.status === 'Converted' ? 'emerald' : 'gold'} />
+                filteredLeads.map((l) => {
+                  const isCancelled = l.status === 'Cancelled' || l.status === 'Lost' || l.status_highlight === 'CANCELLED_LOST';
+                  const isOngoing = !isCancelled && (l.status_highlight === 'ONGOING' || ['In Process', 'Ongoing', 'Enquiry', 'Proposal Sent', 'Logged In', 'Pre-Approved', 'Converted'].includes(l.status));
+                  const rowCls = isCancelled
+                    ? 'bw-row-alert-red border-red-400/60'
+                    : isOngoing
+                      ? 'bw-row-ongoing border-emerald-500/45'
+                      : 'bw-row-followup border-amber-400/50';
+                  return (
+                    <div key={l.id} className={`p-4 rounded-2xl border space-y-2.5 text-xs transition ${rowCls}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center rounded-full bg-[#042c22] text-[#ecd9a2] px-2.5 py-0.5 font-mono text-[11px] font-extrabold tracking-wide">
+                              {l.reference_code}
+                            </span>
+                            <span className="font-extrabold text-[14px] text-[var(--bw-ink)]">{l.contact_name}</span>
+                            {leadsCustom.show('source_channel') && <StatusPill label={l.source_channel} tone="navy" />}
+                            <StatusPill
+                              label={l.status}
+                              tone={isCancelled ? 'alert' : isOngoing ? 'ongoing' : 'followup'}
+                              shine={isCancelled || isOngoing}
+                            />
+                          </div>
+                          <div className="text-[var(--bw-muted)]">
+                            {l.received_date_dubai} · {l.contact_phone_masked || l.contact_phone}
+                            {leadsCustom.show('community') && <> · {l.community || 'UAE'}</>}
+                            {leadsCustom.show('propertyPriceAed') && <> · <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.property_price_aed, true)}</strong></>}
+                            {l.created_by_name && <> · Created by <b>{l.created_by_name}</b></>}
+                          </div>
+                          {l.follow_up_condition && (
+                            <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-card)]/90 border border-[var(--bw-line)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--bw-ink)]">
+                              <CalendarClock size={11} className="text-[var(--bw-primary)]" />
+                              Follow-Up: {l.follow_up_condition}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-2.5 py-1.5 rounded-full bg-[var(--bw-panel)] text-[#8adbc4] font-bold inline-flex items-center gap-1 cursor-pointer border-0">
+                            <PhoneCall size={11} /> Call
+                          </button>
+                          <button type="button" onClick={() => void outreach('lead', l.id, 'WhatsApp', l.contact_name)} className="px-2.5 py-1.5 rounded-full bg-[#074637] text-white font-bold inline-flex items-center gap-1 cursor-pointer border-0">
+                            <MessageCircle size={11} /> WA
+                          </button>
+                          {!isCancelled && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => void proceedToEnquiry(l)}
+                                className="px-3 py-1.5 rounded-full border border-[#d7b158] bg-[#fef7e6] text-[#8a6518] hover:bg-[#d7b158] hover:text-[#042c22] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                              >
+                                Enquiry (Same Ref #) <ArrowRight size={11} />
+                              </button>
+                              <Link
+                                href={buildCaseLoginHref(l)}
+                                className="px-3 py-1.5 rounded-full bg-[#047857] hover:bg-[#065f46] text-white font-bold inline-flex items-center gap-1 no-underline transition shadow-sm"
+                              >
+                                Case Login (Same Ref #) <ArrowRight size={11} />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCancelModalLead({ id: l.id, reference_code: l.reference_code, contact_name: l.contact_name, mode: 'Cancelled' });
+                                  setCancelNotice('');
+                                  setCancelReason('');
+                                }}
+                                className="px-2.5 py-1.5 rounded-full border border-red-400/60 bg-red-50 text-red-700 hover:bg-red-600 hover:text-white font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                              >
+                                <XCircle size={11} /> Cancel / Lost
+                              </button>
+                            </>
+                          )}
+                          {isCancelled && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void updateLeadStatus(
+                                  l.id,
+                                  {
+                                    status: 'Ongoing',
+                                    statusNotice: `Lead ${l.reference_code} reopened and back in process.`,
+                                    cancellationReason: '',
+                                  },
+                                  `${l.reference_code} reopened as Ongoing (Green).`,
+                                )
+                              }
+                              className="px-3 py-1.5 rounded-full bg-[#047857] text-white font-bold inline-flex items-center gap-1 cursor-pointer border-0"
+                            >
+                              <CheckCircle2 size={11} /> Reopen Ongoing
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-[var(--bw-muted)]">
-                        {l.received_date_dubai} · {l.contact_phone_masked}
-                        {leadsCustom.show('community') && <> · {l.community || 'UAE'}</>}
-                        {leadsCustom.show('propertyPriceAed') && <> · <strong className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.property_price_aed, true)}</strong></>}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
-                        <PhoneCall size={12} /> SIP Call
-                      </button>
-                      <button type="button" onClick={() => void outreach('lead', l.id, 'WhatsApp', l.contact_name)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
-                        <MessageCircle size={12} /> WhatsApp
-                      </button>
-                      {l.status !== 'Converted' && (
-                        <button type="button" onClick={() => void convertToPipeline(l)} className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] text-white font-bold inline-flex items-center gap-1 cursor-pointer">
-                          Start 12-Step <ArrowRight size={12} />
-                        </button>
+
+                      {/* RED Alert Notice & Reason Box when Cancelled / Lost */}
+                      {isCancelled && (
+                        <div className="rounded-xl border border-red-500/50 bg-red-600/12 px-3 py-2 text-[11.5px] text-red-900 dark:text-red-200 flex items-start gap-2">
+                          <AlertTriangle size={15} className="shrink-0 mt-0.5 text-red-600" />
+                          <div className="space-y-0.5">
+                            <div className="font-extrabold uppercase tracking-[0.06em] text-red-700 dark:text-red-300">
+                              {l.status_notice || `RED ALERT: ${l.status.toUpperCase()} LEAD`}
+                            </div>
+                            {l.cancellation_reason && (
+                              <div><b>Reason:</b> {l.cancellation_reason}</div>
+                            )}
+                          </div>
+                        </div>
                       )}
+
+                      {/* Glossy GREEN Ongoing Process Note */}
+                      {isOngoing && l.status_notice && (
+                        <div className="rounded-xl border border-emerald-500/35 bg-emerald-600/10 px-3 py-1.5 text-[11.5px] font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                          <span>{l.status_notice}</span>
+                        </div>
+                      )}
+
+                      <ExtraChips c={leadsCustom} id={String(l.id)} />
                     </div>
-                    <ExtraChips c={leadsCustom} id={String(l.id)} />
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Cancel / Lost Notice & Reason Modal */}
+      {cancelModalLead && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4"
+          onClick={() => setCancelModalLead(null)}
+        >
+          <form
+            onSubmit={submitCancelOrLost}
+            className="w-full max-w-[480px] rounded-[22px] border border-red-400/60 bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-red-600">
+                  Red Alert Status Update · {cancelModalLead.reference_code}
+                </div>
+                <h3 className="m-0 font-display text-[17px] font-bold text-[var(--bw-ink)]">
+                  Mark {cancelModalLead.contact_name} as Cancelled or Lost
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelModalLead(null)}
+                className="grid size-8 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p className="m-0 text-[12px] text-[var(--bw-muted)]">
+              This will immediately highlight the lead in <b>RED ALERT</b> with your Notice &amp; Reason on the Dashboard for the Creator, Main Manager, and Owner.
+            </p>
+            <div className="flex gap-2">
+              {(['Cancelled', 'Lost'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setCancelModalLead({ ...cancelModalLead, mode: m })}
+                  className={`flex-1 h-9 rounded-xl font-bold text-xs border cursor-pointer ${
+                    cancelModalLead.mode === m
+                      ? 'bg-red-600 text-white border-red-600'
+                      : 'bg-[var(--bw-soft)] text-[var(--bw-ink)] border-[var(--bw-line-strong)]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <label className="block space-y-1 text-xs">
+              <span className="font-bold">Alert Notice Headline</span>
+              <input
+                value={cancelNotice}
+                onChange={(e) => setCancelNotice(e.target.value)}
+                placeholder={`e.g. ${cancelModalLead.mode.toUpperCase()} — Client failed CBUAE 50% DBR / withdrew`}
+                className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)]"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="font-bold text-red-700">Detailed Reason *</span>
+              <textarea
+                required
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Explain exact reason for cancellation / loss (visible to Owner, Main Manager & Creator)…"
+                className="w-full p-2.5 rounded-xl border border-red-400/70 bg-[var(--bw-card)]"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setCancelModalLead(null)} className="btn outline sm cursor-pointer">
+                Keep Active
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-full border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+                Confirm {cancelModalLead.mode} &amp; Raise Red Alert
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

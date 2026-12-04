@@ -1502,3 +1502,142 @@ html[data-bw-custom-bg='solid'] .bw-logo-ambient {
   animation: bwRipplePulse 4.6s ease-in-out infinite;
 }
 
+/* =====================================================================================
+   Highlighted Status & Follow-Up Conditions — Glossing GREEN & Shining RED Alerts
+   ===================================================================================== */
+@keyframes bwGlossSweep {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  45%, 100% { transform: translateX(240%) skewX(-18deg); }
+}
+
+@keyframes bwAlertPulseRing {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.38), 0 12px 28px -12px rgba(153, 27, 27, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.08), 0 14px 34px -10px rgba(185, 28, 28, 0.58); }
+}
+
+@keyframes bwGreenGlowRing {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.34), 0 12px 26px -12px rgba(4, 120, 87, 0.48); }
+  50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.10), 0 14px 32px -10px rgba(5, 150, 105, 0.58); }
+}
+
+/* Glossing Highlighted GREEN (In Process / Ongoing / Eligible / Approved) */
+.bw-shine-green {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(175deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 45%, transparent 55%),
+    linear-gradient(135deg, #065f46 0%, #059669 48%, #047857 100%);
+  color: #ffffff;
+  border: 1.5px solid #34d399;
+  animation: bwGreenGlowRing 3.4s ease-in-out infinite;
+}
+.bw-shine-green::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  animation: bwGlossSweep 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Shining Highlighted RED Alert (Not Eligible / Cancelled / Lost / Overdue) */
+.bw-shine-red {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(175deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 45%, transparent 55%),
+    linear-gradient(135deg, #7f1d1d 0%, #dc2626 50%, #991b1b 100%);
+  color: #ffffff;
+  border: 1.5px solid #f87171;
+  animation: bwAlertPulseRing 2.6s ease-in-out infinite;
+}
+.bw-shine-red::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.38), transparent);
+  animation: bwGlossSweep 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Shining Gold / Amber (Limited by DBR / Follow-Up Required / Pending) */
+.bw-shine-gold {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(175deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 45%, transparent 55%),
+    linear-gradient(135deg, #78350f 0%, #b45309 52%, #92400e 100%);
+  color: #ffffff;
+  border: 1.5px solid #f59e0b;
+  box-shadow: 0 12px 28px -14px rgba(146, 64, 14, 0.55);
+}
+.bw-shine-gold::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: bwGlossSweep 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Inline Glossing Badges */
+.bw-pill-ongoing {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 52%), linear-gradient(135deg, #047857 0%, #059669 55%, #10b981 100%);
+  color: #ffffff;
+  border-color: #34d399;
+  box-shadow: 0 4px 14px -4px rgba(5, 150, 105, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.bw-pill-alert-red {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 52%), linear-gradient(135deg, #991b1b 0%, #dc2626 55%, #ef4444 100%);
+  color: #ffffff;
+  border-color: #fca5a5;
+  box-shadow: 0 4px 16px -4px rgba(220, 38, 38, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.bw-pill-followup {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, transparent 52%), linear-gradient(135deg, #92400e 0%, #d97706 100%);
+  color: #ffffff;
+  border-color: #fcd34d;
+  box-shadow: 0 4px 12px -4px rgba(217, 119, 6, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Row / Card Highlight Surfaces */
+.bw-row-ongoing {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(236, 253, 245, 0.88) 38%, rgba(255, 255, 255, 0.96) 100%);
+  border-color: #34d399 !important;
+  box-shadow: inset 4px 0 0 #059669, 0 6px 20px -14px rgba(5, 150, 105, 0.42);
+}
+.dark .bw-row-ongoing {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(6, 78, 59, 0.32) 48%, rgba(12, 21, 36, 0.94) 100%);
+  border-color: rgba(52, 211, 153, 0.55) !important;
+}
+
+.bw-row-alert-red {
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.16) 0%, rgba(254, 242, 242, 0.94) 42%, rgba(255, 255, 255, 0.96) 100%);
+  border-color: #f87171 !important;
+  box-shadow: inset 4px 0 0 #dc2626, 0 8px 22px -14px rgba(220, 38, 38, 0.45);
+}
+.dark .bw-row-alert-red {
+  background: linear-gradient(90deg, rgba(220, 38, 38, 0.24) 0%, rgba(127, 29, 29, 0.32) 48%, rgba(12, 21, 36, 0.94) 100%);
+  border-color: rgba(248, 113, 113, 0.58) !important;
+}
+
+.bw-row-followup {
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.12) 0%, rgba(255, 251, 235, 0.9) 42%, rgba(255, 255, 255, 0.96) 100%);
+  border-color: #fbbf24 !important;
+  box-shadow: inset 4px 0 0 #d97706;
+}
+.dark .bw-row-followup {
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.20) 0%, rgba(120, 53, 15, 0.26) 48%, rgba(12, 21, 36, 0.94) 100%);
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+
+

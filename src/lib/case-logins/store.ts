@@ -7,6 +7,7 @@ import { buildDualApplicantChecklist, PIPELINE_STAGES } from '@/lib/domain/workf
 import { dummyVerifyPassword, hashPassword, verifyPassword } from '@/lib/auth/password';
 import { clampString, isAllowedUploadFileName, parseFiniteNumber } from '@/lib/security/guards';
 import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { markLeadCaseLoggedIn } from '@/lib/leads/store';
 import { assertSingleClientAccess, sanitizeCaseLoginForClient, type ClientPortalSession } from './portal-auth';
 import type {
   ApplicantProfile,
@@ -70,9 +71,9 @@ function generateRefId(existingRefs: Set<string>): string {
 function buildDocumentsForLogin(
   caseLoginId: string,
   mainProfile: string,
-  coProfile: string,
+  coProfile?: string | null,
 ): CaseLoginDocument[] {
-  const entries = buildDualApplicantChecklist(mainProfile, coProfile);
+  const entries = buildDualApplicantChecklist(mainProfile, coProfile ?? null);
   return entries.map((e, idx) => ({
     id: `${caseLoginId}-doc-${String(idx + 1).padStart(2, '0')}`,
     owner: e.owner,
@@ -609,23 +610,41 @@ export async function createCaseLogin(
   if (!input?.mainApplicant) {
     throw new Error('BAD_REQUEST: Main Applicant details are required.');
   }
-  if (!input?.coBorrower) {
-    throw new Error('BAD_REQUEST: Co-Borrower details (with identical parity & Work Email) are mandatory for every Case Login.');
-  }
 
   const mainApplicant = sanitizeApplicant(input.mainApplicant, 'Main Applicant');
-  const coBase = sanitizeApplicant(input.coBorrower, 'Co-Borrower');
-  const validRels = new Set(['Spouse', 'Business Partner', 'Parent', 'Sibling', 'Child', 'Co-Investor']);
-  const relationshipToMain = (
-    validRels.has(String(input.coBorrower.relationshipToMain))
-      ? input.coBorrower.relationshipToMain
-      : 'Spouse'
-  ) as CoBorrowerProfile['relationshipToMain'];
-  const coBorrower: CoBorrowerProfile = { ...coBase, relationshipToMain };
+
+  // Co-Borrower is OPTIONAL and can be neglected / omitted for single-applicant Case Logins
+  const rawCo = input.coBorrower;
+  const coRequested =
+    input.hasCoBorrower !== false &&
+    Boolean(
+      rawCo &&
+        (String(rawCo.fullName || '').trim() ||
+          String(rawCo.workEmail || '').trim() ||
+          String(rawCo.phone || '').replace(/^\+971\s*50\s*$/, '').trim()),
+    );
+
+  let coBorrower: CoBorrowerProfile | null = null;
+  if (coRequested && rawCo) {
+    const coBase = sanitizeApplicant(rawCo, 'Co-Borrower');
+    const validRels = new Set(['Spouse', 'Business Partner', 'Parent', 'Sibling', 'Child', 'Co-Investor']);
+    const relationshipToMain = (
+      validRels.has(String(rawCo.relationshipToMain))
+        ? rawCo.relationshipToMain
+        : 'Spouse'
+    ) as CoBorrowerProfile['relationshipToMain'];
+    coBorrower = { ...coBase, relationshipToMain };
+  }
 
   const existing = await readAllCaseLoginsRaw();
   const existingRefs = new Set(existing.map((r) => r.refId.toUpperCase()));
-  const refId = generateRefId(existingRefs);
+  const cleanedPreferred = clampString(input.preferredRefId ?? '', 40)
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '');
+  const refId =
+    cleanedPreferred && cleanedPreferred.length >= 6 && !existingRefs.has(cleanedPreferred)
+      ? cleanedPreferred
+      : generateRefId(existingRefs);
   const tempPassword = generateTempPassword();
   const id = `lgn-${crypto.randomUUID().slice(0, 12)}`;
   const now = new Date();
@@ -641,7 +660,10 @@ export async function createCaseLogin(
   const stage: StageCode =
     input.pipelineStage && VALID_STAGES.has(input.pipelineStage) ? input.pipelineStage : '04_COLLECT_PAPERS';
 
-  const documents = buildDocumentsForLogin(id, mainApplicant.employmentType, coBorrower.employmentType);
+  const documents = buildDocumentsForLogin(id, mainApplicant.employmentType, coBorrower?.employmentType ?? null);
+  const partyLabel = coBorrower
+    ? `${mainApplicant.fullName} + Co-Borrower ${coBorrower.fullName}`
+    : `${mainApplicant.fullName} (Single Applicant)`;
 
   const record: CaseLoginRecord = {
     id,
@@ -661,7 +683,7 @@ export async function createCaseLogin(
         stage,
         updatedAt: nowIso,
         updatedBy: actor.name,
-        note: `Case Login ${refId} opened for ${mainApplicant.fullName} + Co-Borrower ${coBorrower.fullName}; Client Portal credentials provisioned.`,
+        note: `Case Login ${refId} opened for ${partyLabel}; Client Portal credentials provisioned.`,
       },
     ],
     propertyDetails: {
@@ -696,13 +718,19 @@ export async function createCaseLogin(
         authorName: actor.name,
         message:
           clampString(input.initialNote, 1200) ||
-          `Case Login ${refId} created. Main Applicant (${mainApplicant.fullName}) and Co-Borrower (${coBorrower.fullName}) can now activate the Client Portal using this Reference ID and temporary password.`,
+          (coBorrower
+            ? `Case Login ${refId} created. Main Applicant (${mainApplicant.fullName}) and Co-Borrower (${coBorrower.fullName}) can now activate the Client Portal using this Reference ID and temporary password.`
+            : `Case Login ${refId} created for ${mainApplicant.fullName} (Single Applicant). Activate the Client Portal using this Reference ID and temporary password.`),
         createdAt: nowIso,
       },
     ],
   };
 
   await writeCaseLoginRaw(record, actor.id);
+  // If this Case Login carries a Lead's permanent Ref #, automatically sync the Lead status to "Logged In"
+  if (cleanedPreferred) {
+    await markLeadCaseLoggedIn(refId, actor).catch(() => null);
+  }
   return {
     record,
     clientPortalProvisioned: {

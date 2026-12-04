@@ -452,9 +452,9 @@ export default function OsApplicationsLauncherPage() {
             <Link href="/os/employees?tab=qr_desk" className="btn outline sm no-underline">
               <QrCode size={14} /> Check in
             </Link>
-            <a href="#home-expense-petty-cash" className="btn outline sm no-underline">
-              <Receipt size={14} /> Expenses &amp; Petty Cash
-            </a>
+            <Link href="/os/expenses" className="btn outline sm no-underline">
+              <Receipt size={14} /> Expenses &amp; Reports
+            </Link>
             <Link href="/os/inside" className="btn outline sm no-underline">
               <MessagesSquare size={14} /> Inside
             </Link>
@@ -469,7 +469,50 @@ export default function OsApplicationsLauncherPage() {
 
       {!needle && <HomeStickyBoard />}
 
-      {(!needle || /expense|petty|claim|cash|voucher/i.test(needle)) && <HomeExpensePettyCashHub />}
+      {(!needle || /expense|petty|claim|cash|voucher|report/i.test(needle)) && <HomeExpensePettyCashHub mode="compact" />}
+
+      {!needle && (
+        <section
+          aria-label="Pinned Workflow"
+          className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 shadow-[var(--bw-shadow-xs)]"
+        >
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Pin size={14} className="text-[var(--bw-primary)]" />
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary-ink)]">
+                Pinned Mortgage Workflow · Clean Step-by-Step Order
+              </span>
+            </div>
+            <Link href="/os/dashboard" className="text-[11.5px] font-bold text-[var(--bw-primary-ink)] no-underline hover:underline">
+              Live Status Monitor →
+            </Link>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+            {[
+              { step: '01', title: 'Cold Calling', sub: 'Numbers & Remarks', href: '/os/cold-calling' },
+              { step: '02', title: 'Follow-Ups', sub: 'Separate Queue', href: '/os/cold-calling/followups' },
+              { step: '03', title: 'Leads & Ref #', sub: 'Permanent BW-REF', href: '/os/crm' },
+              { step: '04', title: 'Enquiry & Math', sub: 'Eligibility & Fees', href: '/os/mortgage-desk' },
+              { step: '05', title: 'Case Login', sub: 'Same Ref # · Portal', href: '/os/coordinator' },
+              { step: '06', title: 'Expenses Hub', sub: 'All-Time Reports', href: '/os/expenses' },
+            ].map((w) => (
+              <Link
+                key={w.step}
+                href={w.href}
+                className="group flex items-center gap-2.5 rounded-[14px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/55 hover:border-[var(--bw-primary)] hover:bg-[var(--bw-primary-tint)]/45 px-3 py-2.5 no-underline transition"
+              >
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#074637] text-[10.5px] font-mono font-bold text-[#ecd9a2]">
+                  {w.step}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[12.5px] font-bold text-[var(--bw-ink)]">{w.title}</span>
+                  <span className="block truncate text-[10.5px] text-[var(--bw-muted)]">{w.sub}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {shown.length > 0 || editModules ? (
         <div>

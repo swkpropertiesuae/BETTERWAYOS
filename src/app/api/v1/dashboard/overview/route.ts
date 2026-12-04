@@ -10,6 +10,12 @@ import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
 import { canManageAllTasks, dubaiDateIso, normalizeUnifiedTask, sortUnifiedTasks } from '@/lib/tasks/unified';
 import { dubaiDateString, listCaseLoginsForUser } from '@/lib/case-logins/store';
 import type { CaseLoginRecord } from '@/lib/case-logins/types';
+import {
+  canViewAllLeadStatuses,
+  classifyLeadStatus,
+  listUnifiedLeadsForUser,
+  type UnifiedLeadRecord,
+} from '@/lib/leads/store';
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -31,19 +37,6 @@ function buildRecentDubaiDates(days = 14): Array<{ date: string; dayLabel: strin
   return out;
 }
 
-function buildOfflineSampleLeads(todayDubai: string): Array<Record<string, any>> {
-  const daysAgo = (n: number) => dubaiDateString(new Date(Date.now() - n * 86_400_000));
-  return [
-    { id: 'ld-01', reference_code: 'BW-LD-901', contact_name: 'Hassan Al Falasi', contact_phone: '+971504112233', source_channel: 'Property Finder', referrer_name: 'Direct', assigned_to: 'local-reshma', property_price_aed: 3_400_000, status: 'Enquiry', received_date_dubai: todayDubai },
-    { id: 'ld-02', reference_code: 'BW-LD-902', contact_name: 'Elena Petrova', contact_phone: '+971559028811', source_channel: 'Website', referrer_name: 'Direct', assigned_to: 'local-asif', property_price_aed: 4_100_000, status: 'Qualified', received_date_dubai: todayDubai },
-    { id: 'ld-03', reference_code: 'BW-LD-903', contact_name: 'Rohan Kapoor', contact_phone: '+971528841100', source_channel: 'Bayut', referrer_name: 'Direct', assigned_to: 'local-daniel', property_price_aed: 2_600_000, status: 'New', received_date_dubai: todayDubai },
-    { id: 'ld-04', reference_code: 'BW-LD-904', contact_name: 'Marcus Weber', contact_phone: '+491709988123', source_channel: 'WhatsApp', referrer_name: 'Non-Resident Desk', assigned_to: 'local-warda', property_price_aed: 5_500_000, status: 'Proposal Sent', received_date_dubai: daysAgo(1) },
-    { id: 'ld-05', reference_code: 'BW-LD-905', contact_name: 'Mariam Al Zaabi', contact_phone: '+971507741290', source_channel: 'Referral', referrer_name: 'RERA Partner', assigned_to: 'local-shabib', property_price_aed: 4_800_000, status: 'Enquiry', received_date_dubai: daysAgo(1) },
-    { id: 'ld-06', reference_code: 'BW-LD-906', contact_name: 'James Thornton', contact_phone: '+971583349901', source_channel: 'Website', referrer_name: 'Direct', assigned_to: 'local-reshma', property_price_aed: 3_100_000, status: 'New', received_date_dubai: daysAgo(2) },
-    { id: 'ld-07', reference_code: 'BW-LD-907', contact_name: 'Aisha Siddiqui', contact_phone: '+971564420198', source_channel: 'Property Finder', referrer_name: 'Direct', assigned_to: 'local-elton', property_price_aed: 2_900_000, status: 'Converted', received_date_dubai: daysAgo(3) },
-  ];
-}
-
 function isEnquiryStatus(statusRaw: unknown): boolean {
   const s = String(statusRaw || '').toLowerCase();
   return (
@@ -53,6 +46,10 @@ function isEnquiryStatus(statusRaw: unknown): boolean {
     s.includes('dbr') ||
     s.includes('contacted') ||
     s.includes('interested') ||
+    s.includes('in process') ||
+    s.includes('ongoing') ||
+    s.includes('logged in') ||
+    s.includes('pre-approved') ||
     s.includes('convert')
   );
 }
@@ -65,11 +62,14 @@ export async function GET() {
   const isSupervisor = canManageAllTasks(auth.user.role);
   const todayDubai = dubaiDateIso();
 
-  // Always load creator-isolated (or Owner-global) Case Logins
-  const caseLogins: CaseLoginRecord[] = await listCaseLoginsForUser(auth.user).catch(() => []);
+  // Always load creator-isolated (or Owner-global) Case Logins + Unified Leads (Creator + Main Manager + Owner visibility)
+  const [caseLogins, unifiedLeads]: [CaseLoginRecord[], UnifiedLeadRecord[]] = await Promise.all([
+    listCaseLoginsForUser(auth.user).catch(() => []),
+    listUnifiedLeadsForUser(auth.user).catch(() => []),
+  ]);
 
   let cases: Array<Record<string, any>> = [];
-  let leads: Array<Record<string, any>> = [];
+  let dbLeads: Array<Record<string, any>> = [];
   let staffList: Array<Record<string, any>> = [];
   let allTasks: any[] = [];
   let myTasks: any[] = [];
@@ -129,7 +129,7 @@ export async function GET() {
       ]);
 
       cases = casesRes.data ?? [];
-      leads = leadsRes.data ?? [];
+      dbLeads = leadsRes.data ?? [];
       staffList = usersRes.data ?? [];
       const nameOf = new Map<string, string>(staffList.map((s: any) => [s.id, s.name]));
       const hydratedTasks = await hydrateTasksWithMeta(db, tasksRes.data ?? [], auth.user);
@@ -141,9 +141,8 @@ export async function GET() {
       pendingApprovals = approvalsRes.data ?? [];
       upcomingDeadlines = eventsRes.data ?? [];
     } catch {
-      // Fallback safely to offline roster + Case Logins if Supabase is unreachable
       staffList = OFFICIAL_ROSTER.map((s) => ({
-        id: `local-${s.slug}`,
+        id: s.id,
         emp_code: s.empCode,
         name: s.name,
         designation: s.designation,
@@ -153,12 +152,10 @@ export async function GET() {
         portrait_url: s.portraitUrl,
         initials: s.initials,
       }));
-      const sampleLeads = buildOfflineSampleLeads(todayDubai);
-      leads = auth.user.isOwner ? sampleLeads : sampleLeads.filter((l) => l.assigned_to === auth.user.id);
     }
   } else {
     staffList = OFFICIAL_ROSTER.map((s) => ({
-      id: `local-${s.slug}`,
+      id: s.id,
       emp_code: s.empCode,
       name: s.name,
       designation: s.designation,
@@ -168,9 +165,14 @@ export async function GET() {
       portrait_url: s.portraitUrl,
       initials: s.initials,
     }));
-    const sampleLeads = buildOfflineSampleLeads(todayDubai);
-    leads = auth.user.isOwner ? sampleLeads : sampleLeads.filter((l) => l.assigned_to === auth.user.id);
   }
+
+  // Merge unified persistent leads (with permanent BW-REF, notice & cancellation reason) + legacy DB leads
+  const seenRefs = new Set(unifiedLeads.map((l) => l.reference_code.toUpperCase()));
+  const leads: Array<Record<string, any>> = [
+    ...unifiedLeads,
+    ...dbLeads.filter((l) => !seenRefs.has(String(l.reference_code || '').toUpperCase())),
+  ];
 
   // Merge legacy pipeline cases + new Creator-Isolated Case Logins for unified stage & volume visibility
   const syntheticCasesFromLogins = caseLogins.map((l) => ({
@@ -349,15 +351,58 @@ export async function GET() {
     receivedDateDubai: l.received_date_dubai,
   }));
 
+  const staffNameMap = new Map<string, string>(staffList.map((s: any) => [String(s.id), String(s.name)]));
+  const leadStatusMonitor = leads.map((l) => {
+    const statusCategory = classifyLeadStatus(l.status);
+    const creatorId = String(l.created_by_user_id || l.assigned_to || '');
+    const creatorName = String(l.created_by_name || staffNameMap.get(creatorId) || 'Advisor');
+    const assignedId = String(l.assigned_to || creatorId);
+    const assignedToName = String(l.assigned_to_name || staffNameMap.get(assignedId) || creatorName);
+    return {
+      id: String(l.id),
+      referenceCode: String(l.reference_code || ''),
+      contactName: String(l.contact_name || 'Lead'),
+      phoneDisplay: maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
+      sourceChannel: String(l.source_channel || 'Direct'),
+      community: String(l.community || 'Dubai'),
+      propertyPriceAed: Number(l.property_price_aed || 0),
+      monthlyIncomeAed: Number(l.monthly_income_aed || 0),
+      status: String(l.status || 'New'),
+      statusCategory,
+      statusNotice: String(l.status_notice || ''),
+      cancellationReason: String(l.cancellation_reason || ''),
+      followUpCondition: String(l.follow_up_condition || ''),
+      nextFollowUpDate: String(l.next_follow_up_date || ''),
+      creatorId,
+      creatorName,
+      creatorRole: String(l.created_by_role || ''),
+      assignedTo: assignedId,
+      assignedToName,
+      caseLoginRefId: String(l.case_login_ref_id || ''),
+      receivedDateDubai: String(l.received_date_dubai || todayDubai),
+    };
+  });
+
+  const ongoingLeadsCount = leadStatusMonitor.filter((l) => l.statusCategory === 'ONGOING').length;
+  const cancelledLostLeadsCount = leadStatusMonitor.filter((l) => l.statusCategory === 'CANCELLED_LOST').length;
+  const leadVisibilityScope = auth.user.isOwner
+    ? 'OWNER_ALL_COMPANY'
+    : canViewAllLeadStatuses(auth.user.role)
+      ? 'MANAGER_ALL_LEADS'
+      : 'CREATOR_ONLY';
+
   return NextResponse.json({
     user: auth.user,
     todayDubai,
     visibilityScope: auth.user.isOwner ? 'OWNER_ALL_COMPANY' : 'CREATOR_ONLY',
+    leadVisibilityScope,
     kpis: {
       loanBookAed,
       expectedDsaAed,
       activeCasesCount: mergedCases.length,
       totalLeadsCount: leads.length,
+      ongoingLeadsCount,
+      cancelledLostLeadsCount,
       todayEnquiriesCount: todayLeadsList.length,
       todayNewLeadsCount: todayLeadsList.length,
       todayQualifiedEnquiriesCount: todayEnquiriesList.length,
@@ -380,6 +425,7 @@ export async function GET() {
       caseLoginsLoanVolumeAed: caseLogins.reduce((s, l) => s + (l.propertyDetails.requestedLoanAed || 0), 0),
       activatedPortalsCount: caseLogins.filter((l) => l.clientPortal.activated).length,
     },
+    leadStatusMonitor,
     dayByDayLedger,
     ownerCreatorBreakdown,
     stageCounts,

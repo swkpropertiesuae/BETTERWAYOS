@@ -135,6 +135,6 @@ export const BETTERWAY_OS_LOCKED_BASELINE = Object.freeze({
   ownershipPolicy: Object.freeze({
     caseLoginVisibility: 'CREATOR_AND_OWNERS_ONLY',
     clientPortalIsolation: 'STRICT_SINGLE_APPLICATION_BY_REF_ID',
-    coBorrowerPolicy: 'MANDATORY_FULL_PARITY_WITH_MAIN_APPLICANT_AND_WORK_EMAIL',
+    coBorrowerPolicy: 'OPTIONAL_NEGLECTABLE_WITH_FULL_PARITY_WHEN_INCLUDED',
   }),
 });

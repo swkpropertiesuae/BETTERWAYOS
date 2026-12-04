@@ -79,26 +79,26 @@ export type NavUser = { role?: string | null; isOwner?: boolean | null } | null 
 
 export const LAUNCHER_CATEGORIES: Array<{ id: string; title: string; subtitle: string; keys: string[] }> = [
   {
-    id: 'internal',
-    title: '1. Internal Dashboard & Owner Suite',
-    subtitle: 'Executive oversight, daily team status, internal chat and office phone',
-    keys: ['shabib_corner', 'dashboard', 'command', 'messages', 'phone'],
+    id: 'crm',
+    title: '1. Pinned Mortgage Workflow — Cold Calling → Leads → Enquiry → Case Login → Deals',
+    subtitle: 'End-to-end borrower flow with permanent Ref # across Cold Calling, Leads, Eligibility/Proposals, Case Logins and Disbursal',
+    keys: ['cold_calling', 'clients', 'mortgage_desk', 'pipeline', 'sales'],
   },
   {
-    id: 'crm',
-    title: '2. CRM — Leads, Clients & Deals',
-    subtitle: 'Leads, client contacts, deal stages, 3-bank proposals and disbursal tracking',
-    keys: ['clients', 'pipeline', 'mortgage_desk', 'sales'],
+    id: 'internal',
+    title: '2. Executive Dashboard, Owner Suite & Internal Comms',
+    subtitle: 'Live lead status (Creator, Manager & Owner), daily team status, internal chat and office phone',
+    keys: ['dashboard', 'shabib_corner', 'command', 'messages', 'phone'],
   },
   {
     id: 'erp',
-    title: '3. ERP — Accounts, Vault, Records & Compliance',
-    subtitle: 'Invoices, commissions, VAT, client documents, core registries and CBUAE compliance',
-    keys: ['finance', 'vault', 'master_log', 'compliance'],
+    title: '3. Expenses, Accounts, Documents & Compliance',
+    subtitle: 'All-time expense sheets & petty cash reports, tax invoices, commissions, client documents, records and CBUAE compliance',
+    keys: ['expenses', 'finance', 'vault', 'master_log', 'compliance'],
   },
   {
     id: 'hrm',
-    title: '4. HRM — Team & Field Operations',
+    title: '4. Team & Field Operations',
     subtitle: 'Staff directory, QR attendance, leave, visas, WPS payroll and GPS field visits',
     keys: ['team', 'field'],
   },
@@ -117,6 +117,24 @@ export const LAUNCHER_CATEGORIES: Array<{ id: string; title: string; subtitle: s
 ];
 
 export const NAV: NavSection[] = [
+  {
+    key: 'cold_calling',
+    label: 'Cold Calling',
+    items: [
+      { label: 'Cold Calling Sheet', to: '/os/cold-calling', icon: PhoneCall, access: 'pipeline', desc: 'Dial numbers, log inline remarks, bulk paste & generate permanent-Ref leads' },
+      { label: 'Cold Calling Follow-Ups', to: '/os/cold-calling/followups', icon: CalendarClock, access: 'pipeline', desc: 'Dedicated follow-up desk for callbacks, overdue alerts & lead conversion' },
+    ],
+  },
+  {
+    key: 'expenses',
+    label: 'Expenses & Reports',
+    items: [
+      { label: 'All-Time Expense Hub', to: '/os/expenses', icon: Receipt, desc: 'Personal claims, all-staff Owner desk, company expense sheet & petty cash' },
+      { label: 'All-Time Reports & Analytics', to: '/os/expenses?tab=reports', icon: FileSpreadsheet, desc: 'All-time monthly breakdown, category spend, staff totals & letterhead exports' },
+      { label: 'Company Expense Sheet', to: '/os/expenses?tab=company_sheet', icon: Building2, access: 'admin', desc: 'Company operating spend & UAE 5% input VAT ledger' },
+      { label: 'Petty Cash Cashbook', to: '/os/expenses?tab=petty_cash', icon: Wallet, access: 'admin', desc: 'Live running cash-in-hand float & vouchers' },
+    ],
+  },
   {
     key: 'messages',
     label: 'Betterway Inside',
@@ -357,15 +375,17 @@ export const NAV: NavSection[] = [
 ];
 
 export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: AppTone }> = {
+  cold_calling: { blurb: 'Cold calling numbers, remarks column, separate follow-ups & 1-click Lead generation', icon: PhoneCall, tone: 'oasis' },
+  expenses: { blurb: 'Dedicated all-time expense sheets, petty cash cashbook, analytics & corporate PDF/CSV reports', icon: Receipt, tone: 'champ' },
   messages: { blurb: 'Team chats, check-in updates and bank desk channels', icon: MessagesSquare, tone: 'oasis' },
   phone: { blurb: 'Office phone extension and private-number calling', icon: PhoneCall, tone: 'dune' },
-  shabib_corner: { blurb: 'Single Owner sidebar: Overview, Vault, Docs/KYC, APL, Live Rates, Deals & Accounts', icon: Crown, tone: 'champ' },
+  shabib_corner: { blurb: 'Owner command: Overview, Vault, Docs/KYC, APL, Live Rates, Deals & Accounts', icon: Crown, tone: 'champ' },
   command: { blurb: 'Who is in, cases by stage, tasks, alerts and calendar', icon: Radio, tone: 'navy' },
-  dashboard: { blurb: 'Cases by stage, disbursals, commissions and alerts', icon: LayoutDashboard, tone: 'ocean' },
+  dashboard: { blurb: 'Live lead statuses (Green/Red), cases by stage, disbursals & alerts', icon: LayoutDashboard, tone: 'ocean' },
   master_log: { blurb: 'Banks, developers, areas and branches; changes need Owner approval', icon: Database, tone: 'champ' },
   pipeline: { blurb: 'Every mortgage case by stage, enquiry to disbursal', icon: KanbanSquare, tone: 'oasis' },
-  clients: { blurb: 'CRM: Leads, enquiries, contacts, client vault, WhatsApp and follow-ups', icon: Users, tone: 'oasis' },
-  mortgage_desk: { blurb: 'Proposals, eligibility, statements and valuations', icon: Landmark, tone: 'plum' },
+  clients: { blurb: 'Leads with permanent Ref #, enquiries, contacts, client vault, WhatsApp & follow-ups', icon: Users, tone: 'oasis' },
+  mortgage_desk: { blurb: '3-bank proposals (custom fees & VAT), custom eligibility stress-test, statements & valuations', icon: Landmark, tone: 'plum' },
   sales: { blurb: 'Deal files, mandate, pre-approval, FOL, NOC, DLD and refunds', icon: FileSignature, tone: 'champ' },
   vault: { blurb: 'Client documents and scan tools', icon: FileLock2, tone: 'navy' },
   finance: { blurb: 'Invoices, receipts, commissions, VAT and profit and loss', icon: Wallet, tone: 'oasis' },
@@ -379,10 +399,11 @@ export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: A
 };
 
 export const QUICK_CREATE: { label: string; desc: string; to: string; icon: LucideIcon; access?: NavAccess }[] = [
-  { label: 'New Lead', desc: 'Log a borrower enquiry', to: '/os/crm', icon: UserPlus, access: 'pipeline' },
-  { label: 'New Deal File', desc: 'Open a mortgage case file', to: '/os/sales', icon: Briefcase, access: 'pipeline' },
-  { label: '3-Bank Proposal', desc: 'Compare three banks for a client', to: '/os/mortgage-desk', icon: FileSpreadsheet, access: 'pipeline' },
-  { label: 'Book Valuation', desc: 'Schedule a property valuation', to: '/os/mortgage-desk?tab=schedule', icon: CalendarClock, access: 'pipeline' },
+  { label: 'Cold Call Entry', desc: 'Add cold calling numbers & remarks', to: '/os/cold-calling', icon: PhoneCall, access: 'pipeline' },
+  { label: 'New Lead (Ref #)', desc: 'Log lead with permanent Reference #', to: '/os/crm', icon: UserPlus, access: 'pipeline' },
+  { label: 'Client Case Login', desc: 'Proceed with same Ref # (Co-Borrower optional)', to: '/os/coordinator', icon: Briefcase, access: 'pipeline' },
+  { label: '3-Bank Proposal', desc: 'Compare banks with custom fees & VAT', to: '/os/mortgage-desk', icon: FileSpreadsheet, access: 'pipeline' },
+  { label: 'Log Expense / Report', desc: 'All-time expense sheet & petty cash', to: '/os/expenses', icon: Receipt },
   { label: 'Field Visit', desc: 'Start a bank or trustee visit', to: '/os/field-gps', icon: Navigation },
 ];
 

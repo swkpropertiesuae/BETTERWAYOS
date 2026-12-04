@@ -10,12 +10,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
+  AlertTriangle,
   Edit3,
   ArrowLeft,
   ArrowRight,
   Bell,
   Calculator,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -30,10 +32,10 @@ import {
   MessagesSquare,
   Moon,
   Palette,
-  PanelLeft,
   PhoneCall,
   Plus,
   QrCode,
+  Receipt,
   Search,
   Sun,
   Timer,
@@ -47,7 +49,8 @@ import { LogoAmbientBackground } from './LogoAmbientBackground';
 import { formatShortDuration, LOCK_OS_EVENT, SCREEN_TIME_UPDATE_EVENT, type LiveScreenTimeState } from './ScreenLockGate';
 import { PageSections, TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { StaffAvatar } from './UiKit';
-import { QUICK_CREATE, canSee, findNav, hiddenFor, type NavItem } from '@/lib/os-nav';
+import { useInstantApi } from '@/lib/client-cache';
+import { QUICK_CREATE, canSee, findNav, hiddenFor, launcherApps, type NavItem, type NavUser } from '@/lib/os-nav';
 
 const START = '/os';
 const cls = (...c: Array<string | false | null | undefined>) => c.filter(Boolean).join(' ');
@@ -187,84 +190,291 @@ function QuickCreate({ items }: { items: typeof QUICK_CREATE }) {
   );
 }
 
-/** Collapsible sidebar for the open section, grouped cleanly when items have section groups. */
-function AppSidebar({
-  label,
+type LivePulseSummary = {
+  ongoingLeadsCount: number;
+  cancelledLostCount: number;
+  openTasksCount: number;
+  activeLoginsCount: number;
+  pendingApprovalsCount: number;
+};
+
+/**
+ * Floating Workspace Navigator Popup replacing the docked left sidebar throughout Betterway OS.
+ * Displays live highlighted results ("What is going on now"), the active dedicated page,
+ * all grouped dedicated pages in the open section, and instant switching to every OS workspace.
+ */
+function WorkspaceNavigatorPopup({
+  open,
+  onClose,
+  sectionLabel,
+  pageTitle,
   items,
   activeTo,
-  collapsed,
   numbered,
-  onToggle,
-  onClose,
+  user,
+  hiddenNavList,
+  pulse,
 }: {
-  label: string;
-  numbered: boolean;
+  open: boolean;
+  onClose: () => void;
+  sectionLabel: string;
+  pageTitle: string;
   items: NavItem[];
   activeTo: string;
-  collapsed: boolean;
-  onToggle: () => void;
-  onClose: () => void;
+  numbered: boolean;
+  user: NavUser;
+  hiddenNavList: readonly string[];
+  pulse: LivePulseSummary;
 }) {
+  const [filterQ, setFilterQ] = useState('');
+  const allSections = useMemo(() => launcherApps(user, hiddenNavList), [user, hiddenNavList]);
+
+  if (!open) return null;
+
   const hasGroups = items.some((i) => Boolean(i.group));
   const groupedSections: Array<{ groupLabel: string; entries: Array<{ item: NavItem; idx: number }> }> = [];
-  if (hasGroups) {
-    items.forEach((item, idx) => {
-      const g = item.group || label;
-      const existing = groupedSections.find((s) => s.groupLabel === g);
-      if (existing) existing.entries.push({ item, idx });
-      else groupedSections.push({ groupLabel: g, entries: [{ item, idx }] });
-    });
-  } else {
-    groupedSections.push({ groupLabel: label, entries: items.map((item, idx) => ({ item, idx })) });
+  if (items.length > 0) {
+    if (hasGroups) {
+      items.forEach((item, idx) => {
+        const g = item.group || sectionLabel;
+        const existing = groupedSections.find((s) => s.groupLabel === g);
+        if (existing) existing.entries.push({ item, idx });
+        else groupedSections.push({ groupLabel: g, entries: [{ item, idx }] });
+      });
+    } else {
+      groupedSections.push({ groupLabel: sectionLabel, entries: items.map((item, idx) => ({ item, idx })) });
+    }
   }
 
+  const needle = filterQ.trim().toLowerCase();
+  const filteredApps = needle
+    ? allSections.filter((a) =>
+        [a.label, a.blurb, ...a.items.map((x) => `${x.label} ${x.desc ?? ''}`)].join(' ').toLowerCase().includes(needle),
+      )
+    : allSections;
+
   return (
-    <aside className={cls('swk-app-sidebar no-print', collapsed && 'is-collapsed')}>
-      <nav className="swk-sidebar-nav" aria-label={`${label} pages`}>
-        <div className="flex items-center justify-between gap-2 pb-2 mb-1 border-b border-[var(--bw-line)] lg:hidden">
-          <Link href={START} onClick={onClose} className="inline-flex items-center gap-2 no-underline">
-            <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain" />
-            <span className="font-display font-bold text-sm text-[var(--bw-ink)]">Betterway OS</span>
-          </Link>
-          <button type="button" onClick={onClose} aria-label="Close navigation" className="swk-sidebar-collapse-btn">
-            <X size={15} />
-          </button>
-        </div>
-        <div className="swk-sidebar-head">
-          <Link href={START} onClick={onClose} className="swk-sidebar-back" title="All apps">
-            <ArrowLeft size={14} />
-            <span className="swk-sidebar-link-tx">All sections</span>
-          </Link>
-          <button type="button" onClick={onToggle} className="swk-sidebar-collapse-btn swk-hide-md" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-            <PanelLeft size={15} />
-          </button>
-        </div>
-        {groupedSections.map((sec) => (
-          <div key={sec.groupLabel} className="swk-sidebar-group">
-            <div className="swk-sidebar-group-label">
-              <span className="swk-sidebar-link-tx">{sec.groupLabel}</span>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Workspace Navigator & Live Activity Popup"
+      className="fixed inset-0 z-[95] bg-[#070e1a]/55 backdrop-blur-sm flex items-start justify-center p-3 sm:p-6 pt-14 sm:pt-16 overflow-y-auto no-print"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-4xl rounded-[24px] border border-[var(--bw-gold)]/55 bg-[var(--bw-card)] shadow-[0_28px_72px_-18px_rgba(4,24,18,0.65)] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Highlighted Live Status Banner ("What Is Going On Now") */}
+        <div className="p-5 bg-[linear-gradient(135deg,#042c22_0%,#074637_52%,#0b5c48_100%)] text-white border-b border-[#d7b158]/40 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <img src="/brand/betterway-icon.svg" alt="" className="size-9 object-contain shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ecd9a2]">
+                  Live Workspace Popup · Currently Open Dedicated Page
+                </div>
+                <div className="font-display text-lg font-extrabold text-white truncate">
+                  {sectionLabel} — <span className="text-[#ecd9a2]">{pageTitle}</span>
+                </div>
+              </div>
             </div>
-            {sec.entries.map(({ item: i, idx }) => {
-              const active = i.to === activeTo;
-              return (
-                <Link
-                  key={i.to}
-                  href={i.to}
-                  onClick={onClose}
-                  title={i.desc ? `${i.label} — ${i.desc}` : i.label}
-                  className={cls('swk-sidebar-link', active && 'active')}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  <i.icon size={16} strokeWidth={1.9} />
-                  <span className="swk-sidebar-link-tx">{i.label}</span>
-                  {numbered && !hasGroups && <span className="swk-sidebar-step-badge">{String(idx + 1).padStart(2, '0')}</span>}
-                </Link>
-              );
-            })}
+            <div className="flex items-center gap-2">
+              <Link
+                href={START}
+                onClick={onClose}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-bold text-white no-underline transition"
+              >
+                <LayoutGrid size={13} /> All Sections
+              </Link>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close workspace popup"
+                className="grid size-8 place-items-center rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
           </div>
-        ))}
-      </nav>
-    </aside>
+
+          {/* Highlighted Live Results Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <Link
+              href="/os/dashboard"
+              onClick={onClose}
+              className="bw-shine-green rounded-2xl px-3.5 py-2.5 no-underline block transition hover:-translate-y-0.5"
+            >
+              <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">
+                <span>Ongoing / In Process</span>
+                <CheckCircle2 size={13} />
+              </div>
+              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+                {pulse.ongoingLeadsCount}
+              </div>
+              <div className="text-[10.5px] text-emerald-50/90">Highlighted green leads →</div>
+            </Link>
+
+            <Link
+              href="/os/dashboard"
+              onClick={onClose}
+              className={cls(
+                'rounded-2xl px-3.5 py-2.5 no-underline block transition hover:-translate-y-0.5',
+                pulse.cancelledLostCount > 0
+                  ? 'bw-shine-red'
+                  : 'border border-white/15 bg-white/10 text-white',
+              )}
+            >
+              <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-red-100">
+                <span>Cancelled / Lost</span>
+                <AlertTriangle size={13} />
+              </div>
+              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+                {pulse.cancelledLostCount}
+              </div>
+              <div className="text-[10.5px] text-red-50/90">
+                {pulse.cancelledLostCount > 0 ? 'Red alerts with reasons →' : 'No red alerts right now'}
+              </div>
+            </Link>
+
+            <Link
+              href="/os/coordinator"
+              onClick={onClose}
+              className="rounded-2xl border border-[#d7b158]/45 bg-white/10 hover:bg-white/16 px-3.5 py-2.5 no-underline block transition"
+            >
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Case Logins</div>
+              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+                {pulse.activeLoginsCount}
+              </div>
+              <div className="text-[10.5px] text-emerald-100/85">Active client applications →</div>
+            </Link>
+
+            <Link
+              href="/os#assigned-tasks"
+              onClick={onClose}
+              className="rounded-2xl border border-white/15 bg-white/10 hover:bg-white/16 px-3.5 py-2.5 no-underline block transition"
+            >
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Assigned Tasks</div>
+              <div className="font-display font-mono-num text-xl font-extrabold text-white mt-0.5">
+                {pulse.openTasksCount}
+              </div>
+              <div className="text-[10.5px] text-emerald-100/85">Open follow-ups &amp; actions →</div>
+            </Link>
+          </div>
+        </div>
+
+        {/* Body: Current Section Dedicated Pages + All OS Dedicated Pages Switcher */}
+        <div className="p-5 max-h-[68vh] overflow-y-auto space-y-5">
+          {groupedSections.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-primary)]">
+                  Dedicated Pages in {sectionLabel}
+                </span>
+                <span className="text-[11px] text-[var(--bw-muted)]">Click any page to open full-width</span>
+              </div>
+              {groupedSections.map((sec) => (
+                <div key={sec.groupLabel} className="swk-sidebar-group space-y-2">
+                  {hasGroups && (
+                    <div className="swk-sidebar-group-label !px-1">
+                      <span>{sec.groupLabel}</span>
+                    </div>
+                  )}
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {sec.entries.map(({ item: i, idx }) => {
+                      const active = i.to === activeTo;
+                      return (
+                        <Link
+                          key={i.to}
+                          href={i.to}
+                          onClick={onClose}
+                          aria-current={active ? 'page' : undefined}
+                          className={cls(
+                            'group flex items-start gap-2.5 rounded-2xl border p-3 no-underline transition',
+                            active
+                              ? 'bw-pill-ongoing border-[#34d399]'
+                              : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/70 hover:border-[var(--bw-primary)] hover:bg-[var(--bw-card)]',
+                          )}
+                        >
+                          <span
+                            className={cls(
+                              'grid size-8 shrink-0 place-items-center rounded-xl',
+                              active ? 'bg-white/20 text-white' : 'bg-[var(--bw-primary-tint)] text-[var(--bw-primary)]',
+                            )}
+                          >
+                            <i.icon size={15} />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-1.5">
+                              <b className={cls('text-xs font-bold truncate', active ? 'text-white' : 'text-[var(--bw-ink)]')}>
+                                {i.label}
+                              </b>
+                              {active ? (
+                                <span className="rounded-full bg-white/25 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-white">
+                                  Live
+                                </span>
+                              ) : numbered && !hasGroups ? (
+                                <span className="font-mono text-[10px] font-bold text-[var(--bw-muted)]">
+                                  {String(idx + 1).padStart(2, '0')}
+                                </span>
+                              ) : null}
+                            </span>
+                            {i.desc && (
+                              <span className={cls('block text-[11px] line-clamp-1 mt-0.5', active ? 'text-emerald-50/90' : 'text-[var(--bw-muted)]')}>
+                                {i.desc}
+                              </span>
+                            )}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Switch to Any Dedicated Page Across Betterway OS */}
+          <div className="pt-4 border-t border-[var(--bw-line)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-muted)]">
+                Jump to Any Dedicated Page (Workflow Pinned)
+              </span>
+              <div className="relative w-full sm:w-64">
+                <Search size={13} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
+                <input
+                  value={filterQ}
+                  onChange={(e) => setFilterQ(e.target.value)}
+                  placeholder="Filter pages…"
+                  className="h-8 w-full rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] ps-8 pe-3 text-xs outline-none focus:border-[var(--bw-primary)]"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {filteredApps.map((app) => {
+                const isCurSection = app.label === sectionLabel;
+                return (
+                  <Link
+                    key={app.key}
+                    href={app.landing}
+                    onClick={onClose}
+                    className={cls(
+                      'flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold no-underline transition',
+                      isCurSection
+                        ? 'border-[var(--bw-primary)] bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'
+                        : 'border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-ink)] hover:border-[var(--bw-primary)] hover:bg-[var(--bw-soft)]',
+                    )}
+                  >
+                    <app.icon size={14} className="shrink-0 text-[var(--bw-primary)]" />
+                    <span className="truncate">{app.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -368,10 +578,30 @@ export function OsShell({ children }: { children: React.ReactNode }) {
 
   const [palette, setPalette] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
-  const [drawer, setDrawer] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [navPopupOpen, setNavPopupOpen] = useState(false);
   const [screenTimeSec, setScreenTimeSec] = useState(0);
   const userRef = useClickOutside<HTMLDivElement>(() => setUserMenu(false));
+
+  const { data: overviewData } = useInstantApi<{
+    kpis?: {
+      totalCaseLoginsCount?: number;
+      pendingApprovalsCount?: number;
+      ongoingLeadsCount?: number;
+      cancelledLostLeadsCount?: number;
+    };
+    myTasks?: Array<{ status?: string }>;
+  }>(user ? '/api/v1/dashboard/overview' : null);
+
+  const pulse: LivePulseSummary = useMemo(
+    () => ({
+      ongoingLeadsCount: overviewData?.kpis?.ongoingLeadsCount ?? 0,
+      cancelledLostCount: overviewData?.kpis?.cancelledLostLeadsCount ?? 0,
+      openTasksCount: (overviewData?.myTasks ?? []).filter((t) => t.status !== 'Done').length,
+      activeLoginsCount: overviewData?.kpis?.totalCaseLoginsCount ?? 0,
+      pendingApprovalsCount: overviewData?.kpis?.pendingApprovalsCount ?? 0,
+    }),
+    [overviewData],
+  );
 
   useEffect(() => {
     const onSt = (e: Event) => {
@@ -384,14 +614,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(SCREEN_TIME_UPDATE_EVENT, onSt);
   }, []);
 
-  useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem('bw.sidebar.collapsed') === '1');
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  useEffect(() => setDrawer(false), [pathname, search]);
+  useEffect(() => setNavPopupOpen(false), [pathname, search]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -400,22 +623,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
       }
       if (e.key === 'Escape') {
         setPalette(false);
-        setDrawer(false);
+        setNavPopupOpen(false);
       }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, []);
-
-  const toggleSidebar = () =>
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem('bw.sidebar.collapsed', c ? '0' : '1');
-      } catch {
-        /* ignore */
-      }
-      return !c;
-    });
 
   const isHome = pathname === START;
   const here = isHome ? null : findNav(pathname, search);
@@ -426,11 +639,11 @@ export function OsShell({ children }: { children: React.ReactNode }) {
     return hiddenNav.has(`app:${here.section.key}`) || hiddenNav.has(here.item.to) || hiddenNav.has(pathname) || hiddenNav.has(full);
   }, [user, isHome, here, hiddenNav, pathname, search]);
   const items = useMemo(() => (here ? here.section.items.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to)) : []), [here, user, hiddenNav]);
-  const showSidebar = !!here && items.length > 1 && !isBlockedByOwner;
-  // Inside is a chat; Owner uses one single unified sectioned sidebar with zero duplicate top tab bar.
+  const showSectionNav = !!here && items.length > 1 && !isBlockedByOwner;
   const isChat = pathname.startsWith('/os/inside');
   const isOwnerWorkspace = here?.section.key === 'shabib_corner';
   const pageTitle = isHome ? 'All sections' : here?.item.label ?? 'Betterway OS';
+  const sectionLabel = isHome ? 'Betterway OS' : here?.section.label ?? 'Workspace';
   const quick = QUICK_CREATE.filter((i) => canSee(i.access, user) && !hiddenNav.has(i.to));
   const isOwner = Boolean(user?.isOwner);
   const ownerHome = isOwner ? '/os/place' : '/os/dashboard';
@@ -445,7 +658,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
     { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome, appKey: isOwner ? 'shabib_corner' : 'dashboard' },
     { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline'), appKey: 'pipeline' },
     { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk'), appKey: 'mortgage_desk' },
-    { key: 'inside', label: 'Inside', to: '/os/inside', icon: MessagesSquare, active: pathname.startsWith('/os/inside'), appKey: 'messages' },
+    { key: 'expenses', label: 'Expenses', to: '/os/expenses', icon: Receipt, active: pathname.startsWith('/os/expenses'), appKey: 'expenses' },
   ].filter((t) => !t.appKey || (!hiddenNav.has(`app:${t.appKey}`) && !hiddenNav.has(t.to)));
 
   return (
@@ -453,11 +666,29 @@ export function OsShell({ children }: { children: React.ReactNode }) {
       <LogoAmbientBackground variant="os" enabled={uiConfig.ambientMotion !== false} />
       <div className="swk-main-col">
         <header className="swk-top no-print">
-          {showSidebar && (
-            <button type="button" className="swk-menu-btn" onClick={() => setDrawer((d) => !d)} aria-label="Open menu" aria-expanded={drawer}>
-              <Menu size={18} />
-            </button>
-          )}
+          {/* Always-Accessible Live Status & Dedicated Page Navigator Popup Button (replaces left sidebar) */}
+          <button
+            type="button"
+            className="bw-nav-popup-trigger"
+            onClick={() => setNavPopupOpen((o) => !o)}
+            aria-label="Open Workspace Navigator & Live Activity Popup"
+            aria-expanded={navPopupOpen}
+            title="Open Dedicated Pages & Live Status Popup (replaces left sidebar)"
+          >
+            <Menu size={15} />
+            <span className="hidden sm:inline max-w-[130px] truncate">{here ? here.section.label : 'Pages & Live'}</span>
+            {pulse.ongoingLeadsCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#10b981] px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold text-white shadow-xs">
+                {pulse.ongoingLeadsCount}
+              </span>
+            )}
+            {pulse.cancelledLostCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#dc2626] px-1.5 py-0.5 font-mono-num text-[10px] font-extrabold text-white shadow-xs">
+                !{pulse.cancelledLostCount}
+              </span>
+            )}
+          </button>
+
           {!isHome && (
             <button type="button" className="btn outline sm shrink-0 swk-back-btn" onClick={goBack} aria-label="Back to the previous page">
               <ArrowLeft size={15} /> <span className="swk-hide-sm">Back</span>
@@ -477,7 +708,13 @@ export function OsShell({ children }: { children: React.ReactNode }) {
               {here && (
                 <>
                   <ChevronRight size={12} className="hidden 2xl:inline shrink-0" />
-                  <span className="truncate">{here.section.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => setNavPopupOpen(true)}
+                    className="truncate border-0 bg-transparent p-0 text-inherit cursor-pointer hover:text-[var(--bw-primary)] font-semibold"
+                  >
+                    {here.section.label}
+                  </button>
                 </>
               )}
               <ChevronRight size={12} className="shrink-0" />
@@ -538,9 +775,15 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
                 <div className="sep" />
+                <button type="button" className="item" onClick={() => { setUserMenu(false); setNavPopupOpen(true); }}>
+                  <span className="ic"><LayoutGrid size={16} /></span>Dedicated Pages &amp; Live Activity Popup
+                </button>
                 <button type="button" className="item" onClick={() => { setUserMenu(false); window.dispatchEvent(new Event(LOCK_OS_EVENT)); }}>
                   <span className="ic"><Lock size={16} /></span>Lock OS (QR Unlock · {formatShortDuration(screenTimeSec)})
                 </button>
+                <Link href="/os/expenses" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><Receipt size={16} /></span>Expenses &amp; All-Time Reports
+                </Link>
                 <Link href="/os/meetings" onClick={() => setUserMenu(false)}>
                   <span className="ic"><Video size={16} /></span>Video &amp; Team Meetings
                 </Link>
@@ -581,14 +824,27 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div className={cls('swk-body', drawer && 'sb-open', showSidebar && 'has-sidebar', showSidebar && isOwnerWorkspace && 'is-owner-sidebar', showSidebar && collapsed && 'is-collapsed')}>
-          {drawer && <div className="swk-sb-scrim" onClick={() => setDrawer(false)} />}
-          {showSidebar && here && (
-            <AppSidebar label={here.section.label} items={items} activeTo={here.item.to} collapsed={collapsed} numbered={!isChat && !isOwnerWorkspace && items.length >= 3} onToggle={toggleSidebar} onClose={() => setDrawer(false)} />
-          )}
+        {/* Full-Width Dedicated Page Body (Zero Fixed Left Sidebar) */}
+        <div className="swk-body">
           <main className="swk-main" id="main">
-            {showSidebar && here && !isChat && !isOwnerWorkspace && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
-            <div className="w-full max-w-[1360px] mx-auto">
+            {showSectionNav && here && !isChat && !isOwnerWorkspace && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
+            {showSectionNav && here && isOwnerWorkspace && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--bw-gold-line)] bg-[var(--bw-card)] px-4 py-2.5 shadow-xs no-print">
+                <div className="flex items-center gap-2 text-xs">
+                  <Crown size={15} className="text-[var(--bw-gold-deep)]" />
+                  <span className="font-bold text-[var(--bw-ink)]">Owner Dedicated Page:</span>
+                  <span className="bw-pill-ongoing rounded-full border px-2.5 py-0.5 text-[11px] font-bold">{pageTitle}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNavPopupOpen(true)}
+                  className="bw-btn bw-btn-obsidian text-xs min-h-[32px] px-3 py-1"
+                >
+                  <LayoutGrid size={13} /> Switch Owner Page ({items.length})
+                </button>
+              </div>
+            )}
+            <div className="w-full max-w-[1380px] mx-auto">
               {isBlockedByOwner ? (
                 <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">
                   <div className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]">
@@ -623,6 +879,19 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       </nav>
+
+      <WorkspaceNavigatorPopup
+        open={navPopupOpen}
+        onClose={() => setNavPopupOpen(false)}
+        sectionLabel={sectionLabel}
+        pageTitle={pageTitle}
+        items={items}
+        activeTo={here?.item.to ?? START}
+        numbered={!isChat && !isOwnerWorkspace && items.length >= 3}
+        user={user}
+        hiddenNavList={uiConfig.hiddenNav}
+        pulse={pulse}
+      />
 
       {palette && <SearchPalette onClose={() => setPalette(false)} />}
     </div>

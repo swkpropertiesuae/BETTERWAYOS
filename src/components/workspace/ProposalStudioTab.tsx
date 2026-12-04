@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed } from '@/components/os/UiKit';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
@@ -12,6 +13,7 @@ import {
   EMIRATES,
   EMPLOYMENT_STATUSES,
   findBank,
+  isCustomBankCode,
   isPurchase,
   LOAN_PROFILE_LABELS,
   maxLtvPct,
@@ -24,14 +26,17 @@ import {
   yearlySummary,
   type BankOptionInput,
   type BankOptionResult,
+  type CustomProposalFeeLine,
   type EmploymentStatus,
   type LoanProfile,
+  type ProcessingFeeMode,
+  type ProcessingFeeVatMode,
   type ProposalFees,
   type ProposalInput,
   type Residency,
   type TransactionType,
 } from '@/lib/domain/proposal-sheet';
-import { Eye, EyeOff, ShieldCheck } from '@/components/ui/icons';
+import { ArrowRight, Eye, EyeOff, Info, Plus, ShieldCheck, Trash2 } from '@/components/ui/icons';
 import { downloadWordDocument, maskBankNamesInText, openDocumentPreviewStudio, printBrandedDocument, type ExportDocumentPayload } from '@/lib/workspace/exporters';
 
 const input =
@@ -41,7 +46,7 @@ const cellInput =
 const PROFILES = Object.keys(LOAN_PROFILE_LABELS) as LoanProfile[];
 const aed2 = (n: number) => `AED ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
-const showNum = (n: number | null) => (n == null || Number.isNaN(n) ? '' : String(n));
+const showNum = (n: number | null | undefined) => (n == null || Number.isNaN(n) ? '' : String(n));
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -83,6 +88,7 @@ export function ProposalStudioTab() {
   const advisor = user?.name || 'Betterway Mortgages';
   const today = new Date().toLocaleDateString('en-GB');
 
+  const [leadRef, setLeadRef] = useState('');
   const [clientName, setClientName] = useState('');
   const [propertyValueAed, setPropertyValueAed] = useState(3_500_000);
   const [employment, setEmployment] = useState<EmploymentStatus>('Salaried');
@@ -106,6 +112,18 @@ export function ProposalStudioTab() {
   const [hideBankNames, setHideBankNames] = useState(false);
   const [bankAliases, setBankAliases] = useState<string[]>(['UAE Partner Bank A', 'UAE Partner Bank B', 'UAE Partner Bank C']);
   const [showLongTermSummary, setShowLongTermSummary] = useState(false);
+
+  // Carry Permanent Lead Reference Number & client prefill from Leads / Cold Calling
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const ref = sp.get('ref')?.trim();
+    const name = sp.get('name')?.trim();
+    const price = Number(sp.get('price'));
+    if (ref) setLeadRef(ref);
+    if (name) setClientName(name);
+    if (Number.isFinite(price) && price > 0) setPropertyValueAed(price);
+  }, []);
 
   const ltvCap = maxLtvPct({ residency, employment, propertyValueAed, firstProperty });
 
@@ -133,7 +151,14 @@ export function ProposalStudioTab() {
 
   const resetOption = (i: number, bankCode: string, profile: LoanProfile) =>
     setOptions((prev) =>
-      prev.map((o, idx) => (idx === i ? bankOptionDefaults(bankCode, profile, Math.min(o.financePct || ltvCap, ltvCap), o.tenureMonths || 300) : o)),
+      prev.map((o, idx) => {
+        if (idx !== i) return o;
+        const fresh = bankOptionDefaults(bankCode, profile, Math.min(o.financePct || ltvCap, ltvCap), o.tenureMonths || 300);
+        if (isCustomBankCode(bankCode) && o.customBankName) {
+          fresh.customBankName = o.customBankName;
+        }
+        return fresh;
+      }),
     );
 
   const changeEmployment = (status: EmploymentStatus) => {
@@ -150,7 +175,12 @@ export function ProposalStudioTab() {
     const nextLtv = maxLtvPct({ residency: nextRes, employment: status, propertyValueAed, firstProperty });
     setOptions((prev) =>
       prev.map((o) =>
-        o.bankCode ? bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths) : o,
+        o.bankCode
+          ? {
+              ...bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths),
+              ...(isCustomBankCode(o.bankCode) && o.customBankName ? { customBankName: o.customBankName } : {}),
+            }
+          : o,
       ),
     );
   };
@@ -172,17 +202,51 @@ export function ProposalStudioTab() {
     const nextLtv = maxLtvPct({ residency: nextRes, employment: nextEmp, propertyValueAed, firstProperty });
     setOptions((prev) =>
       prev.map((o) =>
-        o.bankCode ? bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths) : o,
+        o.bankCode
+          ? {
+              ...bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths),
+              ...(isCustomBankCode(o.bankCode) && o.customBankName ? { customBankName: o.customBankName } : {}),
+            }
+          : o,
       ),
     );
   };
 
   const changeMortgageType = (t: 'Conventional' | 'Islamic') => {
     setMortgageType(t);
-    if (t === 'Islamic') setOptions((prev) => prev.map((o) => (o.bankCode && !findBank(o.bankCode)?.islamic ? { ...o, bankCode: '' } : o)));
+    if (t === 'Islamic') {
+      setOptions((prev) =>
+        prev.map((o) => (o.bankCode && !isCustomBankCode(o.bankCode) && !findBank(o.bankCode)?.islamic ? { ...o, bankCode: '' } : o)),
+      );
+    }
   };
 
   const fillMaxFinance = () => setOptions((prev) => prev.map((o) => ({ ...o, financePct: ltvCap })));
+
+  const addCustomFeeLine = (preset?: Partial<Omit<CustomProposalFeeLine, 'id'>>) => {
+    const newLine: CustomProposalFeeLine = {
+      id: `cf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      label: preset?.label ?? 'Custom Fee',
+      mode: preset?.mode ?? 'fixed',
+      value: preset?.value ?? 0,
+      addVat: preset?.addVat ?? true,
+    };
+    setFees((f) => ({ ...f, customFees: [...(f.customFees ?? []), newLine] }));
+  };
+
+  const updateCustomFeeLine = (id: string, patch: Partial<CustomProposalFeeLine>) => {
+    setFees((f) => ({
+      ...f,
+      customFees: (f.customFees ?? []).map((cf) => (cf.id === id ? { ...cf, ...patch } : cf)),
+    }));
+  };
+
+  const removeCustomFeeLine = (id: string) => {
+    setFees((f) => ({
+      ...f,
+      customFees: (f.customFees ?? []).filter((cf) => cf.id !== id),
+    }));
+  };
 
   // Union of cost lines across the options, in a stable order.
   const costKeys: { key: string; label: string }[] = [];
@@ -216,6 +280,7 @@ export function ProposalStudioTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           clientName: clientLabel,
+          leadRef: leadRef || undefined,
           emirate,
           mortgageType,
           hideBankNames: effectiveHide,
@@ -248,7 +313,7 @@ export function ProposalStudioTab() {
       filename: `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}`,
       badge: 'UAE MORTGAGE PROPOSAL',
       title: `Mortgage proposal for ${clientLabel}`,
-      subtitle: `${today} · Advisor: ${advisor}`,
+      subtitle: `${today} · Advisor: ${advisor}${leadRef ? ` · Ref: ${leadRef}` : ''}`,
       sealedBy: advisor,
       branding: {
         showLetterhead: true,
@@ -261,6 +326,7 @@ export function ProposalStudioTab() {
         onDownloadExcel: (opts) => exportExcel(opts),
       },
       metaPairs: [
+        ...(leadRef ? [{ label: 'Permanent Ref #', value: leadRef }] : []),
         { label: 'Property value', value: fmtAed(propertyValueAed) },
         { label: 'Client', value: `${employment} · ${residency}` },
         { label: 'Transaction', value: `${transactionType} · ${emirate} · ${mortgageType}` },
@@ -279,7 +345,10 @@ export function ProposalStudioTab() {
             { label: 'Follow-on rate', value: r.terms.followOnText || `${r.input.followOnRatePct}%` },
             { label: 'Life insurance', value: r.bank.lifeInsuranceText || `${r.input.lifeInsurancePaPct}% p.a.` },
             { label: 'Property insurance', value: r.bank.propertyInsuranceText || `${r.input.propertyInsurancePaPct}% p.a.` },
-            { label: 'Processing fee', value: `${r.terms.processingText} (${aed2(r.processingFeeAed)})` },
+            {
+              label: 'Processing fee + VAT',
+              value: `${aed2(r.processingFeeAed)} (Base ${aed2(r.processingFeeBaseAed)} + VAT ${aed2(r.processingFeeVatAed)})`,
+            },
             { label: 'Valuation fee', value: r.bank.valuationText },
             { label: 'Early settlement', value: r.bank.earlySettlementText },
             { label: 'Partial payment', value: r.bank.partialPaymentText },
@@ -390,10 +459,30 @@ export function ProposalStudioTab() {
         </div>
       )}
 
+      {/* Permanent Lead Reference Banner when launched from Leads / Cold Calling */}
+      {leadRef && (
+        <div className="rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="bw-pill-ongoing">PERMANENT REF #</span>
+            <span className="font-mono-num font-extrabold text-sm text-[var(--bw-ink)]">{leadRef}</span>
+            <span className="text-[var(--bw-muted)]">· Same reference carries directly into Case Login &amp; exports</span>
+          </div>
+          <Link
+            href={`/os/coordinator?create=1&ref=${encodeURIComponent(leadRef)}&name=${encodeURIComponent(clientName)}&price=${encodeURIComponent(String(propertyValueAed || 0))}`}
+            className="bw-btn bw-btn-primary text-xs min-h-[32px] py-1 px-3"
+          >
+            Proceed to Case Login (Same Ref #) <ArrowRight size={13} />
+          </Link>
+        </div>
+      )}
+
       {/* Client */}
       <section className="bw-card p-5">
         <h3 className="text-sm font-bold mb-3">Client and property</h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Permanent Lead Ref # (optional)">
+            <input value={leadRef} onChange={(e) => setLeadRef(e.target.value)} placeholder="e.g. BW-REF-2026-1001" className={`${input} font-mono-num`} />
+          </Field>
           <Field label="Client name">
             <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Full name" className={input} />
           </Field>
@@ -449,9 +538,28 @@ export function ProposalStudioTab() {
         </p>
       </section>
 
+      {/* Processing Fee % & UAE VAT Guide */}
+      <section className="rounded-2xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)]/70 p-4 flex items-start gap-3">
+        <div className="h-8 w-8 rounded-xl bg-[var(--bw-card)] border border-[var(--bw-gold-line)] flex items-center justify-center shrink-0 text-[var(--bw-gold-deep)]">
+          <Info size={16} />
+        </div>
+        <div className="space-y-1 text-xs">
+          <div className="font-bold text-[var(--bw-ink)]">
+            What is Bank Processing Fee % &amp; UAE {fees.vatPct}% VAT? (Fully Customisable Per Bank)
+          </div>
+          <p className="text-[var(--bw-body)] leading-relaxed">
+            <strong>Processing Fee %</strong> is the lender&apos;s one-time mortgage arrangement charge calculated on the <strong>approved loan amount</strong>{' '}
+            (typically <strong>0.50% to 1.05%</strong> of loan, often with a bank minimum in AED such as AED 5,000–10,500, or a negotiated flat/waived fee).{' '}
+            <strong>VAT ({fees.vatPct}%)</strong> is UAE Federal Tax Authority Value Added Tax levied on bank processing, valuation, trustee, and agency fees.
+            Below, each bank column supports <strong>% of Loan</strong>, <strong>Custom Flat AED</strong>, or <strong>Waived (AED 0)</strong> plus{' '}
+            <strong>+{fees.vatPct}% VAT</strong>, <strong>VAT Inclusive</strong>, or <strong>No VAT</strong> — and you can add a <strong>Custom Bank</strong> or custom extra fee lines.
+          </p>
+        </div>
+      </section>
+
       {/* Comparison */}
       <section className="bw-card p-0 overflow-x-auto">
-        <table className="w-full min-w-[760px] border-collapse">
+        <table className="w-full min-w-[780px] border-collapse">
           <colgroup>
             <col className="w-[22%]" />
             <col className="w-[26%]" />
@@ -464,7 +572,7 @@ export function ProposalStudioTab() {
               {options.map((_, i) => (
                 <th key={i} className="py-3 px-3 text-start text-sm font-bold">
                   Option {i + 1}
-                  {i === result.lowestIndex && <span className="ms-2 text-[11px] font-semibold text-[var(--bw-primary)]">Lowest monthly</span>}
+                  {i === result.lowestIndex && <span className="ms-2 bw-pill-ongoing text-[10px]">Lowest monthly</span>}
                 </th>
               ))}
             </tr>
@@ -473,27 +581,55 @@ export function ProposalStudioTab() {
             <SectionRow title="Bank and rate" />
             <Row
               label="Bank"
-              cells={options.map((o, i) => (
-                <select key={i} value={o.bankCode} onChange={(e) => resetOption(i, e.target.value, defaultLoanProfile(employment))} className={cellInput}>
-                  <option value="">— None —</option>
-                  {bankChoices.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              ))}
+              hint="Pick a UAE bank or Custom Bank"
+              cells={options.map((o, i) => {
+                const customCode = `CUSTOM_${i + 1}`;
+                const isCustom = isCustomBankCode(o.bankCode);
+                return (
+                  <div key={i} className="space-y-1.5">
+                    <select
+                      value={isCustom ? customCode : o.bankCode}
+                      onChange={(e) => resetOption(i, e.target.value, defaultLoanProfile(employment))}
+                      className={cellInput}
+                    >
+                      <option value="">— None —</option>
+                      {bankChoices.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.name}
+                        </option>
+                      ))}
+                      <option value={customCode}>+ Custom Bank (Manual Terms)</option>
+                    </select>
+                    {isCustom && (
+                      <input
+                        value={o.customBankName ?? ''}
+                        onChange={(e) => updateOption(i, { customBankName: e.target.value })}
+                        placeholder="Custom Bank / Lender Name"
+                        className={`${cellInput} font-sans`}
+                        aria-label={`Option ${i + 1} custom bank name`}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             />
             <Row
               label="Loan profile"
               cells={options.map((o, i) => {
                 const bank = findBank(o.bankCode);
+                const isCustom = isCustomBankCode(o.bankCode);
                 return (
-                  <select key={i} disabled={!bank} value={o.loanProfile} onChange={(e) => resetOption(i, o.bankCode, e.target.value as LoanProfile)} className={cellInput}>
+                  <select
+                    key={i}
+                    disabled={!bank && !isCustom}
+                    value={o.loanProfile}
+                    onChange={(e) => resetOption(i, o.bankCode, e.target.value as LoanProfile)}
+                    className={cellInput}
+                  >
                     {PROFILES.map((p) => (
-                      <option key={p} value={p} disabled={bank ? !bank.profiles[p] : false}>
+                      <option key={p} value={p} disabled={bank && !isCustom ? !bank.profiles[p] : false}>
                         {LOAN_PROFILE_LABELS[p]}
-                        {bank && !bank.profiles[p] ? ' (not offered)' : ''}
+                        {bank && !isCustom && !bank.profiles[p] ? ' (not offered)' : ''}
                       </option>
                     ))}
                   </select>
@@ -550,13 +686,96 @@ export function ProposalStudioTab() {
             />
             <Row
               label="Processing fee % + VAT"
-              hint="Minimum AED, if any"
-              cells={options.map((o, i) => (
-                <div key={i} className="grid grid-cols-2 gap-1.5">
-                  <input type="number" step="0.05" min={0} value={showNum(o.processingFeePct)} onChange={(e) => updateOption(i, { processingFeePct: num(e.target.value) })} className={cellInput} aria-label="Processing fee %" />
-                  <input type="number" step="500" min={0} value={showNum(o.processingFeeMinAed)} onChange={(e) => updateOption(i, { processingFeeMinAed: num(e.target.value) })} className={cellInput} aria-label="Processing fee minimum AED" />
-                </div>
-              ))}
+              hint={`% of loan, Custom Flat AED, or Waived · VAT ${fees.vatPct}%`}
+              cells={options.map((o, i) => {
+                const mode: ProcessingFeeMode = o.processingFeeMode ?? 'percent';
+                const vatMode: ProcessingFeeVatMode = o.processingFeeVatMode ?? 'add_vat';
+                const res = results[i];
+                return (
+                  <div key={i} className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-1">
+                      <select
+                        value={mode}
+                        onChange={(e) => updateOption(i, { processingFeeMode: e.target.value as ProcessingFeeMode })}
+                        className={`${cellInput} font-sans text-[11.5px]`}
+                        aria-label={`Option ${i + 1} processing fee mode`}
+                      >
+                        <option value="percent">% of Loan</option>
+                        <option value="custom_flat">Custom Flat AED</option>
+                        <option value="waived">Waived (AED 0)</option>
+                      </select>
+                      <select
+                        value={vatMode}
+                        disabled={mode === 'waived'}
+                        onChange={(e) => updateOption(i, { processingFeeVatMode: e.target.value as ProcessingFeeVatMode })}
+                        className={`${cellInput} font-sans text-[11.5px] disabled:opacity-50`}
+                        aria-label={`Option ${i + 1} VAT treatment`}
+                      >
+                        <option value="add_vat">+{fees.vatPct}% VAT</option>
+                        <option value="vat_inclusive">VAT Incl.</option>
+                        <option value="no_vat">No VAT</option>
+                      </select>
+                    </div>
+
+                    {mode === 'percent' && (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <label className="block">
+                          <span className="block text-[10px] text-[var(--bw-muted)]">Fee %</span>
+                          <input
+                            type="number"
+                            step="0.05"
+                            min={0}
+                            value={showNum(o.processingFeePct)}
+                            onChange={(e) => updateOption(i, { processingFeePct: num(e.target.value) })}
+                            className={cellInput}
+                            aria-label="Processing fee %"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="block text-[10px] text-[var(--bw-muted)]">Min AED</span>
+                          <input
+                            type="number"
+                            step="500"
+                            min={0}
+                            value={showNum(o.processingFeeMinAed)}
+                            onChange={(e) => updateOption(i, { processingFeeMinAed: num(e.target.value) })}
+                            className={cellInput}
+                            aria-label="Processing fee minimum AED"
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    {mode === 'custom_flat' && (
+                      <label className="block">
+                        <span className="block text-[10px] text-[var(--bw-muted)]">Custom Flat Fee (AED)</span>
+                        <input
+                          type="number"
+                          step="250"
+                          min={0}
+                          value={showNum(o.processingFeeCustomAed ?? 0)}
+                          onChange={(e) => updateOption(i, { processingFeeCustomAed: num(e.target.value) })}
+                          className={cellInput}
+                          aria-label="Custom flat processing fee AED"
+                        />
+                      </label>
+                    )}
+
+                    {res && (
+                      <div className="rounded-md bg-[var(--bw-soft)] px-2 py-1 text-[10.5px] font-mono-num text-[var(--bw-body)]">
+                        {mode === 'waived' ? (
+                          <span className="font-bold text-[var(--bw-primary)]">Waived · AED 0.00</span>
+                        ) : (
+                          <>
+                            Base {aed2(res.processingFeeBaseAed)} + VAT {aed2(res.processingFeeVatAed)} ={' '}
+                            <strong className="text-[var(--bw-ink)]">{aed2(res.processingFeeAed)}</strong>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             />
             <Row
               label="Valuation fee (AED)"
@@ -622,12 +841,12 @@ export function ProposalStudioTab() {
       {/* Fees and extras */}
       <section className="bw-card p-5 space-y-4">
         <div>
-          <h3 className="text-sm font-bold mb-1">Fees and extras</h3>
+          <h3 className="text-sm font-bold mb-1">Fees, VAT &amp; Custom Options</h3>
           <p className="text-xs text-[var(--bw-muted)]">
             {purchase
               ? 'Purchase: down payment, DLD transfer and agency fee are included.'
               : 'Buyout / equity: no down payment, DLD transfer or agency fee.'}{' '}
-            Set a fee to 0 to leave it out.
+            Set any fee to 0 to leave it out, or add custom extra fee lines below.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -639,7 +858,7 @@ export function ProposalStudioTab() {
               ['mortgageRegistrationPct', 'Mortgage registration (% of loan)', '0.05'],
               ['mortgageRegistrationAdminAed', 'Mortgage registration admin (AED)', '10'],
               ['arrangementFeeAed', 'Mortgage arrangement fee (AED)', '500'],
-              ['vatPct', 'VAT %', '1'],
+              ['vatPct', 'UAE VAT % (editable)', '0.5'],
             ] as const
           ).map(([key, label, step]) => (
             <Field key={key} label={label}>
@@ -675,6 +894,103 @@ export function ProposalStudioTab() {
           </Field>
         </div>
         {partPaymentAed > 0 && <p className="text-xs text-[var(--bw-muted)]">A part payment lowers the EMI from the next month. Check each bank&apos;s partial payment fee above.</p>}
+
+        {/* Custom Extra Fee Lines */}
+        <div className="pt-3 border-t border-[var(--bw-line)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-[var(--bw-ink)]">Custom Extra Fees (Optional)</div>
+              <div className="text-[11px] text-[var(--bw-muted)]">
+                Add any custom closing cost (NOC, conveyancing, developer admin, life policy setup, etc.) in AED, % of property, or % of loan — with or without VAT.
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => addCustomFeeLine({ label: 'Developer NOC Fee', mode: 'fixed', value: 1500, addVat: true })}
+                className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-2.5 py-1"
+              >
+                + NOC Fee
+              </button>
+              <button
+                type="button"
+                onClick={() => addCustomFeeLine({ label: 'Conveyancing Fee', mode: 'fixed', value: 6000, addVat: true })}
+                className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-2.5 py-1"
+              >
+                + Conveyancing
+              </button>
+              <button
+                type="button"
+                onClick={() => addCustomFeeLine()}
+                className="bw-btn bw-btn-primary text-[11.5px] min-h-[32px] px-3 py-1"
+              >
+                <Plus size={13} /> Add Custom Fee
+              </button>
+            </div>
+          </div>
+
+          {(fees.customFees?.length ?? 0) > 0 && (
+            <div className="space-y-2">
+              {(fees.customFees ?? []).map((cf) => (
+                <div
+                  key={cf.id}
+                  className="grid gap-2 sm:grid-cols-12 items-center rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/60 p-2.5"
+                >
+                  <div className="sm:col-span-4">
+                    <input
+                      value={cf.label}
+                      onChange={(e) => updateCustomFeeLine(cf.id, { label: e.target.value })}
+                      placeholder="Fee name (e.g. NOC Fee)"
+                      className={cellInput}
+                      aria-label="Custom fee label"
+                    />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <select
+                      value={cf.mode}
+                      onChange={(e) => updateCustomFeeLine(cf.id, { mode: e.target.value as CustomProposalFeeLine['mode'] })}
+                      className={`${cellInput} font-sans`}
+                      aria-label="Custom fee basis"
+                    >
+                      <option value="fixed">Fixed AED</option>
+                      <option value="pct_property">% of Property</option>
+                      <option value="pct_loan">% of Loan</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <input
+                      type="number"
+                      min={0}
+                      step={cf.mode === 'fixed' ? '100' : '0.05'}
+                      value={showNum(cf.value)}
+                      onChange={(e) => updateCustomFeeLine(cf.id, { value: Math.max(0, num(e.target.value) || 0) })}
+                      className={cellInput}
+                      aria-label="Custom fee value"
+                    />
+                  </div>
+                  <label className="sm:col-span-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--bw-body)] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={cf.addVat}
+                      onChange={(e) => updateCustomFeeLine(cf.id, { addVat: e.target.checked })}
+                    />
+                    +{fees.vatPct}% VAT
+                  </label>
+                  <div className="sm:col-span-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => removeCustomFeeLine(cf.id)}
+                      className="h-8 w-8 rounded-lg border border-[var(--bw-danger-line)] bg-[var(--bw-danger-tint)] text-[var(--bw-danger)] inline-flex items-center justify-center cursor-pointer"
+                      aria-label="Remove custom fee"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Optional Long-Term Tenure Breakdown (hidden by default — shown only if needed) */}
         <div className="pt-3 border-t border-[var(--bw-line)] space-y-3">

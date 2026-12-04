@@ -17,9 +17,11 @@ export function fmtAed(amount: number | string | null | undefined, compact = fal
 export function StatusPill({
   label,
   tone = 'emerald',
+  shine = false,
 }: {
   label: string;
-  tone?: 'emerald' | 'gold' | 'navy' | 'red' | 'blue' | 'slate';
+  tone?: 'emerald' | 'gold' | 'navy' | 'red' | 'blue' | 'slate' | 'ongoing' | 'alert' | 'followup';
+  shine?: boolean;
 }) {
   const cls: Record<string, string> = {
     emerald: 'bg-[#edf7f4] text-[#0a4a3e] border-[#c5e4da] dark:bg-[rgba(23,147,115,0.18)] dark:text-[#8adbc4] dark:border-[rgba(82,184,154,0.28)]',
@@ -28,9 +30,26 @@ export function StatusPill({
     red: 'bg-[#fdf0ef] text-[#9b1f1c] border-[#f3c6c3] dark:bg-[rgba(243,145,145,0.14)] dark:text-[#f39191] dark:border-[rgba(243,145,145,0.24)]',
     blue: 'bg-[var(--bw-info-tint)] text-[var(--bw-info)] border-[var(--bw-info-line)] dark:text-[var(--bw-info-soft)]',
     slate: 'bg-[#f7f8fa] text-[var(--bw-body)] border-[var(--bw-line)] dark:bg-white/[0.07] dark:border-white/10',
+    ongoing: 'bw-pill-ongoing',
+    alert: 'bw-pill-alert-red',
+    followup: 'bw-pill-followup',
   };
+  const shineOverride =
+    shine && tone === 'emerald'
+      ? 'bw-pill-ongoing'
+      : shine && tone === 'red'
+        ? 'bw-pill-alert-red'
+        : shine && tone === 'gold'
+          ? 'bw-pill-followup'
+          : cls[tone] || cls.slate;
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${cls[tone] || cls.slate}`}>
+    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${shineOverride}`}>
+      {(tone === 'ongoing' || (shine && tone === 'emerald')) && (
+        <span className="size-1.5 rounded-full bg-white shadow-[0_0_6px_#ffffff]" aria-hidden />
+      )}
+      {(tone === 'alert' || (shine && tone === 'red')) && (
+        <span className="size-1.5 rounded-full bg-white animate-pulse" aria-hidden />
+      )}
       {label}
     </span>
   );

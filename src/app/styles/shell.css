@@ -32,21 +32,38 @@
     min-height: 0;
     position: relative;
   }
-  @media (min-width: 960px) {
-    .swk-body.has-sidebar {
-      display: grid;
-      grid-template-columns: 248px minmax(0, 1fr);
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-      transition: grid-template-columns 0.18s var(--ease);
-    }
-    .swk-body.has-sidebar.is-owner-sidebar {
-      grid-template-columns: 274px minmax(0, 1fr);
-    }
-    .swk-body.has-sidebar.is-collapsed {
-      grid-template-columns: 64px minmax(0, 1fr);
-    }
+  /* Dedicated full-width pages throughout: left sidebar replaced by floating Workspace Navigator Popup */
+  .swk-body.has-sidebar,
+  .swk-body.has-sidebar.is-owner-sidebar,
+  .swk-body.has-sidebar.is-collapsed {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .bw-nav-popup-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    border: 1px solid rgba(215, 177, 88, 0.45);
+    background: linear-gradient(135deg, #053529 0%, #0a5443 58%, #0e6954 100%);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    flex: none;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 18px -10px rgba(4, 44, 34, 0.56);
+    transition: transform 0.16s var(--ease), filter 0.16s var(--ease), box-shadow 0.16s var(--ease);
+  }
+  .bw-nav-popup-trigger:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
   }
 
   .swk-main {

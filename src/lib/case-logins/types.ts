@@ -111,7 +111,8 @@ export interface CaseLoginRecord {
   stageHistory: CaseLoginStageEvent[];
   propertyDetails: CaseLoginPropertyDetails;
   mainApplicant: ApplicantProfile;
-  coBorrower: CoBorrowerProfile;
+  /** Co-Borrower is optional — may be omitted / neglected for single-applicant applications. */
+  coBorrower?: CoBorrowerProfile | null;
   documents: CaseLoginDocument[];
   clientPortal: CaseLoginPortalCredentials;
   notes: CaseLoginNote[];
@@ -129,7 +130,7 @@ export interface ClientSafeCaseLogin {
   stageHistory: CaseLoginStageEvent[];
   propertyDetails: CaseLoginPropertyDetails;
   mainApplicant: ApplicantProfile;
-  coBorrower: CoBorrowerProfile;
+  coBorrower?: CoBorrowerProfile | null;
   documents: CaseLoginDocument[];
   notes: CaseLoginNote[];
   portalActivated: boolean;
@@ -139,10 +140,13 @@ export interface ClientSafeCaseLogin {
 
 export interface CreateCaseLoginInput {
   sourceLeadId?: string;
+  /** Optional permanent Lead Ref # (e.g. BW-REF-2026-1002) carried verbatim into the Case Login. */
+  preferredRefId?: string;
   leadChannel?: string;
   pipelineStage?: StageCode;
   propertyDetails: CaseLoginPropertyDetails;
   mainApplicant: ApplicantProfile;
-  coBorrower: CoBorrowerProfile;
+  hasCoBorrower?: boolean;
+  coBorrower?: CoBorrowerProfile | null;
   initialNote?: string;
 }

@@ -45,10 +45,14 @@ const PIPELINE_ROLES = ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MAN
 const PIPELINE_FULL_ROLES = ['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER'];
 
 export const PAGE_SCOPES: Record<string, { label: string; roles: string[] | 'all'; ownRows?: { table: string; column: string; fullRoles: string[] } }> = {
-  'page:crm_leads': { label: 'CRM · daily enquiries', roles: PIPELINE_ROLES, ownRows: { table: 'leads', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
+  'page:crm_leads': { label: 'CRM · leads & enquiries', roles: PIPELINE_ROLES, ownRows: { table: 'leads', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
   'page:crm_contacts': { label: 'CRM · contacts & clients', roles: PIPELINE_ROLES, ownRows: { table: 'contacts', column: 'assigned_advisor_id', fullRoles: PIPELINE_FULL_ROLES } },
   'page:crm_vault': { label: 'CRM · client vault', roles: PIPELINE_ROLES, ownRows: { table: 'vault_leads', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
   'page:crm_followups': { label: 'CRM · follow-ups & calls', roles: PIPELINE_ROLES, ownRows: { table: 'tasks', column: 'assigned_to', fullRoles: PIPELINE_FULL_ROLES } },
+  'page:cold_calling': { label: 'Cold Calling · dial sheet', roles: PIPELINE_ROLES },
+  'page:cold_followups': { label: 'Cold Calling · follow-ups', roles: PIPELINE_ROLES },
+  'page:home_tasks': { label: 'Home · assigned tasks', roles: 'all' },
+  'page:expenses_hub': { label: 'Expenses & Petty Cash · full ledger', roles: 'all' },
   'page:pipeline_cases': { label: 'Deals board · mortgage cases', roles: PIPELINE_ROLES, ownRows: { table: 'mortgage_cases', column: 'advisor_id', fullRoles: PIPELINE_FULL_ROLES } },
   'page:hr_staff': { label: 'HR · staff records', roles: ['OWNER', 'HR_MANAGER', 'OFFICE_ADMIN'] },
   // staff fill extra fields on their own leave requests; HR sees and edits all of them

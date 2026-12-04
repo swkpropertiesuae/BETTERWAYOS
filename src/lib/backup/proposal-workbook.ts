@@ -57,6 +57,7 @@ function maskTextWithAliases(raw: string, hideBankNames: boolean, bankAliases: R
 export async function buildProposalWorkbook(
   meta: {
     clientName: string;
+    leadRef?: string;
     advisorName: string;
     emirate: string;
     mortgageType: string;
@@ -71,7 +72,7 @@ export async function buildProposalWorkbook(
   const options = result.outcomes.map((o) => (o?.ok ? o.result : null)).filter((r): r is BankOptionResult => Boolean(r));
   const hideBanks = Boolean(meta.hideBankNames);
   const includeLongTerm = meta.includeLongTermSummary !== false;
-  const refCode = `BW-PROP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+  const refCode = meta.leadRef?.trim() || `BW-PROP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
 
   const aliasMap: Record<string, string> = { ...(meta.bankAliases ?? {}) };
   options.forEach((r, i) => {
@@ -102,6 +103,7 @@ export async function buildProposalWorkbook(
       : undefined,
   });
 
+  if (meta.leadRef?.trim()) addRow(ws, ['Permanent Ref #', meta.leadRef.trim()], { bold: true });
   addRow(ws, ['Client', meta.clientName]);
   addRow(ws, ['Date', new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai' })]);
   addRow(ws, ['Advisor', meta.advisorName]);

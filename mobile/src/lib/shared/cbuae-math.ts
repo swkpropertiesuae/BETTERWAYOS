@@ -116,6 +116,9 @@ export interface IncomeAssessmentInput {
   lengthOfBusinessYears?: number;
   // Non-Resident overseas income haircut
   foreignIncomeHaircutPct?: number;
+  // Optional editable underwriting recognition percentages (defaults: 50% bonus, 80% rental)
+  bonusCreditPct?: number;
+  rentalCreditPct?: number;
 }
 
 export interface IncomeAssessmentResult {
@@ -155,8 +158,16 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
     input.borrowerProfile === 'non_resident_self_employed';
 
   const sharePct = Math.max(1, Math.min(100, Number(input.companySharePct ?? 100) || 100));
-  const bonusMonthlyAddBackAed = Math.round((Math.max(0, Number(input.annualBonusAed) || 0) * 0.5) / 12);
-  const rentalMonthlyAddBackAed = Math.round((Math.max(0, Number(input.annualRentalIncomeAed) || 0) * 0.8) / 12);
+  const bonusPct =
+    input.bonusCreditPct != null && Number.isFinite(input.bonusCreditPct)
+      ? Math.max(0, Math.min(100, input.bonusCreditPct))
+      : 50;
+  const rentalPct =
+    input.rentalCreditPct != null && Number.isFinite(input.rentalCreditPct)
+      ? Math.max(0, Math.min(100, input.rentalCreditPct))
+      : 80;
+  const bonusMonthlyAddBackAed = Math.round((Math.max(0, Number(input.annualBonusAed) || 0) * (bonusPct / 100)) / 12);
+  const rentalMonthlyAddBackAed = Math.round((Math.max(0, Number(input.annualRentalIncomeAed) || 0) * (rentalPct / 100)) / 12);
   const companyEmis = Math.max(0, Number(input.companyMonthlyEmisAed) || 0);
   const apportionedCompanyEmiAed = isSelfEmployed ? Math.round(companyEmis * (sharePct / 100)) : 0;
   const policyWarnings: string[] = [];

@@ -29,8 +29,18 @@ export async function POST(req: Request) {
     const fees = Object.fromEntries(
       Object.keys(DEFAULT_FEES).map((k) => [k, k === 'trusteeFeeAed' && nullable(rawFees[k]) === null ? null : Math.max(0, n(rawFees[k]) || 0)]),
     ) as unknown as ProposalFees;
+    if (Array.isArray(rawFees.customFees)) {
+      fees.customFees = (rawFees.customFees as Record<string, unknown>[]).slice(0, 15).map((cf, idx) => ({
+        id: clampString(cf?.id || `cf_${idx}`, 40),
+        label: clampString(cf?.label || `Custom Fee ${idx + 1}`, 80),
+        mode: oneOf(cf?.mode, ['fixed', 'pct_property', 'pct_loan'] as const, 'fixed'),
+        value: Math.max(0, n(cf?.value) || 0),
+        addVat: Boolean(cf?.addVat),
+      }));
+    }
     const options: BankOptionInput[] = (Array.isArray(body.options) ? body.options.slice(0, 3) : []).map((o: Record<string, unknown>) => ({
       bankCode: clampString(o?.bankCode, 24),
+      customBankName: o?.customBankName ? clampString(o.customBankName, 80) : undefined,
       loanProfile: oneOf(o?.loanProfile, Object.keys(LOAN_PROFILE_LABELS) as LoanProfile[], 'STL'),
       financePct: n(o?.financePct),
       tenureMonths: n(o?.tenureMonths),
@@ -41,6 +51,9 @@ export async function POST(req: Request) {
       propertyInsurancePaPct: n(o?.propertyInsurancePaPct),
       processingFeePct: n(o?.processingFeePct),
       processingFeeMinAed: n(o?.processingFeeMinAed),
+      processingFeeMode: o?.processingFeeMode ? oneOf(o.processingFeeMode, ['percent', 'custom_flat', 'waived'] as const, 'percent') : undefined,
+      processingFeeCustomAed: o?.processingFeeCustomAed != null ? Math.max(0, n(o.processingFeeCustomAed) || 0) : undefined,
+      processingFeeVatMode: o?.processingFeeVatMode ? oneOf(o.processingFeeVatMode, ['add_vat', 'vat_inclusive', 'no_vat'] as const, 'add_vat') : undefined,
       valuationFeeAed: n(o?.valuationFeeAed),
     }));
     const input: ProposalInput = {
@@ -57,6 +70,7 @@ export async function POST(req: Request) {
     };
 
     const clientName = clampString(body.clientName || 'Client', 120);
+    const leadRef = body.leadRef ? clampString(body.leadRef, 48) : undefined;
     const hideBankNames = Boolean(body.hideBankNames);
     const rawAliases = body.bankAliases && typeof body.bankAliases === 'object' ? (body.bankAliases as Record<string, unknown>) : {};
     const bankAliases: Record<string, string> = {};
@@ -68,6 +82,7 @@ export async function POST(req: Request) {
     const buffer = await buildProposalWorkbook(
       {
         clientName,
+        leadRef,
         advisorName: clampString(auth.user.name, 120),
         emirate: clampString(body.emirate || 'Dubai', 40),
         mortgageType: body.mortgageType === 'Islamic' ? 'Islamic' : 'Conventional',

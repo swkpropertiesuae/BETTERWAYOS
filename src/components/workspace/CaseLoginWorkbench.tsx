@@ -315,13 +315,29 @@ export function CaseLoginWorkbench({
     tempPassword: string;
     portalUrl: string;
     mainName: string;
-    coName: string;
+    coName?: string;
     mainWorkEmail: string;
-    coWorkEmail: string;
+    coWorkEmail?: string;
   } | null>(null);
 
+  // Permanent Lead Ref # Carry-Through (from Leads / Cold Calling -> Enquiry -> Case Login)
+  const [preferredRefId, setPreferredRefId] = useState('');
+  const [sourceLeadId, setSourceLeadId] = useState('');
+  const [availableLeads, setAvailableLeads] = useState<Array<{
+    id: string;
+    reference_code: string;
+    contact_name: string;
+    contact_phone: string;
+    contact_email?: string;
+    source_channel?: string;
+    community?: string;
+    property_price_aed?: number;
+    monthly_income_aed?: number;
+    status?: string;
+  }>>([]);
+
   // New Case Login Form State
-  const [leadChannel, setLeadChannel] = useState('Property Finder');
+  const [leadChannel, setLeadChannel] = useState('Cold Calling');
   const [emirate, setEmirate] = useState('Dubai');
   const [community, setCommunity] = useState('Dubai Hills Estate');
   const [projectOrBuilding, setProjectOrBuilding] = useState('');
@@ -334,6 +350,9 @@ export function CaseLoginWorkbench({
   const [startingStage, setStartingStage] = useState<StageCode>('04_COLLECT_PAPERS');
   const [initialNote, setInitialNote] = useState('');
 
+  // Co-Borrower is NOT mandatory and can be neglected for single-applicant Case Logins
+  const [includeCoBorrower, setIncludeCoBorrower] = useState(false);
+
   const [mainApplicant, setMainApplicant] = useState<ApplicantProfile>(() => emptyApplicant());
   const [coBorrower, setCoBorrower] = useState<CoBorrowerProfile>(() => ({
     ...emptyApplicant({ monthlyIncomeAed: 24_000 }),
@@ -342,14 +361,22 @@ export function CaseLoginWorkbench({
 
   const loadLogins = useCallback(async () => {
     try {
-      const r = await fetch('/api/v1/case-logins', { cache: 'no-store' });
-      if (!r.ok) return;
-      const d = (await r.json()) as {
-        caseLogins?: StaffSafeCaseLogin[];
-        scope?: 'OWNER_ALL_COMPANY' | 'CREATOR_ONLY';
-      };
-      setLogins(d.caseLogins ?? []);
-      if (d.scope) setScope(d.scope);
+      const [r, lr] = await Promise.all([
+        fetch('/api/v1/case-logins', { cache: 'no-store' }),
+        fetch('/api/v1/crm/leads', { cache: 'no-store' }).catch(() => null),
+      ]);
+      if (r.ok) {
+        const d = (await r.json()) as {
+          caseLogins?: StaffSafeCaseLogin[];
+          scope?: 'OWNER_ALL_COMPANY' | 'CREATOR_ONLY';
+        };
+        setLogins(d.caseLogins ?? []);
+        if (d.scope) setScope(d.scope);
+      }
+      if (lr && lr.ok) {
+        const ld = (await lr.json()) as { leads?: typeof availableLeads };
+        setAvailableLeads((ld.leads ?? []).filter((l) => l.status !== 'Cancelled' && l.status !== 'Lost'));
+      }
     } catch {
       /* ignore */
     }
@@ -359,7 +386,66 @@ export function CaseLoginWorkbench({
     void loadLogins();
   }, [loadLogins]);
 
-  // Live Joint CBUAE Calculation Preview (Main Applicant + Co-Borrower)
+  // Auto-prefill Permanent Ref # & borrower details when arriving from Leads / Cold Calling / Dashboard
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const ref = sp.get('ref');
+    const createFlag = sp.get('create');
+    if (ref || createFlag === '1') {
+      setCreateOpen(true);
+      if (ref) setPreferredRefId(ref.trim().toUpperCase());
+      const lid = sp.get('leadId');
+      if (lid) setSourceLeadId(lid);
+      const qName = sp.get('name');
+      const qPhone = sp.get('phone');
+      const qEmail = sp.get('email');
+      const qChannel = sp.get('channel');
+      const qCommunity = sp.get('community');
+      const qPrice = Number(sp.get('price') || 0);
+      const qIncome = Number(sp.get('income') || 0);
+      if (qChannel) setLeadChannel(qChannel);
+      if (qCommunity) setCommunity(qCommunity);
+      if (qPrice >= 100_000) {
+        setPropertyValueAed(qPrice);
+        setRequestedLoanAed(Math.round(qPrice * 0.8));
+      }
+      setMainApplicant((prev) => ({
+        ...prev,
+        fullName: qName || prev.fullName,
+        phone: qPhone || prev.phone,
+        workEmail: qEmail || prev.workEmail,
+        monthlyIncomeAed: qIncome > 0 ? qIncome : prev.monthlyIncomeAed,
+      }));
+    }
+  }, []);
+
+  const applyLeadToForm = (leadId: string) => {
+    const hit = availableLeads.find((l) => l.id === leadId);
+    if (!hit) {
+      setPreferredRefId('');
+      setSourceLeadId('');
+      return;
+    }
+    setSourceLeadId(hit.id);
+    setPreferredRefId(hit.reference_code);
+    if (hit.source_channel) setLeadChannel(hit.source_channel);
+    if (hit.community) setCommunity(hit.community);
+    if (hit.property_price_aed && hit.property_price_aed >= 100_000) {
+      setPropertyValueAed(hit.property_price_aed);
+      setRequestedLoanAed(Math.round(hit.property_price_aed * 0.8));
+    }
+    setMainApplicant((prev) => ({
+      ...prev,
+      fullName: hit.contact_name || prev.fullName,
+      phone: hit.contact_phone || prev.phone,
+      workEmail: hit.contact_email || prev.workEmail,
+      monthlyIncomeAed: hit.monthly_income_aed && hit.monthly_income_aed > 0 ? hit.monthly_income_aed : prev.monthlyIncomeAed,
+    }));
+    toast(`Loaded Lead ${hit.reference_code} — Permanent Ref # carried into Case Login!`);
+  };
+
+  // Live CBUAE Calculation Preview (Single Applicant or Main + Optional Co-Borrower)
   const jointPreview = useMemo(() => {
     const mainAssessed = calculateAssessedMonthlyIncome({
       residency: mainApplicant.residency,
@@ -369,17 +455,19 @@ export function CaseLoginWorkbench({
       industryMarginPct: mainApplicant.industryMarginPct,
       companySharePct: mainApplicant.companySharePct,
     });
-    const coAssessed = calculateAssessedMonthlyIncome({
-      residency: coBorrower.residency,
-      borrowerProfile: coBorrower.employmentType,
-      monthlyIncomeAed: coBorrower.monthlyIncomeAed,
-      annualCompanyTurnover12mAed: coBorrower.annualTurnover12mAed,
-      industryMarginPct: coBorrower.industryMarginPct,
-      companySharePct: coBorrower.companySharePct,
-    });
+    const coAssessed = includeCoBorrower
+      ? calculateAssessedMonthlyIncome({
+          residency: coBorrower.residency,
+          borrowerProfile: coBorrower.employmentType,
+          monthlyIncomeAed: coBorrower.monthlyIncomeAed,
+          annualCompanyTurnover12mAed: coBorrower.annualTurnover12mAed,
+          industryMarginPct: coBorrower.industryMarginPct,
+          companySharePct: coBorrower.companySharePct,
+        })
+      : { assessedMonthlyIncomeAed: 0 };
     const combinedIncome = mainAssessed.assessedMonthlyIncomeAed + coAssessed.assessedMonthlyIncomeAed;
-    const combinedEmis = mainApplicant.existingEmisAed + coBorrower.existingEmisAed;
-    const combinedCc = mainApplicant.creditCardLimitsAed + coBorrower.creditCardLimitsAed;
+    const combinedEmis = mainApplicant.existingEmisAed + (includeCoBorrower ? coBorrower.existingEmisAed : 0);
+    const combinedCc = mainApplicant.creditCardLimitsAed + (includeCoBorrower ? coBorrower.creditCardLimitsAed : 0);
     return calculateCbuaeEligibility({
       propertyPriceAed: propertyValueAed,
       monthlyIncomeAed: combinedIncome,
@@ -387,12 +475,12 @@ export function CaseLoginWorkbench({
       creditCardLimitsAed: combinedCc,
       residency: mainApplicant.residency,
       borrowerProfile: mainApplicant.employmentType,
-      ageYears: Math.max(mainApplicant.ageYears, coBorrower.ageYears),
+      ageYears: includeCoBorrower ? Math.max(mainApplicant.ageYears, coBorrower.ageYears) : mainApplicant.ageYears,
       isFirstHome: true,
       requestedLoanAed,
       interestRatePct: mainApplicant.residency === 'non_resident' ? 4.99 : 3.99,
     });
-  }, [mainApplicant, coBorrower, propertyValueAed, requestedLoanAed]);
+  }, [mainApplicant, coBorrower, includeCoBorrower, propertyValueAed, requestedLoanAed]);
 
   const toggleBank = (bank: string) => {
     setPreferredBanks((prev) =>
@@ -406,8 +494,8 @@ export function CaseLoginWorkbench({
       toast('Main Applicant name & official Work Email are mandatory.', 'err');
       return;
     }
-    if (!coBorrower.fullName.trim() || !coBorrower.workEmail.trim()) {
-      toast('Co-Borrower name & official Work Email are mandatory for every Case Login.', 'err');
+    if (includeCoBorrower && (!coBorrower.fullName.trim() || !coBorrower.workEmail.trim())) {
+      toast('Complete Co-Borrower name & Work Email, or toggle Co-Borrower off to proceed as Single Applicant.', 'err');
       return;
     }
     setSubmitting(true);
@@ -416,6 +504,8 @@ export function CaseLoginWorkbench({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          sourceLeadId: sourceLeadId || undefined,
+          preferredRefId: preferredRefId.trim() || undefined,
           leadChannel,
           pipelineStage: startingStage,
           propertyDetails: {
@@ -433,7 +523,8 @@ export function CaseLoginWorkbench({
             preferredBanks,
           },
           mainApplicant,
-          coBorrower,
+          hasCoBorrower: includeCoBorrower,
+          coBorrower: includeCoBorrower ? coBorrower : null,
           initialNote,
         }),
       });
@@ -448,12 +539,15 @@ export function CaseLoginWorkbench({
         tempPassword: d.clientPortalProvisioned.tempPassword,
         portalUrl: d.clientPortalProvisioned.portalUrl,
         mainName: mainApplicant.fullName,
-        coName: coBorrower.fullName,
+        coName: includeCoBorrower ? coBorrower.fullName : undefined,
         mainWorkEmail: mainApplicant.workEmail,
-        coWorkEmail: coBorrower.workEmail,
+        coWorkEmail: includeCoBorrower ? coBorrower.workEmail : undefined,
       });
       setMainApplicant(emptyApplicant());
       setCoBorrower({ ...emptyApplicant({ monthlyIncomeAed: 24_000 }), relationshipToMain: 'Spouse' });
+      setIncludeCoBorrower(false);
+      setPreferredRefId('');
+      setSourceLeadId('');
       setInitialNote('');
       setCreateOpen(false);
       await loadLogins();
@@ -480,18 +574,20 @@ export function CaseLoginWorkbench({
     await loadLogins();
   };
 
-  const copyPortalInvite = (refId: string, tempPassword: string | undefined, mainName: string, coName: string) => {
+  const copyPortalInvite = (refId: string, tempPassword: string | undefined, mainName: string, coName?: string | null) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://betterwaymortgages.com';
+    const greeting = coName ? `Dear ${mainName} & ${coName},` : `Dear ${mainName},`;
+    const docsPhrase = coName ? 'Main Applicant & Co-Borrower documents' : 'your mortgage documents';
     const text = [
       `*Betterway Mortgages — Client Application Portal Invite*`,
-      `Dear ${mainName} & ${coName},`,
+      greeting,
       `Your official mortgage Case Login has been created with Betterway Mortgages LLC.`,
       ``,
       `• *Portal Link:* ${origin}/portal`,
       `• *Case Reference ID:* ${refId}`,
       tempPassword ? `• *Temporary Password:* ${tempPassword}` : `• *Status:* Portal Active (sign in with your personal password)`,
       ``,
-      `Use "First-Time Portal Signup" with your Reference ID & Temporary Password to set your permanent password, view live 12-stage bank progress, and securely upload Main Applicant & Co-Borrower documents.`,
+      `Use "First-Time Portal Signup" with your Reference ID & Temporary Password to set your permanent password, view live 12-stage bank progress, and securely upload ${docsPhrase}.`,
       `AED 0 Client Broker Fee · Betterway Mortgages LLC, Dubai`,
     ].join('\n');
     void navigator.clipboard?.writeText(text);
@@ -507,8 +603,8 @@ export function CaseLoginWorkbench({
         l.refId,
         l.mainApplicant.fullName,
         l.mainApplicant.workEmail,
-        l.coBorrower.fullName,
-        l.coBorrower.workEmail,
+        l.coBorrower?.fullName ?? '',
+        l.coBorrower?.workEmail ?? '',
         l.propertyDetails.community,
         l.createdByName,
       ]
@@ -544,9 +640,9 @@ export function CaseLoginWorkbench({
             </div>
             <h2 className="font-display text-xl font-extrabold text-white">{deskLabel}</h2>
             <p className="text-xs text-slate-300 max-w-2xl">
-              Lifecycle: <strong>1. Leads</strong> → <strong>2. Enquiry (CBUAE Calc &amp; Proposals)</strong> →{' '}
-              <strong className="text-[#ecd9a2]">3. Client (Case Login)</strong>. Every login enforces mandatory{' '}
-              <strong>Co-Borrower 1:1 parity + Work Email</strong>, generates a unique Reference ID, and auto-provisions an isolated Client Portal.
+              Lifecycle: <strong>1. Leads (Permanent Ref #)</strong> → <strong>2. Enquiry (Same Ref #)</strong> →{' '}
+              <strong className="text-[#ecd9a2]">3. Client Case Login (Same Ref #)</strong>. Co-Borrower is{' '}
+              <strong>optional and can be neglected</strong> for single-applicant cases, and an isolated Client Portal is auto-provisioned.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -591,21 +687,50 @@ export function CaseLoginWorkbench({
         />
       </div>
 
-      {/* Create New Client Case Login Form (Main Applicant + Mandatory Co-Borrower + Work Emails) */}
+      {/* Create New Client Case Login Form (Main Applicant + Optional Co-Borrower + Permanent Lead Ref #) */}
       {createOpen && (
         <form onSubmit={handleCreateLogin} className="bw-card p-5 space-y-5 border-t-2 border-t-[var(--bw-gold)]">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
             <div>
               <h3 className="font-display text-base font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
-                <UserPlus size={17} className="text-[var(--bw-primary)]" /> New Client Case Login (Mandatory Co-Borrower &amp; Work Emails)
+                <UserPlus size={17} className="text-[var(--bw-primary)]" /> New Client Case Login (Co-Borrower Optional)
               </h3>
               <p className="text-xs text-[var(--bw-muted)]">
-                Auto-assigns unique Reference ID (`BW-LGN-YYYY-XXXX`), spawns identical Main Applicant &amp; Co-Borrower CBUAE checklists, and provisions isolated Client Portal credentials.
+                Carries your Lead’s permanent Reference Number (<code>BW-REF-...</code>) or assigns a new Case Login Ref ID, and provisions isolated Client Portal credentials.
               </p>
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-[var(--bw-panel)] text-white text-xs font-mono-num">
-              Joint DBR: <strong className={jointPreview.stressedDbrPct <= 50 ? 'text-[#8adbc4]' : 'text-[#f39191]'}>{jointPreview.stressedDbrPct}%</strong> · LTV {jointPreview.actualLtvPct}%
+              {includeCoBorrower ? 'Joint' : 'Applicant'} DBR:{' '}
+              <strong className={jointPreview.stressedDbrPct <= 50 ? 'text-[#8adbc4]' : 'text-[#f39191]'}>{jointPreview.stressedDbrPct}%</strong> · LTV {jointPreview.actualLtvPct}%
             </div>
+          </div>
+
+          {/* Carry Permanent Lead Reference Number Bar */}
+          <div className="rounded-2xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/45 p-3.5 grid gap-3 sm:grid-cols-2 items-end text-xs">
+            <label className="space-y-1">
+              <span className="font-extrabold text-[var(--bw-primary-ink)]">Link Active Lead (Carries Same Permanent Ref #)</span>
+              <select
+                value={sourceLeadId}
+                onChange={(e) => applyLeadToForm(e.target.value)}
+                className={inp}
+              >
+                <option value="">— Standalone Case Login (or pick a Lead to carry Ref #) —</option>
+                {availableLeads.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.reference_code} · {l.contact_name} ({l.source_channel || 'Direct'} · {l.status || 'Active'})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="font-extrabold text-[var(--bw-primary-ink)]">Permanent Reference Number (Optional Carry-Over)</span>
+              <input
+                value={preferredRefId}
+                onChange={(e) => setPreferredRefId(e.target.value.toUpperCase())}
+                placeholder="e.g. BW-REF-2026-1002 (leave blank for auto BW-LGN)"
+                className={`${inp} font-mono font-bold`}
+              />
+            </label>
           </div>
 
           {/* Section A: Property & Bank Routing */}
@@ -634,6 +759,7 @@ export function CaseLoginWorkbench({
               <label className="space-y-1">
                 <span className="font-bold">Lead Origin Channel</span>
                 <select value={leadChannel} onChange={(e) => setLeadChannel(e.target.value)} className={inp}>
+                  <option>Cold Calling</option>
                   <option>Property Finder</option>
                   <option>Bayut</option>
                   <option>Website</option>
@@ -710,21 +836,48 @@ export function CaseLoginWorkbench({
 
           {/* Section B: Main Applicant */}
           <ApplicantFields
-            title="Main Applicant — Full KYC, Income & Mandatory Work Email"
+            title="Main Applicant — Full KYC, Income & Official Work Email"
             badge="APPLICANT 1 · MAIN"
             value={mainApplicant}
             onChange={setMainApplicant}
           />
 
-          {/* Section C: Mandatory Co-Borrower (100% Identical Parity) */}
-          <ApplicantFields
-            title="Co-Borrower — 100% Identical Details, Documents & Mandatory Work Email"
-            badge="APPLICANT 2 · CO-BORROWER (MANDATORY)"
-            value={coBorrower}
-            onChange={(next) => setCoBorrower({ ...next, relationshipToMain: coBorrower.relationshipToMain })}
-            relationship={coBorrower.relationshipToMain}
-            onRelationshipChange={(rel) => setCoBorrower({ ...coBorrower, relationshipToMain: rel })}
-          />
+          {/* Section C: OPTIONAL Co-Borrower Toggle (Can be neglected for Single Applicant) */}
+          <div className="rounded-2xl border border-dashed border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/50 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
+                <Users size={15} className="text-[var(--bw-primary)]" />
+                Co-Borrower (Optional — Can Be Neglected)
+              </div>
+              <p className="m-0 mt-0.5 text-[11.5px] text-[var(--bw-muted)]">
+                {includeCoBorrower
+                  ? 'Joint application enabled — complete Co-Borrower details below for combined DBR & checklist.'
+                  : 'Single-applicant mode active — Co-Borrower is skipped/neglected. Turn on only if applying with a joint borrower.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIncludeCoBorrower((v) => !v)}
+              className={`px-3.5 py-2 rounded-full text-xs font-bold border cursor-pointer transition ${
+                includeCoBorrower
+                  ? 'bg-red-50 text-red-700 border-red-300 hover:bg-red-600 hover:text-white'
+                  : 'bg-[#074637] text-white border-[#074637] hover:bg-[#0b5c48]'
+              }`}
+            >
+              {includeCoBorrower ? 'Remove / Neglect Co-Borrower' : '+ Add Optional Co-Borrower'}
+            </button>
+          </div>
+
+          {includeCoBorrower && (
+            <ApplicantFields
+              title="Co-Borrower (Optional Joint Applicant) — Details, Documents & Work Email"
+              badge="APPLICANT 2 · CO-BORROWER (OPTIONAL)"
+              value={coBorrower}
+              onChange={(next) => setCoBorrower({ ...next, relationshipToMain: coBorrower.relationshipToMain })}
+              relationship={coBorrower.relationshipToMain}
+              onRelationshipChange={(rel) => setCoBorrower({ ...coBorrower, relationshipToMain: rel })}
+            />
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--bw-line)]">
             <input
@@ -753,7 +906,7 @@ export function CaseLoginWorkbench({
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by Reference ID (BW-LGN-...), Main Applicant, Co-Borrower, Work Email, or Community..."
+            placeholder="Search by Reference ID (BW-REF / BW-LGN), Main Applicant, Co-Borrower, Work Email, or Community..."
             className={`${inp} ps-9`}
           />
         </div>
@@ -778,7 +931,7 @@ export function CaseLoginWorkbench({
             <tr className="bg-[var(--bw-soft)] text-[10.5px] uppercase tracking-wider text-[var(--bw-muted)]">
               <th className="py-3 px-4 text-start font-bold">Ref ID &amp; Date</th>
               <th className="py-3 px-4 text-start font-bold">Main Applicant (+ Work Email)</th>
-              <th className="py-3 px-4 text-start font-bold">Co-Borrower (+ Work Email)</th>
+              <th className="py-3 px-4 text-start font-bold">Co-Borrower (Optional)</th>
               <th className="py-3 px-4 text-start font-bold">Property &amp; Loan</th>
               <th className="py-3 px-4 text-start font-bold">Pipeline Stage</th>
               <th className="py-3 px-4 text-start font-bold">Client Portal</th>
@@ -810,13 +963,21 @@ export function CaseLoginWorkbench({
                       <div className="text-[10.5px] text-[var(--bw-primary)] font-mono-num">{item.mainApplicant.workEmail}</div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-bold text-[var(--bw-ink)]">
-                        {item.coBorrower.fullName}{' '}
-                        <span className="text-[10px] font-semibold text-[var(--bw-muted)]">({item.coBorrower.relationshipToMain})</span>
-                      </div>
-                      <div className="text-[10.5px] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] font-mono-num">
-                        {item.coBorrower.workEmail}
-                      </div>
+                      {item.coBorrower ? (
+                        <>
+                          <div className="font-bold text-[var(--bw-ink)]">
+                            {item.coBorrower.fullName}{' '}
+                            <span className="text-[10px] font-semibold text-[var(--bw-muted)]">({item.coBorrower.relationshipToMain})</span>
+                          </div>
+                          <div className="text-[10.5px] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)] font-mono-num">
+                            {item.coBorrower.workEmail}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="inline-flex rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-0.5 text-[10.5px] font-semibold text-[var(--bw-muted)]">
+                          Single Applicant (None)
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-bold text-[var(--bw-ink)]">{item.propertyDetails.community}</div>
@@ -825,7 +986,7 @@ export function CaseLoginWorkbench({
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <StatusPill label={st?.shortLabel || item.pipelineStage} tone="navy" />
+                      <StatusPill label={st?.shortLabel || item.pipelineStage} tone="ongoing" />
                       <div className="text-[10px] text-[var(--bw-muted)] mt-1">
                         Docs: {docsDone}/{docsTotal} uploaded
                       </div>
@@ -833,7 +994,7 @@ export function CaseLoginWorkbench({
                     <td className="py-3 px-4">
                       <StatusPill
                         label={item.clientPortal.activated ? 'Portal Active' : 'Awaiting Signup'}
-                        tone={item.clientPortal.activated ? 'emerald' : 'gold'}
+                        tone={item.clientPortal.activated ? 'ongoing' : 'followup'}
                       />
                       {item.clientPortal.tempPasswordPreview && (
                         <div className="text-[10px] font-mono-num text-[var(--bw-muted)] mt-1">
@@ -850,7 +1011,7 @@ export function CaseLoginWorkbench({
                               item.refId,
                               item.clientPortal.tempPasswordPreview,
                               item.mainApplicant.fullName,
-                              item.coBorrower.fullName,
+                              item.coBorrower?.fullName,
                             )
                           }
                           className="bw-btn bw-btn-gold text-[11px] min-h-[30px] px-2.5 py-1"
@@ -860,7 +1021,10 @@ export function CaseLoginWorkbench({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setSelectedId(item.id)}
+                          onClick={() => {
+                            setDocTab('main_applicant');
+                            setSelectedId(item.id);
+                          }}
                           className="bw-btn bw-btn-obsidian text-[11px] min-h-[30px] px-3 py-1"
                         >
                           Manage 360°
@@ -896,8 +1060,14 @@ export function CaseLoginWorkbench({
             </div>
             <div className="p-5 space-y-4 text-xs">
               <p className="text-[var(--bw-body)] leading-relaxed">
-                Share the one-time credentials below with <strong>{provisionedModal.mainName}</strong> &amp; Co-Borrower{' '}
-                <strong>{provisionedModal.coName}</strong>. They can sign up at <code>/portal</code> and will strictly see ONLY this single application.
+                Share the one-time credentials below with <strong>{provisionedModal.mainName}</strong>
+                {provisionedModal.coName ? (
+                  <>
+                    {' '}
+                    &amp; Co-Borrower <strong>{provisionedModal.coName}</strong>
+                  </>
+                ) : null}
+                . They can sign up at <code>/portal</code> and will strictly see ONLY this single application.
               </p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line-strong)]">
@@ -911,7 +1081,9 @@ export function CaseLoginWorkbench({
               </div>
               <div className="rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] p-3 space-y-1 text-[11px]">
                 <div><Mail size={11} className="inline me-1 text-[var(--bw-primary)]" /> Main Work Email: <strong>{provisionedModal.mainWorkEmail}</strong></div>
-                <div><Mail size={11} className="inline me-1 text-[var(--bw-gold-deep)]" /> Co-Borrower Work Email: <strong>{provisionedModal.coWorkEmail}</strong></div>
+                {provisionedModal.coWorkEmail && (
+                  <div><Mail size={11} className="inline me-1 text-[var(--bw-gold-deep)]" /> Co-Borrower Work Email: <strong>{provisionedModal.coWorkEmail}</strong></div>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -950,7 +1122,8 @@ export function CaseLoginWorkbench({
                   <span>Created {selected.createdDateDubai} by {selected.createdByName}</span>
                 </div>
                 <h3 className="font-display text-lg font-extrabold mt-0.5">
-                  {selected.mainApplicant.fullName} &amp; {selected.coBorrower.fullName}
+                  {selected.mainApplicant.fullName}
+                  {selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ' (Single Applicant)'}
                 </h3>
               </div>
               <button
@@ -976,7 +1149,7 @@ export function CaseLoginWorkbench({
                         selected.refId,
                         selected.clientPortal.tempPasswordPreview,
                         selected.mainApplicant.fullName,
-                        selected.coBorrower.fullName,
+                        selected.coBorrower?.fullName,
                       )
                     }
                     className="bw-btn bw-btn-gold text-[11px] min-h-[28px] px-2.5 py-1"
@@ -1005,11 +1178,13 @@ export function CaseLoginWorkbench({
                 </div>
               </div>
 
-              {/* Main Applicant vs Co-Borrower 1:1 Parity Comparison */}
-              <div className="grid sm:grid-cols-2 gap-3">
+              {/* Main Applicant + Optional Co-Borrower Cards */}
+              <div className={`grid gap-3 ${selected.coBorrower ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
                 {[
                   { title: 'Main Applicant', data: selected.mainApplicant, badge: 'PRIMARY' },
-                  { title: `Co-Borrower (${selected.coBorrower.relationshipToMain})`, data: selected.coBorrower, badge: 'CO-BORROWER' },
+                  ...(selected.coBorrower
+                    ? [{ title: `Co-Borrower (${selected.coBorrower.relationshipToMain})`, data: selected.coBorrower, badge: 'CO-BORROWER' }]
+                    : []),
                 ].map((party) => (
                   <div key={party.badge} className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-1.5 bg-[var(--bw-card)]">
                     <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--bw-line)]">
@@ -1030,19 +1205,19 @@ export function CaseLoginWorkbench({
                 ))}
               </div>
 
-              {/* Dual-Applicant Document Vault Checklist */}
+              {/* Document Vault Checklist */}
               <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-extrabold text-sm flex items-center gap-1.5">
-                    <FileText size={15} className="text-[var(--bw-primary)]" /> Equal-Parity Document Checklists
+                    <FileText size={15} className="text-[var(--bw-primary)]" /> Document Vault Checklists
                   </div>
                   <div className="flex gap-1.5">
                     {(
                       [
                         ['main_applicant', 'Main Applicant Docs'],
-                        ['co_borrower', 'Co-Borrower Docs'],
+                        ...(selected.coBorrower ? ([['co_borrower', 'Co-Borrower Docs']] as const) : []),
                         ['property', 'Property Docs'],
-                      ] as const
+                      ] as Array<readonly ['main_applicant' | 'co_borrower' | 'property', string]>
                     ).map(([k, lbl]) => (
                       <button
                         key={k}

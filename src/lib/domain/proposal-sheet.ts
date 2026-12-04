@@ -145,8 +145,61 @@ export function pmt(monthlyRate: number, months: number, principal: number): num
 
 // ---------------------------------------------------------------------------------------------
 
+export type ProcessingFeeMode = 'percent' | 'custom_flat' | 'waived';
+export type ProcessingFeeVatMode = 'add_vat' | 'vat_inclusive' | 'no_vat';
+
+export interface CustomProposalFeeLine {
+  id: string;
+  label: string;
+  mode: 'fixed' | 'pct_property' | 'pct_loan';
+  value: number;
+  addVat: boolean;
+}
+
+export function isCustomBankCode(code: string): boolean {
+  return code === 'CUSTOM' || code.startsWith('CUSTOM_');
+}
+
+function buildSyntheticCustomBank(code: string, customBankName?: string): ProposalBank {
+  const label = customBankName?.trim() || 'Custom Bank Option';
+  const defaultTerm = {
+    fixedRatePct: 3.99,
+    fixedMonths: 36,
+    followOnMarginPct: 1.5,
+    followOnEiborMonths: 3,
+    processingFeePct: 0.5,
+    processingFeeMinAed: 0,
+    rateTermsText: 'Custom bank terms',
+    followOnText: 'Custom follow-on rate',
+    processingText: 'Custom processing fee',
+  };
+  return {
+    code,
+    name: label,
+    islamic: false,
+    lifeInsurancePaPct: 0.16,
+    lifeInsuranceText: 'Custom life insurance',
+    propertyInsurancePaPct: 0.04,
+    propertyInsuranceFreeMonths: 0,
+    propertyInsuranceText: 'Custom property insurance',
+    valuationFeeAed: 3_150,
+    valuationText: 'Custom valuation fee',
+    earlySettlementText: '1% max AED 10,000 + VAT (CBUAE cap)',
+    partialPaymentText: 'Per custom bank offer',
+    locationsText: 'UAE',
+    profiles: {
+      STL: defaultTerm,
+      NSTL: defaultTerm,
+      SE_FULL: defaultTerm,
+      SE_LOW: defaultTerm,
+      NR: defaultTerm,
+    },
+  };
+}
+
 export interface BankOptionInput {
-  bankCode: string; // '' = no bank in this column
+  bankCode: string; // '' = no bank in this column; 'CUSTOM*' = custom bank option
+  customBankName?: string;
   loanProfile: LoanProfile;
   financePct: number; // loan as % of property value
   tenureMonths: number;
@@ -157,11 +210,37 @@ export interface BankOptionInput {
   propertyInsurancePaPct: number;
   processingFeePct: number;
   processingFeeMinAed: number;
+  /** How processing fee is computed: % of loan (with optional minimum), Custom Flat AED, or Waived (0). */
+  processingFeeMode?: ProcessingFeeMode;
+  /** Used when processingFeeMode === 'custom_flat'. */
+  processingFeeCustomAed?: number;
+  /** How UAE VAT is applied to processing fee: add_vat (+5%), vat_inclusive (split), or no_vat (0%). */
+  processingFeeVatMode?: ProcessingFeeVatMode;
   valuationFeeAed: number;
 }
 
-/** Fresh option for a bank, filled from the rates matrix. */
+/** Fresh option for a bank, filled from the rates matrix (or custom defaults for CUSTOM*). */
 export function bankOptionDefaults(bankCode: string, profile: LoanProfile, financePct: number, tenureMonths: number): BankOptionInput {
+  if (isCustomBankCode(bankCode)) {
+    return {
+      bankCode,
+      customBankName: 'Custom Bank Option',
+      loanProfile: profile,
+      financePct,
+      tenureMonths,
+      fixedRatePct: 3.99,
+      fixedMonths: 36,
+      followOnRatePct: Math.round((1.5 + eiborPct(3)) * 100) / 100,
+      lifeInsurancePaPct: 0.16,
+      propertyInsurancePaPct: 0.04,
+      processingFeePct: 0.5,
+      processingFeeMinAed: 0,
+      processingFeeMode: 'percent',
+      processingFeeCustomAed: 0,
+      processingFeeVatMode: 'add_vat',
+      valuationFeeAed: 3_150,
+    };
+  }
   const bank = findBank(bankCode);
   const terms = bank?.profiles[profile] ?? null;
   const followOn =
@@ -180,6 +259,9 @@ export function bankOptionDefaults(bankCode: string, profile: LoanProfile, finan
     propertyInsurancePaPct: bank?.propertyInsurancePaPct ?? 0,
     processingFeePct: terms?.processingFeePct ?? 0,
     processingFeeMinAed: terms?.processingFeeMinAed ?? 0,
+    processingFeeMode: 'percent',
+    processingFeeCustomAed: 0,
+    processingFeeVatMode: 'add_vat',
     valuationFeeAed: bank?.valuationFeeAed ?? 0,
   };
 }
@@ -194,6 +276,8 @@ export interface ProposalFees {
   trusteeFeeAed: number | null;
   arrangementFeeAed: number;
   vatPct: number;
+  /** Optional custom extra fee lines added by the advisor. */
+  customFees?: CustomProposalFeeLine[];
 }
 
 /**
@@ -214,6 +298,7 @@ export const DEFAULT_FEES: ProposalFees = {
   trusteeFeeAed: null,
   arrangementFeeAed: 0,
   vatPct: 5,
+  customFees: [],
 };
 
 /** DLD registration trustee scale (incl. VAT). */
@@ -268,6 +353,8 @@ export interface BankOptionResult {
   afterFixed: { month: number; emi: number; lifeInsurance: number; propertyInsurance: number; total: number } | null;
   withOtherLoan: number;
   totals: { interest: number; lifeInsurance: number; propertyInsurance: number; paidToBank: number };
+  processingFeeBaseAed: number;
+  processingFeeVatAed: number;
   processingFeeAed: number;
   costLines: CostLine[];
   customerPaysAed: number;
@@ -302,6 +389,7 @@ function validateOption(input: BankOptionInput, p: ProposalInput, ltvCap: number
     if (!(v >= 0) || v > 5) errors.push(`${label} % must be between 0 and 5.`);
   }
   if (!(input.processingFeeMinAed >= 0) || !(input.valuationFeeAed >= 0)) errors.push('Fees cannot be negative.');
+  if (input.processingFeeCustomAed != null && input.processingFeeCustomAed < 0) errors.push('Custom processing fee cannot be negative.');
   if (p.partPaymentAed > 0 && (p.partPaymentMonth < 1 || p.partPaymentMonth > input.tenureMonths))
     errors.push('Part payment month must fall inside the tenure.');
   return errors;
@@ -309,7 +397,9 @@ function validateOption(input: BankOptionInput, p: ProposalInput, ltvCap: number
 
 export function calculateOption(input: BankOptionInput, p: ProposalInput): OptionOutcome {
   if (!input.bankCode) return null;
-  const bank = findBank(input.bankCode);
+  const bank = isCustomBankCode(input.bankCode)
+    ? buildSyntheticCustomBank(input.bankCode, input.customBankName)
+    : findBank(input.bankCode);
   const ltvCap = maxLtvPct(p);
   const errors = validateOption(input, p, ltvCap, bank);
   if (!(p.propertyValueAed > 0)) errors.push('Enter the property value.');
@@ -358,10 +448,56 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
 
   const row1 = schedule[0];
   const rowAfter = input.fixedMonths < input.tenureMonths ? schedule[input.fixedMonths] : undefined;
-  const vat = 1 + p.fees.vatPct / 100;
+  const vatRate = Math.max(0, Number(p.fees.vatPct) || 0) / 100;
+  const vat = 1 + vatRate;
   const purchase = isPurchase(p.transactionType);
-  const processingFeeAed = round2(Math.max((loan * input.processingFeePct) / 100, input.processingFeeMinAed) * vat);
   const pctLabel = (n: number) => `${round2(n)}%`;
+
+  // Processing fee mode (% of loan / Custom Flat AED / Waived) + VAT mode (+VAT / VAT Inclusive / No VAT)
+  const pfMode: ProcessingFeeMode = input.processingFeeMode ?? 'percent';
+  const pfVatMode: ProcessingFeeVatMode = input.processingFeeVatMode ?? 'add_vat';
+  let processingFeeBaseAed = 0;
+  let processingFeeVatAed = 0;
+  let processingFeeAed = 0;
+  let processingBasis = terms.processingText || `${pctLabel(input.processingFeePct)} + ${pctLabel(p.fees.vatPct)} VAT`;
+
+  if (pfMode === 'waived') {
+    processingFeeBaseAed = 0;
+    processingFeeVatAed = 0;
+    processingFeeAed = 0;
+    processingBasis = 'Waived (0 AED promo / custom)';
+  } else {
+    const rawFee =
+      pfMode === 'custom_flat'
+        ? Math.max(0, Number(input.processingFeeCustomAed) || 0)
+        : Math.max((loan * input.processingFeePct) / 100, input.processingFeeMinAed);
+
+    if (pfVatMode === 'no_vat' || vatRate === 0) {
+      processingFeeBaseAed = round2(rawFee);
+      processingFeeVatAed = 0;
+      processingFeeAed = round2(rawFee);
+      processingBasis =
+        pfMode === 'custom_flat'
+          ? 'Custom flat AED (No VAT)'
+          : `${pctLabel(input.processingFeePct)} of loan${input.processingFeeMinAed > 0 ? ` (min AED ${input.processingFeeMinAed.toLocaleString('en-US')})` : ''} · No VAT`;
+    } else if (pfVatMode === 'vat_inclusive') {
+      processingFeeAed = round2(rawFee);
+      processingFeeBaseAed = round2(rawFee / vat);
+      processingFeeVatAed = round2(processingFeeAed - processingFeeBaseAed);
+      processingBasis =
+        pfMode === 'custom_flat'
+          ? `Custom flat AED (incl. ${pctLabel(p.fees.vatPct)} VAT)`
+          : `${pctLabel(input.processingFeePct)} of loan (incl. ${pctLabel(p.fees.vatPct)} VAT)`;
+    } else {
+      processingFeeBaseAed = round2(rawFee);
+      processingFeeAed = round2(rawFee * vat);
+      processingFeeVatAed = round2(processingFeeAed - processingFeeBaseAed);
+      processingBasis =
+        pfMode === 'custom_flat'
+          ? `Custom AED ${processingFeeBaseAed.toLocaleString('en-US')} + ${pctLabel(p.fees.vatPct)} VAT`
+          : terms.processingText || `${pctLabel(input.processingFeePct)} + ${pctLabel(p.fees.vatPct)} VAT`;
+    }
+  }
 
   const costLines: CostLine[] = [];
   if (purchase) costLines.push({ key: 'down', label: 'Down payment', basis: `${pctLabel(100 - input.financePct)} of property value`, amountAed: value - loan });
@@ -380,7 +516,7 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
     basis: `${pctLabel(p.fees.mortgageRegistrationPct)} of loan + AED ${p.fees.mortgageRegistrationAdminAed.toLocaleString('en-US')}`,
     amountAed: (loan * p.fees.mortgageRegistrationPct) / 100 + p.fees.mortgageRegistrationAdminAed,
   });
-  costLines.push({ key: 'processing', label: 'Bank processing fee', basis: terms.processingText || `${pctLabel(input.processingFeePct)} + VAT`, amountAed: processingFeeAed });
+  costLines.push({ key: 'processing', label: 'Bank processing fee', basis: processingBasis, amountAed: processingFeeAed });
   costLines.push({ key: 'valuation', label: 'Valuation fee', basis: bank.valuationText || 'Fixed', amountAed: input.valuationFeeAed });
   const trustee = p.fees.trusteeFeeAed ?? trusteeFeeForValue(value);
   if (trustee > 0)
@@ -391,6 +527,29 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
       amountAed: trustee,
     });
   if (p.fees.arrangementFeeAed > 0) costLines.push({ key: 'arrangement', label: 'Mortgage arrangement fee', basis: 'Fixed', amountAed: p.fees.arrangementFeeAed });
+
+  // Optional advisor-defined custom fee lines
+  for (const cf of p.fees.customFees ?? []) {
+    const val = Math.max(0, Number(cf.value) || 0);
+    if (!cf.label?.trim() || val <= 0) continue;
+    const baseAmt =
+      cf.mode === 'pct_property'
+        ? (value * val) / 100
+        : cf.mode === 'pct_loan'
+          ? (loan * val) / 100
+          : val;
+    const finalAmt = cf.addVat ? baseAmt * vat : baseAmt;
+    const basis =
+      cf.mode === 'pct_property'
+        ? `${pctLabel(val)} of property${cf.addVat ? ` + ${pctLabel(p.fees.vatPct)} VAT` : ''}`
+        : cf.mode === 'pct_loan'
+          ? `${pctLabel(val)} of loan${cf.addVat ? ` + ${pctLabel(p.fees.vatPct)} VAT` : ''}`
+          : cf.addVat
+            ? `Custom fixed + ${pctLabel(p.fees.vatPct)} VAT`
+            : 'Custom fixed fee';
+    costLines.push({ key: `custom_${cf.id}`, label: cf.label.trim(), basis, amountAed: finalAmt });
+  }
+
   for (const l of costLines) l.amountAed = round2(l.amountAed);
 
   const customerPaysAed = round2(costLines.reduce((s, l) => s + l.amountAed, 0));
@@ -411,6 +570,8 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
         : null,
       withOtherLoan: row1.totalMonthly + Math.max(0, p.otherLoanEmiAed),
       totals,
+      processingFeeBaseAed,
+      processingFeeVatAed,
       processingFeeAed,
       costLines,
       customerPaysAed,

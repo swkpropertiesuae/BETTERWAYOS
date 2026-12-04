@@ -78,6 +78,20 @@ export interface EligibilityInput {
   companyMonthlyEmisAed?: number;
   lengthOfBusinessYears?: number;
   foreignIncomeHaircutPct?: number;
+  // Editable Custom Stress & Underwriting Overrides (all optional; CBUAE standard defaults when omitted)
+  stressMode?: 'buffer' | 'fixed';
+  stressAddPct?: number;
+  customStressRatePct?: number;
+  customBaseRatePct?: number | null;
+  dbrCapPct?: number;
+  cardLimitFactorPct?: number;
+  customLtvCapPct?: number | null;
+  customIncomeMultiple?: number | null;
+  customMaxAgeYears?: number | null;
+  bonusCreditPct?: number;
+  rentalCreditPct?: number;
+  customProcessingFeePct?: number | null;
+  customVatPct?: number;
 }
 
 export interface EligibilityRow {
@@ -122,6 +136,22 @@ export interface EligibilityDetailedSummary {
   maxLoanByLtvAed: number;
   effectiveTenureYears: number;
   ageCapYears: number;
+  appliedRules: {
+    stressMode: 'buffer' | 'fixed';
+    stressAddPct: number;
+    customStressRatePct: number | null;
+    customBaseRatePct: number | null;
+    dbrCapPct: number;
+    cardLimitFactorPct: number;
+    ltvCapPct: number;
+    incomeMultipleCap: number;
+    ageCapYears: number;
+    bonusCreditPct: number;
+    rentalCreditPct: number;
+    customProcessingFeePct: number | null;
+    customVatPct: number;
+    hasCustomOverrides: boolean;
+  };
   eligibleCount: number;
   limitedCount: number;
   ineligibleCount: number;
@@ -193,40 +223,131 @@ function assessInputIncome(i: EligibilityInput): IncomeAssessmentResult {
     companyMonthlyEmisAed: i.companyMonthlyEmisAed,
     lengthOfBusinessYears: i.lengthOfBusinessYears,
     foreignIncomeHaircutPct: i.foreignIncomeHaircutPct,
+    bonusCreditPct: i.bonusCreditPct,
+    rentalCreditPct: i.rentalCreditPct,
   });
 }
 
-function effectiveTenure(i: EligibilityInput): { years: number; maxAge: number } {
-  const maxAge = i.employment === 'self_employed' || i.residency === 'uae_national' ? 70 : 65;
+function resolveUnderwritingRules(i: EligibilityInput, propVal: number) {
+  const defaultMaxAge = i.employment === 'self_employed' || i.residency === 'uae_national' ? 70 : 65;
+  const maxAge =
+    i.customMaxAgeYears != null && Number.isFinite(i.customMaxAgeYears) && i.customMaxAgeYears >= 40
+      ? Math.min(85, Math.max(40, i.customMaxAgeYears))
+      : defaultMaxAge;
   const ageCap = i.ageYears != null && Number.isFinite(i.ageYears) ? Math.max(1, maxAge - i.ageYears) : 25;
   const years = Math.max(1, Math.min(25, Math.min(i.tenureYears || 25, ageCap)));
-  return { years, maxAge };
-}
 
-export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
-  const incomeAssessment = assessInputIncome(i);
-  const income = incomeAssessment.assessedMonthlyIncomeAed;
-  const propVal = Math.max(0, Number(i.propertyValueAed) || 0);
-  const { years } = effectiveTenure(i);
-  const months = Math.round(years * 12);
-  const ltvCap = cbuaeMaxLtvPct({
+  const defaultLtvCap = cbuaeMaxLtvPct({
     residency: i.residency,
     propertyValueAed: propVal,
     firstProperty: i.firstProperty,
     offPlan: i.offPlan,
     selfEmployedMethod: i.employment === 'self_employed' ? i.selfEmployedMethod : undefined,
   });
-  const cardBurden = Math.max(0, Number(i.creditCardLimitsAed) || 0) * CARD_LIMIT_FACTOR;
+  const ltvCap =
+    i.customLtvCapPct != null && Number.isFinite(i.customLtvCapPct) && i.customLtvCapPct > 0
+      ? Math.min(95, Math.max(10, i.customLtvCapPct))
+      : defaultLtvCap;
+
+  const dbrCapPct =
+    i.dbrCapPct != null && Number.isFinite(i.dbrCapPct) && i.dbrCapPct > 0
+      ? Math.min(80, Math.max(10, i.dbrCapPct))
+      : 50;
+  const cardLimitFactorPct =
+    i.cardLimitFactorPct != null && Number.isFinite(i.cardLimitFactorPct) && i.cardLimitFactorPct >= 0
+      ? Math.min(25, Math.max(0, i.cardLimitFactorPct))
+      : CARD_LIMIT_FACTOR * 100;
+  const cardFactor = cardLimitFactorPct / 100;
+
+  const stressMode: 'buffer' | 'fixed' = i.stressMode === 'fixed' ? 'fixed' : 'buffer';
+  const stressAddPct =
+    i.stressAddPct != null && Number.isFinite(i.stressAddPct)
+      ? Math.min(10, Math.max(0, i.stressAddPct))
+      : STRESS_ADD_PCT;
+  const customStressRatePct =
+    stressMode === 'fixed' && i.customStressRatePct != null && Number.isFinite(i.customStressRatePct) && i.customStressRatePct > 0
+      ? Math.min(20, Math.max(0.5, i.customStressRatePct))
+      : null;
+  const customBaseRatePct =
+    i.customBaseRatePct != null && Number.isFinite(i.customBaseRatePct) && i.customBaseRatePct > 0
+      ? Math.min(20, Math.max(0.5, i.customBaseRatePct))
+      : null;
+
+  const defaultIncomeMultiple = i.residency === 'uae_national' ? 8 : 7;
+  const incomeMultipleCap =
+    i.customIncomeMultiple != null && Number.isFinite(i.customIncomeMultiple) && i.customIncomeMultiple > 0
+      ? Math.min(15, Math.max(2, i.customIncomeMultiple))
+      : defaultIncomeMultiple;
+
+  const bonusCreditPct =
+    i.bonusCreditPct != null && Number.isFinite(i.bonusCreditPct)
+      ? Math.max(0, Math.min(100, i.bonusCreditPct))
+      : 50;
+  const rentalCreditPct =
+    i.rentalCreditPct != null && Number.isFinite(i.rentalCreditPct)
+      ? Math.max(0, Math.min(100, i.rentalCreditPct))
+      : 80;
+  const customProcessingFeePct =
+    i.customProcessingFeePct != null && Number.isFinite(i.customProcessingFeePct) && i.customProcessingFeePct >= 0
+      ? Math.min(5, i.customProcessingFeePct)
+      : null;
+  const customVatPct =
+    i.customVatPct != null && Number.isFinite(i.customVatPct) && i.customVatPct >= 0
+      ? Math.min(25, i.customVatPct)
+      : 5;
+
+  const hasCustomOverrides =
+    stressMode === 'fixed' ||
+    stressAddPct !== STRESS_ADD_PCT ||
+    customBaseRatePct != null ||
+    dbrCapPct !== 50 ||
+    cardLimitFactorPct !== 5 ||
+    ltvCap !== defaultLtvCap ||
+    incomeMultipleCap !== defaultIncomeMultiple ||
+    maxAge !== defaultMaxAge ||
+    bonusCreditPct !== 50 ||
+    rentalCreditPct !== 80 ||
+    customProcessingFeePct != null ||
+    customVatPct !== 5;
+
+  return {
+    years,
+    maxAge,
+    ltvCap,
+    dbrCapPct,
+    cardLimitFactorPct,
+    cardFactor,
+    stressMode,
+    stressAddPct,
+    customStressRatePct,
+    customBaseRatePct,
+    incomeMultipleCap,
+    bonusCreditPct,
+    rentalCreditPct,
+    customProcessingFeePct,
+    customVatPct,
+    hasCustomOverrides,
+  };
+}
+
+export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
+  const incomeAssessment = assessInputIncome(i);
+  const income = incomeAssessment.assessedMonthlyIncomeAed;
+  const propVal = Math.max(0, Number(i.propertyValueAed) || 0);
+  const rules = resolveUnderwritingRules(i, propVal);
+  const months = Math.round(rules.years * 12);
+  const ltvCap = rules.ltvCap;
+  const cardBurden = Math.max(0, Number(i.creditCardLimitsAed) || 0) * rules.cardFactor;
   const otherDebt =
     Math.max(0, Number(i.existingEmisAed) || 0) + incomeAssessment.apportionedCompanyEmiAed + cardBurden;
-  const maxAllowedDebt = income * 0.5;
+  const maxAllowedDebt = income * (rules.dbrCapPct / 100);
   const rawRoom = maxAllowedDebt - otherDebt;
   const emiRoom = Math.max(0, rawRoom);
   const existingDbrPct = income > 0 ? Math.round(((otherDebt / income) * 100) * 10) / 10 : otherDebt > 0 ? 100 : 0;
   const profile = profileFor(i);
   const byLtv = Math.round((propVal * ltvCap) / 100);
-  const incomeMultipleCap = i.residency === 'uae_national' ? 8 : 7;
-  const maxByIncomeMultiple = Math.floor(income * 12 * incomeMultipleCap);
+  const maxByIncomeMultiple = Math.floor(income * 12 * rules.incomeMultipleCap);
+  const vatMult = 1 + rules.customVatPct / 100;
 
   const rows = PROPOSAL_BANKS.filter((b) => i.preference === 'all' || (i.preference === 'islamic' ? b.islamic : !b.islamic)).map(
     (bank): EligibilityRow => {
@@ -246,7 +367,7 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         existingDbrPct,
         targetStressedDbrPct: existingDbrPct,
         excessMonthlyDebtAed: rawRoom < 0 ? Math.ceil(Math.abs(rawRoom)) : 0,
-        requiredCardReductionAed: rawRoom < 0 ? Math.ceil(Math.abs(rawRoom) / CARD_LIMIT_FACTOR) : 0,
+        requiredCardReductionAed: rawRoom < 0 && rules.cardFactor > 0 ? Math.ceil(Math.abs(rawRoom) / rules.cardFactor) : 0,
         downPaymentAed: propVal,
         estimatedFeesAed: emptyClosing.total,
         totalHandoverCashAed: propVal + emptyClosing.total,
@@ -254,12 +375,15 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
       if (!terms) {
         return { ...base, verdict: 'Not offered', ratePct: null, stressRatePct: null, note: 'No product for this client type in the rate sheet.' };
       }
-      if (terms.fixedRatePct == null) {
+      if (terms.fixedRatePct == null && rules.customBaseRatePct == null) {
         return { ...base, verdict: 'Rate not in sheet', ratePct: null, stressRatePct: null, note: 'Ask the bank for a rate.' };
       }
 
-      const rate = terms.fixedRatePct;
-      const stressRate = Number((rate + STRESS_ADD_PCT).toFixed(2));
+      const rate = rules.customBaseRatePct ?? terms.fixedRatePct!;
+      const stressRate =
+        rules.stressMode === 'fixed' && rules.customStressRatePct != null
+          ? Number(rules.customStressRatePct.toFixed(2))
+          : Number((rate + rules.stressAddPct).toFixed(2));
       const unit = annuityPayment(1, stressRate, months);
       const byDbrRaw = unit > 0 ? Math.floor(emiRoom / unit) : 0;
       const byDbr = Math.min(byDbrRaw, maxByIncomeMultiple);
@@ -273,11 +397,13 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         income > 0 ? ((otherDebt + targetStressEmi) / income) * 100 : byLtv > 0 || otherDebt > 0 ? 100 : 0;
       const monthlyExcessForFullLtv = Math.max(0, Math.ceil(otherDebt + targetStressEmi - maxAllowedDebt));
       const monthlyDeficitNow = rawRoom < 0 ? Math.ceil(Math.abs(rawRoom)) : monthlyExcessForFullLtv;
-      const cardCutNeeded = monthlyDeficitNow > 0 ? Math.ceil(monthlyDeficitNow / CARD_LIMIT_FACTOR) : 0;
+      const cardCutNeeded = monthlyDeficitNow > 0 && rules.cardFactor > 0 ? Math.ceil(monthlyDeficitNow / rules.cardFactor) : 0;
       const shortfallAed = Math.max(0, byLtv - maxLoan);
 
       const closing = calculateDldClosingCosts(propVal, maxLoan);
-      const bankPf = maxLoan > 0 ? Math.round(Math.max(maxLoan * (terms.processingFeePct / 100), terms.processingFeeMinAed) * 1.05) : 0;
+      const pfPct = rules.customProcessingFeePct ?? terms.processingFeePct;
+      const pfMin = rules.customProcessingFeePct != null ? 0 : terms.processingFeeMinAed;
+      const bankPf = maxLoan > 0 ? Math.round(Math.max(maxLoan * (pfPct / 100), pfMin) * vatMult) : 0;
       const estFees =
         closing.dldTransferFee +
         closing.trusteeFee +
@@ -286,7 +412,6 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         bankPf;
       const downPaymentAed = Math.max(0, propVal - maxLoan);
 
-      // Handle zero income / zero property value / broken DBR with exact numbers & clear remarks!
       if (propVal <= 0) {
         return {
           ...base,
@@ -307,7 +432,7 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
           stressRatePct: stressRate,
           stressedDbrPct: 100,
           targetStressedDbrPct: 100,
-          note: 'Assessed monthly income is AED 0 — verified income is required to pass CBUAE 50% DBR.',
+          note: `Assessed monthly income is AED 0 — verified income is required to pass ${rules.dbrCapPct}% DBR.`,
         };
       }
       if (maxLoan <= 0) {
@@ -326,7 +451,7 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
           downPaymentAed: propVal,
           estimatedFeesAed: estFees,
           totalHandoverCashAed: propVal + estFees,
-          note: `DBR broken (${existingDbrPct}% existing vs 50% cap). Reduce monthly debt by ${fmt(Math.ceil(Math.abs(rawRoom)))}/mo (or cut card limits by ${fmt(Math.ceil(Math.abs(rawRoom) / CARD_LIMIT_FACTOR))}) to restore eligibility; full ${ltvCap}% LTV needs ${targetStressed.toFixed(1)}% DBR.`,
+          note: `DBR broken (${existingDbrPct}% existing vs ${rules.dbrCapPct}% cap). Reduce monthly debt by ${fmt(Math.ceil(Math.abs(rawRoom)))}/mo${rules.cardFactor > 0 ? ` (or cut card limits by ${fmt(Math.ceil(Math.abs(rawRoom) / rules.cardFactor))})` : ''} to restore eligibility; full ${ltvCap}% LTV needs ${targetStressed.toFixed(1)}% DBR.`,
         };
       }
 
@@ -351,7 +476,7 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         totalHandoverCashAed: downPaymentAed + estFees,
         note: limited
           ? `DBR caps loan at ${Math.floor((maxLoan / propVal) * 100)}% LTV (${fmt(maxLoan)} vs ${fmt(byLtv)}). Shortfall ${fmt(shortfallAed)} — cut card limits by ${fmt(cardCutNeeded)} or add ${fmt(shortfallAed)} down payment.`
-          : `${rate}% fixed for ${(terms.fixedMonths ?? 0) / 12} years (full ${ltvCap}% LTV eligible).`,
+          : `${rate}% fixed (stress ${stressRate}%) · full ${ltvCap}% LTV eligible.`,
       };
     },
   );
@@ -374,28 +499,24 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
   const incomeAssessment = assessInputIncome(i);
   const income = incomeAssessment.assessedMonthlyIncomeAed;
   const propVal = Math.max(0, Number(i.propertyValueAed) || 0);
+  const rules = resolveUnderwritingRules(i, propVal);
   const personalEmis = Math.max(0, Number(i.existingEmisAed) || 0);
   const apportionedCompanyEmiAed = incomeAssessment.apportionedCompanyEmiAed;
   const existingEmis = personalEmis + apportionedCompanyEmiAed;
   const ccLimits = Math.max(0, Number(i.creditCardLimitsAed) || 0);
-  const cardBurdenAed = Math.round(ccLimits * CARD_LIMIT_FACTOR);
+  const cardBurdenAed = Math.round(ccLimits * rules.cardFactor);
   const totalExistingDebtAed = Math.round(existingEmis + cardBurdenAed);
-  const maxAllowedDebtAed = Math.floor(income * 0.5);
-  const rawRoom = income * 0.5 - totalExistingDebtAed;
+  const maxAllowedDebtAed = Math.floor(income * (rules.dbrCapPct / 100));
+  const rawRoom = income * (rules.dbrCapPct / 100) - totalExistingDebtAed;
   const emiRoomAed = Math.max(0, Math.floor(rawRoom));
   const emiDeficitAed = rawRoom < 0 ? Math.ceil(Math.abs(rawRoom)) : 0;
   const existingDbrPct = income > 0 ? Number(((totalExistingDebtAed / income) * 100).toFixed(1)) : totalExistingDebtAed > 0 ? 100 : 0;
 
-  const { years: effectiveTenureYears, maxAge: ageCapYears } = effectiveTenure(i);
-  const ltvCapPct = cbuaeMaxLtvPct({
-    residency: i.residency,
-    propertyValueAed: propVal,
-    firstProperty: i.firstProperty,
-    offPlan: i.offPlan,
-    selfEmployedMethod: i.employment === 'self_employed' ? i.selfEmployedMethod : undefined,
-  });
+  const effectiveTenureYears = rules.years;
+  const ageCapYears = rules.maxAge;
+  const ltvCapPct = rules.ltvCap;
   const maxLoanByLtvAed = Math.round((propVal * ltvCapPct) / 100);
-  const incomeMultipleCap = i.residency === 'uae_national' ? 8 : 7;
+  const incomeMultipleCap = rules.incomeMultipleCap;
   const maxLoanByIncomeMultipleAed = Math.floor(income * 12 * incomeMultipleCap);
 
   const eligibleCount = rows.filter((r) => r.verdict === 'Eligible').length;
@@ -411,11 +532,15 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
   const recommendedLoanAed = benchmarkBank?.maxLoanAed ?? 0;
   const recommendedEmiAed = benchmarkBank?.emiAed ?? 0;
   const recommendedRatePct = benchmarkBank?.ratePct ?? null;
-  const recommendedStressRatePct = benchmarkBank?.stressRatePct ?? 5.99;
+  const recommendedStressRatePct =
+    benchmarkBank?.stressRatePct ??
+    (rules.stressMode === 'fixed' && rules.customStressRatePct != null
+      ? rules.customStressRatePct
+      : Number(((rules.customBaseRatePct ?? 3.99) + rules.stressAddPct).toFixed(2)));
   const shortfallVsLtvAed = Math.max(0, maxLoanByLtvAed - recommendedLoanAed);
   const excessMonthly = benchmarkBank?.excessMonthlyDebtAed ?? emiDeficitAed;
-  const requiredCardReductionAed = excessMonthly > 0 ? Math.ceil(excessMonthly / CARD_LIMIT_FACTOR) : 0;
-  const requiredExtraIncomeAed = excessMonthly > 0 ? Math.ceil(excessMonthly * 2) : 0;
+  const requiredCardReductionAed = excessMonthly > 0 && rules.cardFactor > 0 ? Math.ceil(excessMonthly / rules.cardFactor) : 0;
+  const requiredExtraIncomeAed = excessMonthly > 0 ? Math.ceil(excessMonthly / (rules.dbrCapPct / 100)) : 0;
   const maxAffordablePropertyAed =
     benchmarkBank && ltvCapPct > 0 ? Math.floor(benchmarkBank.byDbrAed / (ltvCapPct / 100)) : 0;
 
@@ -425,9 +550,12 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
   const closing = calculateDldClosingCosts(propVal, recommendedLoanAed);
   const valFee = recommendedLoanAed > 0 ? (benchmarkBank?.bank.valuationFeeAed ?? 3150) : 0;
   const terms = benchmarkBank ? benchmarkBank.bank.profiles[benchmarkBank.profile] : null;
+  const vatMult = 1 + rules.customVatPct / 100;
+  const pfPct = rules.customProcessingFeePct ?? (terms?.processingFeePct ?? 0);
+  const pfMin = rules.customProcessingFeePct != null ? 0 : (terms?.processingFeeMinAed ?? 0);
   const bankPf =
-    recommendedLoanAed > 0 && terms
-      ? Math.round(Math.max(recommendedLoanAed * (terms.processingFeePct / 100), terms.processingFeeMinAed) * 1.05)
+    recommendedLoanAed > 0 && (terms || rules.customProcessingFeePct != null)
+      ? Math.round(Math.max(recommendedLoanAed * (pfPct / 100), pfMin) * vatMult)
       : 0;
   const downPaymentAed = Math.max(0, propVal - recommendedLoanAed);
   const totalFeesAed = closing.dldTransferFee + closing.trusteeFee + closing.mortgageRegFee + valFee + bankPf;
@@ -437,14 +565,14 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
   let advisorRemark = '';
 
   if (overallStatus === 'Eligible') {
-    advisorRemark = `Approved for full ${ltvCapPct}% LTV (${fmt(recommendedLoanAed)}) across ${eligibleCount} UAE bank${eligibleCount > 1 ? 's' : ''}. Best indicative rate: ${recommendedRatePct}% (${fmt(recommendedEmiAed)}/mo EMI, ${benchmarkBank?.stressedDbrPct ?? 0}% stressed DBR vs 50% CBUAE ceiling).`;
+    advisorRemark = `Approved for full ${ltvCapPct}% LTV (${fmt(recommendedLoanAed)}) across ${eligibleCount} UAE bank${eligibleCount > 1 ? 's' : ''}. Best indicative rate: ${recommendedRatePct}% (${fmt(recommendedEmiAed)}/mo EMI, ${benchmarkBank?.stressedDbrPct ?? 0}% stressed DBR vs ${rules.dbrCapPct}% cap at ${recommendedStressRatePct.toFixed(2)}% stress).`;
     remediationSteps.push(`Proceed to Bank Pre-Approval with ${benchmarkBank?.bank.name || 'top-ranked lender'} (est. 3–5 working days).`);
     remediationSteps.push(`Prepare ${fmt(totalCashAtHandoverAed)} total cash at handover (${fmt(downPaymentAed)} down payment + ${fmt(totalFeesAed)} DLD/bank fees).`);
   } else if (overallStatus === 'Limited by DBR') {
     advisorRemark = `Partially eligible (DBR limited): assessed income supports ${fmt(recommendedLoanAed)} (${propVal > 0 ? Math.floor((recommendedLoanAed / propVal) * 100) : 0}% LTV) instead of full ${ltvCapPct}% LTV (${fmt(maxLoanByLtvAed)}) — shortfall of ${fmt(shortfallVsLtvAed)}.`;
     remediationSteps.push(`Option A (Extra Down Payment): Proceed immediately with ${fmt(recommendedLoanAed)} loan by bringing ${fmt(downPaymentAed)} down payment (${fmt(shortfallVsLtvAed)} above standard ${100 - ltvCapPct}%).`);
     if (requiredCardReductionAed > 0 && ccLimits > 0) {
-      remediationSteps.push(`Option B (Cancel / Lower Credit Cards): Reduce total card limits by ${fmt(Math.min(ccLimits, requiredCardReductionAed))} to free up to ${fmt(Math.round(Math.min(ccLimits, requiredCardReductionAed) * 0.05))}/mo in CBUAE DBR.`);
+      remediationSteps.push(`Option B (Cancel / Lower Credit Cards): Reduce total card limits by ${fmt(Math.min(ccLimits, requiredCardReductionAed))} to free up to ${fmt(Math.round(Math.min(ccLimits, requiredCardReductionAed) * rules.cardFactor))}/mo in DBR.`);
     }
     if (requiredExtraIncomeAed > 0) {
       remediationSteps.push(`Option C (Co-Borrower / Bonus / Rental Income): Add ${fmt(requiredExtraIncomeAed)}/mo verified income to unlock full ${ltvCapPct}% LTV.`);
@@ -456,9 +584,9 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
     if (propVal <= 0 || income <= 0) {
       advisorRemark = 'Incomplete inputs: please enter both Income Details and Property Value above AED 0 to calculate UAE bank eligibility and handover cash.';
     } else if (emiDeficitAed > 0) {
-      advisorRemark = `Eligibility broken under CBUAE 50% DBR cap: existing liabilities (${fmt(totalExistingDebtAed)}/mo = ${existingDbrPct}% DBR) already exceed 50% of assessed monthly income (${fmt(maxAllowedDebtAed)}/mo) by ${fmt(emiDeficitAed)}/mo. No bank can lend until monthly debt is reduced.`;
-      remediationSteps.push(`Step 1 (Restore 50% Cap): Clear ${fmt(emiDeficitAed)}/mo of existing loan EMIs OR cancel/reduce credit card limits by ${fmt(Math.ceil(emiDeficitAed / CARD_LIMIT_FACTOR))} to bring existing DBR back to 50%.`);
-      remediationSteps.push(`Step 2 (Unlock Full ${ltvCapPct}% LTV = ${fmt(maxLoanByLtvAed)}): Free a total of ${fmt(excessMonthly)}/mo in DBR (equivalent to ${fmt(requiredCardReductionAed)} in card limits) OR add ${fmt(requiredExtraIncomeAed)}/mo co-borrower income.`);
+      advisorRemark = `Eligibility broken under ${rules.dbrCapPct}% DBR cap: existing liabilities (${fmt(totalExistingDebtAed)}/mo = ${existingDbrPct}% DBR) already exceed ${rules.dbrCapPct}% of assessed monthly income (${fmt(maxAllowedDebtAed)}/mo) by ${fmt(emiDeficitAed)}/mo. No bank can lend until monthly debt is reduced.`;
+      remediationSteps.push(`Step 1 (Restore ${rules.dbrCapPct}% Cap): Clear ${fmt(emiDeficitAed)}/mo of existing loan EMIs${rules.cardFactor > 0 ? ` OR cancel/reduce credit card limits by ${fmt(Math.ceil(emiDeficitAed / rules.cardFactor))}` : ''} to bring existing DBR back within cap.`);
+      remediationSteps.push(`Step 2 (Unlock Full ${ltvCapPct}% LTV = ${fmt(maxLoanByLtvAed)}): Free a total of ${fmt(excessMonthly)}/mo in DBR${requiredCardReductionAed > 0 ? ` (equivalent to ${fmt(requiredCardReductionAed)} in card limits)` : ''} OR add ${fmt(requiredExtraIncomeAed)}/mo income.`);
       remediationSteps.push(`Step 3 (Cash Purchase Fallback): Without debt restructuring, full handover cash required would be ${fmt(totalCashAtHandoverAed)}.`);
     } else {
       advisorRemark = `No matching UAE bank product available for this residency/profile combination (${i.residency.replace('_', ' ')} · ${i.employment}). Review profile or preference filters.`;
@@ -477,13 +605,18 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
 
   const liabilityFormula =
     apportionedCompanyEmiAed > 0
-      ? `${fmt(personalEmis)} personal + ${fmt(apportionedCompanyEmiAed)} company share EMIs + (${fmt(ccLimits)} cards × 5% = ${fmt(cardBurdenAed)})`
-      : `${fmt(personalEmis)} EMIs + (${fmt(ccLimits)} cards × 5% = ${fmt(cardBurdenAed)})`;
+      ? `${fmt(personalEmis)} personal + ${fmt(apportionedCompanyEmiAed)} company share EMIs + (${fmt(ccLimits)} cards × ${rules.cardLimitFactorPct}% = ${fmt(cardBurdenAed)})`
+      : `${fmt(personalEmis)} EMIs + (${fmt(ccLimits)} cards × ${rules.cardLimitFactorPct}% = ${fmt(cardBurdenAed)})`;
+
+  const stressFormula =
+    rules.stressMode === 'fixed' && rules.customStressRatePct != null
+      ? `Custom fixed stress rate ${rules.customStressRatePct}% · ${effectiveTenureYears} yrs`
+      : `${recommendedRatePct != null ? `${recommendedRatePct}% rate + ${rules.stressAddPct}% buffer` : `Standard +${rules.stressAddPct}% stress`} · ${effectiveTenureYears} yrs`;
 
   calculationSteps.push(
     {
-      label: '1. Monthly Income & 50% CBUAE Cap',
-      formula: `${fmt(income)} × 50% · ${incomeMultipleCap}× Annual Cap (${fmt(maxLoanByIncomeMultipleAed)})`,
+      label: `1. Monthly Income & ${rules.dbrCapPct}% DBR Cap`,
+      formula: `${fmt(income)} × ${rules.dbrCapPct}% · ${incomeMultipleCap}× Annual Cap (${fmt(maxLoanByIncomeMultipleAed)})`,
       result: `${fmt(maxAllowedDebtAed)} / mo max total debt`,
     },
     {
@@ -494,15 +627,15 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
     {
       label: '3. Available Monthly Room for Mortgage',
       formula: `${fmt(maxAllowedDebtAed)} − ${fmt(totalExistingDebtAed)}`,
-      result: emiDeficitAed > 0 ? `AED 0 (Over 50% cap by ${fmt(emiDeficitAed)}/mo)` : `${fmt(emiRoomAed)} / mo available`,
+      result: emiDeficitAed > 0 ? `AED 0 (Over ${rules.dbrCapPct}% cap by ${fmt(emiDeficitAed)}/mo)` : `${fmt(emiRoomAed)} / mo available`,
     },
     {
       label: '4. Stress Test Rate & Max Tenure',
-      formula: `${recommendedRatePct != null ? `${recommendedRatePct}% best rate + ${STRESS_ADD_PCT}% buffer` : 'Standard +2% stress'} · ${effectiveTenureYears} yrs`,
+      formula: stressFormula,
       result: `${recommendedStressRatePct.toFixed(2)}% stress rate (${effectiveTenureYears * 12} months)`,
     },
     {
-      label: '5. Max Loan by DBR vs CBUAE LTV Cap',
+      label: '5. Max Loan by DBR vs LTV Cap',
       formula: `DBR Max ${fmt(benchmarkBank?.byDbrAed ?? 0)} vs LTV ${ltvCapPct}% (${fmt(maxLoanByLtvAed)})`,
       result: `${fmt(recommendedLoanAed)} recommended (${shortfallVsLtvAed > 0 ? `${fmt(shortfallVsLtvAed)} below LTV` : 'Full LTV'})`,
     },
@@ -531,6 +664,22 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
     maxLoanByLtvAed,
     effectiveTenureYears,
     ageCapYears,
+    appliedRules: {
+      stressMode: rules.stressMode,
+      stressAddPct: rules.stressAddPct,
+      customStressRatePct: rules.customStressRatePct,
+      customBaseRatePct: rules.customBaseRatePct,
+      dbrCapPct: rules.dbrCapPct,
+      cardLimitFactorPct: rules.cardLimitFactorPct,
+      ltvCapPct,
+      incomeMultipleCap,
+      ageCapYears,
+      bonusCreditPct: rules.bonusCreditPct,
+      rentalCreditPct: rules.rentalCreditPct,
+      customProcessingFeePct: rules.customProcessingFeePct,
+      customVatPct: rules.customVatPct,
+      hasCustomOverrides: rules.hasCustomOverrides,
+    },
     eligibleCount,
     limitedCount,
     ineligibleCount,

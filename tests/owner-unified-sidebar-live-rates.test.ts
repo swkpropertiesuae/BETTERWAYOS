@@ -12,14 +12,14 @@ import {
 const root = process.cwd();
 
 describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
-  it('renames Clients module to CRM and maps all 19 built-in sections cleanly across 6 enterprise categories', () => {
+  it('renames Clients module to CRM and maps all 21 built-in sections cleanly across 6 pinned workflow categories', () => {
     const clientsSection = NAV.find((s) => s.key === 'clients');
     expect(clientsSection).toBeDefined();
     expect(clientsSection?.label).toBe('CRM');
 
     expect(LAUNCHER_CATEGORIES.map((c) => c.id)).toEqual([
-      'internal',
       'crm',
+      'internal',
       'erp',
       'hrm',
       'social',
@@ -33,7 +33,7 @@ describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
     expect([...allCategoryKeys].sort()).toEqual([...navKeys].sort());
   });
 
-  it('places Owner Vault, Docs/KYC, APL, Records, Live Bank Rates & CTO/Avg Balance inside one single grouped Owner sidebar', () => {
+  it('places Owner Vault, Docs/KYC, APL, Records, Live Bank Rates & CTO/Avg Balance inside one single grouped Owner module', () => {
     const ownerSection = NAV.find((s) => s.key === 'shabib_corner');
     expect(ownerSection).toBeDefined();
 
@@ -56,11 +56,12 @@ describe('Owner Unified Sidebar, CRM Categorisation & Live Rates Sync', () => {
     expect(routes).toContain('/os/place?tab=credit-tools');
   });
 
-  it('removes duplicate top stepper and duplicate inner sub-tabs inside Owner workspace', () => {
+  it('replaces permanent left sidebar with WorkspaceNavigatorPopup while keeping Owner workspace clean without duplicate tabs', () => {
     const shellSrc = fs.readFileSync(path.join(root, 'src/components/os/OsShell.tsx'), 'utf8');
     expect(shellSrc).toContain('isOwnerWorkspace');
     expect(shellSrc).toContain('!isOwnerWorkspace && <WorkflowStepper');
-    expect(shellSrc).toContain('swk-sidebar-group');
+    expect(shellSrc).toContain('WorkspaceNavigatorPopup');
+    expect(shellSrc).toContain('bw-nav-popup-trigger');
 
     const ownerViewSrc = fs.readFileSync(
       path.join(root, 'src/components/workspace/OwnerSectionView.tsx'),

@@ -62,16 +62,23 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
 function MortgageDeskInner() {
   const { user, toast } = useOs();
   const searchParams = useSearchParams();
-  // Tab comes from ?tab= (SWKOS sidebar and workflow stepper); old aliases still open the right tab.
+  // Tab comes from ?tab= (Navigator popup and workflow stepper); old aliases still open the right tab.
   const q = searchParams?.get('tab') || '';
   const tab: DeskTab =
     q === 'matcher' || q === 'statement' || q === 'schedule'
       ? q
-      : q === 'cbuae'
-        ? 'statement'
-        : q === 'valuations'
-          ? 'schedule'
-          : 'proposal';
+      : q === 'eligibility'
+        ? 'matcher'
+        : q === 'cbuae'
+          ? 'statement'
+          : q === 'valuations'
+            ? 'schedule'
+            : 'proposal';
+  const buildTabHref = (nextTab: DeskTab) => {
+    const sp = new URLSearchParams(searchParams?.toString() || '');
+    sp.set('tab', nextTab);
+    return `/os/mortgage-desk?${sp.toString()}`;
+  };
   const { data: liveDesk, reload } = useInstantApi<{ events: any[]; valuations: any[]; banks: any[]; cases: any[] }>('/api/v1/mortgage-desk');
   const desk = liveDesk ?? { events: [], valuations: [], banks: [], cases: [] };
 
@@ -173,6 +180,7 @@ function MortgageDeskInner() {
   };
 
   const [currentRatePct, setCurrentRatePct] = useState(6.25);
+  const [customStressAddPct, setCustomStressAddPct] = useState<number>(STRESS_ADD_PCT);
   const [dailyMonth, setDailyMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [dailyTarget, setDailyTarget] = useState(0);
   const [dailyText, setDailyText] = useState('');
@@ -195,8 +203,8 @@ function MortgageDeskInner() {
     calc.borrowerProfile === 'self_employed_low_doc' ||
     calc.borrowerProfile === 'non_resident_self_employed';
   const calcIsNonResident = calc.residency === 'non_resident';
-  // Same stress test as the Eligibility tab: offered rate + 2% (bank practice; CBUAE caps DBR at 50%).
-  const stressRatePct = calc.interestRatePct + STRESS_ADD_PCT;
+  // Editable stress buffer (default CBUAE bank practice +2%).
+  const stressRatePct = calc.interestRatePct + customStressAddPct;
   const elig = calculateCbuaeEligibility({
     ...calc,
     stressRatePct,
@@ -294,6 +302,30 @@ function MortgageDeskInner() {
         }
       />
 
+      {/* Dedicated Mortgage Desk Module Switcher (preserves Permanent Lead Ref #) */}
+      <nav aria-label="Mortgage desk modules" className="flex flex-wrap gap-2">
+        {(
+          [
+            ['proposal', '3-Bank Proposal (Fees + VAT + Custom)'],
+            ['matcher', 'Eligibility & Editable Stress Test'],
+            ['statement', 'DBR, CTO & Bank Statements'],
+            ['schedule', 'Valuations & Lender Panel'],
+          ] as const
+        ).map(([k, label]) => (
+          <Link
+            key={k}
+            href={buildTabHref(k)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border ${
+              tab === k
+                ? 'bg-[var(--bw-primary)] text-white border-[var(--bw-primary)] shadow-sm'
+                : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+            }`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
       {tab === 'proposal' && <ProposalStudioTab />}
       {tab === 'matcher' && <EligibilityTab />}
 
@@ -303,7 +335,7 @@ function MortgageDeskInner() {
             <section className="bw-card p-5 space-y-3">
               <div>
                 <h3 className="text-sm font-bold">Debt burden (DBR), Self-Employed CTO &amp; Loan Limit</h3>
-                <p className="text-xs text-[var(--bw-muted)]">CBUAE: total debt ≤ 50% of assessed income, tenure ≤ 25 years, max {elig.incomeMultipleCap}× annual income. Tested at rate + {STRESS_ADD_PCT}% ({stressRatePct.toFixed(2)}%); cards count at 5% of limit.</p>
+                <p className="text-xs text-[var(--bw-muted)]">CBUAE: total debt ≤ 50% of assessed income, tenure ≤ 25 years, max {elig.incomeMultipleCap}× annual income. Tested at rate + {customStressAddPct}% ({stressRatePct.toFixed(2)}%); cards count at 5% of limit.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Employment Type (Auto-Syncs)">
@@ -382,6 +414,7 @@ function MortgageDeskInner() {
                   </select>
                 </Field>
                 <Field label="New rate (%)"><input type="number" step="0.01" min={0} value={calc.interestRatePct} onChange={(e) => setCalc({ ...calc, interestRatePct: pos(e.target.value) })} className={inp} /></Field>
+                <Field label="Stress buffer (+% editable)"><input type="number" step="0.25" min={0} max={10} value={customStressAddPct} onChange={(e) => setCustomStressAddPct(Math.min(10, pos(e.target.value)))} className={`${inp} font-mono-num font-bold`} /></Field>
                 <Field label="Current rate, for buyout (%)"><input type="number" step="0.01" min={0} value={currentRatePct} onChange={(e) => setCurrentRatePct(pos(e.target.value))} className={inp} /></Field>
               </div>
               {calcIsSelfEmployed && (
@@ -393,11 +426,20 @@ function MortgageDeskInner() {
             </section>
 
             <section className="bw-card p-5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold">Result, Remark &amp; Final Handover</h3>
+              <div
+                className={`rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
+                  elig.verdictStatus === 'Eligible'
+                    ? 'bw-shine-green text-white'
+                    : elig.verdictStatus === 'Partially Eligible (DBR Limited)'
+                      ? 'bw-shine-gold text-[#141918]'
+                      : 'bw-shine-red text-white'
+                }`}
+              >
+                <h3 className="text-sm font-extrabold">Result, Remark &amp; Final Handover</h3>
                 <StatusPill
                   label={elig.verdictStatus}
-                  tone={elig.verdictStatus === 'Eligible' ? 'emerald' : elig.verdictStatus === 'Partially Eligible (DBR Limited)' ? 'gold' : 'red'}
+                  tone={elig.verdictStatus === 'Eligible' ? 'ongoing' : elig.verdictStatus === 'Partially Eligible (DBR Limited)' ? 'followup' : 'alert'}
+                  shine
                 />
               </div>
               <dl className="divide-y divide-[var(--bw-line)] text-[13px]">
@@ -405,7 +447,7 @@ function MortgageDeskInner() {
                 <Line label="Limited by" value={elig.maxLoanByDbrAed < elig.maxLoanByLtvAed ? `Debt burden (LTV allows ${fmtAed(elig.maxLoanByLtvAed)})` : `LTV ${elig.maxLtvPct}% (DBR allows ${fmtAed(elig.maxLoanByDbrAed)})`} />
                 <Line label="Tenure" value={`${elig.maxTenureYears} years`} />
                 <Line label="Monthly EMI" value={fmtAed(elig.monthlyEmiAtRateAed)} />
-                <Line label="DBR at stress rate" value={`${elig.stressedDbrPct}% (existing ${elig.existingDbrPct}% · max 50%)`} />
+                <Line label="DBR at stress rate" value={`${elig.stressedDbrPct}% @ ${stressRatePct.toFixed(2)}% (existing ${elig.existingDbrPct}% · max 50%)`} />
                 <Line label="Down payment" value={fmtAed(elig.downPaymentAed)} />
                 <Line label="DLD and bank fees" value={fmtAed(elig.dldClosingCostsAed)} />
                 <Line label="Total cash required at handover" value={fmtAed(elig.totalCashToCloseAed)} strong />

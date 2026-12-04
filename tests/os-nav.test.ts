@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { NAV, canSee, findNav, launcherApps } from '@/lib/os-nav';
 
 describe('SWKOS-style navigation (src/lib/os-nav.ts)', () => {
-  it('keeps the SWKOS section order and names', () => {
+  it('keeps the Betterway OS section order and names (including Cold Calling & Dedicated Expenses)', () => {
     expect(NAV.map((s) => s.key)).toEqual([
-      'messages', 'phone', 'shabib_corner', 'command', 'dashboard', 'master_log', 'pipeline', 'clients', 'mortgage_desk',
+      'cold_calling', 'expenses', 'messages', 'phone', 'shabib_corner', 'command', 'dashboard', 'master_log', 'pipeline', 'clients', 'mortgage_desk',
       'sales', 'vault', 'finance', 'compliance', 'website', 'team', 'field', 'ai_lab', 'tools', 'admin',
     ]);
     expect(NAV.find((s) => s.key === 'shabib_corner')!.items.slice(0, 2).map((i) => i.label)).toEqual(['Owner Home', 'Decisions']);

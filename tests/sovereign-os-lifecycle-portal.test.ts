@@ -228,7 +228,8 @@ describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 
     expect(pageSectionsSrc).toContain('data-bw-sticky-card');
 
     const homeBoardSrc = fs.readFileSync(path.join(root, 'src/components/office/HomeStickyBoard.tsx'), 'utf8');
-    expect(homeBoardSrc).toContain('update_dept');
+    expect(homeBoardSrc).toContain('Assigned Tasks');
+    expect(homeBoardSrc).not.toContain('Total Closings');
     expect(homeBoardSrc).toContain('data-bw-sticky-inline-editor');
     expect(homeBoardSrc).toContain('data-bw-sticky-card');
     expect(homeBoardSrc).toContain('canCustomise');
@@ -453,15 +454,15 @@ describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 
     expect(salariedSummary.calculationSteps).toHaveLength(6);
   });
 
-  it('4. Enforces mandatory Co-Borrower 1:1 parity + mandatory Work Emails and strict Creator-Only Isolation (Owners see all)', async () => {
+  it('4. Allows optional Co-Borrower (can be neglected), preserves 1:1 parity when included, and enforces strict Creator-Only Isolation (Owners see all)', async () => {
     const warda = makeSessionUser('warda@betterwaymortgages.com'); // OWNER
     const shabib = makeSessionUser('shabib@betterwaymortgages.com'); // OWNER
     const asif = makeSessionUser('asif@betterwaymortgages.com'); // ADVISOR (USR-07)
     const reshma = makeSessionUser('reshma@betterwaymortgages.com'); // ADVISOR (USR-08)
 
-    // Missing Co-Borrower Work Email -> MUST reject
+    // When Co-Borrower IS provided, missing Co-Borrower Work Email -> MUST reject
     const badCoEmail = sampleValidLoginInput();
-    badCoEmail.coBorrower.workEmail = '';
+    badCoEmail.coBorrower!.workEmail = '';
     await expect(createCaseLogin(asif, badCoEmail)).rejects.toThrow(/Co-Borrower official Work Email is mandatory/i);
 
     // Missing Main Applicant Work Email -> MUST reject
@@ -469,7 +470,17 @@ describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 
     badMainEmail.mainApplicant.workEmail = 'not-an-email';
     await expect(createCaseLogin(asif, badMainEmail)).rejects.toThrow(/Main Applicant official Work Email is mandatory/i);
 
-    // Valid Case Login created by Asif
+    // Single-applicant Case Login (Co-Borrower neglected/omitted) -> MUST succeed cleanly without co_borrower docs
+    const singleApplicantInput = sampleValidLoginInput({ coBorrower: null, hasCoBorrower: false });
+    const singleCreated = await createCaseLogin(asif, singleApplicantInput);
+    expect(singleCreated.record.coBorrower).toBeNull();
+    expect(singleCreated.record.documents.some((d) => d.owner === 'co_borrower')).toBe(false);
+    expect(singleCreated.record.documents.some((d) => d.owner === 'main_applicant')).toBe(true);
+
+    // Reset before isolation assertions so Asif starts with a single known Case Login
+    resetCaseLoginsLocalStoreForTest();
+
+    // Valid Joint Case Login created by Asif
     const created = await createCaseLogin(asif, sampleValidLoginInput());
     expect(created.record.refId).toMatch(/^BW-LGN-\d{4}-\d{4,}$/);
     expect(created.clientPortalProvisioned.tempPassword).toMatch(/^BW-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
@@ -514,8 +525,8 @@ describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 
     const inputB = sampleValidLoginInput();
     inputB.mainApplicant.fullName = 'Farhan Siddiqui';
     inputB.mainApplicant.workEmail = 'farhan@adnoc-group.ae';
-    inputB.coBorrower.fullName = 'Sana Siddiqui';
-    inputB.coBorrower.workEmail = 'sana@adnoc-group.ae';
+    inputB.coBorrower!.fullName = 'Sana Siddiqui';
+    inputB.coBorrower!.workEmail = 'sana@adnoc-group.ae';
     const loginB = await createCaseLogin(reshma, inputB);
 
     // Client A activates portal using Reference ID + Temporary Password

@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Banknote,
+  BarChart3,
   Building2,
+  Calendar,
   CheckCircle2,
   Crown,
   Download,
@@ -30,6 +34,7 @@ import {
   XCircle,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { FormCustomiser } from '@/components/office/FormCustomiser';
 import { invalidateApiCache, useInstantApi } from '@/lib/client-cache';
 import { openDocumentPreviewStudio } from '@/lib/workspace/exporters';
 import {
@@ -55,7 +60,18 @@ import {
   type VatMode,
 } from '@/lib/office/expenses-petty-cash';
 
-type HubTab = 'my_sheet' | 'all_staff' | 'company_sheet' | 'petty_cash';
+export type ExpenseHubTab = 'my_sheet' | 'all_staff' | 'company_sheet' | 'petty_cash' | 'reports';
+type ReportRange = 'ALL_TIME' | 'THIS_MONTH' | 'LAST_30D' | 'THIS_QUARTER' | 'THIS_YEAR' | 'CUSTOM';
+type ReportScope = 'ALL' | 'STAFF_CLAIMS' | 'COMPANY_EXPENSES' | 'PETTY_CASH';
+
+const EXPENSE_BUILTINS = [
+  { key: 'date', label: 'Voucher Date' },
+  { key: 'category', label: 'Category' },
+  { key: 'vendor', label: 'Vendor / Merchant' },
+  { key: 'amount', label: 'AED Amount & 5% VAT' },
+  { key: 'case_ref', label: 'Lead / Case Ref #' },
+  { key: 'proof', label: 'Receipt Proof' },
+];
 
 const AED = new Intl.NumberFormat('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtAedExact = (n: number) => `AED ${AED.format(Number.isFinite(n) ? n : 0)}`;
@@ -165,14 +181,16 @@ async function prepareProofAttachment(file: File): Promise<ExpenseProofAttachmen
   };
 }
 
-function ClaimStatusBadge({ status }: { status: StaffClaimStatus | CompanyExpenseStatus }) {
+function ClaimStatusBadge({ status }: { status: StaffClaimStatus | CompanyExpenseStatus | string }) {
   const styles: Record<string, string> = {
-    Submitted: 'bg-[#fef7e6] text-[#8a6518] border-[#d7b158]/50',
-    'Pending Payment': 'bg-[#fef7e6] text-[#8a6518] border-[#d7b158]/50',
-    Approved: 'bg-[#e7f5f0] text-[#0b5645] border-[#0e6954]/30',
-    Reimbursed: 'bg-[#074637] text-white border-[#0c624d]',
-    Paid: 'bg-[#074637] text-white border-[#0c624d]',
-    Rejected: 'bg-[#fdecec] text-[#9f1d22] border-[#dc2626]/30',
+    Submitted: 'bw-pill-followup',
+    'Pending Payment': 'bw-pill-followup',
+    Approved: 'bw-pill-ongoing',
+    Reimbursed: 'bw-pill-ongoing',
+    Paid: 'bw-pill-ongoing',
+    Rejected: 'bw-pill-alert-red',
+    'FLOAT IN': 'bw-pill-ongoing',
+    'CASH OUT': 'bw-pill-followup',
   };
   return (
     <span
@@ -306,7 +324,13 @@ function ProofCell({
   );
 }
 
-export function HomeExpensePettyCashHub() {
+export function HomeExpensePettyCashHub({
+  mode = 'full',
+  initialTab,
+}: {
+  mode?: 'compact' | 'full';
+  initialTab?: ExpenseHubTab;
+} = {}) {
   const { user, toast } = useOs();
   const apiUrl = user?.id ? `/api/v1/office/expenses-petty-cash` : null;
   const { data: apiData, reload } = useInstantApi<ExpenseHubPayload>(apiUrl);
@@ -318,16 +342,24 @@ export function HomeExpensePettyCashHub() {
     data?.permissions.canManageCompanyLedger ?? (user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN'),
   );
 
-  const [tab, setTab] = useState<HubTab>('my_sheet');
+  const [tab, setTab] = useState<ExpenseHubTab>(initialTab ?? 'my_sheet');
   const [busy, setBusy] = useState(false);
 
-  // Sync payload & safe default tab whenever user switches
+  // ── 5. All-Time Reports & Analytics Filters ──
+  const [repRange, setRepRange] = useState<ReportRange>('ALL_TIME');
+  const [repScope, setRepScope] = useState<ReportScope>('ALL');
+  const [repStatus, setRepStatus] = useState<string>('ALL');
+  const [repSearch, setRepSearch] = useState('');
+  const [repFrom, setRepFrom] = useState('');
+  const [repTo, setRepTo] = useState('');
+
+  // Sync payload & safe default tab whenever user switches or initialTab changes
   useEffect(() => {
     setLivePayload(null);
-    setTab(user?.isOwner ? 'all_staff' : 'my_sheet');
+    setTab(initialTab ?? (user?.isOwner ? 'all_staff' : 'my_sheet'));
     invalidateApiCache('/api/v1/office/expenses-petty-cash');
     if (user?.id) void reload();
-  }, [user?.id, user?.isOwner, reload]);
+  }, [user?.id, user?.isOwner, initialTab, reload]);
 
   useEffect(() => {
     if (!isOwner && tab === 'all_staff') setTab('my_sheet');
@@ -622,9 +654,190 @@ export function HomeExpensePettyCashHub() {
     return list.filter((r) => r.entryType === pcFilterType);
   }, [data?.pettyCashLedger, pcFilterType]);
 
+  // Unified All-Time Data & Reports Engine (respects strict role isolation)
+  type UnifiedReportEntry = {
+    id: string;
+    ref: string;
+    date: string;
+    source: 'STAFF_CLAIMS' | 'COMPANY_EXPENSES' | 'PETTY_CASH';
+    sourceLabel: string;
+    category: string;
+    party: string;
+    person: string;
+    description: string;
+    netAed: number;
+    vatAed: number;
+    grossAed: number;
+    status: string;
+    isCashIn: boolean;
+  };
+
+  const allTimeUniverse = useMemo<UnifiedReportEntry[]>(() => {
+    const rows: UnifiedReportEntry[] = [];
+    const claimsPool = isOwner ? (data?.allStaffClaims ?? []) : (data?.myClaims ?? []);
+    for (const c of claimsPool) {
+      rows.push({
+        id: `clm_${c.id}`,
+        ref: c.voucherNo,
+        date: c.date,
+        source: 'STAFF_CLAIMS',
+        sourceLabel: c.ledger === 'PETTY_CASH' ? 'Staff Petty Cash' : 'Staff Expense Claim',
+        category: c.category,
+        party: c.vendor,
+        person: c.submittedByName,
+        description: c.description || c.proofRef || '—',
+        netAed: c.netAmountAed,
+        vatAed: c.vatAed,
+        grossAed: c.amountAed,
+        status: c.status,
+        isCashIn: false,
+      });
+    }
+    if (canCompany) {
+      for (const e of data?.companyExpenses ?? []) {
+        rows.push({
+          id: `cmp_${e.id}`,
+          ref: e.refNo,
+          date: e.date,
+          source: 'COMPANY_EXPENSES',
+          sourceLabel: 'Company Expense',
+          category: e.category,
+          party: e.vendor,
+          person: e.recordedByName,
+          description: e.description || e.invoiceNo || '—',
+          netAed: e.netAmountAed,
+          vatAed: e.vatAed,
+          grossAed: e.amountAed,
+          status: e.status,
+          isCashIn: false,
+        });
+      }
+      for (const p of data?.pettyCashLedger ?? []) {
+        rows.push({
+          id: `pc_${p.id}`,
+          ref: p.voucherNo,
+          date: p.date,
+          source: 'PETTY_CASH',
+          sourceLabel: p.entryType === 'TOP_UP' ? 'Petty Cash Float In' : 'Petty Cash Out',
+          category: p.category,
+          party: p.partyName,
+          person: p.recordedByName,
+          description: p.description || p.proofRef || '—',
+          netAed: p.amountAed,
+          vatAed: 0,
+          grossAed: p.amountAed,
+          status: p.entryType === 'TOP_UP' ? 'FLOAT IN' : 'CASH OUT',
+          isCashIn: p.entryType === 'TOP_UP',
+        });
+      }
+    }
+    return rows.sort((a, b) => b.date.localeCompare(a.date));
+  }, [data, isOwner, canCompany]);
+
+  const filteredReportRows = useMemo(() => {
+    const today = dubaiTodayIso();
+    const monthPrefix = today.slice(0, 7);
+    const yearPrefix = today.slice(0, 4);
+    const todayMs = Date.parse(`${today}T00:00:00Z`);
+    const qStartMonth = Math.floor((Number(today.slice(5, 7)) - 1) / 3) * 3 + 1;
+    const quarterStart = `${yearPrefix}-${String(qStartMonth).padStart(2, '0')}-01`;
+    const needle = repSearch.trim().toLowerCase();
+
+    return allTimeUniverse.filter((r) => {
+      if (repScope !== 'ALL' && r.source !== repScope) return false;
+      if (repStatus !== 'ALL' && r.status !== repStatus) return false;
+      if (repRange === 'THIS_MONTH' && !r.date.startsWith(monthPrefix)) return false;
+      if (repRange === 'THIS_YEAR' && !r.date.startsWith(yearPrefix)) return false;
+      if (repRange === 'THIS_QUARTER' && r.date < quarterStart) return false;
+      if (repRange === 'LAST_30D') {
+        const ms = Date.parse(`${r.date}T00:00:00Z`);
+        if (Number.isFinite(ms) && todayMs - ms > 30 * 86_400_000) return false;
+      }
+      if (repRange === 'CUSTOM') {
+        if (repFrom && r.date < repFrom) return false;
+        if (repTo && r.date > repTo) return false;
+      }
+      if (
+        needle &&
+        ![r.ref, r.sourceLabel, r.category, r.party, r.person, r.description, r.status]
+          .join(' ')
+          .toLowerCase()
+          .includes(needle)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [allTimeUniverse, repRange, repScope, repStatus, repSearch, repFrom, repTo]);
+
+  const reportAnalytics = useMemo(() => {
+    let totalSpendAed = 0;
+    let totalNetAed = 0;
+    let totalVatAed = 0;
+    let totalFloatInAed = 0;
+    const byMonth = new Map<
+      string,
+      { month: string; staffAed: number; companyAed: number; pettyCashOutAed: number; totalAed: number; count: number }
+    >();
+    const byCategory = new Map<string, { category: string; totalAed: number; count: number }>();
+
+    for (const r of filteredReportRows) {
+      if (r.status === 'Rejected') continue;
+      if (r.isCashIn) {
+        totalFloatInAed += r.grossAed;
+        continue;
+      }
+      totalSpendAed += r.grossAed;
+      totalNetAed += r.netAed;
+      totalVatAed += r.vatAed;
+
+      const mKey = (r.date || '').slice(0, 7) || 'Unknown';
+      const m = byMonth.get(mKey) ?? {
+        month: mKey,
+        staffAed: 0,
+        companyAed: 0,
+        pettyCashOutAed: 0,
+        totalAed: 0,
+        count: 0,
+      };
+      if (r.source === 'STAFF_CLAIMS') m.staffAed += r.grossAed;
+      if (r.source === 'COMPANY_EXPENSES') m.companyAed += r.grossAed;
+      if (r.source === 'PETTY_CASH') m.pettyCashOutAed += r.grossAed;
+      m.totalAed += r.grossAed;
+      m.count += 1;
+      byMonth.set(mKey, m);
+
+      const c = byCategory.get(r.category) ?? { category: r.category, totalAed: 0, count: 0 };
+      c.totalAed += r.grossAed;
+      c.count += 1;
+      byCategory.set(r.category, c);
+    }
+
+    return {
+      totalSpendAed,
+      totalNetAed,
+      totalVatAed,
+      totalFloatInAed,
+      months: [...byMonth.values()].sort((a, b) => b.month.localeCompare(a.month)),
+      categories: [...byCategory.values()].sort((a, b) => b.totalAed - a.totalAed),
+    };
+  }, [filteredReportRows]);
+
   // Exports (CSV + Official Branded Betterway Letterhead PDF)
   const exportCurrentCsv = () => {
     const today = dubaiTodayIso();
+    if (tab === 'reports') {
+      const csv = buildSafeCsv(
+        ['Date', 'Ref #', 'Ledger', 'Category', 'Vendor / Party', 'Submitted / Recorded By', 'Description', 'Net AED', 'VAT 5% AED', 'Gross AED', 'Status'],
+        filteredReportRows.map((r) => [
+          r.date, r.ref, r.sourceLabel, r.category, r.party, r.person, r.description,
+          r.netAed.toFixed(2), r.vatAed.toFixed(2), r.grossAed.toFixed(2), r.status,
+        ]),
+      );
+      downloadCsvFile(`Betterway-All-Time-Expense-Report-${today}.csv`, csv);
+      toast('Exported All-Time Expense & Petty Cash Master CSV');
+      return;
+    }
     if (tab === 'all_staff' && isOwner) {
       const csv = buildSafeCsv(
         ['Voucher #', 'Date', 'Staff', 'Emp Code', 'Department', 'Ledger', 'Category', 'Vendor', 'Description', 'Proof Ref', 'Case Ref', 'Net AED', 'VAT AED', 'Total AED', 'Status', 'Owner Note'],
@@ -681,6 +894,45 @@ export function HomeExpensePettyCashHub() {
 
   const exportCurrentLetterheadPdf = () => {
     const today = dubaiTodayIso();
+    if (tab === 'reports') {
+      openDocumentPreviewStudio({
+        filename: `Betterway-All-Time-Expenses-Report-${today}`,
+        title: 'All-Time Expenses, Staff Claims & Petty Cash Master Report',
+        subtitle: `Betterway Mortgages LLC — Dubai · Range: ${repRange.replace(/_/g, ' ')} · Generated ${today}`,
+        badge: 'ALL-TIME FINANCIAL REPORT',
+        metaPairs: [
+          { label: 'Total Recorded Spend', value: fmtAedExact(reportAnalytics.totalSpendAed) },
+          { label: 'Net Spend (Excl. VAT)', value: fmtAedExact(reportAnalytics.totalNetAed) },
+          { label: 'UAE 5% Input VAT', value: fmtAedExact(reportAnalytics.totalVatAed) },
+          { label: 'Entries Included', value: `${filteredReportRows.length} voucher(s)` },
+        ],
+        sections: [
+          {
+            heading: 'Month-by-Month Spend Summary',
+            rows: reportAnalytics.months.map((m) => ({
+              label: `${m.month} (${m.count} entries)`,
+              value: `Total ${fmtAedExact(m.totalAed)} · Staff ${fmtAedExact(m.staffAed)} · Company ${fmtAedExact(m.companyAed)}`,
+            })),
+          },
+          {
+            heading: 'Top Categories (All Time)',
+            rows: reportAnalytics.categories.slice(0, 15).map((c) => ({
+              label: `${c.category} (${c.count})`,
+              value: fmtAedExact(c.totalAed),
+            })),
+          },
+          {
+            heading: `All-Time Register Extract (${Math.min(filteredReportRows.length, 60)} of ${filteredReportRows.length})`,
+            rows: filteredReportRows.slice(0, 60).map((r) => ({
+              label: `${r.date} · ${r.ref} · ${r.party} (${r.sourceLabel})`,
+              value: `${fmtAedExact(r.grossAed)} [${r.status}] · ${r.person}`,
+            })),
+          },
+        ],
+        branding: { letterheadStyle: 'emerald-gloss', showLetterhead: true, showFooter: true },
+      }, 'pdf');
+      return;
+    }
     if (tab === 'all_staff' && isOwner) {
       const s = data?.allStaffSummary;
       openDocumentPreviewStudio({
@@ -797,6 +1049,156 @@ export function HomeExpensePettyCashHub() {
   const pendingOwnerCount = data?.allStaffSummary?.pendingCount ?? 0;
   const cashBalance = data?.pettyCashSummary?.balanceAed ?? 0;
 
+  // ================================================================= COMPACT MAIN-PAGE MODE (Simple entry + link to dedicated page)
+  if (mode === 'compact') {
+    const recentClaims = myClaims.slice(0, 4);
+    return (
+      <section
+        id="home-expense-petty-cash"
+        aria-label="Quick Expense Sheet"
+        className="rounded-[24px] border border-[var(--bw-line)] bg-[var(--bw-card)] shadow-[var(--bw-shadow-sm)] overflow-hidden"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/55 px-5 py-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-[#074637] text-[#ecd9a2]">
+              <Receipt size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary-ink)]">
+                Quick Expense Sheet
+              </div>
+              <h2 className="m-0 font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--bw-ink)]">
+                Log Expense / Petty Cash · All-Time Reports on Dedicated Page
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-1 text-[11px] font-bold text-[var(--bw-ink)] font-mono-num">
+              My Claims: {fmtAedExact(data?.mySummary.totalClaimedAed ?? 0)}
+            </span>
+            {canCompany && (
+              <span className="rounded-full border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] px-3 py-1 text-[11px] font-bold text-[var(--bw-primary-ink)] font-mono-num">
+                Petty Cash: {fmtAedExact(cashBalance)}
+              </span>
+            )}
+            {isOwner && pendingOwnerCount > 0 && (
+              <Link
+                href="/os/expenses?tab=all_staff"
+                className="bw-pill-followup inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold no-underline"
+              >
+                {pendingOwnerCount} pending review
+              </Link>
+            )}
+            <Link
+              href="/os/expenses?tab=reports"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] px-3.5 py-1.5 text-[11.5px] font-bold text-[var(--bw-ink)] no-underline transition"
+            >
+              <BarChart3 size={13} /> All-Time Reports
+            </Link>
+            <Link
+              href="/os/expenses"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#074637] hover:bg-[#0b5c48] px-3.5 py-1.5 text-[11.5px] font-bold text-white no-underline transition"
+            >
+              Open Full Expense Module <ArrowUpRight size={13} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 space-y-4">
+          {/* Simple 1-Row Quick Entry */}
+          <form onSubmit={submitOwnClaim} className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-12 items-end">
+            <label className="lg:col-span-2 space-y-1">
+              <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Type</span>
+              <select
+                value={claimLedger}
+                onChange={(e) => setClaimLedger(e.target.value as StaffClaimLedger)}
+                className={inputCls}
+              >
+                <option value="EXPENSE_CLAIM">Expense Claim</option>
+                <option value="PETTY_CASH">Petty Cash</option>
+              </select>
+            </label>
+            <label className="lg:col-span-2 space-y-1">
+              <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Category</span>
+              <select
+                value={claimCategory}
+                onChange={(e) => setClaimCategory(e.target.value)}
+                className={inputCls}
+              >
+                {STAFF_EXPENSE_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label className="lg:col-span-2 space-y-1">
+              <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Vendor</span>
+              <input
+                value={claimVendor}
+                onChange={(e) => setClaimVendor(e.target.value)}
+                placeholder="Merchant / place"
+                className={inputCls}
+              />
+            </label>
+            <label className="lg:col-span-2 space-y-1">
+              <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Amount (AED)</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={claimAmount}
+                onChange={(e) => setClaimAmount(e.target.value)}
+                placeholder="e.g. 125.00"
+                className={`${inputCls} font-mono-num`}
+              />
+            </label>
+            <label className="lg:col-span-2 space-y-1">
+              <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Description / Ref</span>
+              <input
+                value={claimDesc}
+                onChange={(e) => setClaimDesc(e.target.value)}
+                placeholder="Purpose or receipt #"
+                className={inputCls}
+              />
+            </label>
+            <div className="lg:col-span-2">
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[12px] border-0 bg-[#074637] hover:bg-[#0b5c48] px-4 text-[12px] font-bold text-white cursor-pointer transition disabled:opacity-50"
+              >
+                <Plus size={14} /> Add Entry
+              </button>
+            </div>
+          </form>
+
+          {/* Compact Recent Entries */}
+          {recentClaims.length > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {recentClaims.map((c) => (
+                <div
+                  key={c.id}
+                  className="flex items-center justify-between gap-2 rounded-[14px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/45 px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-[12px] font-bold text-[var(--bw-ink)]">{c.vendor}</div>
+                    <div className="truncate text-[10.5px] text-[var(--bw-muted)]">
+                      {c.date} · {c.voucherNo}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0 space-y-1">
+                    <div className="font-mono-num text-[12px] font-bold text-[var(--bw-ink)]">{fmtAedExact(c.amountAed)}</div>
+                    <ClaimStatusBadge status={c.status} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section
       id="home-expense-petty-cash"
@@ -813,7 +1215,7 @@ export function HomeExpensePettyCashHub() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#ecd9a2]">
-                  Home Profile · Expense Sheet &amp; Petty Cash
+                  Dedicated Finance Module · Expenses, Petty Cash &amp; All-Time Reports
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[10px] font-bold text-[#c7ece0]">
                   {isOwner ? (
@@ -833,15 +1235,15 @@ export function HomeExpensePettyCashHub() {
               </div>
               <h2 className="m-0 mt-1 font-display text-[19px] sm:text-[21px] font-bold tracking-[-0.025em] text-white leading-tight">
                 {isOwner
-                  ? 'Staff Claims, Company Expense Sheet & Petty Cash Cashbook'
+                  ? 'Staff Claims, Company Expense Sheet, Petty Cash & All-Time Reports'
                   : canCompany
-                    ? 'My Expense Claims, Company Expense Sheet & Petty Cash'
-                    : 'My Expense Sheet & Petty Cash Claims'}
+                    ? 'Expense Claims, Company Expense Sheet, Petty Cash & Reports'
+                    : 'My Expense Sheet, Petty Cash & All-Time History'}
               </h2>
               <p className="m-0 mt-1 text-[12px] text-[#c7ece0]/85 max-w-[780px]">
                 {isOwner
-                  ? 'Every team member enters expenses & petty cash vouchers on their own home page with proof or description. Only Owners see everyone’s claims consolidated here alongside the Company Expense Sheet and live Petty Cash float.'
-                  : 'Log your business expenses or petty cash vouchers right here with receipt proof (photo/PDF) or a clear description. Your claims stay strictly private to you and the Owners (Warda Kapadia & Shabib Siraj).'}
+                  ? 'Full ledger for all staff expense claims, company operating expenses, live petty cash float, and all-time historical analytics & audit exports.'
+                  : 'Log your business expenses or petty cash vouchers with receipt proof or description, and review your full all-time history & reports.'}
               </p>
             </div>
           </div>
@@ -855,6 +1257,7 @@ export function HomeExpensePettyCashHub() {
                 </div>
               </div>
             )}
+            <FormCustomiser form="page:expenses_hub" builtIns={EXPENSE_BUILTINS} />
             <button
               type="button"
               onClick={exportCurrentCsv}
@@ -960,6 +1363,26 @@ export function HomeExpensePettyCashHub() {
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={() => setTab('reports')}
+            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[12px] font-bold transition cursor-pointer border ${
+              tab === 'reports'
+                ? 'bg-white text-[#042c22] border-white shadow-sm'
+                : 'bg-white/10 text-white border-white/15 hover:bg-white/18'
+            }`}
+          >
+            <BarChart3 size={14} />
+            <span>All-Time Data &amp; Reports</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 font-mono-num text-[10px] ${
+                tab === 'reports' ? 'bg-[#074637] text-white' : 'bg-white/15 text-[#ecd9a2]'
+              }`}
+            >
+              {allTimeUniverse.length}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -2109,6 +2532,352 @@ export function HomeExpensePettyCashHub() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= TAB 5: ALL-TIME DATA & REPORTS */}
+      {tab === 'reports' && (
+        <div className="p-5 sm:p-6 space-y-5">
+          {/* Period & Scope Filter Bar */}
+          <div className="rounded-[18px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Calendar size={15} className="text-[var(--bw-primary)]" />
+                <span className="text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--bw-ink)]">
+                  All-Time Data &amp; Financial Reports
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['ALL_TIME', 'All Time'],
+                    ['THIS_MONTH', 'This Month'],
+                    ['LAST_30D', 'Last 30 Days'],
+                    ['THIS_QUARTER', 'This Quarter'],
+                    ['THIS_YEAR', 'This Year'],
+                    ['CUSTOM', 'Custom Dates'],
+                  ] as Array<[ReportRange, string]>
+                ).map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setRepRange(k)}
+                    className={`rounded-full px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer ${
+                      repRange === k
+                        ? 'bg-[#074637] text-white border-[#074637]'
+                        : 'bg-[var(--bw-card)] text-[var(--bw-ink)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+              <label className="space-y-1">
+                <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Ledger Scope</span>
+                <select
+                  value={repScope}
+                  onChange={(e) => setRepScope(e.target.value as ReportScope)}
+                  className={inputCls}
+                >
+                  <option value="ALL">All Permitted Ledgers</option>
+                  <option value="STAFF_CLAIMS">{isOwner ? 'All Staff Claims' : 'My Staff Claims'}</option>
+                  {canCompany && <option value="COMPANY_EXPENSES">Company Operating Expenses</option>}
+                  {canCompany && <option value="PETTY_CASH">Petty Cash Cashbook</option>}
+                </select>
+              </label>
+
+              <label className="space-y-1">
+                <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Status</span>
+                <select value={repStatus} onChange={(e) => setRepStatus(e.target.value)} className={inputCls}>
+                  <option value="ALL">All Statuses</option>
+                  <option value="Submitted">Submitted (Pending)</option>
+                  <option value="Approved">Approved</option>
+                  <option value="Reimbursed">Reimbursed</option>
+                  <option value="Paid">Paid</option>
+                  <option value="Pending Payment">Pending Payment</option>
+                  <option value="Rejected">Rejected</option>
+                  <option value="FLOAT IN">Float In</option>
+                  <option value="CASH OUT">Cash Out</option>
+                </select>
+              </label>
+
+              {repRange === 'CUSTOM' ? (
+                <>
+                  <label className="space-y-1">
+                    <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">From Date</span>
+                    <input type="date" value={repFrom} onChange={(e) => setRepFrom(e.target.value)} className={inputCls} />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">To Date</span>
+                    <input type="date" value={repTo} onChange={(e) => setRepTo(e.target.value)} className={inputCls} />
+                  </label>
+                </>
+              ) : null}
+
+              <label className={`space-y-1 ${repRange === 'CUSTOM' ? 'lg:col-span-1' : 'lg:col-span-3'}`}>
+                <span className="block text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--bw-muted)]">Search All-Time Register</span>
+                <div className="relative">
+                  <Search size={14} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
+                  <input
+                    value={repSearch}
+                    onChange={(e) => setRepSearch(e.target.value)}
+                    placeholder="Ref #, vendor, staff, category, description…"
+                    className={`${inputCls} ps-9`}
+                  />
+                </div>
+              </label>
+            </div>
+          </div>
+
+          {/* All-Time Executive KPI Cards */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-[16px] border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)]/55 p-4">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--bw-primary-ink)]">
+                Total Recorded Spend
+              </div>
+              <div className="mt-1 font-display font-mono-num text-[22px] font-bold tabular-nums text-[var(--bw-primary-ink)]">
+                {fmtAedExact(reportAnalytics.totalSpendAed)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[var(--bw-primary-ink)]/80">
+                {filteredReportRows.length} entries in selected period
+              </div>
+            </div>
+
+            <div className="rounded-[16px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/55 p-4">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--bw-muted)]">
+                Net Spend (Excl. VAT)
+              </div>
+              <div className="mt-1 font-display font-mono-num text-[22px] font-bold tabular-nums text-[var(--bw-ink)]">
+                {fmtAedExact(reportAnalytics.totalNetAed)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[var(--bw-muted)]">Before UAE 5% FTA VAT</div>
+            </div>
+
+            <div className="rounded-[16px] border border-[#d7b158]/45 bg-[#fefaf0] p-4">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[#8a6518]">
+                Total UAE 5% Input VAT
+              </div>
+              <div className="mt-1 font-display font-mono-num text-[22px] font-bold tabular-nums text-[#8a6518]">
+                {fmtAedExact(reportAnalytics.totalVatAed)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[#8a6518]/85">FTA reclaimable input tax</div>
+            </div>
+
+            <div className="rounded-[16px] border border-[var(--bw-line)] bg-[var(--bw-soft)]/55 p-4">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.09em] text-[var(--bw-muted)]">
+                {canCompany ? 'Petty Cash Float In / Balance' : 'Active Vouchers'}
+              </div>
+              <div className="mt-1 font-display font-mono-num text-[22px] font-bold tabular-nums text-[var(--bw-ink)]">
+                {canCompany ? fmtAedExact(cashBalance) : `${filteredReportRows.length}`}
+              </div>
+              <div className="mt-0.5 text-[11px] text-[var(--bw-muted)]">
+                {canCompany ? `Float In: ${fmtAedExact(reportAnalytics.totalFloatInAed)}` : 'All-time personal archive'}
+              </div>
+            </div>
+          </div>
+
+          {/* Month-by-Month + Category Distribution */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="lg:col-span-7 rounded-[18px] border border-[var(--bw-line)] bg-[var(--bw-card)] overflow-hidden">
+              <div className="border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/50 px-4 py-3 flex items-center justify-between">
+                <div className="text-[12px] font-bold text-[var(--bw-ink)]">Month-by-Month All-Time Breakdown</div>
+                <span className="text-[11px] font-mono-num text-[var(--bw-muted)]">{reportAnalytics.months.length} month(s)</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <thead className="border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/35 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">
+                    <tr>
+                      <th className="px-3.5 py-2.5">Month</th>
+                      <th className="px-3.5 py-2.5 text-right">Staff Claims</th>
+                      {canCompany && <th className="px-3.5 py-2.5 text-right">Company Ops</th>}
+                      {canCompany && <th className="px-3.5 py-2.5 text-right">Petty Cash Out</th>}
+                      <th className="px-3.5 py-2.5 text-right">Total Spend</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--bw-line)]">
+                    {reportAnalytics.months.length === 0 ? (
+                      <tr>
+                        <td colSpan={canCompany ? 5 : 3} className="px-4 py-6 text-center text-[var(--bw-muted)]">
+                          No entries match the selected filter range.
+                        </td>
+                      </tr>
+                    ) : (
+                      reportAnalytics.months.map((m) => (
+                        <tr key={m.month} className="hover:bg-[var(--bw-soft)]/35">
+                          <td className="px-3.5 py-2.5 font-mono font-bold text-[var(--bw-ink)]">
+                            {m.month} <span className="text-[10.5px] font-normal text-[var(--bw-muted)]">({m.count})</span>
+                          </td>
+                          <td className="px-3.5 py-2.5 text-right font-mono-num">{fmtAedExact(m.staffAed)}</td>
+                          {canCompany && <td className="px-3.5 py-2.5 text-right font-mono-num">{fmtAedExact(m.companyAed)}</td>}
+                          {canCompany && <td className="px-3.5 py-2.5 text-right font-mono-num">{fmtAedExact(m.pettyCashOutAed)}</td>}
+                          <td className="px-3.5 py-2.5 text-right font-mono-num font-bold text-[var(--bw-primary-ink)]">
+                            {fmtAedExact(m.totalAed)}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-[18px] border border-[var(--bw-line)] bg-[var(--bw-card)] p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-2.5">
+                <div className="text-[12px] font-bold text-[var(--bw-ink)]">Top Spend Categories (All-Time)</div>
+                <span className="text-[11px] font-mono-num text-[var(--bw-muted)]">{reportAnalytics.categories.length} categories</span>
+              </div>
+              {reportAnalytics.categories.length === 0 ? (
+                <p className="text-[12px] text-[var(--bw-muted)] m-0">No category spend in this range.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {reportAnalytics.categories.slice(0, 8).map((c) => {
+                    const pct = reportAnalytics.totalSpendAed > 0 ? Math.min(100, (c.totalAed / reportAnalytics.totalSpendAed) * 100) : 0;
+                    return (
+                      <div key={c.category} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                          <span className="truncate font-semibold text-[var(--bw-ink)]">
+                            {c.category} <span className="text-[var(--bw-muted)]">({c.count})</span>
+                          </span>
+                          <span className="font-mono-num font-bold text-[var(--bw-primary-ink)] shrink-0">
+                            {fmtAedExact(c.totalAed)} · {pct.toFixed(0)}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-[var(--bw-soft)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#074637]"
+                            style={{ width: `${Math.max(pct, 3)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Owner-Only Per-Staff All-Time Summary */}
+          {isOwner && (data?.allStaffSummary?.byStaff?.length ?? 0) > 0 && (
+            <div className="rounded-[18px] border border-[#d7b158]/40 bg-[var(--bw-card)] overflow-hidden">
+              <div className="border-b border-[var(--bw-line)] bg-[#fefaf0] px-4 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-[12px] font-bold text-[#8a6518]">
+                  <Crown size={14} /> Per-Staff All-Time Claim Ledger (Owner Only)
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <thead className="border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/40 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">
+                    <tr>
+                      <th className="px-3.5 py-2.5">Staff Member</th>
+                      <th className="px-3.5 py-2.5">Department</th>
+                      <th className="px-3.5 py-2.5 text-right">Entries</th>
+                      <th className="px-3.5 py-2.5 text-right">Pending</th>
+                      <th className="px-3.5 py-2.5 text-right">Approved</th>
+                      <th className="px-3.5 py-2.5 text-right">Reimbursed</th>
+                      <th className="px-3.5 py-2.5 text-right">All-Time Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--bw-line)]">
+                    {(data?.allStaffSummary?.byStaff ?? []).map((m) => (
+                      <tr key={m.userId} className="hover:bg-[var(--bw-soft)]/35">
+                        <td className="px-3.5 py-2.5 font-bold text-[var(--bw-ink)]">
+                          {m.name} <span className="font-mono text-[10.5px] font-normal text-[var(--bw-muted)]">{m.empCode}</span>
+                        </td>
+                        <td className="px-3.5 py-2.5 text-[var(--bw-muted)]">{m.department}</td>
+                        <td className="px-3.5 py-2.5 text-right font-mono-num">{m.totalCount}</td>
+                        <td className="px-3.5 py-2.5 text-right font-mono-num text-[#8a6518]">{fmtAedExact(m.pendingAed)}</td>
+                        <td className="px-3.5 py-2.5 text-right font-mono-num text-[#0b5645]">{fmtAedExact(m.approvedAed)}</td>
+                        <td className="px-3.5 py-2.5 text-right font-mono-num text-[#074637] font-bold">{fmtAedExact(m.reimbursedAed)}</td>
+                        <td className="px-3.5 py-2.5 text-right font-mono-num font-bold text-[var(--bw-ink)]">{fmtAedExact(m.totalClaimedAed)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Unified All-Time Master Register */}
+          <div className="rounded-[18px] border border-[var(--bw-line)] bg-[var(--bw-card)] overflow-hidden">
+            <div className="border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[12px] font-bold text-[var(--bw-ink)]">
+                Unified All-Time Master Register ({filteredReportRows.length} records)
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={exportCurrentCsv}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3 py-1 text-[11px] font-bold text-[var(--bw-ink)] hover:border-[var(--bw-primary)] cursor-pointer"
+                >
+                  <Download size={12} /> Export Master CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={exportCurrentLetterheadPdf}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#d7b158] bg-[#fef7e6] px-3 py-1 text-[11px] font-bold text-[#8a6518] hover:bg-[#d7b158] hover:text-[#042c22] cursor-pointer"
+                >
+                  <Printer size={12} /> Print All-Time PDF
+                </button>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[12px]">
+                <thead className="border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/35 text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Date &amp; Ref</th>
+                    <th className="px-3.5 py-2.5">Ledger</th>
+                    <th className="px-3.5 py-2.5">Vendor / Party &amp; Category</th>
+                    <th className="px-3.5 py-2.5">Person</th>
+                    <th className="px-3.5 py-2.5 text-right">Net / VAT</th>
+                    <th className="px-3.5 py-2.5 text-right">Gross AED</th>
+                    <th className="px-3.5 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--bw-line)]">
+                  {filteredReportRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-[var(--bw-muted)]">
+                        No records match these filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredReportRows.map((r) => (
+                      <tr key={r.id} className="hover:bg-[var(--bw-soft)]/35">
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <div className="font-mono text-[11.5px] font-bold text-[var(--bw-ink)]">{r.ref}</div>
+                          <div className="text-[11px] text-[var(--bw-muted)]">{r.date}</div>
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap text-[11.5px] font-semibold text-[var(--bw-primary-ink)]">
+                          {r.sourceLabel}
+                        </td>
+                        <td className="px-3.5 py-2.5 max-w-[300px]">
+                          <div className="font-bold text-[var(--bw-ink)] truncate">{r.party}</div>
+                          <div className="text-[11px] text-[var(--bw-muted)] truncate">{r.category}</div>
+                          {r.description && r.description !== '—' && (
+                            <div className="text-[11px] text-[var(--bw-muted)] line-clamp-1">{r.description}</div>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap text-[11.5px] text-[var(--bw-ink)]">{r.person}</td>
+                        <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono-num text-[11px] text-[var(--bw-muted)]">
+                          <div>{fmtAedExact(r.netAed)}</div>
+                          {r.vatAed > 0 && <div className="text-[10px]">VAT {fmtAedExact(r.vatAed)}</div>}
+                        </td>
+                        <td className="px-3.5 py-2.5 text-right whitespace-nowrap font-mono-num font-bold text-[var(--bw-ink)]">
+                          {r.isCashIn ? `+${fmtAedExact(r.grossAed)}` : fmtAedExact(r.grossAed)}
+                        </td>
+                        <td className="px-3.5 py-2.5 whitespace-nowrap">
+                          <ClaimStatusBadge status={r.status} />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

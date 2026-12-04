@@ -42,6 +42,7 @@ export const MORTGAGE_TYPES = [
 ] as const;
 
 export const ENQUIRY_CHANNELS = [
+  'Cold Calling',
   'Website',
   'Online Chat',
   'WhatsApp',
@@ -110,15 +111,16 @@ export interface DualChecklistEntry {
 }
 
 /**
- * Generates 100% parity checklists for Main Applicant and Co-Borrower (including Corporate Work Email verification),
+ * Generates checklists for Main Applicant, optional Co-Borrower (omitted when coBorrowerProfileRaw is null/empty),
  * plus shared Property documents for every Case Login.
  */
 export function buildDualApplicantChecklist(
   mainProfileRaw: string,
-  coBorrowerProfileRaw: string,
+  coBorrowerProfileRaw?: string | null,
 ): DualChecklistEntry[] {
   const mainProfile = normalizeBorrowerProfileForChecklist(mainProfileRaw);
-  const coProfile = normalizeBorrowerProfileForChecklist(coBorrowerProfileRaw);
+  const hasCoBorrower = Boolean(coBorrowerProfileRaw && coBorrowerProfileRaw.trim().length > 0);
+  const coProfile = hasCoBorrower ? normalizeBorrowerProfileForChecklist(coBorrowerProfileRaw!) : null;
 
   const personalFor = (profile: BorrowerProfileType, owner: 'main_applicant' | 'co_borrower'): DualChecklistEntry[] => {
     const base = getChecklistForProfile(profile)
@@ -150,7 +152,7 @@ export function buildDualApplicantChecklist(
 
   return [
     ...personalFor(mainProfile, 'main_applicant'),
-    ...personalFor(coProfile, 'co_borrower'),
+    ...(coProfile ? personalFor(coProfile, 'co_borrower') : []),
     ...propertyDocs,
   ];
 }

@@ -777,7 +777,8 @@ export default function ClientApplicationPortalPage() {
                     </span>
                   </div>
                   <h1 className="mt-3 font-serif text-2xl font-bold text-white sm:text-3xl">
-                    {application.mainApplicant.fullName} &amp; {application.coBorrower.fullName}
+                    {application.mainApplicant.fullName}
+                    {application.coBorrower ? ` & ${application.coBorrower.fullName}` : ''}
                   </h1>
                   <p className="mt-1 text-xs text-white/75">
                     {application.propertyDetails.projectOrBuilding} · {application.propertyDetails.community},{' '}
@@ -925,17 +926,19 @@ export default function ClientApplicationPortalPage() {
                   >
                     Main Applicant ({docStats.main.filter((d) => d.status !== 'pending').length}/{docStats.main.length})
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDocTab('co_borrower')}
-                    className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                      docTab === 'co_borrower'
-                        ? 'bg-[#070E1A] text-white'
-                        : 'text-[#475569] hover:text-[#070E1A]'
-                    }`}
-                  >
-                    Co-Borrower ({docStats.co.filter((d) => d.status !== 'pending').length}/{docStats.co.length})
-                  </button>
+                  {application.coBorrower && (
+                    <button
+                      type="button"
+                      onClick={() => setDocTab('co_borrower')}
+                      className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                        docTab === 'co_borrower'
+                          ? 'bg-[#070E1A] text-white'
+                          : 'text-[#475569] hover:text-[#070E1A]'
+                      }`}
+                    >
+                      Co-Borrower ({docStats.co.filter((d) => d.status !== 'pending').length}/{docStats.co.length})
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setDocTab('property')}
@@ -1015,19 +1018,21 @@ export default function ClientApplicationPortalPage() {
               </div>
             </section>
 
-            {/* Main Applicant & Co-Borrower 1:1 Parity Details */}
-            <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Main Applicant & Optional Co-Borrower Details */}
+            <section className={`grid grid-cols-1 gap-6 ${application.coBorrower ? 'lg:grid-cols-2' : ''}`}>
               <ApplicantSummaryCard
                 title="Main Applicant"
                 badge="PRIMARY BORROWER"
                 applicant={application.mainApplicant}
               />
-              <ApplicantSummaryCard
-                title="Co-Borrower"
-                badge="MANDATORY CO-APPLICANT (1:1 PARITY)"
-                applicant={application.coBorrower}
-                relationship={application.coBorrower.relationshipToMain}
-              />
+              {application.coBorrower && (
+                <ApplicantSummaryCard
+                  title="Co-Borrower"
+                  badge="OPTIONAL CO-APPLICANT"
+                  applicant={application.coBorrower}
+                  relationship={application.coBorrower.relationshipToMain}
+                />
+              )}
             </section>
 
             {/* Advisor Messages & Stage Timeline */}

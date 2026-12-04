@@ -5,6 +5,18 @@ import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { ingestDailyEnquiry, todayDubaiIso } from '@/lib/pipeline/service';
 import { ISO_DATE_RE } from '@/lib/security/guards';
+import {
+  canViewAllLeadStatuses,
+  classifyLeadStatus,
+  createUnifiedLead,
+  listUnifiedLeadsForUser,
+  updateUnifiedLead,
+  type LeadLifecycleStatus,
+} from '@/lib/leads/store';
+
+function isSupabaseConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+}
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -17,36 +29,71 @@ export async function GET(req: Request) {
   if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM is restricted from your role.' }, { status: 403 });
   }
-  const db = await getSupabaseAdmin();
 
-  let q = db.from('leads').select('*').eq('deleted_soft', false).order('created_at', { ascending: false }).limit(250);
-  if (caps.pipelineScope === 'OWN') q = q.eq('assigned_to', auth.user.id);
-  if (dateFilter) q = q.eq('received_date_dubai', dateFilter);
+  const unifiedLeads = await listUnifiedLeadsForUser(auth.user, dateFilter || undefined);
+  let dbLeads: Record<string, unknown>[] = [];
+  let vaultLeads: Record<string, unknown>[] = [];
 
-  const [{ data: leads }, { data: vaultLeads }] = await Promise.all([
-    q,
-    caps.pipelineScope === 'OWN'
-      ? db.from('vault_leads').select('*').eq('assigned_to', auth.user.id).order('created_at', { ascending: false })
-      : db.from('vault_leads').select('*').order('created_at', { ascending: false }).limit(150),
-  ]);
+  if (isSupabaseConfigured()) {
+    try {
+      const db = await getSupabaseAdmin();
+      let q = db.from('leads').select('*').eq('deleted_soft', false).order('created_at', { ascending: false }).limit(250);
+      if (caps.pipelineScope === 'OWN') q = q.eq('assigned_to', auth.user.id);
+      if (dateFilter) q = q.eq('received_date_dubai', dateFilter);
+
+      const [{ data: lData }, { data: vData }] = await Promise.all([
+        q,
+        caps.pipelineScope === 'OWN'
+          ? db.from('vault_leads').select('*').eq('assigned_to', auth.user.id).order('created_at', { ascending: false })
+          : db.from('vault_leads').select('*').order('created_at', { ascending: false }).limit(150),
+      ]);
+      dbLeads = (lData ?? []) as Record<string, unknown>[];
+      vaultLeads = (vData ?? []) as Record<string, unknown>[];
+    } catch {
+      /* offline-safe fallback */
+    }
+  }
+
+  const seenRefs = new Set(unifiedLeads.map((l) => l.reference_code.toUpperCase()));
+  const merged = [
+    ...unifiedLeads.map((l) => ({
+      ...l,
+      status_highlight: classifyLeadStatus(l.status),
+      contact_phone_masked: maskPhoneForRole(l.contact_phone, auth.user, false),
+      contact_phone:
+        auth.user.isOwner || canViewAllLeadStatuses(auth.user.role) || l.created_by_user_id === auth.user.id
+          ? l.contact_phone
+          : maskPhoneForRole(l.contact_phone, auth.user, false),
+    })),
+    ...dbLeads
+      .filter((l) => !seenRefs.has(String(l.reference_code || '').toUpperCase()))
+      .map((l) => ({
+        ...l,
+        received_date_dubai: String(l.received_date_dubai || ''),
+        status_highlight: classifyLeadStatus(String(l.status || 'New')),
+        status_notice: String(l.status_notice || ''),
+        cancellation_reason: String(l.cancellation_reason || ''),
+        follow_up_condition: String(l.follow_up_condition || ''),
+        contact_phone_masked: maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
+        contact_phone: auth.user.isOwner
+          ? String(l.contact_phone || '')
+          : maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
+      })),
+  ];
 
   const today = todayDubaiIso();
-  const safeLeads = (leads ?? []).map((l) => ({
-    ...l,
-    contact_phone_masked: maskPhoneForRole(l.contact_phone, auth.user, false),
-    contact_phone: auth.user.isOwner ? l.contact_phone : maskPhoneForRole(l.contact_phone, auth.user, false),
-  }));
-
-  const safeVault = (vaultLeads ?? []).map((v) => ({
+  const safeVault = vaultLeads.map((v) => ({
     ...v,
-    phone_display: maskPhoneForRole(v.raw_phone, auth.user, false),
+    phone_display: maskPhoneForRole(String(v.raw_phone || ''), auth.user, false),
     raw_phone: auth.user.isOwner ? v.raw_phone : undefined,
   }));
 
   return NextResponse.json({
     todayDubai: today,
-    todayCount: safeLeads.filter((l) => l.received_date_dubai === today).length,
-    leads: safeLeads,
+    todayCount: merged.filter((l) => String(l.received_date_dubai || '') === today).length,
+    ongoingCount: merged.filter((l) => l.status_highlight === 'ONGOING').length,
+    cancelledLostCount: merged.filter((l) => l.status_highlight === 'CANCELLED_LOST').length,
+    leads: merged,
     vaultLeads: safeVault,
   });
 }
@@ -59,18 +106,93 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM writes are restricted from your role.' }, { status: 403 });
   }
   try {
-    const body = await req.json();
-    const lead = await ingestDailyEnquiry({
-      ...body,
-      assignedTo: caps.pipelineScope === 'OWN' ? auth.user.id : body.assignedTo || undefined,
-    });
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const lead = await createUnifiedLead(
+      {
+        contactName: String(body.contactName ?? ''),
+        contactPhone: String(body.contactPhone ?? ''),
+        contactEmail: typeof body.contactEmail === 'string' ? body.contactEmail : '',
+        sourceChannel: typeof body.sourceChannel === 'string' ? body.sourceChannel : 'Website',
+        sourceColdCallId: typeof body.sourceColdCallId === 'string' ? body.sourceColdCallId : undefined,
+        referrerName: typeof body.referrerName === 'string' ? body.referrerName : '',
+        community: typeof body.community === 'string' ? body.community : 'Dubai',
+        propertyPriceAed: Number(body.propertyPriceAed || 0),
+        monthlyIncomeAed: Number(body.monthlyIncomeAed || 0),
+        borrowerProfile: typeof body.borrowerProfile === 'string' ? body.borrowerProfile : 'salaried',
+        notes: typeof body.notes === 'string' ? body.notes : '',
+        status: typeof body.status === 'string' ? (body.status as LeadLifecycleStatus) : 'In Process',
+        statusNotice: typeof body.statusNotice === 'string' ? body.statusNotice : undefined,
+        cancellationReason: typeof body.cancellationReason === 'string' ? body.cancellationReason : undefined,
+        followUpCondition: typeof body.followUpCondition === 'string' ? body.followUpCondition : undefined,
+        nextFollowUpDate: typeof body.nextFollowUpDate === 'string' ? body.nextFollowUpDate : undefined,
+        assignedTo: caps.pipelineScope === 'OWN' ? auth.user.id : typeof body.assignedTo === 'string' ? body.assignedTo : auth.user.id,
+      },
+      auth.user,
+    );
+
+    // Best-effort mirror to Supabase legacy leads table if configured
+    if (isSupabaseConfigured()) {
+      await ingestDailyEnquiry({
+        contactName: lead.contact_name,
+        contactPhone: lead.contact_phone,
+        contactEmail: lead.contact_email,
+        sourceChannel: lead.source_channel,
+        referrerName: lead.referrer_name,
+        community: lead.community,
+        propertyPriceAed: lead.property_price_aed,
+        monthlyIncomeAed: lead.monthly_income_aed,
+        notes: `[Permanent Ref: ${lead.reference_code}] ${lead.notes}`.trim(),
+        assignedTo: lead.assigned_to,
+      }).catch(() => null);
+    }
+
     const safeLead = {
       ...lead,
+      status_highlight: classifyLeadStatus(lead.status),
       contact_phone_masked: maskPhoneForRole(lead.contact_phone, auth.user, false),
-      contact_phone: auth.user.isOwner ? lead.contact_phone : maskPhoneForRole(lead.contact_phone, auth.user, false),
     };
     return NextResponse.json({ ok: true, lead: safeLead }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Lead log failed' }, { status: 400 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  const caps = getCapabilitiesForRole(auth.user.role);
+  if (caps.pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Client CRM updates are restricted from your role.' }, { status: 403 });
+  }
+  try {
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const idOrRef = String(body.id ?? body.referenceCode ?? '');
+    if (!idOrRef) {
+      return NextResponse.json({ error: 'Lead id or referenceCode is required.' }, { status: 400 });
+    }
+    const updated = await updateUnifiedLead(
+      idOrRef,
+      {
+        status: typeof body.status === 'string' ? (body.status as LeadLifecycleStatus) : undefined,
+        statusNotice: typeof body.statusNotice === 'string' ? body.statusNotice : undefined,
+        cancellationReason: typeof body.cancellationReason === 'string' ? body.cancellationReason : undefined,
+        followUpCondition: typeof body.followUpCondition === 'string' ? body.followUpCondition : undefined,
+        nextFollowUpDate: typeof body.nextFollowUpDate === 'string' ? body.nextFollowUpDate : undefined,
+        notes: typeof body.notes === 'string' ? body.notes : undefined,
+        assignedTo: typeof body.assignedTo === 'string' ? body.assignedTo : undefined,
+        caseLoginRefId: typeof body.caseLoginRefId === 'string' ? body.caseLoginRefId : undefined,
+      },
+      auth.user,
+    );
+    return NextResponse.json({
+      ok: true,
+      lead: {
+        ...updated,
+        status_highlight: classifyLeadStatus(updated.status),
+      },
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Lead update failed';
+    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });
   }
 }

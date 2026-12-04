@@ -18,6 +18,8 @@ import {
   Plus,
   UserCheck,
   UserPlus,
+  X,
+  XCircle,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
@@ -32,6 +34,7 @@ import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 const EMPTY_DASHBOARD = {
   todayDubai: '',
   visibilityScope: 'CREATOR_ONLY' as 'OWNER_ALL_COMPANY' | 'CREATOR_ONLY',
+  leadVisibilityScope: 'CREATOR_ONLY' as 'OWNER_ALL_COMPANY' | 'MANAGER_ALL_LEADS' | 'CREATOR_ONLY',
   kpis: {
     loanBookAed: 0,
     expectedDsaAed: 0,
@@ -42,6 +45,8 @@ const EMPTY_DASHBOARD = {
     totalCaseLoginsCount: 0,
     activatedPortalsCount: 0,
     totalLeadsCount: 0,
+    ongoingLeadsCount: 0,
+    cancelledLostLeadsCount: 0,
     activeCasesCount: 0,
     checkedInCount: 0,
     totalStaffCount: 9,
@@ -57,6 +62,29 @@ const EMPTY_DASHBOARD = {
     caseLoginsLoanVolumeAed: 0,
     activatedPortalsCount: 0,
   },
+  leadStatusMonitor: [] as Array<{
+    id: string;
+    referenceCode: string;
+    contactName: string;
+    phoneDisplay: string;
+    sourceChannel: string;
+    community: string;
+    propertyPriceAed: number;
+    monthlyIncomeAed: number;
+    status: string;
+    statusCategory: 'ONGOING' | 'CANCELLED_LOST' | 'NEW_FOLLOWUP';
+    statusNotice: string;
+    cancellationReason: string;
+    followUpCondition: string;
+    nextFollowUpDate: string;
+    creatorId: string;
+    creatorName: string;
+    creatorRole: string;
+    assignedTo: string;
+    assignedToName: string;
+    caseLoginRefId: string;
+    receivedDateDubai: string;
+  }>,
   dayByDayLedger: [] as Array<{
     date: string;
     dayLabel: string;
@@ -99,6 +127,15 @@ export default function DashboardPage() {
   const data = liveData ?? EMPTY_DASHBOARD;
 
   const [ledgerWindow, setLedgerWindow] = useState<'today' | '7d' | '14d'>('7d');
+  const [leadFilter, setLeadFilter] = useState<'ALL' | 'ONGOING' | 'CANCELLED_LOST' | 'NEW_FOLLOWUP'>('ALL');
+  const [dashCancelLead, setDashCancelLead] = useState<{
+    id: string;
+    referenceCode: string;
+    contactName: string;
+    mode: 'Cancelled' | 'Lost';
+  } | null>(null);
+  const [dashCancelNotice, setDashCancelNotice] = useState('');
+  const [dashCancelReason, setDashCancelReason] = useState('');
   const [taskTitle, setTaskTitle] = useState('');
   const [taskPriority, setTaskPriority] = useState<'Critical' | 'High' | 'Normal'>('High');
   const [taskAssignee, setTaskAssignee] = useState('');
@@ -162,6 +199,81 @@ export default function DashboardPage() {
     await reload();
   };
 
+  const updateDashboardLeadStatus = async (
+    leadId: string,
+    patch: { status: string; statusNotice?: string; cancellationReason?: string },
+    okMsg: string,
+  ) => {
+    const r = await fetch('/api/v1/crm/leads', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: leadId, ...patch }),
+    });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      toast(out.error || 'Could not update lead status', 'err');
+      return false;
+    }
+    toast(okMsg);
+    invalidateApiCache('/api/v1/dashboard/overview');
+    await reload();
+    return true;
+  };
+
+  const submitDashCancelLost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!dashCancelLead) return;
+    if (dashCancelReason.trim().length < 3) {
+      toast('Enter a clear cancellation or lost reason.', 'err');
+      return;
+    }
+    const ok = await updateDashboardLeadStatus(
+      dashCancelLead.id,
+      {
+        status: dashCancelLead.mode,
+        statusNotice:
+          dashCancelNotice.trim() ||
+          `RED ALERT (${dashCancelLead.mode.toUpperCase()} — ${dashCancelLead.referenceCode}): ${dashCancelReason.trim()}`,
+        cancellationReason: dashCancelReason.trim(),
+      },
+      `${dashCancelLead.referenceCode} marked ${dashCancelLead.mode} — RED alert published!`,
+    );
+    if (ok) {
+      setDashCancelLead(null);
+      setDashCancelNotice('');
+      setDashCancelReason('');
+    }
+  };
+
+  const leadMonitor: Array<{
+    id: string;
+    referenceCode: string;
+    contactName: string;
+    phoneDisplay: string;
+    sourceChannel: string;
+    community: string;
+    propertyPriceAed: number;
+    monthlyIncomeAed: number;
+    status: string;
+    statusCategory: 'ONGOING' | 'CANCELLED_LOST' | 'NEW_FOLLOWUP';
+    statusNotice: string;
+    cancellationReason: string;
+    followUpCondition: string;
+    nextFollowUpDate: string;
+    creatorId: string;
+    creatorName: string;
+    creatorRole: string;
+    assignedTo: string;
+    assignedToName: string;
+    caseLoginRefId: string;
+    receivedDateDubai: string;
+  }> = data.leadStatusMonitor ?? [];
+
+  const ongoingLeads = leadMonitor.filter((l) => l.statusCategory === 'ONGOING');
+  const cancelledLostLeads = leadMonitor.filter((l) => l.statusCategory === 'CANCELLED_LOST');
+  const visibleMonitorLeads =
+    leadFilter === 'ALL' ? leadMonitor : leadMonitor.filter((l) => l.statusCategory === leadFilter);
+
   const firstName = user?.name?.split(' ')[0];
   const lc = data.lifecycleSummary ?? EMPTY_DASHBOARD.lifecycleSummary;
   const allLedgerRows = data.dayByDayLedger ?? [];
@@ -188,17 +300,21 @@ export default function DashboardPage() {
       {/* 21st.dev Brand-Matched Sovereign Executive Welcome Hero Card */}
       <SovereignWelcomeBanner
         eyebrow={
-          user?.isOwner
-            ? 'Owner Global Command · Day-by-Day'
-            : 'Personal Creator Desk · Creator-Isolated'
+          data.leadVisibilityScope === 'OWNER_ALL_COMPANY'
+            ? 'Owner Global Command · All Leads & Day-by-Day'
+            : data.leadVisibilityScope === 'MANAGER_ALL_LEADS'
+              ? 'Main Manager Command · All Team Leads & Alerts'
+              : 'Creator Lead Desk · Live Status Monitor'
         }
         roleBadge={user?.designation ?? 'Betterway Dubai'}
         title={user?.isOwner ? 'Executive Mortgage Command' : 'Your Daily Mortgage'}
         accentText={user?.isOwner ? 'Dashboard' : 'Desk'}
         subtitle={
           <>
-            {firstName ? `Welcome back, ${firstName}. ` : ''}Live command across{' '}
-            <strong className="text-white">1. Leads → 2. Enquiry (Calc &amp; DBR) → 3. Client (Case Login)</strong> with day-by-day pipeline progression &amp; Client Portal status.
+            {firstName ? `Welcome back, ${firstName}. ` : ''}Live visibility across{' '}
+            <strong className="text-white">Ongoing Leads (Highlighted Green)</strong>,{' '}
+            <strong className="text-[#fecaca]">Cancelled / Lost Alerts (Highlighted Red + Reason)</strong> &amp;{' '}
+            <strong className="text-white">Permanent Ref # Case Logins</strong>.
           </>
         }
         metrics={[
@@ -210,16 +326,16 @@ export default function DashboardPage() {
             href: '/os/pipeline',
           },
           {
-            label: 'Client Case Logins',
-            value: lc.totalClientsLogins,
-            sub: `+${lc.todayClientsLogins} logged today · ${lc.activatedPortalsCount} portals`,
+            label: 'Ongoing Leads (Green)',
+            value: ongoingLeads.length,
+            sub: `${lc.totalClientsLogins} case logins · ${lc.activatedPortalsCount} portals`,
             tone: 'emerald',
-            href: '/os/coordinator',
+            href: '/os/crm',
           },
           {
-            label: 'Leads & Enquiries',
-            value: `${lc.totalLeads} / ${lc.totalEnquiries}`,
-            sub: `+${lc.todayLeads} leads · +${lc.todayEnquiries} enquiries today`,
+            label: 'Cancelled / Lost Alerts',
+            value: cancelledLostLeads.length,
+            sub: cancelledLostLeads.length > 0 ? 'Red notice & reason below' : 'Zero cancelled alerts',
             tone: 'neutral',
             href: '/os/crm',
           },
@@ -257,6 +373,310 @@ export default function DashboardPage() {
         }
       />
 
+      {/* ================================================================= LIVE LEAD STATUS MONITOR (CREATOR · MAIN MANAGER · OWNER) */}
+      <section className="space-y-4" aria-label="Live Lead Status Monitor">
+        {/* SHINING RED ALERT BANNER FOR CANCELLED / LOST LEADS WITH NOTICE & REASON */}
+        {cancelledLostLeads.length > 0 && (
+          <div className="bw-shine-red p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle size={20} className="shrink-0 text-[#fecaca]" />
+                <div>
+                  <div className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#fecaca]">
+                    Red Alert Notice · Cancelled &amp; Lost Leads ({cancelledLostLeads.length})
+                  </div>
+                  <h2 className="m-0 font-display text-[17px] font-extrabold text-white">
+                    Immediate Visibility for Creator, Main Manager &amp; Owner
+                  </h2>
+                </div>
+              </div>
+              <Link
+                href="/os/crm"
+                className="rounded-full bg-white/18 hover:bg-white/28 border border-white/30 px-3.5 py-1.5 text-[11.5px] font-bold text-white no-underline transition"
+              >
+                Inspect in Leads Page →
+              </Link>
+            </div>
+
+            <div className="grid gap-2.5 md:grid-cols-2">
+              {cancelledLostLeads.map((l) => (
+                <div
+                  key={l.id}
+                  className="rounded-2xl border border-white/25 bg-black/25 p-3.5 text-white space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[10.5px] font-extrabold">
+                        {l.referenceCode}
+                      </span>
+                      <span className="font-extrabold text-[13.5px]">{l.contactName}</span>
+                      <span className="rounded-full bg-[#fecaca] text-[#7f1d1d] px-2 py-0.5 text-[10px] font-extrabold uppercase">
+                        {l.status}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void updateDashboardLeadStatus(
+                          l.id,
+                          {
+                            status: 'Ongoing',
+                            statusNotice: `Lead ${l.referenceCode} reopened and active in process.`,
+                            cancellationReason: '',
+                          },
+                          `${l.referenceCode} reopened as Ongoing (Green)!`,
+                        )
+                      }
+                      className="rounded-full bg-white text-[#7f1d1d] hover:bg-[#ecfdf5] hover:text-[#047857] px-2.5 py-1 text-[10.5px] font-extrabold border-0 cursor-pointer transition"
+                    >
+                      Reopen Ongoing
+                    </button>
+                  </div>
+                  <div className="text-[11.5px] font-bold text-[#fee2e2]">
+                    Notice: {l.statusNotice || `${l.status.toUpperCase()} — Attention required`}
+                  </div>
+                  <div className="text-[11.5px] text-white/90">
+                    <b>Reason:</b> {l.cancellationReason || 'No reason recorded yet.'}
+                  </div>
+                  <div className="text-[10.5px] text-[#fecaca]/90 flex flex-wrap items-center gap-2 pt-0.5">
+                    <span>Creator: <b>{l.creatorName}</b></span>
+                    <span>·</span>
+                    <span>Assigned: <b>{l.assignedToName}</b></span>
+                    <span>·</span>
+                    <span>{l.sourceChannel} · {l.community} · {fmtAed(l.propertyPriceAed, true)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* GLOSSING GREEN ONGOING & FULL STATUS MONITOR CARD */}
+        <div className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] overflow-hidden shadow-sm">
+          <div className="bw-shine-green !rounded-none px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 size={22} className="shrink-0 text-[#bbf7d0]" />
+              <div>
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.16em] text-[#d1fae5]">
+                  Live Lead Status Monitor ·{' '}
+                  {data.leadVisibilityScope === 'OWNER_ALL_COMPANY'
+                    ? 'Owner View (All Company Leads)'
+                    : data.leadVisibilityScope === 'MANAGER_ALL_LEADS'
+                      ? 'Main Manager View (All Team Leads)'
+                      : 'Creator View (Your Created & Assigned Leads)'}
+                </div>
+                <h2 className="m-0 font-display text-[18px] font-extrabold text-white">
+                  {ongoingLeads.length} In Process / Ongoing (Highlighted Green) · {cancelledLostLeads.length} Cancelled / Lost Alert
+                </h2>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  ['ALL', `All (${leadMonitor.length})`],
+                  ['ONGOING', `Ongoing Green (${ongoingLeads.length})`],
+                  ['CANCELLED_LOST', `Cancelled / Lost Red (${cancelledLostLeads.length})`],
+                  ['NEW_FOLLOWUP', `New (${leadMonitor.filter((l) => l.statusCategory === 'NEW_FOLLOWUP').length})`],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setLeadFilter(k)}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-extrabold border transition cursor-pointer ${
+                    leadFilter === k
+                      ? 'bg-white text-[#042c22] border-white shadow-sm'
+                      : 'bg-white/15 text-white border-white/25 hover:bg-white/25'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-5 grid gap-3 md:grid-cols-2">
+            {visibleMonitorLeads.length === 0 ? (
+              <div className="md:col-span-2 py-8 text-center text-xs text-[var(--bw-muted)]">
+                No leads in this status filter. Add a lead in <Link href="/os/crm" className="font-bold text-[var(--bw-primary)]">Leads &amp; Permanent Ref #</Link> or <Link href="/os/cold-calling" className="font-bold text-[var(--bw-primary)]">Cold Calling</Link>.
+              </div>
+            ) : (
+              visibleMonitorLeads.map((l) => {
+                const isRed = l.statusCategory === 'CANCELLED_LOST';
+                const isGreen = l.statusCategory === 'ONGOING';
+                return (
+                  <div
+                    key={l.id}
+                    className={`rounded-2xl border p-4 space-y-2.5 text-xs transition ${
+                      isRed
+                        ? 'bw-row-alert-red border-red-400/65'
+                        : isGreen
+                          ? 'bw-row-ongoing border-emerald-500/50'
+                          : 'bw-row-followup border-amber-400/50'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-[#042c22] text-[#ecd9a2] px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold">
+                            {l.referenceCode}
+                          </span>
+                          <span className="font-extrabold text-[14px] text-[var(--bw-ink)]">{l.contactName}</span>
+                          <StatusPill
+                            label={l.status}
+                            tone={isRed ? 'alert' : isGreen ? 'ongoing' : 'followup'}
+                            shine={isRed || isGreen}
+                          />
+                        </div>
+                        <div className="text-[11px] text-[var(--bw-muted)]">
+                          {l.sourceChannel} · {l.community} · <b className="font-mono-num text-[var(--bw-ink)]">{fmtAed(l.propertyPriceAed, true)}</b>
+                        </div>
+                        <div className="text-[11px] text-[var(--bw-muted)]">
+                          Creator: <b className="text-[var(--bw-ink)]">{l.creatorName}</b> → Assigned: <b className="text-[var(--bw-ink)]">{l.assignedToName}</b>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {!isRed ? (
+                          <>
+                            <Link
+                              href={`/os/mortgage-desk?tab=matcher&ref=${encodeURIComponent(l.referenceCode)}&name=${encodeURIComponent(l.contactName)}&price=${l.propertyPriceAed}&income=${l.monthlyIncomeAed}`}
+                              className="rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--bw-ink)] no-underline hover:border-[var(--bw-primary)]"
+                            >
+                              Enquiry (Ref #)
+                            </Link>
+                            <Link
+                              href={`/os/coordinator?create=1&ref=${encodeURIComponent(l.referenceCode)}&leadId=${encodeURIComponent(l.id)}&name=${encodeURIComponent(l.contactName)}&community=${encodeURIComponent(l.community)}&price=${l.propertyPriceAed}&income=${l.monthlyIncomeAed}&channel=${encodeURIComponent(l.sourceChannel)}`}
+                              className="rounded-full bg-[#047857] hover:bg-[#065f46] px-2.5 py-1 text-[10.5px] font-bold text-white no-underline"
+                            >
+                              Case Login →
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDashCancelLead({ id: l.id, referenceCode: l.referenceCode, contactName: l.contactName, mode: 'Cancelled' });
+                                setDashCancelNotice('');
+                                setDashCancelReason('');
+                              }}
+                              className="rounded-full border border-red-400/60 bg-red-50 text-red-700 hover:bg-red-600 hover:text-white px-2 py-1 text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <XCircle size={11} /> Cancel/Lost
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updateDashboardLeadStatus(
+                                l.id,
+                                { status: 'Ongoing', statusNotice: `Lead ${l.referenceCode} back in process.`, cancellationReason: '' },
+                                `${l.referenceCode} reopened as Ongoing (Green)!`,
+                              )
+                            }
+                            className="rounded-full bg-[#047857] px-2.5 py-1 text-[10.5px] font-bold text-white border-0 cursor-pointer"
+                          >
+                            Reopen Ongoing
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isRed ? (
+                      <div className="rounded-xl border border-red-500/50 bg-red-600/12 px-3 py-2 text-[11px] text-red-900 dark:text-red-200 space-y-0.5">
+                        <div className="font-extrabold text-red-700 dark:text-red-300">
+                          {l.statusNotice || `RED ALERT: ${l.status.toUpperCase()}`}
+                        </div>
+                        {l.cancellationReason && <div><b>Reason:</b> {l.cancellationReason}</div>}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/35 bg-emerald-600/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200">
+                        <span>{l.statusNotice || `In Process — permanent Ref # ${l.referenceCode}`}</span>
+                        {l.followUpCondition && (
+                          <span className="rounded-full bg-[var(--bw-card)] px-2 py-0.5 text-[10px] font-bold text-[var(--bw-ink)] border border-[var(--bw-line)]">
+                            {l.followUpCondition}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Dashboard Cancel / Lost Alert Modal */}
+      {dashCancelLead && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4"
+          onClick={() => setDashCancelLead(null)}
+        >
+          <form
+            onSubmit={submitDashCancelLost}
+            className="w-full max-w-[460px] rounded-[22px] border border-red-400/60 bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-red-600">
+                  Red Alert · {dashCancelLead.referenceCode}
+                </div>
+                <h3 className="m-0 font-display text-[17px] font-bold text-[var(--bw-ink)]">
+                  Mark {dashCancelLead.contactName} as Cancelled / Lost
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDashCancelLead(null)}
+                className="grid size-8 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <div className="flex gap-2">
+              {(['Cancelled', 'Lost'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setDashCancelLead({ ...dashCancelLead, mode: m })}
+                  className={`flex-1 h-9 rounded-xl font-bold text-xs border cursor-pointer ${
+                    dashCancelLead.mode === m
+                      ? 'bg-red-600 text-white border-red-600'
+                      : 'bg-[var(--bw-soft)] text-[var(--bw-ink)] border-[var(--bw-line-strong)]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+            <input
+              value={dashCancelNotice}
+              onChange={(e) => setDashCancelNotice(e.target.value)}
+              placeholder="Alert Notice headline (optional)"
+              className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-xs"
+            />
+            <textarea
+              required
+              rows={3}
+              value={dashCancelReason}
+              onChange={(e) => setDashCancelReason(e.target.value)}
+              placeholder="Required reason for Cancelled / Lost status (shown in red alert to Owner, Manager & Creator)…"
+              className="w-full p-2.5 rounded-xl border border-red-400/70 bg-[var(--bw-card)] text-xs"
+            />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setDashCancelLead(null)} className="btn outline sm cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-full border-0 bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+                Confirm &amp; Highlight Red
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* 3-Stage Betterway Mortgage Lifecycle Architecture Strip (1. Leads -> 2. Enquiry -> 3. Client) */}
       <section className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
         <Link href="/os/crm" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-panel)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
@@ -271,7 +691,7 @@ export default function DashboardPage() {
             <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-primary)] transition-colors">1. Leads</h2>
             <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-ink)]">{lc.totalLeads}</span>
           </div>
-          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">All incoming customer prospects across Website, Portals, WhatsApp &amp; Referrals.</p>
+          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Cold Calling &amp; all inbound prospects with Permanent BW-REF numbers.</p>
         </Link>
 
         <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-gold)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
@@ -286,7 +706,7 @@ export default function DashboardPage() {
             <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-gold-deep)] transition-colors">2. Enquiry</h2>
             <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{lc.totalEnquiries}</span>
           </div>
-          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Interested leads in CBUAE DBR, Self-Employed CTO &amp; 3-bank product proposals.</p>
+          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Same Permanent Ref # carried into editable Stress DBR &amp; 3-bank quotes.</p>
         </Link>
 
         <Link href="/os/coordinator" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-primary)] hover:-translate-y-0.5 transition no-underline space-y-2.5 group">
@@ -302,7 +722,7 @@ export default function DashboardPage() {
             <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-primary)]">{lc.totalClientsLogins}</span>
           </div>
           <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">
-            Active bank applications with Co-Borrower parity · {lc.activatedPortalsCount} Client Portals active.
+            Active bank applications (Co-Borrower optional) · {lc.activatedPortalsCount} Client Portals active.
           </p>
         </Link>
       </section>
