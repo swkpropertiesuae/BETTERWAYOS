@@ -1,6 +1,14 @@
 import { Platform } from 'react-native';
 
-import { API_BASE_URL } from './config';
+import {
+  getActiveApiBaseUrl,
+  getApiBaseUrlCandidates,
+  normalizeApiBaseUrl,
+  setActiveApiBaseUrl,
+} from './config';
+import { secure } from './secure';
+
+const K_API_BASE_URL = 'bw.apiBaseUrl';
 
 export class ApiError extends Error {
   constructor(
@@ -24,38 +32,125 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
   onUnauthorized = fn;
 }
 
-const REQUEST_TIMEOUT_MS = 20_000;
-
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const onParentAbort = () => controller.abort();
-  init.signal?.addEventListener('abort', onParentAbort);
-
-  let res: Response;
+export async function hydratePreferredServerUrl(): Promise<string> {
   try {
-    res = await fetch(`${API_BASE_URL}/api/v1${path}`, {
-      method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-      headers: {
-        Accept: 'application/json',
-        'X-BW-Client': 'native',
-        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-      },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      signal: controller.signal,
-    });
-  } catch (err) {
-    clearTimeout(timer);
-    init.signal?.removeEventListener('abort', onParentAbort);
-    if (init.signal?.aborted) throw err;
-    if ((err as Error)?.name === 'AbortError') {
-      throw new ApiError('Request timed out. Check your connection and try again.', 0);
-    }
-    throw new ApiError('No connection. Check your internet and try again.', 0);
+    const saved = await secure.get(K_API_BASE_URL);
+    const clean = normalizeApiBaseUrl(saved);
+    if (clean) return setActiveApiBaseUrl(clean);
+  } catch {
+    /* ignore storage errors */
+  }
+  return getActiveApiBaseUrl();
+}
+
+export async function setPreferredServerUrl(rawUrl: string): Promise<string> {
+  const clean = normalizeApiBaseUrl(rawUrl);
+  if (!clean) {
+    throw new ApiError('Enter a valid https:// server address.', 400);
+  }
+  setActiveApiBaseUrl(clean);
+  await secure.set(K_API_BASE_URL, clean).catch(() => {});
+  return clean;
+}
+
+const REQUEST_TIMEOUT_MS = 14_000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  parentSignal?: AbortSignal,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onParentAbort = () => controller.abort();
+  parentSignal?.addEventListener('abort', onParentAbort);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
-    init.signal?.removeEventListener('abort', onParentAbort);
+    parentSignal?.removeEventListener('abort', onParentAbort);
+  }
+}
+
+export async function pingServerUrl(rawUrl?: string): Promise<{ ok: boolean; url: string; latencyMs: number; detail: string }> {
+  const target = normalizeApiBaseUrl(rawUrl) ?? getActiveApiBaseUrl();
+  const started = Date.now();
+  try {
+    const res = await fetchWithTimeout(
+      `${target}/api/v1/auth/me`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json', 'X-BW-Client': 'native' },
+      },
+      undefined,
+      8000,
+    );
+    const latencyMs = Date.now() - started;
+    if (res.ok || res.status === 401) {
+      return { ok: true, url: target, latencyMs, detail: `Connected (${latencyMs}ms)` };
+    }
+    return { ok: false, url: target, latencyMs, detail: `Server returned HTTP ${res.status}` };
+  } catch (err) {
+    const latencyMs = Date.now() - started;
+    const isTimeout = (err as Error)?.name === 'AbortError';
+    return {
+      ok: false,
+      url: target,
+      latencyMs,
+      detail: isTimeout ? 'Timed out reaching server' : 'Host unreachable or no internet',
+    };
+  }
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  const candidates = getApiBaseUrlCandidates();
+  const reqInit: RequestInit = {
+    method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
+    headers: {
+      Accept: 'application/json',
+      'X-BW-Client': 'native',
+      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  };
+
+  let res: Response | null = null;
+  let sawTimeout = false;
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const base = candidates[i]!;
+    try {
+      const attempt = await fetchWithTimeout(
+        `${base}/api/v1${path}`,
+        reqInit,
+        init.signal,
+        i === 0 ? REQUEST_TIMEOUT_MS : 10_000,
+      );
+      // Any HTTP response means the host resolved and answered (even 401/400/422).
+      // Only fail over on network/DNS errors or edge gateway 52x/502/503/504 errors.
+      if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) {
+        continue;
+      }
+      res = attempt;
+      if (base !== getActiveApiBaseUrl()) {
+        setActiveApiBaseUrl(base);
+      }
+      break;
+    } catch (err) {
+      if (init.signal?.aborted) throw err;
+      if ((err as Error)?.name === 'AbortError') sawTimeout = true;
+      // Try next failover origin
+    }
+  }
+
+  if (!res) {
+    const hostLabel = getActiveApiBaseUrl().replace(/^https?:\/\//, '');
+    if (sawTimeout) {
+      throw new ApiError(`Request timed out reaching ${hostLabel}. Check your connection and try again.`, 0);
+    }
+    throw new ApiError(`No connection to ${hostLabel}. Check your internet and try again.`, 0);
   }
 
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -108,18 +203,37 @@ export async function uploadAttachments(
     }
   }
 
-  let res: Response;
-  try {
-    res = await fetch(`${API_BASE_URL}/api/v1/attachments`, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'X-BW-Client': 'native',
-        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-      },
-      body: form,
-    });
-  } catch {
+  const candidates = getApiBaseUrlCandidates();
+  let res: Response | null = null;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const base = candidates[i]!;
+    try {
+      const attempt = await fetchWithTimeout(
+        `${base}/api/v1/attachments`,
+        {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'X-BW-Client': 'native',
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: form,
+        },
+        undefined,
+        30_000,
+      );
+      if (attempt.status >= 502 && attempt.status <= 526 && i < candidates.length - 1) {
+        continue;
+      }
+      res = attempt;
+      if (base !== getActiveApiBaseUrl()) setActiveApiBaseUrl(base);
+      break;
+    } catch {
+      /* try next candidate */
+    }
+  }
+
+  if (!res) {
     throw new ApiError('Could not upload files. Check your internet connection.', 0);
   }
 

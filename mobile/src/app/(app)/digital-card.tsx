@@ -6,7 +6,7 @@ import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Row, success, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { API_BASE_URL, COMPANY } from '@/lib/config';
+import { COMPANY, getActiveApiBaseUrl } from '@/lib/config';
 import { radius, space, useTheme } from '@/lib/theme';
 
 export default function DigitalCardScreen() {
@@ -19,7 +19,7 @@ export default function DigitalCardScreen() {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  const cardUrl = `${API_BASE_URL}/card/${encodeURIComponent(slug)}`;
+  const cardUrl = `${getActiveApiBaseUrl()}/card/${encodeURIComponent(slug)}`;
 
   useEffect(() => {
     let active = true;

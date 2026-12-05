@@ -706,9 +706,10 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     const appJson = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'mobile/app.json'), 'utf8')).expo;
     expect(appJson.ios.bundleIdentifier).toBe('com.betterwaymortgages.os');
     expect(appJson.android.package).toBe('com.betterwaymortgages.os');
-    expect(appJson.extra.apiBaseUrl).toBe('https://os.betterwaymortgages.com');
+    expect(appJson.extra.apiBaseUrl).toBe('https://betterwayos.vercel.app');
+    expect(appJson.extra.fallbackApiBaseUrls).toContain('https://os.betterwaymortgages.com');
     expect(appJson.android.adaptiveIcon.backgroundColor).toBe('#070e1a');
-    expect(appJson.android.permissions).toEqual(expect.arrayContaining(['android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.USE_BIOMETRIC']));
+    expect(appJson.android.permissions).toEqual(expect.arrayContaining(['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.USE_BIOMETRIC']));
     expect(appJson.ios.infoPlist.NSFaceIDUsageDescription).toBeTruthy();
     expect(appJson.ios.infoPlist.NSCameraUsageDescription).toBeTruthy();
     const mobWorkflow = fs.readFileSync(path.join(process.cwd(), '.github/workflows/mobile-android-ios.yml'), 'utf8');

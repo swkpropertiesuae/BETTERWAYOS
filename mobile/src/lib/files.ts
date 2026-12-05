@@ -3,7 +3,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { api, getAuthToken } from './api';
-import { API_BASE_URL } from './config';
+import { getActiveApiBaseUrl } from './config';
 
 /** Download an authenticated /api/v1 file (Excel etc.) and open the share sheet. */
 export async function downloadAndShare(path: string, filename: string, mimeType: string) {
@@ -12,7 +12,8 @@ export async function downloadAndShare(path: string, filename: string, mimeType:
   const target = new File(dir, filename);
   if (target.exists) target.delete();
   const token = getAuthToken();
-  const file = await File.downloadFileAsync(`${API_BASE_URL}/api/v1${path}`, target, {
+  const baseUrl = getActiveApiBaseUrl();
+  const file = await File.downloadFileAsync(`${baseUrl}/api/v1${path}`, target, {
     headers: { 'X-BW-Client': 'native', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
@@ -54,6 +55,7 @@ async function companyLetterhead(): Promise<Letterhead> {
 /** Wraps body HTML in the Betterway letterhead (logo, company details, watermark, footer), as on the web OS, and shares it as a PDF. */
 export async function shareLetterheadPdf(title: string, bodyHtml: string, opts: { rtl?: boolean; extraCss?: string } = {}) {
   const lh = await companyLetterhead();
+  const baseUrl = getActiveApiBaseUrl();
   const contact = [lh.phone && `Tel ${lh.phone}`, lh.email, lh.web].filter(Boolean).join(' · ');
   const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
   const html = `<html><head><meta charset="utf-8"/><style>
@@ -70,8 +72,8 @@ export async function shareLetterheadPdf(title: string, bodyHtml: string, opts: 
     .foot{margin-top:36px;border-top:1px solid #b0842c;padding-top:8px;font-size:8.5pt;color:#646d67;line-height:1.5}
     ${opts.extraCss ?? ''}
   </style></head><body>
-  <img class="wm" src="${API_BASE_URL}/brand/icon-mark.png"/>
-  <div class="head"><img src="${API_BASE_URL}/brand/logo-horizontal-light.png" alt="${esc(lh.company)}"/>
+  <img class="wm" src="${baseUrl}/brand/icon-mark.png"/>
+  <div class="head"><img src="${baseUrl}/brand/logo-horizontal-light.png" alt="${esc(lh.company)}"/>
     <div class="co"><b>${esc(lh.company)}</b><br/>${esc(lh.tagline)}<br/>${esc(lh.address)}${contact ? `<br/>${esc(contact)}` : ''}${lh.licence ? `<br/>${esc(lh.licence)}` : ''}</div></div>
   <div class="g"></div><div class="y"></div>
   <h1>${esc(title)}</h1><div class="meta">Date: ${esc(date)}</div>

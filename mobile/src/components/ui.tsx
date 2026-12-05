@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { API_BASE_URL } from '@/lib/config';
+import { getActiveApiBaseUrl } from '@/lib/config';
 import { Brand, fontFor, radius, space, useTheme, type Theme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 
@@ -170,7 +170,8 @@ export function Badge({ label, tone = 'neutral', style }: { label: string; tone?
   );
 }
 
-const absUrl = (u: string | null | undefined) => (!u ? null : u.startsWith('http') ? u : `${API_BASE_URL}${u.startsWith('/') ? '' : '/'}${u}`);
+const absUrl = (u: string | null | undefined) =>
+  !u ? null : u.startsWith('http') ? u : `${getActiveApiBaseUrl()}${u.startsWith('/') ? '' : '/'}${u}`;
 
 export function Avatar({ name, initials, url, size = 40, online }: { name?: string; initials?: string; url?: string | null; size?: number; online?: boolean }) {
   const t = useTheme();

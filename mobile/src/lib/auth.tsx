@@ -2,7 +2,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
-import { api, ApiError, setAuthToken, setUnauthorizedHandler } from './api';
+import { api, ApiError, hydratePreferredServerUrl, setAuthToken, setUnauthorizedHandler } from './api';
 import { secure } from './secure';
 import { clearApiCache } from './use-api';
 import type { Capabilities, SessionUser } from './types';
@@ -101,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => void clearSession());
     (async () => {
+      await hydratePreferredServerUrl();
       const label = await biometricLabel();
       setBioLabel(label);
       const hasCreds = label ? (await secure.get(K_CREDS_FLAG)) === '1' : false;

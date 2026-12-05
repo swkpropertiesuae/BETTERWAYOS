@@ -11,7 +11,7 @@
     "primaryColor": "#0e6954",
     "ios": {
       "bundleIdentifier": "com.betterwaymortgages.os",
-      "buildNumber": "41",
+      "buildNumber": "42",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -25,13 +25,15 @@
     },
     "android": {
       "package": "com.betterwaymortgages.os",
-      "versionCode": 41,
+      "versionCode": 42,
       "adaptiveIcon": {
         "backgroundColor": "#070e1a",
         "foregroundImage": "./assets/adaptive-foreground.png",
         "monochromeImage": "./assets/adaptive-monochrome.png"
       },
       "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.CAMERA",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
@@ -105,7 +107,11 @@
       "expo-sharing"
     ],
     "extra": {
-      "apiBaseUrl": "https://os.betterwaymortgages.com"
+      "apiBaseUrl": "https://betterwayos.vercel.app",
+      "fallbackApiBaseUrls": [
+        "https://os.betterwaymortgages.com",
+        "https://betterway-mortgages-os.vercel.app"
+      ]
     },
     "experiments": {
       "typedRoutes": true,

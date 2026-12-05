@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Linking,
@@ -16,8 +16,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Button, Row, success, Txt, warn } from '@/components/ui';
+import { pingServerUrl, setPreferredServerUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { COMPANY } from '@/lib/config';
+import {
+  COMPANY,
+  CUSTOM_DOMAIN_API_URL,
+  getActiveApiBaseUrl,
+  LIVE_API_BASE_URL,
+  subscribeApiBaseUrl,
+} from '@/lib/config';
 import { radius, space, useTheme } from '@/lib/theme';
 
 type AuthMode = 'signin' | 'request';
@@ -33,6 +40,40 @@ export default function SignIn() {
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Server endpoint switcher (defaults to live production; supports custom Cloudflare/AWS domain anytime)
+  const [serverUrl, setServerUrl] = useState(() => getActiveApiBaseUrl());
+  const [showServerPanel, setShowServerPanel] = useState(false);
+  const [customServerInput, setCustomServerInput] = useState(() => getActiveApiBaseUrl());
+  const [pingStatus, setPingStatus] = useState<{ ok: boolean; detail: string } | null>(null);
+  const [pingBusy, setPingBusy] = useState(false);
+
+  useEffect(() => {
+    return subscribeApiBaseUrl((next) => {
+      setServerUrl(next);
+      setCustomServerInput(next);
+    });
+  }, []);
+
+  const applyServer = async (target: string) => {
+    setPingBusy(true);
+    setPingStatus(null);
+    setError(null);
+    try {
+      const clean = await setPreferredServerUrl(target);
+      setServerUrl(clean);
+      setCustomServerInput(clean);
+      const res = await pingServerUrl(clean);
+      setPingStatus({ ok: res.ok, detail: res.detail });
+      if (res.ok) success();
+      else warn();
+    } catch (err) {
+      setPingStatus({ ok: false, detail: (err as Error).message });
+      warn();
+    } finally {
+      setPingBusy(false);
+    }
+  };
 
   // Request seat form state (honest mailto handoff to Warda & Shabib — identical to web /login)
   const [reqName, setReqName] = useState('');
@@ -353,6 +394,94 @@ export default function SignIn() {
           </View>
 
           <View style={{ flex: 1, minHeight: 16 }} />
+
+          <View style={{ marginTop: space.md, alignItems: 'center' }}>
+            <Pressable
+              onPress={() => setShowServerPanel((v) => !v)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: radius.pill,
+                backgroundColor: isDark ? 'rgba(20,34,29,0.72)' : 'rgba(255,255,255,0.8)',
+                borderWidth: 1,
+                borderColor: t.border,
+              }}>
+              <View style={[styles.liveDot, { backgroundColor: pingStatus && !pingStatus.ok ? t.danger : '#1b9474' }]} />
+              <Text style={{ fontSize: 11, fontWeight: '600', color: t.textMuted }}>
+                Server: {serverUrl.replace(/^https?:\/\//, '')} · {showServerPanel ? 'Hide' : 'Switch'}
+              </Text>
+            </Pressable>
+
+            {showServerPanel ? (
+              <View
+                style={{
+                  width: '100%',
+                  marginTop: space.sm,
+                  padding: space.md,
+                  borderRadius: radius.lg,
+                  backgroundColor: isDark ? 'rgba(20,34,29,0.92)' : 'rgba(255,255,255,0.96)',
+                  borderWidth: 1,
+                  borderColor: t.border,
+                  gap: space.sm,
+                }}>
+                <Txt variant="label" tone="muted">
+                  Betterway OS Server Endpoint
+                </Txt>
+                <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+                  {[
+                    { label: 'Live Cloud (Default)', url: LIVE_API_BASE_URL },
+                    { label: 'os.betterwaymortgages.com', url: CUSTOM_DOMAIN_API_URL },
+                  ].map((opt) => {
+                    const active = serverUrl === opt.url;
+                    return (
+                      <Pressable
+                        key={opt.url}
+                        onPress={() => void applyServer(opt.url)}
+                        style={[
+                          styles.rolePill,
+                          {
+                            backgroundColor: active ? t.primary : t.surfaceAlt,
+                            borderColor: active ? t.primary : t.border,
+                          },
+                        ]}>
+                        <Text style={{ fontSize: 11, fontWeight: '600', color: active ? '#fff' : t.textMuted }}>
+                          {opt.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </Row>
+                <View style={[styles.inputWrap, { height: 42, backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
+                  <Icon name="globe" size={15} color={t.textFaint} />
+                  <TextInput
+                    style={[styles.input, { fontSize: 13, color: t.text }]}
+                    placeholder="https://betterwayos.vercel.app"
+                    placeholderTextColor={t.textFaint}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                    value={customServerInput}
+                    onChangeText={setCustomServerInput}
+                  />
+                </View>
+                <Button
+                  title={pingBusy ? 'Checking server…' : 'Save & Test Connection'}
+                  icon="check"
+                  kind="secondary"
+                  loading={pingBusy}
+                  onPress={() => void applyServer(customServerInput)}
+                />
+                {pingStatus ? (
+                  <Txt variant="caption" style={{ color: pingStatus.ok ? t.success : t.danger, textAlign: 'center' }}>
+                    {pingStatus.detail}
+                  </Txt>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
 
           <Pressable
             onPress={() =>

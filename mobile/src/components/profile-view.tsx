@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, ScrollView, Switch, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
-import { COMPANY } from '@/lib/config';
+import { COMPANY, getActiveApiBaseUrl } from '@/lib/config';
 import { officeRemindersOn, startOfficeReminders, stopOfficeReminders, type AttendanceToday } from '@/lib/geofence';
 import { useApi } from '@/lib/use-api';
 import { humanize } from '@/lib/format';
@@ -105,7 +105,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
           <Divider inset={64} />
           <ListRow left={<IconBubble name="mail" color={t.info} />} title={COMPANY.supportEmail} onPress={() => Linking.openURL(`mailto:${COMPANY.supportEmail}`)} />
           <Divider inset={64} />
-          <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Open full Betterway OS" subtitle="Reports, HR, finance and studio" onPress={() => Linking.openURL('https://os.betterwaymortgages.com/os')} />
+          <ListRow left={<IconBubble name="globe" color={t.accent} />} title="Open full Betterway OS" subtitle="Reports, HR, finance and studio" onPress={() => Linking.openURL(`${getActiveApiBaseUrl()}/os`)} />
         </Card>
 
         <Card padded={false} style={{ marginTop: space.xxl }}>
