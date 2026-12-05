@@ -18,6 +18,8 @@ export interface OfficeBranch {
   longitude: number;
   geofence_radius_m: number;
   geofence_lock_enabled: boolean;
+  wifi_ssid?: string | null;
+  wifi_lock_enabled?: boolean;
 }
 
 export interface AttendanceToday {
@@ -33,9 +35,21 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(GEOFENCE_TASK)) {
     const entered = data.eventType === Location.GeofencingEventType.Enter;
     await Notifications.scheduleNotificationAsync({
       content: entered
-        ? { title: 'You are at the office', body: 'Tap to check in with the reception QR.', data: { url: '/check-in' } }
-        : { title: 'Leaving the office?', body: 'Submit your daily close before you check out.', data: { url: '/day-close' } },
-      trigger: null,
+        ? {
+            title: 'Arrived at Betterway HQ (Oud Metha)',
+            body: 'Connect to Betterway_Mortgage Wi-Fi and tap to scan Reception QR or show your Staff Badge.',
+            sound: 'default',
+            categoryIdentifier: 'bw_attendance_action',
+            data: { url: '/check-in' },
+          }
+        : {
+            title: 'Leaving Betterway HQ?',
+            body: 'Submit your 60-second Daily Close report before checking out.',
+            sound: 'default',
+            categoryIdentifier: 'bw_attendance_action',
+            data: { url: '/day-close' },
+          },
+      trigger: Platform.OS === 'android' ? { channelId: 'attendance' } : null,
     });
   });
 }
