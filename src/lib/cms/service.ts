@@ -3,6 +3,7 @@ import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { PIPELINE_STAGES } from '@/lib/domain/workflow';
+import { findCaseLoginByRefId } from '@/lib/case-logins/store';
 import {
   clampString,
   isAllowedUploadFileName,
@@ -384,11 +385,35 @@ export async function signPortalUploadUrl(input: {
 
   const cleanDocHint = String(input.docType || 'Passport').replace(/[(),%*\\_]/g, '').trim().slice(0, 60);
   if (cleanDocHint.length >= 2) {
-    await db
+    const { data: matchingDocs } = await db
       .from('case_documents')
-      .update({ status: 'Uploaded', storage_path: storagePath, file_name: safeName, updated_at: new Date().toISOString() })
+      .select('id,status,doc_name,storage_path')
       .eq('case_id', caseRow.id)
-      .ilike('doc_name', `%${cleanDocHint}%`);
+      .ilike('doc_name', `%${cleanDocHint}%`)
+      .limit(20);
+    const allMatches = matchingDocs ?? [];
+    const mutableMatches = allMatches.filter((d) => String(d.status || '').trim() !== 'Verified');
+    if (allMatches.length > 0 && mutableMatches.length === 0) {
+      throw new Error('CONFLICT: This document slot has already been verified by Operations and is locked.');
+    }
+    const statusPriority = (statusRaw: unknown): number => {
+      const s = String(statusRaw || '').trim();
+      if (s === 'Pending' || s === 'Rejected') return 0;
+      if (s === 'Expired') return 1;
+      if (s === 'Uploaded') return 2;
+      return 3;
+    };
+    const bestSlot = [...mutableMatches].sort((a, b) => statusPriority(a.status) - statusPriority(b.status))[0];
+    if (bestSlot) {
+      const prevStoragePath = bestSlot.storage_path ? String(bestSlot.storage_path) : '';
+      await db
+        .from('case_documents')
+        .update({ status: 'Uploaded', storage_path: storagePath, file_name: safeName, updated_at: new Date().toISOString() })
+        .eq('id', bestSlot.id);
+      if (prevStoragePath && prevStoragePath !== storagePath) {
+        await db.storage.from('client-vault').remove([prevStoragePath]).catch(() => undefined);
+      }
+    }
   }
 
   return {
@@ -422,7 +447,23 @@ export async function getPublicCaseStatus(queryRef: string) {
     c = byToken.data;
   }
 
-  if (!c) return null;
+  if (!c) {
+    const login = await findCaseLoginByRefId(ref);
+    if (!login) return null;
+    const stageIdx = PIPELINE_STAGES.findIndex((s) => s.code === login.pipelineStage);
+    const stage = PIPELINE_STAGES[stageIdx] ?? PIPELINE_STAGES[0];
+    return {
+      caseCode: login.refId,
+      borrowerFirstName: String(login.mainApplicant?.fullName || '').split(' ')[0],
+      stageStep: stage.order,
+      stageCode: stage.code,
+      stageTitle: stage.label,
+      progressPct: Math.round((stage.order / PIPELINE_STAGES.length) * 100),
+      community: login.propertyDetails?.community || '',
+      updatedAt: login.updatedAt,
+    };
+  }
+
   const stageIdx = PIPELINE_STAGES.findIndex((s) => s.code === c.stage_code);
   const stage = PIPELINE_STAGES[stageIdx] ?? PIPELINE_STAGES[0];
   return {

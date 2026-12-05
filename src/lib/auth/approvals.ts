@@ -50,6 +50,23 @@ export async function createOwnerApproval(params: {
 }) {
   const db = await getSupabaseAdmin();
   const mode = approvalModeForKind(params.approvalKind);
+
+  if (params.referenceId && params.referenceId !== 'WEBSITE-UPDATE') {
+    const { data: existingOpen } = await db
+      .from('owner_approvals')
+      .select('*')
+      .eq('approval_kind', params.approvalKind)
+      .eq('reference_table', params.referenceTable)
+      .eq('reference_id', params.referenceId)
+      .in('status', ['PENDING', 'OWNER_1_APPROVED'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (existingOpen) {
+      return existingOpen;
+    }
+  }
+
   const { data, error } = await db
     .from('owner_approvals')
     .insert({
@@ -112,7 +129,7 @@ export async function decideOwnerApproval(
         updated_at: now,
       })
       .eq('id', approvalId)
-      .eq('status', existing.status)
+      .in('status', ['PENDING', 'OWNER_1_APPROVED'])
       .select('*')
       .single();
     if (error || !updated) throw new Error(error?.message || 'Approval state changed concurrently; refresh and retry.');
@@ -132,7 +149,7 @@ export async function decideOwnerApproval(
         updated_at: now,
       })
       .eq('id', approvalId)
-      .eq('status', existing.status)
+      .eq('status', 'PENDING')
       .select('*')
       .single();
     if (error || !updated) throw new Error(error?.message || 'Approval state changed concurrently; refresh and retry.');
@@ -142,6 +159,9 @@ export async function decideOwnerApproval(
 
   // Strict 2-of-2 Distinct Owner Sign-Off (Warda AND Shabib)
   if (!existing.approver_1_id) {
+    if (existing.status !== 'PENDING') {
+      throw new Error('Approval state changed concurrently; refresh and retry.');
+    }
     const { data: updated, error } = await db
       .from('owner_approvals')
       .update({
@@ -152,7 +172,7 @@ export async function decideOwnerApproval(
         updated_at: now,
       })
       .eq('id', approvalId)
-      .eq('status', existing.status)
+      .eq('status', 'PENDING')
       .select('*')
       .single();
     if (error || !updated) throw new Error(error?.message || 'Approval state changed concurrently; refresh and retry.');
@@ -175,6 +195,9 @@ export async function decideOwnerApproval(
       'DUPLICATE_OWNER_APPROVAL: 2-of-2 approval requires the second co-owner (both Warda Kapadia and Shabib Siraj must sign off).',
     );
   }
+  if (existing.status !== 'OWNER_1_APPROVED') {
+    throw new Error('Approval must be in OWNER_1_APPROVED state for 2nd Owner sign-off.');
+  }
 
   const { data: updated, error } = await db
     .from('owner_approvals')
@@ -186,7 +209,7 @@ export async function decideOwnerApproval(
       updated_at: now,
     })
     .eq('id', approvalId)
-    .eq('status', existing.status)
+    .eq('status', 'OWNER_1_APPROVED')
     .select('*')
     .single();
   if (error || !updated) throw new Error(error?.message || 'Approval state changed concurrently; refresh and retry.');

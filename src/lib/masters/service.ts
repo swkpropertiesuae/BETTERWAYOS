@@ -3,6 +3,7 @@ import type { MasterRegistryKey, SessionUser } from '@/lib/domain/types';
 import { getMasterRegistry, MASTER_REGISTRIES } from '@/lib/domain/masters';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createOwnerApproval, decideOwnerApproval, logAudit } from '@/lib/auth/approvals';
+import { hashPassword } from '@/lib/auth/password';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 
@@ -37,10 +38,10 @@ const EXTRA_ALLOWED_FIELDS: Partial<Record<MasterRegistryKey, readonly string[]>
   developers: ['status', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
   master_properties: ['status', 'bank_apl_approved', 'community_id', 'developer_id', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
   property_units: ['status', 'property_id', 'asking_price_aed', 'brochure_theme_json', 'materials_spec_json', 'marketing_details_json'],
-  contacts: ['status', 'residency_status', 'pdpl_consent', 'assigned_to'],
-  employees: ['name_ar', 'avatar_url', 'portrait_url', 'initials', 'active', 'tier'],
+  contacts: ['status', 'residency_status', 'pdpl_consent', 'assigned_advisor_id'],
+  employees: ['name_ar', 'avatar_url', 'portrait_url', 'initials', 'active', 'tier', 'slug'],
   rera_brokers: ['status', 'corporate_bank_verified'],
-  banks: ['status'],
+  banks: ['status', 'bank_key', 'short_name'],
   departments: ['status'],
   currencies: ['status', 'is_base'],
   vat_codes: ['status'],
@@ -82,7 +83,12 @@ export async function getMasterRegistryCounts(viewer?: SessionUser): Promise<Rec
           return [reg.key, 0] as const;
         }
       }
-      const { count } = await db.from(reg.table).select('*', { count: 'exact', head: true });
+      let q = db.from(reg.table).select('*', { count: 'exact', head: true });
+      if (viewer && caps?.pipelineScope === 'OWN') {
+        if (reg.key === 'contacts') q = q.eq('assigned_advisor_id', viewer.id);
+        else if (reg.key === 'master_vault_index') q = q.eq('uploaded_by', viewer.id);
+      }
+      const { count } = await q;
       return [reg.key, count ?? 0] as const;
     }),
   );
@@ -111,7 +117,7 @@ export async function listMasterRecords(registryKey: MasterRegistryKey, user: Se
 
   let q = db.from(def.table).select(selectCols);
   if (registryKey === 'contacts' && caps.pipelineScope === 'OWN') {
-    q = q.eq('assigned_to', user.id);
+    q = q.eq('assigned_advisor_id', user.id);
   } else if (registryKey === 'master_vault_index' && caps.pipelineScope === 'OWN') {
     q = q.eq('uploaded_by', user.id);
   }
@@ -145,13 +151,17 @@ function sanitizePayloadForTable(
     if (k === 'password_hash' || k === 'totp_secret' || k === 'reason' || k === '__proto__' || k === 'constructor') {
       continue;
     }
+    if (registryKey === 'contacts' && k === 'assigned_to') {
+      clean.assigned_advisor_id = v;
+      continue;
+    }
     if (!allowed.has(k)) continue;
     clean[k] = v;
   }
 
   const caps = getCapabilitiesForRole(actor.role);
   if (registryKey === 'contacts' && caps.pipelineScope === 'OWN') {
-    clean.assigned_to = actor.id;
+    clean.assigned_advisor_id = actor.id;
   }
   if (registryKey === 'master_vault_index' && actor.role !== 'OWNER') {
     clean.verified = false;
@@ -218,6 +228,21 @@ export async function writeMasterRecord(
 
       // Queue Admin proposal in master_change_requests (NEVER mutate live table until Owner approves!)
       const db = await getSupabaseAdmin();
+      if (recordId) {
+        const { data: existingPending } = await db
+          .from('master_change_requests')
+          .select('id')
+          .eq('registry_key', registryKey)
+          .eq('action', action)
+          .eq('record_id', recordId)
+          .eq('status', 'PENDING')
+          .limit(1)
+          .maybeSingle();
+        if (existingPending) {
+          throw new Error(`CONFLICT: A pending ${action} proposal already exists for this ${def.label} record (${existingPending.id}).`);
+        }
+      }
+
       let beforePayload: Record<string, unknown> | null = null;
       if (recordId) {
         const selectCols = def.table === 'users' ? SAFE_USER_COLS_STAFF : '*';
@@ -242,14 +267,19 @@ export async function writeMasterRecord(
 
       if (reqErr || !reqRow) throw new Error(`Failed to queue Master Log change: ${reqErr?.message}`);
 
-      await createOwnerApproval({
-        approvalKind: 'MASTER_CHANGE',
-        referenceTable: 'master_change_requests',
-        referenceId: reqRow.id,
-        title: `Master Log ${action}: ${def.label}`,
-        summary: `${actor.name} requested ${action} on ${def.label} (${String(payload.name || payload.code || recordId || '')}). Reason: ${reason || 'Master data update'}`,
-        requestedBy: actor.id,
-      });
+      try {
+        await createOwnerApproval({
+          approvalKind: 'MASTER_CHANGE',
+          referenceTable: 'master_change_requests',
+          referenceId: reqRow.id,
+          title: `Master Log ${action}: ${def.label}`,
+          summary: `${actor.name} requested ${action} on ${def.label} (${String(payload.name || payload.code || recordId || '')}). Reason: ${reason || 'Master data update'}`,
+          requestedBy: actor.id,
+        });
+      } catch (approvalErr) {
+        await db.from('master_change_requests').delete().eq('id', reqRow.id);
+        throw approvalErr;
+      }
 
       await logAudit(actor, 'master_change_requests', reqRow.id, 'ADMIN_MASTER_PROPOSAL', {
         registryKey,
@@ -269,6 +299,15 @@ export async function writeMasterRecord(
   return { mode: 'COMMITTED', record };
 }
 
+function slugifyToken(raw: string, fallback: string): string {
+  const s = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return s || fallback;
+}
+
 async function commitMasterMutation(
   table: string,
   registryKey: MasterRegistryKey,
@@ -281,12 +320,44 @@ async function commitMasterMutation(
 
   if (action === 'CREATE') {
     const needsTextId = table !== 'case_study_scenarios';
-    const row = {
-      ...(needsTextId && !payload.id
-        ? { id: `${registryKey.slice(0, 3).toUpperCase()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}` }
-        : {}),
+    const generatedId =
+      needsTextId && !payload.id
+        ? `${registryKey.slice(0, 3).toUpperCase()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`
+        : String(payload.id || '');
+    const row: Record<string, unknown> = {
+      ...(needsTextId && !payload.id ? { id: generatedId } : {}),
       ...payload,
     };
+
+    if (table === 'banks') {
+      const codeOrName = String(row.code || row.name || generatedId || 'bank');
+      if (!row.bank_key) {
+        row.bank_key = `${slugifyToken(codeOrName, 'bank')}-${crypto.randomBytes(2).toString('hex')}`;
+      }
+      if (!row.short_name) {
+        row.short_name = String(row.code || row.name || 'Bank').slice(0, 24);
+      }
+    } else if (table === 'users') {
+      const fullName = String(row.name || 'Staff Member').trim();
+      if (!row.slug) {
+        row.slug = `${slugifyToken(fullName, 'staff')}-${crypto.randomBytes(2).toString('hex')}`;
+      }
+      if (!row.initials) {
+        const parts = fullName.split(/\s+/).filter(Boolean);
+        row.initials =
+          parts.length >= 2
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+            : fullName.slice(0, 2).toUpperCase() || 'BW';
+      }
+      if (!row.password_hash) {
+        row.password_hash = hashPassword(crypto.randomBytes(18).toString('base64url'));
+      }
+    } else if (table === 'master_vault_index') {
+      if (!row.storage_path) {
+        row.storage_path = `vault/manual/${generatedId || Date.now()}`;
+      }
+    }
+
     const { data, error } = await db.from(table).insert(row).select(returnCols).single();
     if (error) throw new Error(`Master CREATE failed on ${table}: ${error.message}`);
     return stripSensitiveUserFields(data as unknown as Record<string, unknown>) ?? {};
@@ -298,6 +369,8 @@ async function commitMasterMutation(
   if (action === 'ARCHIVE') {
     if (table === 'users' || table === 'lead_routing_rules') {
       patch = { active: false };
+    } else if (table === 'master_vault_index' || table === 'case_study_scenarios') {
+      patch = { verified: false };
     } else if (table === 'roles_permissions' || table === 'office_branches') {
       throw new Error(`FORBIDDEN: ${table} cannot be archived.`);
     } else {
@@ -382,7 +455,7 @@ export async function decideMasterChangeRequest(
     .select('id,status')
     .eq('reference_table', 'master_change_requests')
     .eq('reference_id', changeRequestId)
-    .eq('status', 'PENDING')
+    .in('status', ['PENDING', 'OWNER_1_APPROVED'])
     .maybeSingle();
 
   if (linkedApproval) {

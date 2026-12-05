@@ -22,7 +22,7 @@ export async function GET() {
 
   const db = await getSupabaseAdmin();
   const [{ data: entries, error }, { data: staff }] = await Promise.all([
-    db.from('owner_commission_expenses').select('*').order('entry_date', { ascending: false }).limit(300),
+    db.from('owner_commission_expenses').select('*').order('entry_date', { ascending: false }),
     db.from('users').select('id,emp_code,name,designation,department').eq('active', true).order('emp_code', { ascending: true }),
   ]);
 
@@ -44,7 +44,7 @@ export async function GET() {
   );
 
   return NextResponse.json({
-    entries: list,
+    entries: list.slice(0, 300),
     summary,
     staff: staff ?? [],
   });
@@ -111,6 +111,34 @@ export async function POST(req: Request) {
     const status = VALID_STATUSES.has(String(body.status)) ? String(body.status) : 'Pending';
     const entryType = VALID_ENTRY_TYPES.has(String(body.entryType)) ? String(body.entryType) : 'Advisor DSA Commission';
     const paymentMode = VALID_PAYMENT_MODES.has(String(body.paymentMode)) ? String(body.paymentMode) : 'Bank Transfer (BT)';
+    const dealRef = clampString(body.dealRef, 80);
+    const propertyLabel = clampString(body.propertyLabel, 180);
+
+    const tenMinAgoIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const { data: recentEntries } = await db
+      .from('owner_commission_expenses')
+      .select('id,entry_no,agent_name,entry_type,net_amount_aed,deal_ref,property_label,status,created_at')
+      .eq('entry_type', entryType)
+      .gte('created_at', tenMinAgoIso)
+      .limit(40);
+    const refNorm = (dealRef || propertyLabel).trim().toLowerCase();
+    const duplicate = (recentEntries ?? []).find((r) => {
+      const rStatus = String(r.status || '').trim().toLowerCase();
+      if (rStatus === 'cancelled' || rStatus === 'rejected') return false;
+      if (String(r.agent_name || '').trim().toLowerCase() !== agentName.trim().toLowerCase()) return false;
+      if (Math.abs(Number(r.net_amount_aed || 0) - computedNet) >= 0.01) return false;
+      const rRef = String(r.deal_ref || r.property_label || '').trim().toLowerCase();
+      return rRef === refNorm;
+    });
+    if (duplicate) {
+      return NextResponse.json(
+        {
+          error: `CONFLICT: A matching ${entryType} entry (${duplicate.entry_no}) for ${agentName} was already logged within the last 10 minutes.`,
+          existingId: duplicate.id,
+        },
+        { status: 409 },
+      );
+    }
 
     const { data, error } = await db
       .from('owner_commission_expenses')
@@ -119,8 +147,8 @@ export async function POST(req: Request) {
         entry_type: entryType,
         agent_user_id: body.agentUserId || null,
         agent_name: agentName,
-        deal_ref: clampString(body.dealRef, 80),
-        property_label: clampString(body.propertyLabel, 180),
+        deal_ref: dealRef,
+        property_label: propertyLabel,
         track: clampString(body.track || 'Ready Purchase Mortgage', 80),
         gross_amount_aed: gross,
         split_pct: splitPct,

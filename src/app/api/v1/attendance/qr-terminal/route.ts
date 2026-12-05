@@ -10,10 +10,17 @@ export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
 
+  const canOperateKiosk =
+    auth.user.role === 'OWNER' || auth.user.role === 'OFFICE_ADMIN' || auth.user.role === 'HR_MANAGER';
+  const canViewTeamAttendance =
+    canOperateKiosk || auth.user.role === 'TEAM_MANAGER' || auth.user.role === 'OPERATIONS_MANAGER';
+
   const qr = generateRotatingQrToken();
   const staffBadgeToken = generateStaffBadgeQrToken(auth.user.empCode);
   const [qrDataUrl, staffBadgeQrDataUrl] = await Promise.all([
-    QRCode.toDataURL(qr.token, { width: 320, margin: 1, color: { dark: '#070e1a', light: '#ffffff' } }),
+    canOperateKiosk
+      ? QRCode.toDataURL(qr.token, { width: 320, margin: 1, color: { dark: '#070e1a', light: '#ffffff' } })
+      : Promise.resolve(null),
     QRCode.toDataURL(staffBadgeToken, { width: 260, margin: 1, color: { dark: '#070e1a', light: '#ffffff' } }),
   ]);
 
@@ -25,15 +32,30 @@ export async function GET() {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     try {
       const db = await getSupabaseAdmin();
+      let eventsQ = db
+        .from('attendance_events')
+        .select('*, users(name,designation,avatar_url)')
+        .eq('attendance_date_dubai', today)
+        .order('created_at', { ascending: false });
+      let reportsQ = db
+        .from('daily_close_reports')
+        .select('*, users(name,designation)')
+        .eq('report_date_dubai', today)
+        .order('created_at', { ascending: false });
+      if (!canViewTeamAttendance) {
+        eventsQ = eventsQ.eq('user_id', auth.user.id);
+        reportsQ = reportsQ.eq('user_id', auth.user.id);
+      }
       const [branchRes, eventsRes, reportsRes] = await Promise.all([
         db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle(),
-        db.from('attendance_events').select('*, users(name,designation,avatar_url)').eq('attendance_date_dubai', today).order('created_at', { ascending: false }),
-        db.from('daily_close_reports').select('*, users(name,designation)').eq('report_date_dubai', today).order('created_at', { ascending: false }),
+        eventsQ,
+        reportsQ,
       ]);
       const rawBranch = (branchRes.data as Record<string, unknown> | null) ?? null;
       if (rawBranch) {
         const { normalized, upgraded } = normalizeOfficeBranchWifi(rawBranch);
-        branch = normalized;
+        const { office_ip_cidr: _cidr, wifi_bssid: _bssid, hikvision_local_ip: _hikIp, ...publicBranch } = normalized;
+        branch = publicBranch;
         if (upgraded) {
           void db
             .from('office_branches')
@@ -52,13 +74,19 @@ export async function GET() {
   }
 
   return NextResponse.json({
-    ...qr,
+    bucket: qr.bucket,
+    secondsRemaining: qr.secondsRemaining,
+    token: canOperateKiosk ? qr.token : null,
     qrDataUrl,
     staffBadgeToken,
     staffBadgeQrDataUrl,
-    officeWifi: OFFICIAL_OFFICE_WIFI,
-    canOperateKiosk:
-      auth.user.role === 'OWNER' || auth.user.role === 'OFFICE_ADMIN' || auth.user.role === 'HR_MANAGER',
+    officeWifi: {
+      branchId: OFFICIAL_OFFICE_WIFI.branchId,
+      branchName: OFFICIAL_OFFICE_WIFI.branchName,
+      ssid: OFFICIAL_OFFICE_WIFI.ssid,
+      geofenceRadiusM: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+    },
+    canOperateKiosk,
     branch: branch ?? {
       id: OFFICIAL_OFFICE_WIFI.branchId,
       name: OFFICIAL_OFFICE_WIFI.branchName,

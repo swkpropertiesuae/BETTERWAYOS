@@ -16,6 +16,8 @@ export interface BankProfileTerms {
   followOnText: string;
   followOnMarginPct: number | null;
   followOnEiborMonths: number;
+  floorRatePct?: number | null;
+  minSalaryAed?: number | null;
 }
 
 export interface ProposalBank {

@@ -81,7 +81,7 @@ export async function buildProposalWorkbook(
     if (!aliasMap[r.bank.code]) aliasMap[r.bank.code] = `Bank ${OPTION_LETTERS[i] ?? i + 1}`;
   });
   const displayBank = (r: BankOptionResult, i: number) =>
-    hideBanks ? aliasMap[r.bank.name] || `UAE Partner Bank ${OPTION_LETTERS[i] ?? i + 1}` : r.bank.name;
+    hideBanks ? meta.bankAliases?.[r.bank.name] || `UAE Partner Bank ${OPTION_LETTERS[i] ?? i + 1}` : r.bank.name;
   const scrub = (s: string) => maskTextWithAliases(s, hideBanks, aliasMap);
 
   const wb = new ExcelJS.Workbook();
@@ -139,14 +139,20 @@ export async function buildProposalWorkbook(
   if (includeLongTerm) {
     addRow(ws, []);
     addRow(ws, ['Optional long-term tenure summary'], { section: true });
-    line('After fixed period', (r) => (r.afterFixed ? `${r.afterFixed.total.toFixed(2)} from month ${r.afterFixed.month}` : 'Fixed for full tenure'));
+    line('After fixed period', (r) =>
+      r.afterFixed
+        ? `${r.afterFixed.total.toFixed(2)} from month ${r.afterFixed.month}`
+        : r.input.fixedMonths < r.input.tenureMonths && r.schedule.length <= r.input.fixedMonths
+          ? `Loan settled in month ${r.schedule.length}`
+          : 'Fixed for full tenure',
+    );
     line('Total interest over tenure', (r) => r.totals.interest, { money: true });
   }
   addRow(ws, []);
   addRow(ws, ['Lender terms as quoted'], { section: true });
   line('Rate terms', (r) => scrub(r.terms.rateTermsText));
   line('Follow-on rate', (r) => scrub(r.terms.followOnText));
-  line('Processing fee', (r) => scrub(r.terms.processingText));
+  line('Processing fee', (r) => scrub(r.costLines.find((l) => l.key === 'processing')?.basis ?? r.terms.processingText));
   line('Valuation fee', (r) => scrub(r.bank.valuationText));
   line('Life insurance', (r) => scrub(r.bank.lifeInsuranceText));
   line('Property insurance', (r) => scrub(r.bank.propertyInsuranceText));

@@ -6,7 +6,7 @@ import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { OFFICIAL_ROSTER, type StaffProfileSeed } from '@/lib/domain/staff';
 import { calculateUaeEosbGratuity } from '@/lib/compliance/statutory';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import {
   ALL_ROLES,
   evaluateStaffComplianceAlerts,
@@ -27,6 +27,7 @@ import {
 } from './staff-master-types';
 
 const STAFF_SETTING_KEY = 'bw_hr_staff_master_v1';
+const STAFF_PREFIX = 'bw_hr_staff:';
 const ROLE_ACCESS_SETTING_KEY = 'bw_hr_role_access_checklist_v1';
 
 const LOCAL_STAFF_PATH = path.join(os.tmpdir(), 'betterway-os-hr-staff-master-v1.json');
@@ -625,13 +626,13 @@ function buildDefaultRoleAccessState(): RoleAccessStoreState {
 // ======================================================================================
 
 function readLocalStaff(): StaffHrMasterRecord[] {
-  if (staffMemCache) return staffMemCache;
+  if (staffMemCache) return staffMemCache.map((r) => ({ ...r }));
   try {
     if (fs.existsSync(LOCAL_STAFF_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(LOCAL_STAFF_PATH, 'utf8'));
       if (Array.isArray(parsed) && parsed.length > 0) {
         staffMemCache = (parsed as StaffHrMasterRecord[]).map(computeDerivedFields);
-        return staffMemCache;
+        return staffMemCache.map((r) => ({ ...r }));
       }
     }
   } catch {
@@ -639,7 +640,7 @@ function readLocalStaff(): StaffHrMasterRecord[] {
   }
   staffMemCache = buildSeedStaffRecords();
   persistLocalStaff(staffMemCache);
-  return staffMemCache;
+  return staffMemCache.map((r) => ({ ...r }));
 }
 
 function persistLocalStaff(records: StaffHrMasterRecord[]): void {
@@ -707,27 +708,73 @@ export function resetHrMasterLocalStoreForTest(): void {
   }
 }
 
+async function migrateLegacyStaffIfNeeded(actorId = 'system:migrate'): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const legacy = await readSetting<StaffHrMasterRecord[] | null>(STAFF_SETTING_KEY, null);
+    if (!Array.isArray(legacy) || legacy.length === 0) return;
+    const perRecord = await listSettings<StaffHrMasterRecord>(STAFF_PREFIX);
+    for (const r of legacy) {
+      if (r?.id && !perRecord[r.id]) {
+        await writeSetting(`${STAFF_PREFIX}${r.id}`, computeDerivedFields(r), actorId);
+      }
+    }
+    await deleteSetting(STAFF_SETTING_KEY);
+  } catch {
+    /* ignore migration error */
+  }
+}
+
 async function loadAllStaffRaw(): Promise<StaffHrMasterRecord[]> {
   if (isSupabaseConfigured()) {
     try {
-      const rows = await readSetting<StaffHrMasterRecord[] | null>(STAFF_SETTING_KEY, null);
-      if (Array.isArray(rows) && rows.length > 0) {
-        return rows.map(computeDerivedFields);
+      const [legacy, rowsMap] = await Promise.all([
+        readSetting<StaffHrMasterRecord[] | null>(STAFF_SETTING_KEY, null),
+        listSettings<StaffHrMasterRecord>(STAFF_PREFIX),
+      ]);
+      const byId = new Map<string, StaffHrMasterRecord>();
+      if (Array.isArray(legacy)) {
+        for (const r of legacy) if (r?.id) byId.set(r.id, r);
+      }
+      for (const r of Object.values(rowsMap)) {
+        if (r?.id) byId.set(r.id, r);
+      }
+      if (byId.size > 0) {
+        return [...byId.values()].map(computeDerivedFields);
       }
       const seeded = buildSeedStaffRecords();
-      await writeSetting(STAFF_SETTING_KEY, seeded, 'system:seed').catch(() => null);
+      for (const r of seeded) {
+        await writeSetting(`${STAFF_PREFIX}${r.id}`, r, 'system:seed').catch(() => null);
+      }
       return seeded;
     } catch {
-      return readLocalStaff();
+      return readLocalStaff().map(computeDerivedFields);
     }
   }
   return [...readLocalStaff()];
 }
 
+async function writeSingleStaffRecord(record: StaffHrMasterRecord, updatedBy: string): Promise<void> {
+  const computed = computeDerivedFields(record);
+  if (isSupabaseConfigured()) {
+    await migrateLegacyStaffIfNeeded(updatedBy);
+    await writeSetting(`${STAFF_PREFIX}${computed.id}`, computed, updatedBy);
+    return;
+  }
+  const local = readLocalStaff();
+  const nextLocal = local.some((r) => r.id === computed.id)
+    ? local.map((r) => (r.id === computed.id ? computed : r))
+    : [computed, ...local];
+  persistLocalStaff(nextLocal);
+}
+
 async function saveAllStaffRaw(records: StaffHrMasterRecord[], updatedBy: string): Promise<void> {
   const computed = records.map(computeDerivedFields);
   if (isSupabaseConfigured()) {
-    await writeSetting(STAFF_SETTING_KEY, computed, updatedBy);
+    await migrateLegacyStaffIfNeeded(updatedBy);
+    for (const r of computed) {
+      await writeSetting(`${STAFF_PREFIX}${r.id}`, r, updatedBy);
+    }
     return;
   }
   persistLocalStaff(computed);
@@ -826,6 +873,12 @@ export async function listStaffHrRecords(viewer: SessionUser) {
   });
 
   const canSeeTotals = viewer.role === 'OWNER' || viewer.role === 'HR_MANAGER';
+  const activeStaffRecords = all.filter(
+    (s) => s.employmentStatus !== 'Resigned' && s.employmentStatus !== 'Terminated',
+  );
+  const activeSanitized = sanitized.filter(
+    (s) => s.employmentStatus !== 'Resigned' && s.employmentStatus !== 'Terminated',
+  );
   return {
     staff: sanitized,
     canManageHr: canManageStaffHr(viewer),
@@ -834,16 +887,16 @@ export async function listStaffHrRecords(viewer: SessionUser) {
     summary: {
       totalStaff: all.length,
       activeStaff: all.filter((s) => s.employmentStatus === 'Active').length,
-      expiringDocsCount: sanitized.filter((s) => s.hasUrgentExpiry).length,
+      expiringDocsCount: activeSanitized.filter((s) => s.hasUrgentExpiry).length,
       avgHrDocCompletionPct:
-        sanitized.length > 0
-          ? Math.round(sanitized.reduce((sum, s) => sum + s.hrDocCompletionPct, 0) / sanitized.length)
+        activeSanitized.length > 0
+          ? Math.round(activeSanitized.reduce((sum, s) => sum + s.hrDocCompletionPct, 0) / activeSanitized.length)
           : 100,
       monthlyGrossPayrollAed: canSeeTotals
-        ? all.reduce((sum, s) => sum + Number(s.grossSalaryAed ?? 0), 0)
+        ? activeStaffRecords.reduce((sum, s) => sum + Number(s.grossSalaryAed ?? 0), 0)
         : null,
       totalEosbLiabilityAed: canSeeTotals
-        ? all.reduce((sum, s) => sum + Number(s.eosbGratuityAed ?? 0), 0)
+        ? activeStaffRecords.reduce((sum, s) => sum + Number(s.eosbGratuityAed ?? 0), 0)
         : null,
     },
   };
@@ -897,9 +950,13 @@ export async function createStaffHrRecord(actor: SessionUser, input: CreateStaff
     throw new Error('CONFLICT: A staff record with this email address already exists.');
   }
 
+  const maxEmpNum = all.reduce((mx, r) => {
+    const match = /^BW-(\d+)$/i.exec(String(r.empCode || ''));
+    return match ? Math.max(mx, Number(match[1])) : mx;
+  }, 10);
   const nextNum = all.length + 1;
   const id = `USR-${String(nextNum).padStart(2, '0')}-${crypto.randomUUID().slice(0, 4)}`;
-  const empCode = `BW-${String(nextNum + 10).padStart(3, '0')}`;
+  const empCode = `BW-${String(maxEmpNum + 1).padStart(3, '0')}`;
   const slug = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || empCode.toLowerCase();
   const initials = fullName
     .split(/\s+/)
@@ -925,6 +982,7 @@ export async function createStaffHrRecord(actor: SessionUser, input: CreateStaff
           ? 'Administration'
           : 'Specialist';
 
+  const canSetComp = actor.role === 'OWNER' || actor.role === 'HR_MANAGER';
   const record = computeDerivedFields({
     id,
     empCode,
@@ -993,9 +1051,9 @@ export async function createStaffHrRecord(actor: SessionUser, input: CreateStaff
     reraBrokerCardNo: '',
     reraCardExpiryDate: '',
 
-    basicSalaryAed: parseFiniteNumber(input.basicSalaryAed, { fallback: 0, min: 0, max: 1_000_000 }),
-    housingAllowanceAed: parseFiniteNumber(input.housingAllowanceAed, { fallback: 0, min: 0, max: 500_000 }),
-    transportAllowanceAed: parseFiniteNumber(input.transportAllowanceAed, { fallback: 0, min: 0, max: 200_000 }),
+    basicSalaryAed: canSetComp ? parseFiniteNumber(input.basicSalaryAed, { fallback: 0, min: 0, max: 1_000_000 }) : 0,
+    housingAllowanceAed: canSetComp ? parseFiniteNumber(input.housingAllowanceAed, { fallback: 0, min: 0, max: 500_000 }) : 0,
+    transportAllowanceAed: canSetComp ? parseFiniteNumber(input.transportAllowanceAed, { fallback: 0, min: 0, max: 200_000 }) : 0,
     phoneAllowanceAed: 0,
     otherAllowanceAed: 0,
     fixedDeductionsAed: 0,
@@ -1004,7 +1062,7 @@ export async function createStaffHrRecord(actor: SessionUser, input: CreateStaff
     leaveSalaryEligible: true,
     bankName: '',
     accountHolderName: fullName,
-    iban: clampString(input.iban, 40),
+    iban: canSetComp ? clampString(input.iban, 40) : '',
     wpsRoutingCode: '',
     paymentMode: 'MOHRE WPS',
 
@@ -1047,8 +1105,34 @@ export async function createStaffHrRecord(actor: SessionUser, input: CreateStaff
     updatedBy: actor.id,
   });
 
-  await saveAllStaffRaw([record, ...all], actor.id);
-  return record;
+  await writeSingleStaffRecord(record, actor.id);
+  return sanitizeStaffForViewer(record, actor);
+}
+
+export async function syncApprovedLeaveToStaffMaster(
+  userId: string,
+  leaveType: string,
+  days: number,
+  actorId: string,
+): Promise<void> {
+  const safeDays = Math.max(0, Math.round(Number(days) || 0));
+  if (!userId || safeDays <= 0) return;
+  const all = await loadAllStaffRaw();
+  const current = all.find((r) => r.id === userId);
+  if (!current) return;
+  const lt = String(leaveType || '').toLowerCase();
+  const next: StaffHrMasterRecord = { ...current, updatedAt: new Date().toISOString(), updatedBy: actorId };
+  if (lt.includes('sick') || lt.includes('medical')) {
+    next.sickLeaveTakenDays = Number(current.sickLeaveTakenDays || 0) + safeDays;
+  } else if (lt.includes('emergency')) {
+    next.emergencyLeaveTakenDays = Number(current.emergencyLeaveTakenDays || 0) + safeDays;
+  } else if (lt.includes('unpaid')) {
+    next.unpaidLeaveTakenDays = Number(current.unpaidLeaveTakenDays || 0) + safeDays;
+  } else if (lt.includes('annual')) {
+    next.annualLeaveTakenDays = Number(current.annualLeaveTakenDays || 0) + safeDays;
+  }
+  next.lastLeaveSummary = `Approved ${safeDays}d ${leaveType} (${new Date().toISOString().slice(0, 10)})`;
+  await writeSingleStaffRecord(computeDerivedFields(next), actorId);
 }
 
 export interface UpdateStaffHrPatch {
@@ -1188,10 +1272,22 @@ export async function updateStaffHrRecord(
     }
   }
 
+  let nextProfilePatch = patch.profile;
+  if (patch.profile?.email !== undefined) {
+    const normalizedEmail = clampString(patch.profile.email, 160).toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      throw new Error('BAD_REQUEST: Valid official Betterway email is required.');
+    }
+    if (all.some((r) => r.id !== staffId && r.email.toLowerCase() === normalizedEmail)) {
+      throw new Error('CONFLICT: Another staff record already uses this email address.');
+    }
+    nextProfilePatch = { ...patch.profile, email: normalizedEmail };
+  }
+
   const nowIso = new Date().toISOString();
   const next: StaffHrMasterRecord = {
     ...current,
-    ...(patch.profile ?? {}),
+    ...(nextProfilePatch ?? {}),
     ...(patch.immigration ?? {}),
     ...(patch.compensation ?? {}),
     ...(patch.leaves ?? {}),
@@ -1267,8 +1363,7 @@ export async function updateStaffHrRecord(
   }
 
   const computed = computeDerivedFields(next);
-  const updatedAll = all.map((r, i) => (i === idx ? computed : r));
-  await saveAllStaffRaw(updatedAll, actor.id);
+  await writeSingleStaffRecord(computed, actor.id);
   return computed;
 }
 
@@ -1411,8 +1506,7 @@ export async function updateStaffAccessOverrides(
     updatedBy: actor.id,
   });
 
-  const updatedAll = all.map((s, i) => (i === idx ? updatedStaff : s));
-  await saveAllStaffRaw(updatedAll, actor.id);
+  await writeSingleStaffRecord(updatedStaff, actor.id);
 
   const overrideKeys = Object.keys(nextOverrides) as PermissionKey[];
   const auditEntry: AccessAuditEntry = {

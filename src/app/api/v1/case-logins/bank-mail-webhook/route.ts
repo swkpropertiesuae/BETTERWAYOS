@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentSessionUser } from '@/lib/auth/session';
 import {
   caseLoginErrorStatus,
-  ingestInboundBankMailByRef,
+  ingestInboundBankMailWebhook,
   isOperationsTeamReviewer,
   sanitizeCaseLoginForStaff,
 } from '@/lib/case-logins/store';
@@ -79,7 +79,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'BAD_REQUEST: Inbound email subject or body is required.' }, { status: 400 });
     }
 
-    const updated = await ingestInboundBankMailByRef({
+    const externalMessageId =
+      String(
+        raw.messageId ||
+          raw.message_id ||
+          raw.emailId ||
+          req.headers.get('svix-id') ||
+          req.headers.get('resend-id') ||
+          '',
+      ).trim() || undefined;
+
+    const { record: updated, deduplicated } = await ingestInboundBankMailWebhook({
       caseRefId,
       bankName,
       fromName,
@@ -87,6 +97,7 @@ export async function POST(req: Request) {
       subject: subject || `Bank Revert ${caseRefId ?? ''}`.trim(),
       body: body || subject,
       attachments,
+      externalMessageId,
     });
 
     const latestMessage = updated.bankMailThread?.[0] ?? null;
@@ -94,13 +105,14 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         ok: true,
+        deduplicated,
         caseLoginId: updated.id,
         caseRefId: updated.refId,
         analysis: latestMessage?.analysis ?? null,
         bankConversationIntel: updated.bankConversationIntel ?? null,
         caseLogin: sanitizeCaseLoginForStaff(updated),
       },
-      { status: 201 },
+      { status: deduplicated ? 200 : 201 },
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unable to ingest inbound bank email';

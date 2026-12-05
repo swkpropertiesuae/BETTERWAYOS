@@ -8,8 +8,9 @@ import { getLatestLiveRatesSnapshot } from '@/lib/rates/live-eibor-engine';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
-import { canManageAllTasks, dubaiDateIso, normalizeUnifiedTask, sortUnifiedTasks } from '@/lib/tasks/unified';
+import { canManageAllTasks, dubaiDateIso, dubaiDayFromIso, normalizeUnifiedTask, sortUnifiedTasks } from '@/lib/tasks/unified';
 import { dubaiDateString, listCaseLoginsForUser } from '@/lib/case-logins/store';
+import { isDocRequestForDeclinedOnlyBank } from '@/lib/case-logins/mail-analyzer';
 import type { CaseLoginRecord } from '@/lib/case-logins/types';
 import {
   canViewAllLeadStatuses,
@@ -180,13 +181,33 @@ export async function GET() {
 
   // Merge unified persistent leads (with permanent BW-REF, notice & cancellation reason) + legacy DB leads
   const seenRefs = new Set(unifiedLeads.map((l) => l.reference_code.toUpperCase()));
+  const PERM_REF_RE = /\[Permanent Ref:\s*(BW-REF-[A-Z0-9-]+)\]/i;
   const leads: Array<Record<string, any>> = [
     ...unifiedLeads,
-    ...dbLeads.filter((l) => !seenRefs.has(String(l.reference_code || '').toUpperCase())),
+    ...dbLeads.filter((l) => {
+      const refUpper = String(l.reference_code || '').trim().toUpperCase();
+      if (refUpper && seenRefs.has(refUpper)) return false;
+      const embedded = PERM_REF_RE.exec(String(l.notes || ''))?.[1]?.toUpperCase();
+      if (embedded && seenRefs.has(embedded)) return false;
+      return true;
+    }),
   ];
 
-  // Merge legacy pipeline cases + new Creator-Isolated Case Logins for unified stage & volume visibility
-  const syntheticCasesFromLogins = caseLogins.map((l) => ({
+  // Merge legacy pipeline cases + new Creator-Isolated Case Logins (deduped by case_code/refId and excluding all-declined)
+  const seenDbCaseCodes = new Set(
+    cases.map((c) => String(c.case_code || '').trim().toUpperCase()).filter(Boolean),
+  );
+  const isAllDeclinedLogin = (l: CaseLoginRecord) => {
+    const bl = l.bankLogins ?? [];
+    return bl.length > 0 && bl.every((b) => b.status === 'Declined');
+  };
+  const activeCaseLogins = caseLogins.filter((l) => !isAllDeclinedLogin(l));
+  const nonDupActiveCaseLogins = activeCaseLogins.filter((l) => {
+    const ref = String(l.refId || '').trim().toUpperCase();
+    return !ref || !seenDbCaseCodes.has(ref);
+  });
+
+  const syntheticCasesFromLogins = nonDupActiveCaseLogins.map((l) => ({
     id: l.id,
     case_code: l.refId,
     stage_code: l.pipelineStage,
@@ -219,15 +240,15 @@ export async function GET() {
   const todayLeadsList = leads.filter((l) => l.received_date_dubai === todayDubai);
   const enquiriesList = leads.filter((l) => isEnquiryStatus(l.status));
   const todayEnquiriesList = todayLeadsList.filter((l) => isEnquiryStatus(l.status));
-  const todayCaseLoginsList = caseLogins.filter((l) => l.createdDateDubai === todayDubai);
+  const todayCaseLoginsList = nonDupActiveCaseLogins.filter((l) => l.createdDateDubai === todayDubai);
 
   // Exact 14-Day Dubai GST Day-by-Day Executive Operations Matrix (Leads -> Enquiries -> Logins -> Stages)
   const dateSlots = buildRecentDubaiDates(14);
   const dayByDayLedger = dateSlots.map(({ date, dayLabel, isToday }) => {
     const dayLeads = leads.filter((l) => l.received_date_dubai === date);
     const dayEnquiries = dayLeads.filter((l) => isEnquiryStatus(l.status));
-    const dayLogins = caseLogins.filter((l) => l.createdDateDubai === date);
-    const dayCases = cases.filter((c) => String(c.created_at || '').slice(0, 10) === date);
+    const dayLogins = nonDupActiveCaseLogins.filter((l) => l.createdDateDubai === date);
+    const dayCases = cases.filter((c) => dubaiDayFromIso(String(c.created_at || '')) === date);
     const dayAllDeals = [
       ...dayLogins.map((l) => ({ stage: l.pipelineStage, loan: Number(l.propertyDetails?.requestedLoanAed || 0) })),
       ...dayCases.map((c) => ({ stage: c.stage_code, loan: Number(c.requested_loan_aed || 0) })),
@@ -296,7 +317,10 @@ export async function GET() {
           }
         }
 
+        const stageOrderByCode = new Map(PIPELINE_STAGES.map((s) => [s.code as string, s.order]));
+
         for (const lg of caseLogins) {
+          const declined = isAllDeclinedLogin(lg);
           let row = byCreator.get(lg.createdByUserId);
           if (!row) {
             row = {
@@ -315,12 +339,17 @@ export async function GET() {
             byCreator.set(lg.createdByUserId, row);
           }
           row.caseLoginsCount += 1;
-          if (lg.createdDateDubai === todayDubai) row.todayLoginsCount += 1;
-          if (lg.pipelineStage === '06_PRE_APPROVAL') row.preApprovalCount += 1;
-          if (lg.pipelineStage === '10_DISBURSAL' || lg.pipelineStage === '11_COMMISSION' || lg.pipelineStage === '12_CLIENT_CARE') {
+          if (!declined && lg.createdDateDubai === todayDubai) row.todayLoginsCount += 1;
+          if (!declined && (stageOrderByCode.get(lg.pipelineStage) ?? 0) >= 6) row.preApprovalCount += 1;
+          if (
+            !declined &&
+            (lg.pipelineStage === '10_DISBURSAL' || lg.pipelineStage === '11_COMMISSION' || lg.pipelineStage === '12_CLIENT_CARE')
+          ) {
             row.disbursedCount += 1;
           }
-          row.loanVolumeAed += Number(lg.propertyDetails?.requestedLoanAed || 0);
+          if (!declined) {
+            row.loanVolumeAed += Number(lg.propertyDetails?.requestedLoanAed || 0);
+          }
           if (lg.clientPortal?.activated) row.portalsActivated += 1;
         }
 
@@ -406,14 +435,19 @@ export async function GET() {
   const casesWithMail = caseLogins.filter((c) => (c.bankMailThread?.length ?? 0) > 0 || (c.bankLogins?.length ?? 0) > 0);
   const bankLoginsEmailedCount = caseLogins.reduce((sum, c) => sum + (c.bankLogins?.length ?? 0), 0);
   const pendingAdditionalDocsCount = caseLogins.reduce(
-    (sum, c) => sum + (c.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length,
+    (sum, c) =>
+      sum +
+      (c.bankConversationIntel?.openAdditionalDocRequests ??
+        (c.bankAdditionalDocRequests ?? []).filter(
+          (d) => d.status !== 'SENT_TO_BANK' && !isDocRequestForDeclinedOnlyBank(d, c.bankLogins ?? []),
+        ).length),
     0,
   );
   const bankRevertsAwaitingDocsCount = caseLogins.filter(
     (c) =>
       c.bankConversationIntel?.overallHealth === 'DOCS_PENDING' ||
       c.bankConversationIntel?.overallHealth === 'CLARIFICATION_OPEN' ||
-      (c.bankAdditionalDocRequests ?? []).some((d) => d.status !== 'SENT_TO_BANK'),
+      (c.bankConversationIntel?.openAdditionalDocRequests ?? 0) > 0,
   ).length;
   const atRiskCount = caseLogins.filter((c) => c.bankConversationIntel?.overallHealth === 'AT_RISK').length;
   const opsUnreadAlertsCount = caseLogins.filter((c) => Boolean(c.opsHandoff?.unreadByOps)).length;
@@ -423,7 +457,9 @@ export async function GET() {
     .map((c) => {
       const latestMail = c.bankMailThread![0];
       const intel = c.bankConversationIntel;
-      const openDocs = (c.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK');
+      const openDocs = (c.bankAdditionalDocRequests ?? []).filter(
+        (d) => d.status !== 'SENT_TO_BANK' && !isDocRequestForDeclinedOnlyBank(d, c.bankLogins ?? []),
+      );
       return {
         caseLoginId: c.id,
         refId: c.refId,
@@ -450,6 +486,12 @@ export async function GET() {
         ownerBriefingSummary: intel?.ownerExecutiveSummary || latestMail.analysis?.ownerBriefingSummary || '',
         totalMailMessages: c.bankMailThread?.length ?? 0,
         sentAt: latestMail.sentAt || c.updatedAt || c.createdAt || '',
+        banksAppliedCount: c.bankLogins?.length ?? 0,
+        bankLoginsSummary: (c.bankLogins ?? []).map((bl) => ({
+          id: bl.id,
+          bankName: bl.bankName,
+          status: bl.status,
+        })),
       };
     })
     .sort((a, b) => String(b.sentAt).localeCompare(String(a.sentAt)))
@@ -493,7 +535,7 @@ export async function GET() {
       todayNewLeadsCount: todayLeadsList.length,
       todayQualifiedEnquiriesCount: todayEnquiriesList.length,
       todayCaseLoginsCount: todayCaseLoginsList.length,
-      totalCaseLoginsCount: caseLogins.length,
+      totalCaseLoginsCount: activeCaseLogins.length,
       activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
       checkedInCount: checkedInUserIds.size,
       totalStaffCount: staffList.length,
@@ -507,9 +549,9 @@ export async function GET() {
       todayLeads: todayLeadsList.length,
       totalEnquiries: enquiriesList.length,
       todayEnquiries: todayEnquiriesList.length,
-      totalClientsLogins: caseLogins.length + cases.length,
+      totalClientsLogins: nonDupActiveCaseLogins.length + cases.length,
       todayClientsLogins: todayCaseLoginsList.length,
-      caseLoginsLoanVolumeAed: caseLogins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0),
+      caseLoginsLoanVolumeAed: activeCaseLogins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0),
       activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
     },
     ownerBankIntelligence,

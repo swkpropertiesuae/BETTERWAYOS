@@ -280,9 +280,12 @@ export async function parseBankRatesExcelBuffer(buffer: ArrayBuffer | Uint8Array
       row.eachCell((cell, col) => {
         const key = headers[col];
         if (!key) return;
-        const val = cell.value && typeof cell.value === 'object' && 'result' in cell.value
+        const rawCellVal = cell.value && typeof cell.value === 'object' && 'result' in cell.value
           ? (cell.value as { result: unknown }).result
           : cell.value;
+        const val = rawCellVal instanceof Date && !Number.isNaN(rawCellVal.getTime())
+          ? rawCellVal.toISOString().slice(0, 10)
+          : rawCellVal;
         if (val !== null && val !== undefined && String(val).trim() !== '') {
           rec[key] = val;
           hasData = true;
@@ -300,7 +303,8 @@ export async function parseBankRatesExcelBuffer(buffer: ArrayBuffer | Uint8Array
     const patch: Partial<LiveEiborTenors> = {};
     for (let r = 2; r <= eiborSheet.rowCount; r++) {
       const k = String(eiborSheet.getRow(r).getCell(1).value ?? '').trim().toLowerCase();
-      const rawV = eiborSheet.getRow(r).getCell(2).value;
+      const rawCell = eiborSheet.getRow(r).getCell(2).value;
+      const rawV = rawCell instanceof Date && !Number.isNaN(rawCell.getTime()) ? rawCell.toISOString().slice(0, 10) : rawCell;
       const numV = parseOptionalNumber(rawV);
       if (k === 'as_of_date' && rawV) patch.asOfDate = String(rawV).trim().slice(0, 20);
       if (k === 'value_date' && rawV) patch.valueDate = String(rawV).trim().slice(0, 20);
@@ -454,6 +458,7 @@ export function parseRmRateCircularText(rawText: string): SheetParseResult {
 
   let currentBank: string | null = null;
   let rowsProcessed = 0;
+  const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
 
   for (const line of lines) {
     rowsProcessed++;
@@ -476,11 +481,14 @@ export function parseRmRateCircularText(rawText: string): SheetParseResult {
     else if (/\b(?:nstl|non[\s-]?salary|no[\s-]?salary)\b/i.test(line)) profile = 'NSTL';
     else if (/\b(?:stl|salary\s*transfer|salaried)\b/i.test(line)) profile = 'STL';
 
-    // Extract fixed rate % (e.g. "3.89% fixed", "fixed at 3.99%", or leading rate before "+ EIBOR")
+    // Extract fixed rate % (avoid matching processing fee / life insurance / follow-on margin when no fixed rate is stated)
+    const strippedFees = line
+      .replace(/(?:processing|pf|life|prop(?:erty)?|follow[\s-]?on|revert|margin)[^,;.]*?%/gi, ' ')
+      .replace(/\d{1,2}\.\d{1,3}\s*%\s*\+\s*(?:1|3|6|12)\s*(?:m|month|months)\s*eibor/gi, ' ');
     const fixedMatch =
       /(\d{1,2}\.\d{1,3})\s*%?\s*(?:p\.?a\.?\s*)?(?:fixed|fix|intro)/i.exec(line) ||
-      /(?:fixed|fix|rate)\s*(?:at|to|:|is|of)?\s*(\d{1,2}\.\d{1,3})\s*%/i.exec(line) ||
-      /[:\-]\s*(\d{1,2}\.\d{1,3})\s*%/i.exec(line);
+      /(?:fixed|fix|rate)\s*(?:at|to|:|is|of)?\s*(\d{1,2}\.\d{1,3})\s*%/i.exec(strippedFees) ||
+      /[:\-]\s*(\d{1,2}\.\d{1,3})\s*%/i.exec(strippedFees);
     const fixedRatePct = fixedMatch ? Number(fixedMatch[1]) : undefined;
 
     // Fixed period in years or months
@@ -543,7 +551,7 @@ export function parseRmRateCircularText(rawText: string): SheetParseResult {
       lifeInsurancePaPct,
       propertyInsurancePaPct,
       minSalaryAed,
-      effectiveDate: new Date().toISOString().slice(0, 10),
+      effectiveDate: dubaiDate,
       circularRef: 'RM Rate Circular',
       note: line.slice(0, 140),
     });

@@ -128,9 +128,9 @@ describe('Hard Owner-edit enforcement across Web, API & Mobile', () => {
       hiddenNav: ['app:crm', 'app:crm', '/os/pipeline', '', 123],
     });
     expect(clean).not.toBeNull();
-    expect(clean!.bgColor).toBe('#edf5f2');
+    expect(clean!.bgColor).toBe('#f1efe9');
     expect(clean!.highlightColor).toBe('#1d7347');
-    expect(clean!.cardRadiusPx).toBe(28);
+    expect(clean!.cardRadiusPx).toBe(32);
     expect(clean!.fontSizePct).toBe(125);
     expect(clean!.fontFamily).toBe('jakarta');
     expect(clean!.density).toBe('balanced');
@@ -285,7 +285,7 @@ describe('Corporate Letterhead, Watermark, Footer, View/Hide/Edit & Bank-Name Ma
 
     const login = read('src/app/login/page.tsx');
     expect(login).not.toContain('GradientWave');
-    expect(login).toContain('#1b9474');
+    expect(login).toContain('#0e6954');
 
     const mobileSignIn = read('mobile/src/app/sign-in.tsx');
     expect(mobileSignIn).not.toContain('LinearGradient');

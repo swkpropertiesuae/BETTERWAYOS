@@ -36,18 +36,27 @@ export async function GET() {
     }
   }
 
-  // Deduplicate by title + href + minute bucket so Supabase mirror rows don't duplicate corporate store alerts
-  const seen = new Set<string>();
-  const merged: Array<Record<string, unknown>> = [];
+  // Keep every distinct corporate store alert intact; only suppress Supabase mirror rows matching
+  // (title + body + href) within 15 seconds of a corporate alert.
+  const merged: Array<Record<string, unknown>> = [...corporateAlerts];
 
-  for (const item of [...corporateAlerts, ...dbNotifs]) {
-    const title = String(item.title || '');
-    const href = String(item.href || '');
-    const minuteBucket = String(item.created_at || '').slice(0, 16);
-    const key = `${title}::${href}::${minuteBucket}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(item);
+  for (const dbItem of dbNotifs) {
+    const dbTitle = String(dbItem.title || '');
+    const dbBody = String(dbItem.body || '');
+    const dbHref = String(dbItem.href || '');
+    const dbMs = new Date(String(dbItem.created_at || '')).getTime();
+    const isMirrorOfCorporate = corporateAlerts.some((corp) => {
+      if (String(corp.title || '') !== dbTitle || String(corp.href || '') !== dbHref) return false;
+      if (dbBody && String(corp.body || '') && String(corp.body || '') !== dbBody) return false;
+      const corpMs = new Date(String(corp.created_at || '')).getTime();
+      if (Number.isFinite(dbMs) && Number.isFinite(corpMs)) {
+        return Math.abs(dbMs - corpMs) <= 15_000;
+      }
+      return String(corp.created_at || '').slice(0, 16) === String(dbItem.created_at || '').slice(0, 16);
+    });
+    if (!isMirrorOfCorporate) {
+      merged.push(dbItem);
+    }
   }
 
   merged.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
@@ -66,7 +75,11 @@ export async function POST() {
   if (isSupabaseConfigured()) {
     try {
       const db = await getSupabaseAdmin();
-      await db.from('notifications').update({ is_read: true }).eq('recipient_user_id', auth.user.id);
+      await db
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('recipient_user_id', auth.user.id)
+        .eq('is_read', false);
     } catch {
       /* corporate alerts already marked read */
     }

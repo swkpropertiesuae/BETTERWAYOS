@@ -208,6 +208,20 @@ export async function GET(req: Request) {
  * after a green-tick merge to `main`, or manually by an authenticated Owner to re-broadcast an update notice.
  * Persists the latest release metadata and creates an in-OS notification for every active Betterway OS user.
  */
+function isAllowedGitHubReleaseUrl(candidate: string): boolean {
+  try {
+    const u = new URL(candidate);
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (host === 'github.com') {
+      return u.pathname.toLowerCase().startsWith(`/${REPO.toLowerCase()}/`);
+    }
+    return host === 'objects.githubusercontent.com' || host === 'release-assets.githubusercontent.com';
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const clientIp = extractTrustedClientIp(req);
@@ -227,20 +241,18 @@ export async function POST(req: Request) {
     if (!isOwnerSession) {
       const secret = process.env.BW_CMS_REVALIDATE_SECRET?.trim() || process.env.BW_INTAKE_HMAC_SECRET?.trim();
       const sigHeader = req.headers.get('x-betterway-signature');
-      if (process.env.NODE_ENV === 'production' && !secret) {
+      if (!secret) {
         return NextResponse.json(
-          { error: 'MOBILE_RELEASE_WEBHOOK_UNCONFIGURED: Signing secret not provisioned.' },
+          { error: 'MOBILE_RELEASE_WEBHOOK_UNCONFIGURED: Owner session or signing secret required.' },
           { status: 503 },
         );
       }
-      if (secret) {
-        if (!sigHeader) {
-          return NextResponse.json({ error: 'Missing x-betterway-signature HMAC header' }, { status: 401 });
-        }
-        const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawText).digest('hex')}`;
-        if (!timingSafeStringEqual(sigHeader, expected)) {
-          return NextResponse.json({ error: 'Invalid HMAC signature' }, { status: 401 });
-        }
+      if (!sigHeader) {
+        return NextResponse.json({ error: 'Missing x-betterway-signature HMAC header' }, { status: 401 });
+      }
+      const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawText).digest('hex')}`;
+      if (!timingSafeStringEqual(sigHeader, expected)) {
+        return NextResponse.json({ error: 'Invalid HMAC signature' }, { status: 401 });
       }
     }
 
@@ -250,9 +262,11 @@ export async function POST(req: Request) {
     const title = clampString(b.title ?? `Betterway Mortgages app v${version} (Android APK/AAB & iOS)`, 180);
     const notes = clampString(b.notes ?? FALLBACK_RELEASE.notes, 1200);
     const publishedAt = clampString(b.publishedAt ?? new Date().toISOString(), 60) || new Date().toISOString();
-    const releaseUrl = clampString(b.releaseUrl ?? FALLBACK_RELEASE.releaseUrl, 400) || FALLBACK_RELEASE.releaseUrl;
+    const rawReleaseUrl = clampString(b.releaseUrl ?? FALLBACK_RELEASE.releaseUrl, 400);
+    const releaseUrl = isAllowedGitHubReleaseUrl(rawReleaseUrl) ? rawReleaseUrl : FALLBACK_RELEASE.releaseUrl;
     const commitSha = b.commitSha ? clampString(b.commitSha, 40) : undefined;
-    const workflowRunUrl = b.workflowRunUrl ? clampString(b.workflowRunUrl, 400) : undefined;
+    const rawWorkflowUrl = b.workflowRunUrl ? clampString(b.workflowRunUrl, 400) : '';
+    const workflowRunUrl = rawWorkflowUrl && isAllowedGitHubReleaseUrl(rawWorkflowUrl) ? rawWorkflowUrl : undefined;
 
     const rawAssets = (b.assets && typeof b.assets === 'object' ? b.assets : {}) as Record<string, unknown>;
     const parseAsset = (v: unknown): MobileReleaseAsset | null => {
@@ -260,7 +274,7 @@ export async function POST(req: Request) {
       const obj = v as Record<string, unknown>;
       const url = clampString(obj.url ?? '', 500);
       const name = clampString(obj.name ?? '', 180);
-      if (!url || !name) return null;
+      if (!url || !name || !isAllowedGitHubReleaseUrl(url)) return null;
       return {
         name,
         url,
@@ -299,7 +313,7 @@ export async function POST(req: Request) {
       const { data: activeUsers } = await db
         .from('users')
         .select('id')
-        .eq('is_active', true);
+        .eq('active', true);
 
       const userIds: string[] = (activeUsers ?? [])
         .map((u: { id?: string }) => u.id)

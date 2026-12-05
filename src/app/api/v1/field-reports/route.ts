@@ -7,6 +7,8 @@ import { getFieldVerifiers, isFieldVerificationAuthority } from '@/lib/workspace
 import { MORTGAGE_DEAL_CATEGORIES, MORTGAGE_FIELD_MEETING_TYPES, MORTGAGE_MET_ROLES } from '@/lib/workspace/domain';
 import { clampString, ISO_DATE_RE, parseFiniteNumber, sanitizeSafeImageDataUrl } from '@/lib/security/guards';
 
+import { maskPhoneForRole } from '@/lib/auth/masking';
+
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -36,11 +38,21 @@ export async function GET(req: Request) {
   ]);
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
+  const safeReports = (reports ?? []).map((r: Record<string, unknown>) => {
+    if (auth.user.isOwner || r.submitted_by_user_id === auth.user.id) return r;
+    return {
+      ...r,
+      met_person_phone: r.met_person_phone ? maskPhoneForRole(String(r.met_person_phone), auth.user, false) : r.met_person_phone,
+      owner_or_agent_phone: r.owner_or_agent_phone ? maskPhoneForRole(String(r.owner_or_agent_phone), auth.user, false) : r.owner_or_agent_phone,
+      third_party_phone: r.third_party_phone ? maskPhoneForRole(String(r.third_party_phone), auth.user, false) : r.third_party_phone,
+    };
+  });
+
   return NextResponse.json({
     isVerifier,
     verifiers,
     myTasks: myTasks ?? [],
-    reports: reports ?? [],
+    reports: safeReports,
   });
 }
 
@@ -66,10 +78,23 @@ export async function POST(req: Request) {
         ? body.verificationStatus
         : 'Verified';
       const notes = clampString(body.verificationNotes, 1000);
-      const { data: target } = await db.from('forensic_field_reports').select('id,submitted_by_user_id').eq('id', reportId).maybeSingle();
+      const { data: target } = await db
+        .from('forensic_field_reports')
+        .select('id,submitted_by_user_id,verification_status')
+        .eq('id', reportId)
+        .maybeSingle();
       if (!target) return NextResponse.json({ error: 'Report not found' }, { status: 404 });
       if (target.submitted_by_user_id === auth.user.id && !auth.user.isOwner) {
         return NextResponse.json({ error: 'FORBIDDEN: You cannot verify a report you submitted.' }, { status: 403 });
+      }
+      if (
+        !auth.user.isOwner &&
+        (target.verification_status === 'Verified' || target.verification_status === 'Rejected')
+      ) {
+        return NextResponse.json(
+          { error: `CONFLICT: Report already finalized (${target.verification_status}); only an Owner can override it.` },
+          { status: 409 },
+        );
       }
 
       const { data: updated, error } = await db
@@ -129,8 +154,27 @@ export async function POST(req: Request) {
     const dealCategory = (MORTGAGE_DEAL_CATEGORIES as readonly string[]).includes(body.dealCategory)
       ? body.dealCategory
       : 'Ready Home Purchase';
-    const reportNo = `MFR-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+    const reportNo = `MFR-${dubaiDate.slice(2, 4)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const cleanCommunity = clampString(body.community, 300);
+    const cleanBuilding = clampString(body.buildingOrProject, 300);
+    const cleanMetPerson = clampString(body.metPersonName, 300);
+    const dupReportSince = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const { data: recentDup } = await db
+      .from('forensic_field_reports')
+      .select('*')
+      .eq('submitted_by_user_id', auth.user.id)
+      .eq('report_type', reportType)
+      .eq('community', cleanCommunity)
+      .eq('building_or_project', cleanBuilding)
+      .eq('met_person_name', cleanMetPerson)
+      .gte('created_at', dupReportSince)
+      .limit(1)
+      .maybeSingle();
+    if (recentDup) {
+      return NextResponse.json({ ok: true, report: recentDup, deduplicated: true }, { status: 200 });
+    }
 
     // Strictly validate inline evidence photo data URLs (JPG/PNG/WEBP base64 only; blocks SVG/HTML XSS)
     const rawPhotos = Array.isArray(body.photos) ? body.photos.slice(0, 6) : [];

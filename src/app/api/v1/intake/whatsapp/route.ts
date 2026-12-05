@@ -9,6 +9,16 @@ import {
 } from '@/lib/security/guards';
 
 const MAX_BODY_BYTES = 64 * 1024;
+const recentWaMessageIds = new Map<string, { leadId: string; referenceCode: string; seenAt: number }>();
+
+function rememberWaMessage(wamid: string, leadId: string, referenceCode: string) {
+  if (!wamid) return;
+  if (recentWaMessageIds.size > 500) {
+    const oldest = recentWaMessageIds.keys().next().value;
+    if (oldest) recentWaMessageIds.delete(oldest);
+  }
+  recentWaMessageIds.set(wamid, { leadId, referenceCode, seenAt: Date.now() });
+}
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -59,13 +69,29 @@ export async function POST(req: Request) {
       }
     }
 
-    const body = JSON.parse(rawText || '{}') as { from?: string; name?: string; text?: string };
+    const body = JSON.parse(rawText || '{}') as { from?: string; name?: string; text?: string; messageId?: string; wamid?: string };
+    const wamid = clampString(body.wamid || body.messageId || '', 120);
+    if (wamid) {
+      const prev = recentWaMessageIds.get(wamid);
+      if (prev && Date.now() - prev.seenAt < 24 * 3600_000) {
+        return NextResponse.json(
+          { ok: true, duplicate: true, leadId: prev.leadId, referenceCode: prev.referenceCode },
+          { status: 200 },
+        );
+      }
+    }
+
+    const baseNote = clampString(body.text || 'Inbound WhatsApp message', 1400);
+    const taggedNote = wamid ? `[wamid:${wamid}] ${baseNote}` : baseNote;
+
     const lead = await ingestDailyEnquiry({
       contactName: clampString(body.name || 'WhatsApp Enquiry', 120),
       contactPhone: clampString(body.from || '+971500000000', 40),
       sourceChannel: 'WhatsApp',
-      notes: clampString(body.text || 'Inbound WhatsApp message', 1500),
+      notes: taggedNote.slice(0, 1500),
+      dedupeWindowMinutes: 1440,
     });
+    if (wamid) rememberWaMessage(wamid, lead.id, lead.reference_code);
     return NextResponse.json({ ok: true, leadId: lead.id, referenceCode: lead.reference_code }, { status: 201 });
   } catch {
     return NextResponse.json({ error: 'WhatsApp intake failed' }, { status: 400 });

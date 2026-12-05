@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { KeyRound } from 'lucide-react';
 import {
@@ -39,12 +39,14 @@ import {
   syncEmploymentAndResidency,
   type CbuaeBorrowerProfile,
   type CbuaeResidency,
+  type SelfEmployedMethod,
 } from '@/lib/domain/cbuae-math';
 import { PIPELINE_STAGES, MORTGAGE_TYPES } from '@/lib/domain/workflow';
-import { resolveDefaultBankEmail } from '@/lib/case-logins/mail-analyzer';
+import { isDocRequestForDeclinedOnlyBank, resolveDefaultBankEmail } from '@/lib/case-logins/mail-analyzer';
 import type { StageCode } from '@/lib/domain/types';
 import type {
   ApplicantProfile,
+  BankLoginApplication,
   BankLoginStatus,
   CaseLoginDocument,
   CaseLoginRecord,
@@ -160,9 +162,29 @@ function normalizeCorporateStage(stage?: string | null): CorporatePipelineStage 
 function getNextStep(item: StaffSafeCaseLogin): NextStep {
   const tm = item.teamManagerName || item.createdByName || 'Team Manager';
   const ops = item.operationsManagerName || 'Elton Frank';
-  const bank = item.bankLogins?.[0]?.bankName || 'the bank';
-  const reqs = Array.isArray(item.bankAdditionalDocRequests) ? item.bankAdditionalDocRequests : [];
-  const pending = reqs.filter((r) => r.status === 'PENDING').length;
+  const bankLogins = Array.isArray(item.bankLogins) ? item.bankLogins : [];
+  const activeBanks = bankLogins.filter((b) => b.status !== 'Declined');
+  const approvedBanks = bankLogins.filter((b) =>
+    ['Pre-Approved', 'Valuation', 'FOL Issued', 'Disbursed'].includes(b.status),
+  );
+  const activeBanksLabel =
+    activeBanks.length > 1
+      ? `${activeBanks.length} banks (${activeBanks.map((b) => b.bankName).join(', ')})`
+      : activeBanks[0]?.bankName || bankLogins[0]?.bankName || 'the bank';
+
+  const reqs = (Array.isArray(item.bankAdditionalDocRequests) ? item.bankAdditionalDocRequests : []).filter(
+    (r) => !isDocRequestForDeclinedOnlyBank(r, bankLogins),
+  );
+  const pendingReqs = reqs.filter((r) => r.status === 'PENDING');
+  const pending = pendingReqs.length;
+  const uploadedReqs = reqs.filter((r) => r.status === 'UPLOADED_BY_TM');
+  const openReqsForLabel = pending > 0 ? pendingReqs : uploadedReqs;
+  const docBankNames = Array.from(new Set(openReqsForLabel.map((r) => r.bankName).filter(Boolean)));
+  const docBanksLabel =
+    docBankNames.length > 0
+      ? docBankNames.join(' & ')
+      : activeBanks[0]?.bankName || bankLogins[0]?.bankName || 'the bank';
+
   switch (normalizeCorporateStage(item.corporateStage)) {
     case 'CASE_LOGIN_OPENED':
       return {
@@ -210,19 +232,39 @@ function getNextStep(item: StaffSafeCaseLogin): NextStep {
         tone: 'gold',
       };
     case 'BANK_LOGIN_EMAILED':
+      if (bankLogins.length > 0 && activeBanks.length === 0) {
+        return {
+          waitingOn: 'OPS',
+          who: ops,
+          headline: 'All applied banks declined. Submit to an alternate bank under the exact same Ref #.',
+          actionLabel: 'Apply to another bank',
+          action: 'ops_bank',
+          tone: 'alert',
+        };
+      }
       return {
         waitingOn: 'BANK',
-        who: bank,
-        headline: `Application sent to ${bank}. Waiting for the bank's reply.`,
+        who: activeBanksLabel,
+        headline: `Application sent to ${activeBanksLabel}. Waiting for the bank's reply.`,
         actionLabel: 'See bank emails',
         action: 'bank_mail',
         tone: 'ongoing',
       };
     case 'BANK_REVERT_REPLIED':
+      if (bankLogins.length > 0 && activeBanks.length === 0) {
+        return {
+          waitingOn: 'OPS',
+          who: ops,
+          headline: 'All applied banks declined. Submit to an alternate bank under the exact same Ref #.',
+          actionLabel: 'Apply to another bank',
+          action: 'ops_bank',
+          tone: 'alert',
+        };
+      }
       return {
         waitingOn: 'BANK',
-        who: bank,
-        headline: `Reply sent to ${bank}. Waiting for their answer.`,
+        who: activeBanksLabel,
+        headline: `Reply sent to ${activeBanksLabel}. Waiting for their answer.`,
         actionLabel: 'See bank emails',
         action: 'bank_mail',
         tone: 'ongoing',
@@ -232,7 +274,7 @@ function getNextStep(item: StaffSafeCaseLogin): NextStep {
         return {
           waitingOn: 'TEAM_MANAGER',
           who: tm,
-          headline: `${bank} asked for ${pending} more document${pending === 1 ? '' : 's'}. Get ${pending === 1 ? 'it' : 'them'} from the client and upload.`,
+          headline: `${docBanksLabel} asked for ${pending} more document${pending === 1 ? '' : 's'}. Get ${pending === 1 ? 'it' : 'them'} from the client and upload.`,
           actionLabel: `Upload ${pending} document${pending === 1 ? '' : 's'}`,
           action: 'docs',
           tone: 'alert',
@@ -241,21 +283,24 @@ function getNextStep(item: StaffSafeCaseLogin): NextStep {
       return {
         waitingOn: 'OPS',
         who: ops,
-        headline: `The documents ${bank} asked for are uploaded. Reply to the bank with them.`,
+        headline: `The documents ${docBanksLabel} asked for are uploaded. Reply to ${docBanksLabel} with them.`,
         actionLabel: 'Reply to bank',
         action: 'bank_mail',
         tone: 'gold',
       };
     case 'BANK_APPROVED_STAGE':
-    default:
+    default: {
+      const approvedLabel =
+        approvedBanks.length > 0 ? approvedBanks.map((b) => b.bankName).join(', ') : activeBanksLabel;
       return {
         waitingOn: 'DONE',
-        who: bank,
-        headline: `Positive reply from ${bank}. Keep tracking it to disbursal.`,
+        who: approvedLabel,
+        headline: `Positive reply from ${approvedLabel}. Keep tracking it to disbursal.`,
         actionLabel: 'See progress',
         action: 'bank_mail',
         tone: 'emerald',
       };
+    }
   }
 }
 
@@ -430,13 +475,30 @@ function ApplicantFields({
     value.employmentType === 'self_employed_low_doc' ||
     value.employmentType === 'non_resident_self_employed';
 
+  const effectiveSeMethod: SelfEmployedMethod =
+    value.selfEmployedMethod ??
+    (value.employmentType === 'self_employed_low_doc' ? 'bank_credits_low_doc' : 'turnover_12m');
+
   const onSync = (changed: 'employment' | 'residency', val: string) => {
     const synced = syncEmploymentAndResidency({
       changed,
       employment: changed === 'employment' ? (val as CbuaeBorrowerProfile) : value.employmentType,
       residency: changed === 'residency' ? (val as CbuaeResidency) : value.residency,
     });
-    onChange({ ...value, employmentType: synced.employment, residency: synced.residency });
+    const nextSeMethod: SelfEmployedMethod | undefined =
+      synced.employment === 'self_employed_low_doc'
+        ? 'bank_credits_low_doc'
+        : synced.employment === 'self_employed_full' || synced.employment === 'non_resident_self_employed'
+          ? value.selfEmployedMethod === 'bank_credits_low_doc'
+            ? 'turnover_12m'
+            : value.selfEmployedMethod ?? 'turnover_12m'
+          : undefined;
+    onChange({
+      ...value,
+      employmentType: synced.employment,
+      residency: synced.residency,
+      selfEmployedMethod: nextSeMethod,
+    });
   };
 
   const assessed = useMemo(
@@ -445,12 +507,13 @@ function ApplicantFields({
         residency: value.residency,
         borrowerProfile: value.employmentType,
         monthlyIncomeAed: value.monthlyIncomeAed,
-        selfEmployedMethod: isSe ? value.selfEmployedMethod ?? 'turnover_12m' : undefined,
+        selfEmployedMethod: isSe ? effectiveSeMethod : undefined,
         annualCompanyTurnover12mAed: isSe ? value.annualTurnover12mAed : undefined,
         industryMarginPct: isSe ? value.industryMarginPct : undefined,
         companySharePct: isSe ? value.companySharePct : undefined,
+        avgMonthlyBankCreditsAed: isSe && effectiveSeMethod === 'bank_credits_low_doc' ? value.monthlyIncomeAed : undefined,
       }),
-    [value, isSe],
+    [value, isSe, effectiveSeMethod],
   );
 
   return (
@@ -579,13 +642,48 @@ function ApplicantFields({
         ) : (
           <>
             <label className="space-y-1">
-              <span className="font-bold">12M Company Turnover (AED)</span>
-              <input type="number" min={0} value={value.annualTurnover12mAed} onChange={(e) => onChange({ ...value, annualTurnover12mAed: num(e.target.value) })} className={`${inp} font-mono-num font-bold`} />
+              <span className="font-bold">Self-Employed Method</span>
+              <select
+                value={effectiveSeMethod}
+                onChange={(e) => {
+                  const nextMethod = e.target.value as SelfEmployedMethod;
+                  const nextEmployment: CbuaeBorrowerProfile =
+                    value.residency === 'non_resident'
+                      ? value.employmentType
+                      : nextMethod === 'bank_credits_low_doc'
+                        ? 'self_employed_low_doc'
+                        : value.employmentType === 'self_employed_low_doc'
+                          ? 'self_employed_full'
+                          : value.employmentType;
+                  onChange({
+                    ...value,
+                    selfEmployedMethod: nextMethod,
+                    employmentType: nextEmployment,
+                  });
+                }}
+                className={inp}
+              >
+                <option value="turnover_12m">12M Company Turnover × Margin × Share %</option>
+                <option value="bank_credits_low_doc">Low-Doc Bank Statement Credits (60% LTV)</option>
+              </select>
             </label>
-            <label className="space-y-1">
-              <span className="font-bold">Industry Margin %</span>
-              <input type="number" min={1} max={60} value={value.industryMarginPct} onChange={(e) => onChange({ ...value, industryMarginPct: Math.min(60, Math.max(1, num(e.target.value))) })} className={`${inp} font-mono-num`} />
-            </label>
+            {effectiveSeMethod === 'bank_credits_low_doc' ? (
+              <label className="space-y-1">
+                <span className="font-bold">Avg Monthly Bank Credits (AED)</span>
+                <input type="number" min={0} value={value.monthlyIncomeAed} onChange={(e) => onChange({ ...value, monthlyIncomeAed: num(e.target.value) })} className={`${inp} font-mono-num font-bold`} />
+              </label>
+            ) : (
+              <>
+                <label className="space-y-1">
+                  <span className="font-bold">12M Company Turnover (AED)</span>
+                  <input type="number" min={0} value={value.annualTurnover12mAed} onChange={(e) => onChange({ ...value, annualTurnover12mAed: num(e.target.value) })} className={`${inp} font-mono-num font-bold`} />
+                </label>
+                <label className="space-y-1">
+                  <span className="font-bold">Industry Margin %</span>
+                  <input type="number" min={1} max={60} value={value.industryMarginPct} onChange={(e) => onChange({ ...value, industryMarginPct: Math.min(60, Math.max(1, num(e.target.value))) })} className={`${inp} font-mono-num`} />
+                </label>
+              </>
+            )}
             <label className="space-y-1">
               <span className="font-bold">Company Shareholding %</span>
               <input type="number" min={1} max={100} value={value.companySharePct} onChange={(e) => onChange({ ...value, companySharePct: Math.min(100, Math.max(1, num(e.target.value))) })} className={`${inp} font-mono-num font-bold`} />
@@ -667,6 +765,7 @@ export function CaseLoginWorkbench({
 
   // Bank Mail Reply composer state
   const [replyMailForm, setReplyMailForm] = useState({
+    bankLoginId: '',
     bankName: 'Emirates NBD',
     toEmail: resolveDefaultBankEmail('Emirates NBD'),
     subject: '',
@@ -676,6 +775,7 @@ export function CaseLoginWorkbench({
 
   // Log / Record Inbound Bank Revert Email form state
   const [revertForm, setRevertForm] = useState({
+    bankLoginId: '',
     bankName: 'Emirates NBD',
     fromName: '',
     fromEmail: resolveDefaultBankEmail('Emirates NBD'),
@@ -683,6 +783,9 @@ export function CaseLoginWorkbench({
     body: '',
     attachmentsCsv: '',
   });
+
+  // Per-bank filter for the Bank Emails thread ('ALL' or a BankLoginApplication.id)
+  const [mailBankFilter, setMailBankFilter] = useState<'ALL' | string>('ALL');
 
   // Provisioned Client Portal Modal
   const [provisionedModal, setProvisionedModal] = useState<{
@@ -827,55 +930,123 @@ export function CaseLoginWorkbench({
 
   const selected = useMemo(() => logins.find((l) => l.id === selectedId) ?? null, [logins, selectedId]);
 
-  // Hydrate Info Sheet + Bank Mail forms whenever selected case changes
+  const targetBankLoginForMail = useCallback(
+    (bl: BankLoginApplication, refId: string, clientName: string) => {
+      setMailBankFilter(bl.id);
+      setReplyMailForm((prev) => ({
+        ...prev,
+        bankLoginId: bl.id,
+        bankName: bl.bankName,
+        toEmail: bl.bankEmail || resolveDefaultBankEmail(bl.bankName),
+        subject: `Re: [${refId}] Bank Login Application — ${bl.bankName} — ${clientName}`,
+      }));
+      setRevertForm((prev) => ({
+        ...prev,
+        bankLoginId: bl.id,
+        bankName: bl.bankName,
+        fromName: bl.bankRmName || `${bl.bankName} Mortgage Credit Underwriting`,
+        fromEmail: bl.bankEmail || resolveDefaultBankEmail(bl.bankName),
+        subject: `Re: [${refId}] Bank Login Application — ${bl.bankName} — ${clientName}`,
+      }));
+    },
+    [],
+  );
+
+  const prevCaseIdRef = useRef<string | null>(null);
+
+  // Hydrate Info Sheet + Bank Mail forms whenever selected case changes (preserving active filter/drafts on same-case refresh)
   useEffect(() => {
-    if (!selected) return;
-    const info = selected.informationSheet;
-    setInfoDraft({
-      liabilitiesBreakdown: info?.liabilitiesBreakdown ?? '',
-      bankingRelationship: info?.bankingRelationship ?? '',
-      sourceOfDownPayment: info?.sourceOfDownPayment ?? '',
-      specialConditions: info?.specialConditions ?? '',
-      signedByClient: Boolean(info?.signedByClient),
-      informationSheetReady: info?.informationSheetReady !== false,
-    });
-    const primaryBank = selected.bankLogins?.[0]?.bankName || selected.propertyDetails?.preferredBanks?.[0] || 'Emirates NBD';
-    const primaryEmail = selected.bankLogins?.[0]?.bankEmail || resolveDefaultBankEmail(primaryBank);
+    if (!selected) {
+      prevCaseIdRef.current = null;
+      return;
+    }
+    const isSameCase = prevCaseIdRef.current === selected.id;
+    prevCaseIdRef.current = selected.id;
+
+    if (!isSameCase) {
+      setMailBankFilter('ALL');
+      setComposer('none');
+      setOpsReviewRemarks(selected.opsHandoff?.opsReviewRemarks ?? '');
+      const info = selected.informationSheet;
+      setInfoDraft({
+        liabilitiesBreakdown: info?.liabilitiesBreakdown ?? '',
+        bankingRelationship: info?.bankingRelationship ?? '',
+        sourceOfDownPayment: info?.sourceOfDownPayment ?? '',
+        specialConditions: info?.specialConditions ?? '',
+        signedByClient: Boolean(info?.signedByClient),
+        informationSheetReady: info?.informationSheetReady !== false,
+      });
+    }
+
+    const bankLogins = selected.bankLogins ?? [];
+    const appliedNamesLower = new Set(bankLogins.map((b) => b.bankName.trim().toLowerCase()));
+    const prefBanks = selected.propertyDetails?.preferredBanks ?? [];
+    const defaultNewBank =
+      prefBanks.find((b) => !appliedNamesLower.has(b.trim().toLowerCase())) ||
+      prefBanks[0] ||
+      bankLogins[0]?.bankName ||
+      'Emirates NBD';
+    const existingNewMatch = bankLogins.find(
+      (b) => b.bankName.trim().toLowerCase() === defaultNewBank.trim().toLowerCase(),
+    );
+    const defaultNewEmail = existingNewMatch?.bankEmail || resolveDefaultBankEmail(defaultNewBank);
     const rateDefault = selected.mainApplicant?.residency === 'non_resident' ? 4.99 : 3.99;
     const clientName = selected.mainApplicant?.fullName || 'Client';
 
-    setBankMailForm({
-      bankName: primaryBank,
-      bankRmName: selected.bankLogins?.[0]?.bankRmName || `${primaryBank} Mortgage Desk`,
-      bankEmail: primaryEmail,
+    setBankMailForm((prev) => ({
+      bankName: defaultNewBank,
+      bankRmName: existingNewMatch?.bankRmName || `${defaultNewBank} Mortgage Desk`,
+      bankEmail: defaultNewEmail,
       productType: selected.mainApplicant?.residency === 'non_resident' ? '3-Year Fixed · 4.99% Non-Res' : '3-Year Fixed · 3.99% STL',
       ratePct: rateDefault,
       loanAmountAed: Number(selected.propertyDetails?.requestedLoanAed || 0),
-      bankPortalRef: '',
-      subject: `[${selected.refId}] Bank Login Application — ${primaryBank} — ${clientName}`,
-      body: '',
-      notes: '',
+      bankPortalRef: isSameCase ? prev.bankPortalRef : '',
+      subject: `[${selected.refId}] Bank Login Application — ${defaultNewBank} — ${clientName}`,
+      body: isSameCase ? prev.body : '',
+      notes: isSameCase ? prev.notes : '',
+    }));
+
+    const activeBanks = bankLogins.filter((b) => b.status !== 'Declined');
+    const fallbackTargetBl =
+      activeBanks.find((b) => b.status === 'Bank Revert — Docs Requested') ||
+      activeBanks[0] ||
+      bankLogins[0];
+
+    setMailBankFilter((prevFilter) => {
+      if (!isSameCase || prevFilter === 'ALL') return 'ALL';
+      return bankLogins.some((b) => b.id === prevFilter) ? prevFilter : 'ALL';
     });
 
-    setReplyMailForm({
-      bankName: primaryBank,
-      toEmail: primaryEmail,
-      subject: `Re: [${selected.refId}] Bank Login Application — ${primaryBank} — ${clientName}`,
-      body: '',
-      extraAttachment: '',
+    setReplyMailForm((prev) => {
+      const keptBl = isSameCase && prev.bankLoginId ? bankLogins.find((b) => b.id === prev.bankLoginId) : undefined;
+      const targetBl = keptBl || fallbackTargetBl;
+      const targetBank = targetBl?.bankName || (isSameCase && !prev.bankLoginId && prev.bankName ? prev.bankName : defaultNewBank);
+      const targetEmail = targetBl?.bankEmail || (isSameCase && !prev.bankLoginId && prev.toEmail ? prev.toEmail : resolveDefaultBankEmail(targetBank));
+      return {
+        bankLoginId: targetBl?.id || '',
+        bankName: targetBank,
+        toEmail: targetEmail,
+        subject: `Re: [${selected.refId}] Bank Login Application — ${targetBank} — ${clientName}`,
+        body: isSameCase ? prev.body : '',
+        extraAttachment: isSameCase ? prev.extraAttachment : '',
+      };
     });
 
-    setRevertForm({
-      bankName: primaryBank,
-      fromName: `${primaryBank} Mortgage Credit Underwriting`,
-      fromEmail: primaryEmail,
-      subject: `Re: [${selected.refId}] Bank Login Application — ${primaryBank} — ${clientName}`,
-      body: '',
-      attachmentsCsv: '',
+    setRevertForm((prev) => {
+      const keptBl = isSameCase && prev.bankLoginId ? bankLogins.find((b) => b.id === prev.bankLoginId) : undefined;
+      const targetBl = keptBl || fallbackTargetBl;
+      const targetBank = targetBl?.bankName || (isSameCase && !prev.bankLoginId && prev.bankName ? prev.bankName : defaultNewBank);
+      const targetEmail = targetBl?.bankEmail || (isSameCase && !prev.bankLoginId && prev.fromEmail ? prev.fromEmail : resolveDefaultBankEmail(targetBank));
+      return {
+        bankLoginId: targetBl?.id || '',
+        bankName: targetBank,
+        fromName: targetBl?.bankRmName || `${targetBank} Mortgage Credit Underwriting`,
+        fromEmail: targetEmail,
+        subject: `Re: [${selected.refId}] Bank Login Application — ${targetBank} — ${clientName}`,
+        body: isSameCase ? prev.body : '',
+        attachmentsCsv: isSameCase ? prev.attachmentsCsv : '',
+      };
     });
-
-    setOpsReviewRemarks(selected.opsHandoff?.opsReviewRemarks ?? '');
-    setComposer('none');
   }, [selected?.id, selected?.updatedAt]);
 
   const applyLeadToForm = (leadId: string) => {
@@ -905,40 +1076,72 @@ export function CaseLoginWorkbench({
 
   // Live CBUAE Calculation Preview
   const jointPreview = useMemo(() => {
+    const mainIsSe =
+      mainApplicant.employmentType === 'self_employed_full' ||
+      mainApplicant.employmentType === 'self_employed_low_doc' ||
+      mainApplicant.employmentType === 'non_resident_self_employed';
+    const mainSeMethod: SelfEmployedMethod | undefined = mainIsSe
+      ? mainApplicant.selfEmployedMethod ??
+        (mainApplicant.employmentType === 'self_employed_low_doc' ? 'bank_credits_low_doc' : 'turnover_12m')
+      : undefined;
     const mainAssessed = calculateAssessedMonthlyIncome({
       residency: mainApplicant.residency,
       borrowerProfile: mainApplicant.employmentType,
+      selfEmployedMethod: mainSeMethod,
       monthlyIncomeAed: mainApplicant.monthlyIncomeAed,
       annualCompanyTurnover12mAed: mainApplicant.annualTurnover12mAed,
       industryMarginPct: mainApplicant.industryMarginPct,
       companySharePct: mainApplicant.companySharePct,
+      avgMonthlyBankCreditsAed: mainSeMethod === 'bank_credits_low_doc' ? mainApplicant.monthlyIncomeAed : undefined,
     });
+    const coIsSe =
+      coBorrower.employmentType === 'self_employed_full' ||
+      coBorrower.employmentType === 'self_employed_low_doc' ||
+      coBorrower.employmentType === 'non_resident_self_employed';
+    const coSeMethod: SelfEmployedMethod | undefined = coIsSe
+      ? coBorrower.selfEmployedMethod ??
+        (coBorrower.employmentType === 'self_employed_low_doc' ? 'bank_credits_low_doc' : 'turnover_12m')
+      : undefined;
     const coAssessed = includeCoBorrower
       ? calculateAssessedMonthlyIncome({
           residency: coBorrower.residency,
           borrowerProfile: coBorrower.employmentType,
+          selfEmployedMethod: coSeMethod,
           monthlyIncomeAed: coBorrower.monthlyIncomeAed,
           annualCompanyTurnover12mAed: coBorrower.annualTurnover12mAed,
           industryMarginPct: coBorrower.industryMarginPct,
           companySharePct: coBorrower.companySharePct,
+          avgMonthlyBankCreditsAed: coSeMethod === 'bank_credits_low_doc' ? coBorrower.monthlyIncomeAed : undefined,
         })
       : { assessedMonthlyIncomeAed: 0 };
     const combinedIncome = mainAssessed.assessedMonthlyIncomeAed + coAssessed.assessedMonthlyIncomeAed;
     const combinedEmis = mainApplicant.existingEmisAed + (includeCoBorrower ? coBorrower.existingEmisAed : 0);
     const combinedCc = mainApplicant.creditCardLimitsAed + (includeCoBorrower ? coBorrower.creditCardLimitsAed : 0);
+    const effectiveResidency: CbuaeResidency =
+      mainApplicant.residency === 'non_resident' || (includeCoBorrower && coBorrower.residency === 'non_resident')
+        ? 'non_resident'
+        : mainApplicant.residency;
+    const mainMaxAge = mainApplicant.employmentType.includes('self_employed') || mainApplicant.residency === 'uae_national' ? 70 : 65;
+    const mainRemYears = mainMaxAge - mainApplicant.ageYears;
+    const coMaxAge = coBorrower.employmentType.includes('self_employed') || coBorrower.residency === 'uae_national' ? 70 : 65;
+    const coRemYears = includeCoBorrower ? coMaxAge - coBorrower.ageYears : mainRemYears;
+    const minRemYears = Math.min(mainRemYears, coRemYears, Math.max(1, Math.min(25, tenureYears)));
+    const syntheticAge = mainMaxAge - minRemYears;
     return calculateCbuaeEligibility({
       propertyPriceAed: propertyValueAed,
       monthlyIncomeAed: combinedIncome,
       existingEmisAed: combinedEmis,
       creditCardLimitsAed: combinedCc,
-      residency: mainApplicant.residency,
+      residency: effectiveResidency,
       borrowerProfile: mainApplicant.employmentType,
-      ageYears: includeCoBorrower ? Math.max(mainApplicant.ageYears, coBorrower.ageYears) : mainApplicant.ageYears,
+      selfEmployedMethod: mainSeMethod,
+      ageYears: syntheticAge,
       isFirstHome: true,
+      isOffPlan: transactionType === 'Off-Plan Finance',
       requestedLoanAed,
-      interestRatePct: mainApplicant.residency === 'non_resident' ? 4.99 : 3.99,
+      interestRatePct: effectiveResidency === 'non_resident' ? 4.99 : 3.99,
     });
-  }, [mainApplicant, coBorrower, includeCoBorrower, propertyValueAed, requestedLoanAed]);
+  }, [mainApplicant, coBorrower, includeCoBorrower, propertyValueAed, requestedLoanAed, tenureYears, transactionType]);
 
   const toggleBank = (bank: string) => {
     setPreferredBanks((prev) =>
@@ -1402,7 +1605,7 @@ export function CaseLoginWorkbench({
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="font-bold">Employment</span>
+                  <span className="font-bold">Employment (Synced)</span>
                   <select
                     value={mainApplicant.employmentType}
                     onChange={(e) => {
@@ -1411,7 +1614,20 @@ export function CaseLoginWorkbench({
                         employment: e.target.value as CbuaeBorrowerProfile,
                         residency: mainApplicant.residency,
                       });
-                      setMainApplicant({ ...mainApplicant, employmentType: synced.employment, residency: synced.residency });
+                      const nextSeMethod: SelfEmployedMethod | undefined =
+                        synced.employment === 'self_employed_low_doc'
+                          ? 'bank_credits_low_doc'
+                          : synced.employment === 'self_employed_full' || synced.employment === 'non_resident_self_employed'
+                            ? mainApplicant.selfEmployedMethod === 'bank_credits_low_doc'
+                              ? 'turnover_12m'
+                              : mainApplicant.selfEmployedMethod ?? 'turnover_12m'
+                            : undefined;
+                      setMainApplicant({
+                        ...mainApplicant,
+                        employmentType: synced.employment,
+                        residency: synced.residency,
+                        selfEmployedMethod: nextSeMethod,
+                      });
                     }}
                     className={inp}
                   >
@@ -1423,15 +1639,138 @@ export function CaseLoginWorkbench({
                   </select>
                 </label>
                 <label className="space-y-1">
-                  <span className="font-bold">Monthly income (AED)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={mainApplicant.monthlyIncomeAed}
-                    onChange={(e) => setMainApplicant({ ...mainApplicant, monthlyIncomeAed: num(e.target.value) })}
-                    className={`${inp} font-mono-num font-bold`}
-                  />
+                  <span className="font-bold">Residency (Synced)</span>
+                  <select
+                    value={mainApplicant.residency}
+                    onChange={(e) => {
+                      const synced = syncEmploymentAndResidency({
+                        changed: 'residency',
+                        employment: mainApplicant.employmentType,
+                        residency: e.target.value as CbuaeResidency,
+                      });
+                      const nextSeMethod: SelfEmployedMethod | undefined =
+                        synced.employment === 'self_employed_low_doc'
+                          ? 'bank_credits_low_doc'
+                          : synced.employment === 'self_employed_full' || synced.employment === 'non_resident_self_employed'
+                            ? mainApplicant.selfEmployedMethod === 'bank_credits_low_doc'
+                              ? 'turnover_12m'
+                              : mainApplicant.selfEmployedMethod ?? 'turnover_12m'
+                            : undefined;
+                      setMainApplicant({
+                        ...mainApplicant,
+                        employmentType: synced.employment,
+                        residency: synced.residency,
+                        selfEmployedMethod: nextSeMethod,
+                      });
+                    }}
+                    className={inp}
+                  >
+                    <option value="expat_resident">UAE Expat Resident</option>
+                    <option value="uae_national">UAE National</option>
+                    <option value="non_resident">Non-Resident</option>
+                  </select>
                 </label>
+                {mainApplicant.employmentType === 'self_employed_full' ||
+                mainApplicant.employmentType === 'self_employed_low_doc' ||
+                mainApplicant.employmentType === 'non_resident_self_employed' ? (
+                  <>
+                    <label className="space-y-1">
+                      <span className="font-bold">Self-employed method</span>
+                      <select
+                        value={
+                          mainApplicant.selfEmployedMethod ??
+                          (mainApplicant.employmentType === 'self_employed_low_doc' ? 'bank_credits_low_doc' : 'turnover_12m')
+                        }
+                        onChange={(e) => {
+                          const nextMethod = e.target.value as SelfEmployedMethod;
+                          const nextEmp: CbuaeBorrowerProfile =
+                            mainApplicant.residency === 'non_resident'
+                              ? mainApplicant.employmentType
+                              : nextMethod === 'bank_credits_low_doc'
+                                ? 'self_employed_low_doc'
+                                : mainApplicant.employmentType === 'self_employed_low_doc'
+                                  ? 'self_employed_full'
+                                  : mainApplicant.employmentType;
+                          setMainApplicant({ ...mainApplicant, selfEmployedMethod: nextMethod, employmentType: nextEmp });
+                        }}
+                        className={inp}
+                      >
+                        <option value="turnover_12m">12M Turnover × Margin × Share %</option>
+                        <option value="bank_credits_low_doc">Low-Doc Bank Credits (60% LTV)</option>
+                      </select>
+                    </label>
+                    {(mainApplicant.selfEmployedMethod ??
+                      (mainApplicant.employmentType === 'self_employed_low_doc' ? 'bank_credits_low_doc' : 'turnover_12m')) ===
+                    'bank_credits_low_doc' ? (
+                      <label className="space-y-1">
+                        <span className="font-bold">Avg monthly bank credits (AED)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={mainApplicant.monthlyIncomeAed}
+                          onChange={(e) => setMainApplicant({ ...mainApplicant, monthlyIncomeAed: num(e.target.value) })}
+                          className={`${inp} font-mono-num font-bold`}
+                        />
+                      </label>
+                    ) : (
+                      <>
+                        <label className="space-y-1">
+                          <span className="font-bold">12M company turnover (AED)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={mainApplicant.annualTurnover12mAed}
+                            onChange={(e) => setMainApplicant({ ...mainApplicant, annualTurnover12mAed: num(e.target.value) })}
+                            className={`${inp} font-mono-num font-bold`}
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="font-bold">Industry margin %</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={60}
+                            value={mainApplicant.industryMarginPct}
+                            onChange={(e) =>
+                              setMainApplicant({
+                                ...mainApplicant,
+                                industryMarginPct: Math.min(60, Math.max(1, num(e.target.value))),
+                              })
+                            }
+                            className={`${inp} font-mono-num`}
+                          />
+                        </label>
+                      </>
+                    )}
+                    <label className="space-y-1">
+                      <span className="font-bold">Company shareholding %</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={mainApplicant.companySharePct}
+                        onChange={(e) =>
+                          setMainApplicant({
+                            ...mainApplicant,
+                            companySharePct: Math.min(100, Math.max(1, num(e.target.value))),
+                          })
+                        }
+                        className={`${inp} font-mono-num font-bold`}
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <label className="space-y-1">
+                    <span className="font-bold">Monthly income (AED)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={mainApplicant.monthlyIncomeAed}
+                      onChange={(e) => setMainApplicant({ ...mainApplicant, monthlyIncomeAed: num(e.target.value) })}
+                      className={`${inp} font-mono-num font-bold`}
+                    />
+                  </label>
+                )}
                 <label className="space-y-1">
                   <span className="font-bold">Community *</span>
                   <input required value={community} onChange={(e) => setCommunity(e.target.value)} placeholder="e.g. Dubai Hills Estate" className={inp} />
@@ -2146,6 +2485,7 @@ export function CaseLoginWorkbench({
                                 />
                                 <button
                                   type="button"
+                                  disabled={busyId === selected.id}
                                   onClick={() => {
                                     const fname =
                                       additionalDocFiles[req.id]?.trim() ||
@@ -2155,11 +2495,45 @@ export function CaseLoginWorkbench({
                                       `Uploaded ${fname} & alerted Operations Manager (Elton)!`,
                                     );
                                   }}
-                                  className="px-2.5 py-1 rounded-full bg-[#042c22] text-white text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
+                                  className="px-2.5 py-1 rounded-full bg-[#042c22] text-white text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
                                 >
                                   <Upload size={11} /> Upload &amp; Alert Elton
                                 </button>
                               </>
+                            )}
+                            {req.status === 'UPLOADED_BY_TM' && canOperateBankDesk && (
+                              <button
+                                type="button"
+                                disabled={busyId === selected.id}
+                                onClick={() => {
+                                  const matchedBl =
+                                    (selected.bankLogins ?? []).find(
+                                      (bl) =>
+                                        (req.bankLoginId && bl.id === req.bankLoginId) ||
+                                        bl.bankName.trim().toLowerCase() === req.bankName.trim().toLowerCase(),
+                                    ) ?? null;
+                                  if (matchedBl) {
+                                    targetBankLoginForMail(
+                                      matchedBl,
+                                      selected.refId,
+                                      selected.mainApplicant?.fullName || 'Client',
+                                    );
+                                  } else {
+                                    setReplyMailForm((prev) => ({
+                                      ...prev,
+                                      bankLoginId: '',
+                                      bankName: req.bankName,
+                                      toEmail: resolveDefaultBankEmail(req.bankName),
+                                      subject: `Re: [${selected.refId}] Bank Login Application — ${req.bankName} — ${selected.mainApplicant?.fullName || 'Client'}`,
+                                    }));
+                                  }
+                                  setComposer('reply');
+                                  setDrawerTab('bank_mail');
+                                }}
+                                className="px-2.5 py-1 rounded-full bg-[var(--bw-panel)] text-[#ecd9a2] border border-[var(--bw-gold)] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
+                              >
+                                <Reply size={11} /> Reply to {req.bankName} →
+                              </button>
                             )}
                           </div>
                         </div>
@@ -2175,119 +2549,143 @@ export function CaseLoginWorkbench({
                     ...(selected.coBorrower
                       ? [{ title: `Co-Borrower (${selected.coBorrower.relationshipToMain})`, data: selected.coBorrower, badge: 'CO-BORROWER' }]
                       : []),
-                  ].map((party) => (
-                    <div key={party.badge} className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-1.5 bg-[var(--bw-card)]">
-                      <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--bw-line)]">
-                        <span className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
-                          <UserCheck size={13} className="text-[var(--bw-primary)]" /> {party.title}
-                        </span>
-                        <StatusPill label={party.badge} tone={party.badge === 'PRIMARY' ? 'navy' : 'gold'} />
+                  ].map((party) => {
+                    const partyIsSe =
+                      party.data.employmentType === 'self_employed_full' ||
+                      party.data.employmentType === 'self_employed_low_doc' ||
+                      party.data.employmentType === 'non_resident_self_employed';
+                    const partyAssessed = calculateAssessedMonthlyIncome({
+                      residency: party.data.residency || 'expat_resident',
+                      borrowerProfile: party.data.employmentType || 'salaried',
+                      selfEmployedMethod:
+                        party.data.selfEmployedMethod ??
+                        (partyIsSe && Number(party.data.annualTurnover12mAed || 0) > 0 ? 'turnover_12m' : undefined),
+                      monthlyIncomeAed: Number(party.data.monthlyIncomeAed || 0),
+                      annualCompanyTurnover12mAed: Number(party.data.annualTurnover12mAed || 0),
+                      industryMarginPct: Number(party.data.industryMarginPct || 12),
+                      companySharePct: party.data.companySharePct == null ? 100 : Number(party.data.companySharePct),
+                    }).assessedMonthlyIncomeAed;
+                    return (
+                      <div key={party.badge} className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-1.5 bg-[var(--bw-card)]">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--bw-line)]">
+                          <span className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
+                            <UserCheck size={13} className="text-[var(--bw-primary)]" /> {party.title}
+                          </span>
+                          <StatusPill label={party.badge} tone={party.badge === 'PRIMARY' ? 'navy' : 'gold'} />
+                        </div>
+                        <div className="font-bold text-sm text-[var(--bw-ink)]">{party.data.fullName || 'Applicant'}</div>
+                        <div>Work Email: <strong className="font-mono-num text-[var(--bw-primary)]">{party.data.workEmail || '—'}</strong></div>
+                        <div>Phone: <span className="font-mono-num">{party.data.phone || '—'}</span> · Age {party.data.ageYears || '—'}</div>
+                        <div>Profile: <strong>{String(party.data.employmentType || 'salaried').replace(/_/g, ' ')}</strong> · {String(party.data.residency || 'expat_resident').replace(/_/g, ' ')}</div>
+                        <div>Company: {party.data.employerOrCompanyName || '—'} ({party.data.designationOrActivity || '—'})</div>
+                        <div className="font-mono-num">
+                          Income: <strong>{fmtAed(partyAssessed)}/mo</strong> · EMIs {fmtAed(Number(party.data.existingEmisAed || 0))} · CC {fmtAed(Number(party.data.creditCardLimitsAed || 0))}
+                        </div>
                       </div>
-                      <div className="font-bold text-sm text-[var(--bw-ink)]">{party.data.fullName || 'Applicant'}</div>
-                      <div>Work Email: <strong className="font-mono-num text-[var(--bw-primary)]">{party.data.workEmail || '—'}</strong></div>
-                      <div>Phone: <span className="font-mono-num">{party.data.phone || '—'}</span> · Age {party.data.ageYears || '—'}</div>
-                      <div>Profile: <strong>{String(party.data.employmentType || 'salaried').replace(/_/g, ' ')}</strong> · {String(party.data.residency || 'expat_resident').replace(/_/g, ' ')}</div>
-                      <div>Company: {party.data.employerOrCompanyName || '—'} ({party.data.designationOrActivity || '—'})</div>
-                      <div className="font-mono-num">
-                        Income: <strong>{fmtAed(Number(party.data.monthlyIncomeAed || 0))}/mo</strong> · EMIs {fmtAed(Number(party.data.existingEmisAed || 0))} · CC {fmtAed(Number(party.data.creditCardLimitsAed || 0))}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {/* Document Vault Checklist */}
-                <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="font-extrabold text-sm flex items-center gap-1.5">
-                      <FileText size={15} className="text-[var(--bw-primary)]" /> Documents checklist
-                    </div>
-                    <div className="flex gap-1.5">
-                      {(
-                        [
-                          ['main_applicant', 'Main Applicant Docs'],
-                          ...(selected.coBorrower ? ([['co_borrower', 'Co-Borrower Docs']] as const) : []),
-                          ['property', 'Property Docs'],
-                        ] as Array<readonly ['main_applicant' | 'co_borrower' | 'property', string]>
-                      ).map(([k, lbl]) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => setDocTab(k)}
-                          className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer border transition ${
-                            docTab === k
-                              ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
-                              : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)]'
-                          }`}
-                        >
-                          {lbl} ({(selected.documents ?? []).filter((d) => d.owner === k).length})
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="divide-y divide-[var(--bw-line)]">
-                    {(selected.documents ?? [])
-                      .filter((d) => d.owner === docTab)
-                      .map((doc: CaseLoginDocument) => (
-                        <div key={doc.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="font-bold text-[var(--bw-ink)]">
-                              {doc.name}{' '}
-                              {doc.mandatory && <span className="text-[10px] text-[var(--bw-danger)]">*</span>}
-                            </div>
-                            <div className="text-[10.5px] text-[var(--bw-muted)]">
-                              {doc.category} {doc.fileName ? `· File: ${doc.fileName} (${doc.uploadedBy || 'staff'})` : '· Awaiting upload'}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <StatusPill
-                              label={String(doc.status || 'pending').toUpperCase()}
-                              tone={doc.status === 'verified' ? 'emerald' : doc.status === 'uploaded' ? 'gold' : doc.status === 'rejected' ? 'red' : 'slate'}
-                            />
-                            {doc.status === 'pending' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void patchSelected(
-                                    {
-                                      documentUpdate: {
-                                        docId: doc.id,
-                                        status: 'uploaded',
-                                        fileName: `${doc.owner}_${String(doc.category || 'doc').toLowerCase().replace(/\s+/g, '_')}.pdf`,
-                                      },
-                                    },
-                                    `Uploaded ${doc.name} & alerted Elton!`,
-                                  )
-                                }
-                                className="px-2.5 py-1 rounded-full bg-[var(--bw-soft)] text-[var(--bw-ink)] border border-[var(--bw-line-strong)] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
-                              >
-                                <Upload size={11} /> Mark Uploaded
-                              </button>
-                            )}
-                            {doc.status !== 'verified' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void patchSelected(
-                                    {
-                                      documentUpdate: {
-                                        docId: doc.id,
-                                        status: 'verified',
-                                        fileName: doc.fileName || `${doc.owner}_verified.pdf`,
-                                      },
-                                    },
-                                    `Verified ${doc.name} & alerted Elton!`,
-                                  )
-                                }
-                                className="px-2.5 py-1 rounded-full bg-[#edf7f4] text-[#0a4a3e] border border-[#c5e4da] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1"
-                              >
-                                <CheckCircle2 size={11} /> Verify
-                              </button>
-                            )}
-                          </div>
+                {(() => {
+                  const effectiveDocTab = docTab === 'co_borrower' && !selected.coBorrower ? 'main_applicant' : docTab;
+                  return (
+                    <div className="rounded-2xl border border-[var(--bw-line)] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-extrabold text-sm flex items-center gap-1.5">
+                          <FileText size={15} className="text-[var(--bw-primary)]" /> Documents checklist
                         </div>
-                      ))}
-                  </div>
-                </div>
+                        <div className="flex gap-1.5">
+                          {(
+                            [
+                              ['main_applicant', 'Main Applicant Docs'],
+                              ...(selected.coBorrower ? ([['co_borrower', 'Co-Borrower Docs']] as const) : []),
+                              ['property', 'Property Docs'],
+                            ] as Array<readonly ['main_applicant' | 'co_borrower' | 'property', string]>
+                          ).map(([k, lbl]) => (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() => setDocTab(k)}
+                              className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer border transition ${
+                                effectiveDocTab === k
+                                  ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
+                                  : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line)]'
+                              }`}
+                            >
+                              {lbl} ({(selected.documents ?? []).filter((d) => d.owner === k).length})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="divide-y divide-[var(--bw-line)]">
+                        {(selected.documents ?? [])
+                          .filter((d) => d.owner === effectiveDocTab)
+                          .map((doc: CaseLoginDocument) => (
+                            <div key={doc.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-bold text-[var(--bw-ink)]">
+                                  {doc.name}{' '}
+                                  {doc.mandatory && <span className="text-[10px] text-[var(--bw-danger)]">*</span>}
+                                </div>
+                                <div className="text-[10.5px] text-[var(--bw-muted)]">
+                                  {doc.category} {doc.fileName ? `· File: ${doc.fileName} (${doc.uploadedBy || 'staff'})` : '· Awaiting upload'}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <StatusPill
+                                  label={String(doc.status || 'pending').toUpperCase()}
+                                  tone={doc.status === 'verified' ? 'emerald' : doc.status === 'uploaded' ? 'gold' : doc.status === 'rejected' ? 'red' : 'slate'}
+                                />
+                                {doc.status === 'pending' && (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === selected.id}
+                                    onClick={() =>
+                                      void patchSelected(
+                                        {
+                                          documentUpdate: {
+                                            docId: doc.id,
+                                            status: 'uploaded',
+                                            fileName: `${doc.owner}_${String(doc.category || 'doc').toLowerCase().replace(/\s+/g, '_')}.pdf`,
+                                          },
+                                        },
+                                        `Uploaded ${doc.name} & alerted Elton!`,
+                                      )
+                                    }
+                                    className="px-2.5 py-1 rounded-full bg-[var(--bw-soft)] text-[var(--bw-ink)] border border-[var(--bw-line-strong)] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
+                                  >
+                                    <Upload size={11} /> Mark Uploaded
+                                  </button>
+                                )}
+                                {doc.status !== 'verified' && (
+                                  <button
+                                    type="button"
+                                    disabled={busyId === selected.id}
+                                    onClick={() =>
+                                      void patchSelected(
+                                        {
+                                          documentUpdate: {
+                                            docId: doc.id,
+                                            status: 'verified',
+                                            fileName: doc.fileName || `${doc.owner}_verified.pdf`,
+                                          },
+                                        },
+                                        `Verified ${doc.name} & alerted Elton!`,
+                                      )
+                                    }
+                                    className="px-2.5 py-1 rounded-full bg-[#edf7f4] text-[#0a4a3e] border border-[#c5e4da] text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
+                                  >
+                                    <CheckCircle2 size={11} /> Verify
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* Advanced: detailed 12-step stage (kept for power users, hidden by default) */}
                 <details className="rounded-2xl border border-[var(--bw-line)] p-4 group">
                   <summary className="cursor-pointer font-bold text-[var(--bw-ink)] select-none">
@@ -2300,6 +2698,7 @@ export function CaseLoginWorkbench({
                         <button
                           key={st.code}
                           type="button"
+                          disabled={busyId === selected.id}
                           onClick={() => void patchSelected({ pipelineStage: st.code }, `Stage updated to ${st.shortLabel}`)}
                           className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
                             active
@@ -2442,6 +2841,7 @@ export function CaseLoginWorkbench({
                     </div>
                     <button
                       type="button"
+                      disabled={busyId === selected.id}
                       onClick={() =>
                         void patchSelected(
                           { informationSheetUpdate: infoDraft },
@@ -2496,6 +2896,7 @@ export function CaseLoginWorkbench({
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
+                        disabled={busyId === selected.id}
                         onClick={() =>
                           void patchSelected(
                             { opsReview: { decision: 'IN_REVIEW', remarks: opsReviewRemarks } },
@@ -2508,25 +2909,27 @@ export function CaseLoginWorkbench({
                       </button>
                       <button
                         type="button"
+                        disabled={busyId === selected.id}
                         onClick={() =>
                           void patchSelected(
                             { opsReview: { decision: 'NEEDS_DOCS', remarks: opsReviewRemarks || 'Please upload missing mandatory documents.' } },
                             `Missing docs query sent back to Team Manager for ${selected.refId}`,
                           )
                         }
-                        className="px-3.5 py-2 rounded-full bg-red-50 text-red-700 border border-red-300 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition"
+                        className="px-3.5 py-2 rounded-full bg-red-50 text-red-700 border border-red-300 hover:bg-red-600 hover:text-white text-xs font-bold cursor-pointer transition disabled:opacity-60"
                       >
                         Ask Team Manager for missing docs
                       </button>
                       <button
                         type="button"
+                        disabled={busyId === selected.id}
                         onClick={() =>
                           void patchSelected(
                             { opsReview: { decision: 'APPROVED', remarks: opsReviewRemarks } },
                             `Case & Information Sheet APPROVED for Bank Login (${selected.refId})!`,
                           )
                         }
-                        className="px-3.5 py-2 rounded-full bg-[#042c22] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
+                        className="px-3.5 py-2 rounded-full bg-[#042c22] text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
                       >
                         <CheckCircle2 size={13} /> Approve – ready for bank
                       </button>
@@ -2568,9 +2971,16 @@ export function CaseLoginWorkbench({
                           }}
                           className={inp}
                         >
-                          {BANK_CHOICES.map((b) => (
-                            <option key={b}>{b}</option>
-                          ))}
+                          {BANK_CHOICES.map((b) => {
+                            const alreadyApplied = (selected.bankLogins ?? []).some(
+                              (bl) => bl.bankName.trim().toLowerCase() === b.toLowerCase(),
+                            );
+                            return (
+                              <option key={b} value={b}>
+                                {alreadyApplied ? `${b} (Already applied)` : b}
+                              </option>
+                            );
+                          })}
                         </select>
                       </label>
                       <label className="space-y-1">
@@ -2640,6 +3050,25 @@ export function CaseLoginWorkbench({
                       />
                     </label>
 
+                    {(() => {
+                      const existingForChoice = (selected.bankLogins ?? []).find(
+                        (bl) => bl.bankName.trim().toLowerCase() === bankMailForm.bankName.trim().toLowerCase(),
+                      );
+                      if (!existingForChoice) return null;
+                      return (
+                        <div className="rounded-xl border border-amber-400/70 bg-[#faf5e8] dark:bg-amber-950/25 px-3 py-2 text-[11px] font-semibold text-[#7c5812] dark:text-[#ecd9a2] flex items-center gap-2">
+                          <AlertTriangle size={13} className="shrink-0" />
+                          <span>
+                            Already emailed to <strong>{existingForChoice.bankName}</strong> on{' '}
+                            {new Date(existingForChoice.appliedAt).toLocaleDateString('en-GB')} ({existingForChoice.status}).{' '}
+                            {existingForChoice.status === 'Declined'
+                              ? `Sending again will open a fresh re-application under ${selected.refId}.`
+                              : `Active Bank Login already exists — select another bank or use Bank Emails to reply on the existing thread.`}
+                          </span>
+                        </div>
+                      );
+                    })()}
+
                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       <div className="text-[11px] text-[var(--bw-muted)] flex items-center gap-1.5">
                         <Paperclip size={12} /> Auto-attaches <strong>Corporate-Information-Sheet-{selected.refId}.pdf</strong> +{' '}
@@ -2647,6 +3076,7 @@ export function CaseLoginWorkbench({
                       </div>
                       <button
                         type="button"
+                        disabled={busyId === selected.id}
                         onClick={async () => {
                           const ok = await patchSelected(
                             {
@@ -2701,6 +3131,7 @@ export function CaseLoginWorkbench({
                           <div className="flex items-center gap-2">
                             {canOperateBankDesk ? (
                               <select
+                                disabled={busyId === selected.id}
                                 value={bl.status}
                                 onChange={(e) =>
                                   void patchSelected(
@@ -2713,7 +3144,7 @@ export function CaseLoginWorkbench({
                                     `${bl.bankName} status updated to ${e.target.value}`,
                                   )
                                 }
-                                className="h-8 px-2.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[11px] font-bold"
+                                className="h-8 px-2.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[11px] font-bold disabled:opacity-60"
                               >
                                 {BANK_STATUS_OPTIONS.map((st) => (
                                   <option key={st} value={st}>
@@ -2726,7 +3157,10 @@ export function CaseLoginWorkbench({
                             )}
                             <button
                               type="button"
-                              onClick={() => setDrawerTab('bank_mail')}
+                              onClick={() => {
+                                targetBankLoginForMail(bl, selected.refId, selected.mainApplicant?.fullName || 'Client');
+                                setDrawerTab('bank_mail');
+                              }}
                               className="px-2.5 py-1 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[10.5px] font-bold cursor-pointer"
                             >
                               Mail Thread
@@ -2770,12 +3204,17 @@ export function CaseLoginWorkbench({
                     {selected.bankConversationIntel?.ownerExecutiveSummary ||
                       'No bank emails sent yet. Once Operations Manager emails the partner bank under this Case Ref #, every outbound email and bank revert is analyzed and summarized here for Owners.'}
                   </p>
-                  {(selected.bankAdditionalDocRequests?.filter((d) => d.status !== 'SENT_TO_BANK').length ?? 0) > 0 && (
-                    <div className="pt-2 border-t border-white/15 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10.5px] font-bold text-[#ecd9a2]">Extracted Bank Doc Requests:</span>
-                      {selected.bankAdditionalDocRequests!
-                        .filter((d) => d.status !== 'SENT_TO_BANK')
-                        .map((d) => (
+                  {(() => {
+                    const activeOpenReqs = (selected.bankAdditionalDocRequests ?? []).filter(
+                      (d) =>
+                        d.status !== 'SENT_TO_BANK' &&
+                        !isDocRequestForDeclinedOnlyBank(d, selected.bankLogins ?? []),
+                    );
+                    if (activeOpenReqs.length === 0) return null;
+                    return (
+                      <div className="pt-2 border-t border-white/15 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10.5px] font-bold text-[#ecd9a2]">Extracted Bank Doc Requests:</span>
+                        {activeOpenReqs.map((d) => (
                           <span
                             key={d.id}
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -2784,104 +3223,171 @@ export function CaseLoginWorkbench({
                                 : 'bg-red-500/25 text-red-200 border border-red-400/40'
                             }`}
                           >
-                            {d.docName} ({d.status === 'UPLOADED_BY_TM' ? `Uploaded: ${d.fileName}` : 'Pending TM'})
+                            [{d.bankName}] {d.docName} ({d.status === 'UPLOADED_BY_TM' ? `Uploaded: ${d.fileName}` : 'Pending TM'})
                           </span>
                         ))}
-                    </div>
-                  )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Chronological Bank Mail Thread */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-display text-sm font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
-                      <Mail size={15} className="text-[var(--bw-primary)]" /> In-Platform Bank Email Conversation ({selected.bankMailThread?.length ?? 0})
-                    </h4>
-                    <span className="text-[10.5px] font-mono-num text-[var(--bw-muted)]">Thread Locked to [{selected.refId}]</span>
-                  </div>
+                {(() => {
+                  const allThread = selected.bankMailThread ?? [];
+                  const appliedBanks = selected.bankLogins ?? [];
+                  const activeFilterBl =
+                    mailBankFilter === 'ALL' ? null : appliedBanks.find((b) => b.id === mailBankFilter) ?? null;
+                  const filteredBankMail = activeFilterBl
+                    ? allThread.filter((m) =>
+                        m.bankLoginId
+                          ? m.bankLoginId === activeFilterBl.id
+                          : m.bankName.trim().toLowerCase() === activeFilterBl.bankName.trim().toLowerCase(),
+                      )
+                    : allThread;
 
-                  {(selected.bankMailThread?.length ?? 0) === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-[var(--bw-line-strong)] p-6 text-center text-[var(--bw-muted)]">
-                      No bank emails yet. Go to <strong>Review &amp; Send to Bank</strong> to email the bank.
-                    </div>
-                  ) : (
-                    <div className="space-y-3 max-h-[380px] overflow-y-auto pe-1">
-                      {selected.bankMailThread!.map((m) => {
-                        const isInbound = m.direction === 'INBOUND_FROM_BANK';
-                        return (
-                          <div
-                            key={m.id}
-                            className={`rounded-2xl border p-4 space-y-2.5 ${
-                              isInbound
-                                ? 'bg-[#faf5e8] dark:bg-amber-950/20 border-[#d7b158]'
-                                : 'bg-[var(--bw-card)] border-[var(--bw-line-strong)]'
+                  return (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-display text-sm font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
+                          <Mail size={15} className="text-[var(--bw-primary)]" /> In-Platform Bank Email Conversation ({allThread.length})
+                        </h4>
+                        <span className="text-[10.5px] font-mono-num text-[var(--bw-muted)]">Thread Locked to [{selected.refId}]</span>
+                      </div>
+
+                      {appliedBanks.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setMailBankFilter('ALL')}
+                            className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
+                              mailBankFilter === 'ALL'
+                                ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
+                                : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
                             }`}
                           >
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div>
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <StatusPill
-                                    label={isInbound ? 'BANK REVERT (INBOUND)' : 'OPS → BANK (OUTBOUND)'}
-                                    tone={isInbound ? 'gold' : 'navy'}
-                                  />
-                                  <span className="font-bold text-[var(--bw-ink)]">{m.bankName}</span>
-                                  <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-[var(--bw-soft)] text-[var(--bw-muted)]">
-                                    {m.deliveryMode}
+                            All banks ({allThread.length})
+                          </button>
+                          {appliedBanks.map((bl) => {
+                            const countForBl = allThread.filter((m) =>
+                              m.bankLoginId
+                                ? m.bankLoginId === bl.id
+                                : m.bankName.trim().toLowerCase() === bl.bankName.trim().toLowerCase(),
+                            ).length;
+                            const active = mailBankFilter === bl.id;
+                            return (
+                              <button
+                                key={bl.id}
+                                type="button"
+                                onClick={() =>
+                                  targetBankLoginForMail(
+                                    bl,
+                                    selected.refId,
+                                    selected.mainApplicant?.fullName || 'Client',
+                                  )
+                                }
+                                className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border cursor-pointer transition ${
+                                  active
+                                    ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
+                                    : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                                }`}
+                              >
+                                {bl.bankName} · {bl.status} ({countForBl})
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {filteredBankMail.length === 0 ? (
+                        <div className="rounded-2xl border border-dashed border-[var(--bw-line-strong)] p-6 text-center text-[var(--bw-muted)]">
+                          {allThread.length === 0 ? (
+                            <>
+                              No bank emails yet. Go to <strong>Review &amp; Send to Bank</strong> to email the bank.
+                            </>
+                          ) : (
+                            'No emails for this bank yet.'
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-3 max-h-[380px] overflow-y-auto pe-1">
+                          {filteredBankMail.map((m) => {
+                            const isInbound = m.direction === 'INBOUND_FROM_BANK';
+                            return (
+                              <div
+                                key={m.id}
+                                className={`rounded-2xl border p-4 space-y-2.5 ${
+                                  isInbound
+                                    ? 'bg-[#faf5e8] dark:bg-amber-950/20 border-[#d7b158]'
+                                    : 'bg-[var(--bw-card)] border-[var(--bw-line-strong)]'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <StatusPill
+                                        label={isInbound ? 'BANK REVERT (INBOUND)' : 'OPS → BANK (OUTBOUND)'}
+                                        tone={isInbound ? 'gold' : 'navy'}
+                                      />
+                                      <span className="font-bold text-[var(--bw-ink)]">{m.bankName}</span>
+                                      <span className="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-[var(--bw-soft)] text-[var(--bw-muted)]">
+                                        {m.deliveryMode}
+                                      </span>
+                                    </div>
+                                    <div className="font-bold text-[var(--bw-ink)] mt-1">{m.subject}</div>
+                                    <div className="text-[10.5px] text-[var(--bw-muted)]">
+                                      From: <strong>{m.fromName}</strong> ({m.fromEmail}) → To: <strong>{m.toEmail}</strong>
+                                    </div>
+                                  </div>
+                                  <span className="text-[10.5px] font-mono-num text-[var(--bw-muted)]">
+                                    {new Date(m.sentAt).toLocaleString('en-GB')}
                                   </span>
                                 </div>
-                                <div className="font-bold text-[var(--bw-ink)] mt-1">{m.subject}</div>
-                                <div className="text-[10.5px] text-[var(--bw-muted)]">
-                                  From: <strong>{m.fromName}</strong> ({m.fromEmail}) → To: <strong>{m.toEmail}</strong>
-                                </div>
-                              </div>
-                              <span className="text-[10.5px] font-mono-num text-[var(--bw-muted)]">
-                                {new Date(m.sentAt).toLocaleString('en-GB')}
-                              </span>
-                            </div>
 
-                            <pre className="whitespace-pre-wrap font-sans text-xs text-[var(--bw-ink)] bg-[var(--bw-card)]/80 rounded-xl border border-[var(--bw-line)] p-3 m-0 leading-relaxed">
-                              {m.body}
-                            </pre>
+                                <pre className="whitespace-pre-wrap font-sans text-xs text-[var(--bw-ink)] bg-[var(--bw-card)]/80 rounded-xl border border-[var(--bw-line)] p-3 m-0 leading-relaxed">
+                                  {m.body}
+                                </pre>
 
-                            {(m.attachments ?? []).length > 0 && (
-                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                                <Paperclip size={11} className="text-[var(--bw-muted)]" />
-                                {(m.attachments ?? []).map((att, idx) => (
-                                  <span
-                                    key={`${att.name}-${idx}`}
-                                    className="px-2 py-0.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] font-mono-num font-semibold"
-                                  >
-                                    {att.name}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
+                                {(m.attachments ?? []).length > 0 && (
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                    <Paperclip size={11} className="text-[var(--bw-muted)]" />
+                                    {(m.attachments ?? []).map((att, idx) => (
+                                      <span
+                                        key={`${att.name}-${idx}`}
+                                        className="px-2 py-0.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] font-mono-num font-semibold"
+                                      >
+                                        {att.name}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
 
-                            {/* Automated Analysis & Owner Briefing Tag */}
-                            {m.analysis && (
-                              <div className="rounded-xl bg-[#070e1a]/95 text-white p-3 space-y-1 text-[11px]">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="font-extrabold text-[#ecd9a2]">
-                                    Analysis: {String(m.analysis.intent || 'UPDATE').replace(/_/g, ' ')} · Urgency: {m.analysis.urgency || 'LOW'}
-                                  </span>
-                                  <span className="text-slate-300">Next Action: <strong>{m.analysis.nextActorLabel || 'Operations'}</strong></span>
-                                </div>
-                                <div className="text-slate-200">
-                                  <strong>Owner Briefing Sent:</strong> {m.analysis.ownerBriefingSummary}
-                                </div>
-                                {(m.analysis.requestedDocuments ?? []).length > 0 && (
-                                  <div className="text-amber-300 font-semibold">
-                                    Extracted Docs Requested: {(m.analysis.requestedDocuments ?? []).join(' · ')}
+                                {/* Automated Analysis & Owner Briefing Tag */}
+                                {m.analysis && (
+                                  <div className="rounded-xl bg-[#070e1a]/95 text-white p-3 space-y-1 text-[11px]">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="font-extrabold text-[#ecd9a2]">
+                                        Analysis: {String(m.analysis.intent || 'UPDATE').replace(/_/g, ' ')} · Urgency: {m.analysis.urgency || 'LOW'}
+                                      </span>
+                                      <span className="text-slate-300">Next Action: <strong>{m.analysis.nextActorLabel || 'Operations'}</strong></span>
+                                    </div>
+                                    <div className="text-slate-200">
+                                      <strong>Owner Briefing Sent:</strong> {m.analysis.ownerBriefingSummary}
+                                    </div>
+                                    {(m.analysis.requestedDocuments ?? []).length > 0 && (
+                                      <div className="text-amber-300 font-semibold">
+                                        Extracted Docs Requested: {(m.analysis.requestedDocuments ?? []).join(' · ')}
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
 
                 {/* Operations Manager Composers: Reply to Bank + Record / Receive Bank Revert */}
                 {canOperateBankDesk && (
@@ -2908,18 +3414,54 @@ export function CaseLoginWorkbench({
                       <div className="font-extrabold text-sm text-[var(--bw-ink)] flex items-center gap-1.5">
                         <Reply size={14} className="text-[var(--bw-primary)]" /> Reply to Bank (Same [{selected.refId}] Thread)
                       </div>
+                      {(selected.bankLogins?.length ?? 0) > 0 && (
+                        <label className="space-y-1 block">
+                          <span className="text-[11px] font-bold">Target Bank Login</span>
+                          <select
+                            value={replyMailForm.bankLoginId}
+                            onChange={(e) => {
+                              const id = e.target.value;
+                              if (!id) {
+                                setReplyMailForm((p) => ({ ...p, bankLoginId: '' }));
+                                return;
+                              }
+                              const bl = selected.bankLogins!.find((b) => b.id === id);
+                              if (bl) {
+                                setReplyMailForm((p) => ({
+                                  ...p,
+                                  bankLoginId: bl.id,
+                                  bankName: bl.bankName,
+                                  toEmail: bl.bankEmail || resolveDefaultBankEmail(bl.bankName),
+                                  subject: `Re: [${selected.refId}] Bank Login Application — ${bl.bankName} — ${selected.mainApplicant.fullName}`,
+                                }));
+                              }
+                            }}
+                            className={inp}
+                          >
+                            {selected.bankLogins!.map((bl) => (
+                              <option key={bl.id} value={bl.id}>
+                                {bl.bankName} — {bl.status} ({bl.bankEmail})
+                              </option>
+                            ))}
+                            <option value="">Other / Custom Bank</option>
+                          </select>
+                        </label>
+                      )}
                       <div className="grid grid-cols-2 gap-2">
                         <input
                           value={replyMailForm.bankName}
-                          onChange={(e) =>
+                          readOnly={Boolean(replyMailForm.bankLoginId)}
+                          title={replyMailForm.bankLoginId ? 'Switch Target Bank Login to "Other / Custom Bank" to edit bank name' : undefined}
+                          onChange={(e) => {
+                            if (replyMailForm.bankLoginId) return;
                             setReplyMailForm({
                               ...replyMailForm,
                               bankName: e.target.value,
                               toEmail: resolveDefaultBankEmail(e.target.value),
-                            })
-                          }
+                            });
+                          }}
                           placeholder="Bank Name"
-                          className={inp}
+                          className={`${inp} ${replyMailForm.bankLoginId ? 'opacity-80 cursor-not-allowed' : ''}`}
                         />
                         <input
                           type="email"
@@ -2950,6 +3492,7 @@ export function CaseLoginWorkbench({
                       />
                       <button
                         type="button"
+                        disabled={busyId === selected.id}
                         onClick={async () => {
                           if (!replyMailForm.body.trim()) {
                             toast('Write your reply email body first.', 'err');
@@ -2962,6 +3505,7 @@ export function CaseLoginWorkbench({
                           const ok = await patchSelected(
                             {
                               replyBankMail: {
+                                bankLoginId: replyMailForm.bankLoginId || undefined,
                                 bankName: replyMailForm.bankName,
                                 toEmail: replyMailForm.toEmail,
                                 subject: replyMailForm.subject,
@@ -2989,18 +3533,55 @@ export function CaseLoginWorkbench({
                       <p className="text-[10.5px] text-[var(--bw-muted)] m-0">
                         Paste any bank revert (or route live via webhook <code>/api/v1/case-logins/bank-mail-webhook</code>). The platform automatically analyzes intent, extracts requested docs, alerts Team Manager, and briefs BOTH Owners.
                       </p>
+                      {(selected.bankLogins?.length ?? 0) > 0 && (
+                        <label className="space-y-1 block">
+                          <span className="text-[11px] font-bold">Target Bank Login</span>
+                          <select
+                            value={revertForm.bankLoginId}
+                            onChange={(e) => {
+                              const id = e.target.value;
+                              if (!id) {
+                                setRevertForm((p) => ({ ...p, bankLoginId: '' }));
+                                return;
+                              }
+                              const bl = selected.bankLogins!.find((b) => b.id === id);
+                              if (bl) {
+                                setRevertForm((p) => ({
+                                  ...p,
+                                  bankLoginId: bl.id,
+                                  bankName: bl.bankName,
+                                  fromName: bl.bankRmName || `${bl.bankName} Mortgage Credit Underwriting`,
+                                  fromEmail: bl.bankEmail || resolveDefaultBankEmail(bl.bankName),
+                                  subject: `Re: [${selected.refId}] Bank Login Application — ${bl.bankName} — ${selected.mainApplicant.fullName}`,
+                                }));
+                              }
+                            }}
+                            className={inp}
+                          >
+                            {selected.bankLogins!.map((bl) => (
+                              <option key={bl.id} value={bl.id}>
+                                {bl.bankName} — {bl.status} ({bl.bankEmail})
+                              </option>
+                            ))}
+                            <option value="">Other / Custom Bank</option>
+                          </select>
+                        </label>
+                      )}
                       <div className="grid grid-cols-2 gap-2">
                         <input
                           value={revertForm.bankName}
-                          onChange={(e) =>
+                          readOnly={Boolean(revertForm.bankLoginId)}
+                          title={revertForm.bankLoginId ? 'Switch Target Bank Login to "Other / Custom Bank" to edit bank name' : undefined}
+                          onChange={(e) => {
+                            if (revertForm.bankLoginId) return;
                             setRevertForm({
                               ...revertForm,
                               bankName: e.target.value,
                               fromEmail: resolveDefaultBankEmail(e.target.value),
-                            })
-                          }
+                            });
+                          }}
                           placeholder="Bank Name"
-                          className={inp}
+                          className={`${inp} ${revertForm.bankLoginId ? 'opacity-80 cursor-not-allowed' : ''}`}
                         />
                         <input
                           type="email"
@@ -3025,6 +3606,7 @@ export function CaseLoginWorkbench({
                       />
                       <button
                         type="button"
+                        disabled={busyId === selected.id}
                         onClick={async () => {
                           if (!revertForm.body.trim()) {
                             toast('Paste the bank revert email body first.', 'err');
@@ -3037,6 +3619,7 @@ export function CaseLoginWorkbench({
                           const ok = await patchSelected(
                             {
                               recordBankRevertMail: {
+                                bankLoginId: revertForm.bankLoginId || undefined,
                                 bankName: revertForm.bankName,
                                 fromName: revertForm.fromName || `${revertForm.bankName} Credit Underwriting`,
                                 fromEmail: revertForm.fromEmail,
@@ -3071,6 +3654,7 @@ export function CaseLoginWorkbench({
                     </div>
                     <button
                       type="button"
+                      disabled={busyId === selected.id}
                       onClick={() => void patchSelected({ acknowledgeAlerts: true }, 'Alerts acknowledged & marked read')}
                       className="bw-btn bw-btn-outline text-[11px] min-h-[28px] px-3 py-1"
                     >
@@ -3136,6 +3720,7 @@ export function CaseLoginWorkbench({
                     />
                     <button
                       type="button"
+                      disabled={busyId === selected.id}
                       onClick={async () => {
                         if (!staffReply.trim()) return;
                         const ok = await patchSelected({ staffNote: staffReply }, 'Update sent to Client Portal');

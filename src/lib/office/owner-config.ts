@@ -331,6 +331,7 @@ function clampInt(val: unknown, min: number, max: number, fallback: number): num
 export function sanitizeCompanyUiConfig(raw: Record<string, unknown> | null | undefined): CompanyUiConfigSanitized | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 
+  const seenShortcutIds = new Set<string>();
   const shortcuts = Array.isArray(raw.pinnedShortcuts)
     ? raw.pinnedShortcuts
         .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
@@ -340,7 +341,12 @@ export function sanitizeCompanyUiConfig(raw: Record<string, unknown> | null | un
           href: String(item.href ?? '').slice(0, 200),
           accent: VALID_ACCENTS.has(String(item.accent)) ? (String(item.accent) as 'emerald' | 'gold' | 'navy') : undefined,
         }))
-        .filter((s) => s.id && s.label && s.href.startsWith('/') && !s.href.startsWith('//'))
+        .filter((s) => {
+          if (!s.id || !s.label || !s.href.startsWith('/') || s.href.startsWith('//')) return false;
+          if (seenShortcutIds.has(s.id)) return false;
+          seenShortcutIds.add(s.id);
+          return true;
+        })
         .slice(0, 16)
     : [];
 
@@ -400,10 +406,14 @@ export function sanitizeCompanyUiConfig(raw: Record<string, unknown> | null | un
     highlightStyle: pick(raw.highlightStyle, VALID_HIGHLIGHT_STYLES, DEFAULTS.highlightStyle),
     motionSpeed: pick(raw.motionSpeed, VALID_MOTION_SPEEDS, DEFAULTS.motionSpeed),
     pinnedAppKeys: Array.isArray(raw.pinnedAppKeys)
-      ? raw.pinnedAppKeys.filter((k): k is string => typeof k === 'string').map((k) => k.slice(0, 60)).slice(0, 24)
+      ? Array.from(
+          new Set(raw.pinnedAppKeys.filter((k): k is string => typeof k === 'string').map((k) => k.trim().slice(0, 60)).filter(Boolean)),
+        ).slice(0, 24)
       : DEFAULTS.pinnedAppKeys,
     appOrder: Array.isArray(raw.appOrder)
-      ? raw.appOrder.filter((k): k is string => typeof k === 'string').map((k) => k.slice(0, 60)).slice(0, 40)
+      ? Array.from(
+          new Set(raw.appOrder.filter((k): k is string => typeof k === 'string').map((k) => k.trim().slice(0, 60)).filter(Boolean)),
+        ).slice(0, 40)
       : DEFAULTS.appOrder,
     pinnedShortcuts: shortcuts,
     dockMode: raw.dockMode === 'floating' ? 'floating' : 'hidden',

@@ -10,11 +10,14 @@ export interface ParsedBulkLead {
 }
 
 export function normalizePhone(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.startsWith('00971')) return `+971${digits.slice(5)}`;
-  if (digits.startsWith('971')) return `+${digits}`;
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('00971') && digits.length >= 12) return `+971${digits.slice(5)}`;
+  if (digits.startsWith('971') && digits.length >= 11) return `+${digits}`;
   if (digits.startsWith('05') && digits.length === 10) return `+971${digits.slice(1)}`;
-  return raw.trim();
+  if (digits.startsWith('5') && digits.length === 9) return `+971${digits}`;
+  if (digits.startsWith('00') && digits.length >= 10) return `+${digits.slice(2)}`;
+  if (String(raw || '').trim().startsWith('+') && digits.length >= 8) return `+${digits}`;
+  return String(raw || '').trim();
 }
 
 export function parseBulkLeadText(rawText: string, existingPhones: string[] = []): {
@@ -47,28 +50,10 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
       .map((p) => p.trim())
       .filter(Boolean);
 
-    // Exclude UAE 15-digit Emirates IDs (784-YYYY-NNNNNNN-N) from phone matching
-    const lineWithoutEid = line.replace(/\b784[-.\s]?\d{4}[-.\s]?\d{7}[-.\s]?\d\b/g, ' ');
-    const phoneMatch = lineWithoutEid.match(/(?:\+?\d[\d\s\-()]{7,18}\d)/);
     const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     const numParts = parts.filter((p) => /^(?:AED\s*)?[\d,.]+(?:[mMkK])?$/i.test(p));
 
-    if (!phoneMatch && parts.length < 2) {
-      skippedLines += 1;
-      continue;
-    }
-
-    const rawPhone = phoneMatch ? phoneMatch[0].trim() : parts[1] || '';
-    const norm = normalizePhone(rawPhone);
-    const digitsKey = norm.replace(/\D/g, '');
-
-    if (digitsKey.length >= 7 && seen.has(digitsKey)) {
-      duplicatesSkipped += 1;
-      continue;
-    }
-    if (digitsKey.length >= 7) seen.add(digitsKey);
-
-    // Parse price (handle 4.8M, 4800000, 3,450,000) with finite NaN protection
+    // Parse price first (handle 4.8M, 850K, 4800000, 3,450,000) so plain numeric prices aren't mistaken for phones
     let price = 2_500_000;
     const priceToken = numParts.find((n) => {
       const clean = n.replace(/AED|\s|,/gi, '');
@@ -76,8 +61,21 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
         const v = Number(clean.slice(0, -1));
         return Number.isFinite(v) && v > 0;
       }
+      if (/[kK]$/.test(clean)) {
+        const v = Number(clean.slice(0, -1));
+        return Number.isFinite(v) && v * 1_000 >= 200_000;
+      }
+      if (
+        n.startsWith('+') ||
+        /^5\d{8}$/.test(clean) ||
+        /^05\d{8}$/.test(clean) ||
+        /^9715\d{8}$/.test(clean) ||
+        /^009715\d{8}$/.test(clean)
+      ) {
+        return false;
+      }
       const v = Number(clean);
-      return Number.isFinite(v) && v >= 200_000;
+      return Number.isFinite(v) && v >= 200_000 && v <= 500_000_000;
     });
     if (priceToken) {
       const clean = priceToken.replace(/AED|\s|,/gi, '');
@@ -89,6 +87,34 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
         price = candidate;
       }
     }
+
+    // Exclude UAE 15-digit Emirates IDs, BW reference codes, and matched price tokens from phone matching
+    let lineForPhone = line
+      .replace(/\b784[-.\s]?\d{4}[-.\s]?\d{7}[-.\s]?\d\b/g, ' ')
+      .replace(/\bBW-[A-Z]+-\d{4}-\d+\b/gi, ' ')
+      .replace(/\bAED\s*[\d,.]+(?:[mMkK])?\b/gi, ' ');
+    if (priceToken) {
+      lineForPhone = lineForPhone.replace(priceToken, ' ');
+    }
+    const explicitPhoneMatch =
+      lineForPhone.match(/(?:\+|00)\d[\d\s\-()]{7,18}\d/) ??
+      lineForPhone.match(/\b0?5\d(?:[\s\-]?\d){7}\b/) ??
+      lineForPhone.match(/(?:\+?\d[\d\s\-()]{7,18}\d)/);
+
+    if (!explicitPhoneMatch && parts.length < 2) {
+      skippedLines += 1;
+      continue;
+    }
+
+    const rawPhone = explicitPhoneMatch ? explicitPhoneMatch[0].trim() : parts[1] || '';
+    const norm = normalizePhone(rawPhone);
+    const digitsKey = norm.replace(/\D/g, '');
+
+    if (digitsKey.length >= 7 && seen.has(digitsKey)) {
+      duplicatesSkipped += 1;
+      continue;
+    }
+    if (digitsKey.length >= 7) seen.add(digitsKey);
 
     const phonePrefix = digitsKey.length >= 7 ? digitsKey.slice(0, 7) : '';
     const textTokens = parts.filter(

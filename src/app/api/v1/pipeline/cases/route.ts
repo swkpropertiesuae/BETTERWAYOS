@@ -65,6 +65,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, mortgageCase: safeCase, documents: res.documents }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Case creation failed';
-    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : 400 });
+    return NextResponse.json(
+      { error: msg },
+      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : msg.startsWith('CONFLICT') ? 409 : 400 },
+    );
   }
 }

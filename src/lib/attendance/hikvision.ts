@@ -214,24 +214,42 @@ export async function processHikvisionDoorEvent(payload: HikvisionEventPayload) 
 
   const { data: branch } = await db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle();
   const readerMode = branch?.hikvision_reader_mode || 'SINGLE_ENTRY_READER';
-  const todayDubai = todayDubaiIso();
+  const parsedTime = payload.eventTime ? new Date(payload.eventTime) : new Date();
+  const when = Number.isNaN(parsedTime.getTime()) ? new Date() : parsedTime;
+  const eventDubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(when);
 
   const { data: todaysEvents } = await db
     .from('attendance_events')
-    .select('id,event_kind')
+    .select('id,event_kind,created_at,device_serial')
     .eq('user_id', user.id)
-    .eq('attendance_date_dubai', todayDubai);
+    .eq('attendance_date_dubai', eventDubaiDate)
+    .order('created_at', { ascending: false });
+
+  const deviceSerial = payload.deviceSerial || branch?.hikvision_device_serial || 'HIKVISION-OUDMETHA';
+
+  const recentSameDoor = (todaysEvents ?? []).find((e) => {
+    if (String(e.device_serial || '') !== deviceSerial) return false;
+    const prevMs = e.created_at ? Date.parse(String(e.created_at)) : NaN;
+    return Number.isFinite(prevMs) && Math.abs(when.getTime() - prevMs) < 60_000;
+  });
+  if (recentSameDoor) {
+    return { event: recentSameDoor, postedGroupMessage: false, deduplicated: true, user };
+  }
 
   const hasCheckedIn = (todaysEvents ?? []).some((e) => e.event_kind === 'CHECK_IN');
+  const latestEventKind = (todaysEvents ?? [])[0]?.event_kind;
   let eventKind: 'CHECK_IN' | 'DOOR_REENTRY' | 'CHECK_OUT' = 'CHECK_IN';
-  if (readerMode === 'DUAL_READER' && payload.readerDirection === 'EXIT' && hasCheckedIn) {
+  if (
+    readerMode === 'DUAL_READER' &&
+    payload.readerDirection === 'EXIT' &&
+    hasCheckedIn &&
+    latestEventKind !== 'CHECK_OUT'
+  ) {
     eventKind = 'CHECK_OUT';
   } else if (hasCheckedIn) {
     eventKind = 'DOOR_REENTRY';
   }
 
-  const parsedTime = payload.eventTime ? new Date(payload.eventTime) : new Date();
-  const when = Number.isNaN(parsedTime.getTime()) ? new Date() : parsedTime;
   const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
     branch?.shift_start_gst || '09:00',
     branch?.grace_minutes ?? 15,
@@ -243,12 +261,12 @@ export async function processHikvisionDoorEvent(payload: HikvisionEventPayload) 
     .insert({
       user_id: user.id,
       emp_code: user.emp_code,
-      attendance_date_dubai: todayDubai,
+      attendance_date_dubai: eventDubaiDate,
       source: 'HIKVISION_DOOR',
       event_kind: eventKind,
       dubai_time_str: dubaiTimeStr,
       late_minutes: eventKind === 'CHECK_IN' ? lateMinutes : 0,
-      device_serial: payload.deviceSerial || branch?.hikvision_device_serial || 'HIKVISION-OUDMETHA',
+      device_serial: deviceSerial,
       note: `Hikvision Door (${payload.verifyMode || 'fingerprint'}) · ${readerMode}`,
     })
     .select('*')
@@ -291,17 +309,27 @@ export async function processOfficeQrCheckIn(params: {
     ? OFFICIAL_OFFICE_WIFI.ssid
     : String(branch?.wifi_ssid).trim();
 
+  const hasValidCoords =
+    params.latitude !== undefined &&
+    params.longitude !== undefined &&
+    Number.isFinite(params.latitude) &&
+    Number.isFinite(params.longitude) &&
+    params.latitude >= -90 &&
+    params.latitude <= 90 &&
+    params.longitude >= -180 &&
+    params.longitude <= 180;
+
   let distanceM: number | null = null;
   if (branch?.geofence_lock_enabled) {
-    if (params.latitude === undefined || params.longitude === undefined || !Number.isFinite(params.latitude) || !Number.isFinite(params.longitude)) {
+    if (!hasValidCoords) {
       throw new Error('GPS location permission is required for Al Nasr Plaza Oud Metha office check-in.');
     }
-    distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude, params.longitude);
+    distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude!, params.longitude!);
     if (distanceM > Number(branch.geofence_radius_m || 150)) {
       throw new Error(`Outside Al Nasr Plaza Oud Metha geofence (${distanceM}m away; max ${branch.geofence_radius_m}m).`);
     }
-  } else if (params.latitude !== undefined && params.longitude !== undefined && branch) {
-    distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude, params.longitude);
+  } else if (hasValidCoords && branch && Number.isFinite(branch.latitude) && Number.isFinite(branch.longitude)) {
+    distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude!, params.longitude!);
   }
 
   if (branch?.wifi_lock_enabled) {
@@ -325,6 +353,7 @@ export async function processOfficeQrCheckIn(params: {
     .eq('user_id', params.user.id)
     .eq('attendance_date_dubai', todayDubai)
     .eq('event_kind', 'CHECK_IN')
+    .limit(1)
     .maybeSingle();
 
   const eventKind = existing ? 'DOOR_REENTRY' : 'CHECK_IN';
@@ -340,8 +369,8 @@ export async function processOfficeQrCheckIn(params: {
       dubai_time_str: dubaiTimeStr,
       late_minutes: eventKind === 'CHECK_IN' ? lateMinutes : 0,
       client_ip: params.clientIp || '',
-      latitude: params.latitude ?? null,
-      longitude: params.longitude ?? null,
+      latitude: hasValidCoords ? params.latitude! : null,
+      longitude: hasValidCoords ? params.longitude! : null,
       distance_m: distanceM,
       note: `Reception QR · Wi-Fi ${requiredSsid}`,
     })
@@ -407,7 +436,9 @@ export async function processFixedKioskBadgeScan(params: {
     throw new Error(`No active Betterway staff account found for badge ${empCode}.`);
   }
 
-  const requiredSsid = branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid;
+  const requiredSsid = isLegacyPlaceholderSsid(branch?.wifi_ssid)
+    ? OFFICIAL_OFFICE_WIFI.ssid
+    : String(branch?.wifi_ssid).trim();
   if (branch?.wifi_lock_enabled) {
     if (params.wifiSsid && !isAllowedOfficeWifiSsid(params.wifiSsid, requiredSsid)) {
       throw new Error(`Fixed Scanner must be connected to "${requiredSsid}" Wi-Fi.`);
@@ -429,6 +460,7 @@ export async function processFixedKioskBadgeScan(params: {
     .eq('user_id', staffUser.id)
     .eq('attendance_date_dubai', todayDubai)
     .eq('event_kind', 'CHECK_IN')
+    .limit(1)
     .maybeSingle();
 
   const eventKind = existing ? 'DOOR_REENTRY' : 'CHECK_IN';

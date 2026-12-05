@@ -1,5 +1,5 @@
 import type { SessionUser } from '@/lib/domain/types';
-import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { readSetting } from '@/lib/office/store';
 
 export interface FieldVerifierEntry {
   user_id: string;
@@ -11,14 +11,12 @@ export interface FieldVerifierEntry {
 }
 
 export async function getFieldVerifiers(): Promise<FieldVerifierEntry[]> {
-  const db = await getSupabaseAdmin();
-  const { data } = await db
-    .from('app_settings')
-    .select('value')
-    .eq('key', 'owner:field_verifiers')
-    .maybeSingle();
-  const raw = (data?.value as { verifiers?: FieldVerifierEntry[] } | null)?.verifiers;
-  return Array.isArray(raw) ? raw : [];
+  try {
+    const val = await readSetting<{ verifiers?: FieldVerifierEntry[] } | null>('owner:field_verifiers', null);
+    return Array.isArray(val?.verifiers) ? val.verifiers : [];
+  } catch {
+    return [];
+  }
 }
 
 /**

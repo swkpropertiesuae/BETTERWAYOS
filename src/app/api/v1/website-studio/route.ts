@@ -11,6 +11,8 @@ import {
   upsertWebsiteOffer,
 } from '@/lib/cms/service';
 
+import { writeSetting } from '@/lib/office/store';
+
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -59,14 +61,44 @@ export async function POST(req: Request) {
 
     // Office Admin cannot publish directly to betterwaymortgages.com — route through 1-of-2 Owner approval!
     if (auth.user.role === 'OFFICE_ADMIN' && body.kind !== 'campaign') {
+      if (!['offer', 'banner', 'rate', 'revalidate'].includes(String(body.kind))) {
+        return NextResponse.json({ error: 'Unknown website studio action' }, { status: 400 });
+      }
+      const refTable =
+        body.kind === 'banner'
+          ? 'website_banners'
+          : body.kind === 'rate'
+            ? 'website_bank_rates'
+            : 'website_offers';
+      const refId = String(
+        body.offer?.id ||
+          body.offer?.slug ||
+          body.banner?.id ||
+          body.banner?.placement ||
+          body.rate?.id ||
+          body.rate?.bank_key ||
+          `WEBSITE-${String(body.kind).toUpperCase()}`,
+      );
       const approval = await createOwnerApproval({
         approvalKind: 'WEBSITE_PUBLISH',
-        referenceTable: 'website_offers',
-        referenceId: String(body.offer?.id || body.banner?.id || body.rate?.bank_key || 'WEBSITE-UPDATE'),
+        referenceTable: refTable,
+        referenceId: refId,
         title: `Website Publish Request (${String(body.kind).toUpperCase()})`,
         summary: `${auth.user.name} proposed a live website update (${JSON.stringify(body).slice(0, 220)}). Requires 1-of-2 Owner approval.`,
         requestedBy: auth.user.id,
       });
+      await writeSetting(
+        `website:publish_proposal:${approval.id}`,
+        {
+          kind: body.kind,
+          offer: body.offer ?? null,
+          banner: body.banner ?? null,
+          rate: body.rate ?? null,
+          requestedBy: auth.user.id,
+          createdAt: new Date().toISOString(),
+        },
+        auth.user.id,
+      );
       return NextResponse.json({ ok: true, mode: 'QUEUED_FOR_OWNER_APPROVAL', approval }, { status: 202 });
     }
 

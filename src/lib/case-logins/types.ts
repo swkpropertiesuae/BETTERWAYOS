@@ -248,6 +248,7 @@ export interface BankMailMessage {
   body: string;
   attachments: BankMailAttachment[];
   deliveryMode: 'PLATFORM_MAILBOX' | 'RESEND_LIVE' | 'INBOUND_WEBHOOK';
+  externalMessageId?: string;
   sentByUserId?: string;
   sentByName?: string;
   sentAt: string;
@@ -256,6 +257,7 @@ export interface BankMailMessage {
 
 export interface BankAdditionalDocRequest {
   id: string;
+  bankLoginId?: string;
   bankName: string;
   mailMessageId: string;
   docName: string;
@@ -279,6 +281,10 @@ export interface BankConversationIntelligence {
   whoHoldsAction: string;
   ownerExecutiveSummary: string;
   lastBankActivityAt?: string;
+  totalBanksApplied?: number;
+  activeBanksCount?: number;
+  approvedBankNames?: string[];
+  declinedBankNames?: string[];
 }
 
 export type CaseHandoffEventType =
@@ -336,6 +342,7 @@ export interface CaseHandoffAlert {
   summary: string;
   fullCaseSnapshot: CaseHandoffAlertSnapshot;
   readByRecipient: boolean;
+  readByUserIds?: string[];
   createdAt: string;
 }
 
@@ -420,6 +427,7 @@ export interface CreateCaseLoginInput {
 export interface UpdateCaseLoginStaffPatch {
   pipelineStage?: StageCode;
   stageNote?: string;
+  allowStageRollback?: boolean;
   documentUpdate?: {
     docId: string;
     status: CaseLoginDocument['status'];
@@ -469,6 +477,7 @@ export interface UpdateCaseLoginStaffPatch {
     body: string;
     attachments?: string[];
     deliveryMode?: 'PLATFORM_MAILBOX' | 'INBOUND_WEBHOOK';
+    externalMessageId?: string;
   };
   /** Operations Manager / Team replies to Bank inside the exact same mail thread (auto-analyzed & informs Owners). */
   replyBankMail?: {

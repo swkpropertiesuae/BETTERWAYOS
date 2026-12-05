@@ -82,7 +82,8 @@ export async function createFastTrackJob(
   const targetCashDate = input.targetCashDate && ISO_DATE_RE.test(input.targetCashDate) ? input.targetCashDate : null;
 
   const db = await getSupabaseAdmin();
-  const code = `FT-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const dubaiYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
+  const code = `FT-${dubaiYear}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const { data, error } = await db
     .from('privacy_fast_track_jobs')
     .insert({
@@ -129,7 +130,7 @@ export async function createFastTrackInvoice(
   const db = await getSupabaseAdmin();
   const { data: job } = await db
     .from('privacy_fast_track_jobs')
-    .select('id,private_to_owner_id')
+    .select('id,private_to_owner_id,cash_status')
     .eq('id', input.jobId)
     .single();
   if (!job) throw new Error('Fast-Track job not found.');
@@ -140,9 +141,26 @@ export async function createFastTrackInvoice(
   const vatRate = parseFiniteNumber(input.vatRatePct, { fallback: 5, min: 0, max: 25 });
   const subtotal = parseFiniteNumber(input.subtotalAed, { fallback: 0, min: 0, max: 100_000_000 });
   if (subtotal <= 0) throw new Error('Invoice subtotalAed must be greater than zero.');
+  const safeBillTo = clampString(input.billToName, 160);
+
+  const dupSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const { data: dupFtInv } = await db
+    .from('privacy_fast_track_invoices')
+    .select('*')
+    .eq('job_id', job.id)
+    .eq('bill_to_name', safeBillTo)
+    .eq('subtotal_aed', subtotal)
+    .gte('created_at', dupSince)
+    .limit(1)
+    .maybeSingle();
+  if (dupFtInv) {
+    return dupFtInv;
+  }
+
   const vatAmount = Number(((subtotal * vatRate) / 100).toFixed(2));
   const total = Number((subtotal + vatAmount).toFixed(2));
-  const invoiceNo = `FT-INV-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const dubaiYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
+  const invoiceNo = `FT-INV-${dubaiYear}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const safeDueDate = input.dueDate && ISO_DATE_RE.test(input.dueDate) ? input.dueDate : null;
 
   const { data: ibanSetting } = await db.from('app_settings').select('value').eq('key', 'corporate_ibans').maybeSingle();
@@ -155,7 +173,7 @@ export async function createFastTrackInvoice(
       job_id: job.id,
       created_by_owner_id: owner.id,
       private_to_owner_id: job.private_to_owner_id,
-      bill_to_name: clampString(input.billToName, 160),
+      bill_to_name: safeBillTo,
       description: clampString(input.description, 500),
       subtotal_aed: subtotal,
       vat_rate_pct: vatRate,
@@ -169,7 +187,9 @@ export async function createFastTrackInvoice(
     .single();
 
   if (error || !data) throw new Error(`Fast-Track invoice create failed: ${error?.message}`);
-  await db.from('privacy_fast_track_jobs').update({ cash_status: 'INVOICED' }).eq('id', job.id);
+  if (job.cash_status !== 'COLLECTED') {
+    await db.from('privacy_fast_track_jobs').update({ cash_status: 'INVOICED' }).eq('id', job.id);
+  }
   await logAudit(owner, 'privacy_fast_track_invoices', data.id, 'FAST_TRACK_INVOICE_ISSUED', {
     invoiceNo,
     total,
@@ -232,7 +252,7 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   const db = await getSupabaseAdmin();
 
   const [{ data: stdInvoices }, { data: stdExpenses }, { data: ftInvoices }] = await Promise.all([
-    db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status'),
+    db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type'),
     db.from('expenses').select('amount_aed,vat_aed'),
     db
       .from('privacy_fast_track_invoices')
@@ -240,8 +260,15 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
       .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`),
   ]);
 
-  const activeStdInvoices = (stdInvoices ?? []).filter((r) => !['Void', 'Cancelled'].includes(String(r.status || '')));
-  const activeFtInvoices = (ftInvoices ?? []).filter((r) => !['Void', 'Cancelled'].includes(String(r.status || '')));
+  const NON_TAXABLE_STATUSES = new Set(['void', 'cancelled', 'canceled', 'draft', 'proforma', 'proforma invoice']);
+  const activeStdInvoices = (stdInvoices ?? []).filter(
+    (r) =>
+      !NON_TAXABLE_STATUSES.has(String(r.status || '').trim().toLowerCase()) &&
+      !String(r.invoice_type || '').toLowerCase().includes('proforma'),
+  );
+  const activeFtInvoices = (ftInvoices ?? []).filter(
+    (r) => !NON_TAXABLE_STATUSES.has(String(r.status || '').trim().toLowerCase()),
+  );
   const sum = (rows: Array<Record<string, unknown>> | null, key: string) =>
     (rows ?? []).reduce((acc, r) => acc + Number(r[key] || 0), 0);
 

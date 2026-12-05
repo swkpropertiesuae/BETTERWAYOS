@@ -9,6 +9,7 @@ import {
   normalizeUnifiedTask,
   sortUnifiedTasks,
 } from '@/lib/tasks/unified';
+import { listAllCaseLoginsSummaryForBoard } from '@/lib/case-logins/store';
 import {
   ADMIN_ROLES,
   BOARD_DEPARTMENTS,
@@ -28,19 +29,20 @@ export async function GET() {
   const me = auth.user;
   const today = dubaiDateIso();
   const month = today.slice(0, 7);
-  const since = new Date(Date.now() - 45 * 86_400_000).toISOString().slice(0, 10);
+  const since = dubaiDateIso(new Date(Date.now() - 45 * 86_400_000));
 
   try {
     const db = await getSupabaseAdmin();
-    const [usersRes, tasksRes, casesRes] = await Promise.all([
+    const [usersRes, tasksRes, casesRes, boardLogins] = await Promise.all([
       db.from('users').select('id,name,designation,department,active').eq('active', true).limit(200),
-      db.from('tasks').select('*').gte('due_date', since).limit(1000),
+      db.from('tasks').select('*').or(`status.neq.Done,due_date.gte.${since}`).limit(1000),
       db
         .from('mortgage_cases')
-        .select('advisor_id,stage_code,transfer_date,updated_at,requested_loan_aed')
+        .select('case_code,advisor_id,stage_code,transfer_date,updated_at,requested_loan_aed')
         .eq('deleted_soft', false)
         .in('stage_code', CLOSED_STAGES)
         .limit(2000),
+      listAllCaseLoginsSummaryForBoard(),
     ]);
     if (usersRes.error) throw new Error(usersRes.error.message);
     if (tasksRes.error) throw new Error(tasksRes.error.message);
@@ -58,12 +60,29 @@ export async function GET() {
       case_id?: string | null;
       completed_at: string | null;
     }>;
-    const cases = (casesRes.data ?? []) as Array<{
+    const dbCases = (casesRes.data ?? []) as Array<{
+      case_code?: string | null;
       advisor_id: string | null;
       transfer_date: string | null;
       updated_at: string;
       requested_loan_aed: number;
     }>;
+    const seenCaseCodes = new Set(dbCases.map((c) => String(c.case_code || '').trim().toUpperCase()).filter(Boolean));
+    const closedLogins = boardLogins
+      .filter((l) => {
+        if (l.allDeclined) return false;
+        if (!CLOSED_STAGES.includes(l.pipelineStage)) return false;
+        const ref = String(l.refId || '').trim().toUpperCase();
+        return !ref || !seenCaseCodes.has(ref);
+      })
+      .map((l) => ({
+        case_code: l.refId,
+        advisor_id: l.createdByUserId,
+        transfer_date: dubaiDayFromIso(l.updatedAt) || l.createdDateDubai,
+        updated_at: l.updatedAt,
+        requested_loan_aed: l.requestedLoanAed,
+      }));
+    const cases = [...dbCases, ...closedLogins];
 
     const showMoney = ADMIN_ROLES.has(me.role);
     const seeAllTasks = canManageAllTasks(me.role);

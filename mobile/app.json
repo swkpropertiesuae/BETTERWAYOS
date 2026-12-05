@@ -26,6 +26,7 @@
     "android": {
       "package": "com.betterwaymortgages.os",
       "versionCode": 42,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#070e1a",
         "foregroundImage": "./assets/adaptive-foreground.png",

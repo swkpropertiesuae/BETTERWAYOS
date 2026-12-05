@@ -64,7 +64,7 @@ function RemoteVideoTile({
         <video ref={videoRef} autoPlay playsInline className="h-full w-full object-cover" />
       ) : (
         <div className="flex flex-col items-center gap-2 text-center px-4">
-          <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-[#22E2AD] to-[#D4AE52] text-[#053B2E] font-display text-xl font-extrabold shadow-md">
+          <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-[#179373] to-[#D7B158] text-white font-display text-xl font-extrabold shadow-md">
             {participant.name
               .split(' ')
               .map((w) => w[0])
@@ -78,7 +78,7 @@ function RemoteVideoTile({
       )}
       <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-white">
-          <span className="size-1.5 rounded-full bg-[#22E2AD]" />
+          <span className="size-1.5 rounded-full bg-[#179373]" />
           {participant.name}
           {participant.screenSharing && ' · Presenting'}
         </span>
@@ -661,7 +661,7 @@ export default function MeetingsPage() {
         <section className="rounded-[26px] border border-[#119C78]/35 bg-[#061c17] text-white p-4 sm:p-5 shadow-2xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
             <div className="flex items-center gap-2.5">
-              <span className="size-2.5 rounded-full bg-[#22E2AD] animate-pulse" />
+              <span className="size-2.5 rounded-full bg-[#179373] animate-pulse" />
               <div>
                 <h2 className="m-0 font-display text-base font-bold text-white">{activeRoom.title}</h2>
                 <div className="text-[11px] text-[#9be4cd] flex flex-wrap items-center gap-2">
@@ -694,7 +694,7 @@ export default function MeetingsPage() {
           </div>
 
           {mediaNotice && (
-            <div className="rounded-xl bg-white/10 border border-[#D4AE52]/40 px-3.5 py-2 text-xs text-[#FBE8A4]">
+            <div className="rounded-xl bg-white/10 border border-[#D4AE52]/40 px-3.5 py-2 text-xs text-[#ECD9A2]">
               {mediaNotice}
             </div>
           )}
@@ -703,7 +703,7 @@ export default function MeetingsPage() {
             {/* Multi-Peer Video Grid */}
             <div className="lg:col-span-3 grid gap-3 sm:grid-cols-2">
               {/* Local User Tile */}
-              <div className="relative aspect-video overflow-hidden rounded-[20px] border-2 border-[#22E2AD]/55 bg-[#0a2921] shadow-lg flex items-center justify-center">
+              <div className="relative aspect-video overflow-hidden rounded-[20px] border-2 border-[#179373]/55 bg-[#0a2921] shadow-lg flex items-center justify-center">
                 {!videoOff && localStreamRef.current ? (
                   <video
                     ref={localVideoRef}
@@ -714,7 +714,7 @@ export default function MeetingsPage() {
                   />
                 ) : (
                   <div className="flex flex-col items-center gap-2 text-center px-4">
-                    <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-[#22E2AD] to-[#D4AE52] text-[#053B2E] font-display text-xl font-extrabold">
+                    <div className="grid size-16 place-items-center rounded-full bg-gradient-to-br from-[#179373] to-[#D4AE52] text-[#053B2E] font-display text-xl font-extrabold">
                       {user?.initials || 'ME'}
                     </div>
                     <div className="text-sm font-bold text-white">{user?.name} (You)</div>
@@ -723,7 +723,7 @@ export default function MeetingsPage() {
                 )}
                 <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md px-2.5 py-1 text-[11px] font-semibold text-white">
-                    <span className="size-1.5 rounded-full bg-[#22E2AD]" />
+                    <span className="size-1.5 rounded-full bg-[#179373]" />
                     {user?.name} (You){screenSharing ? ' · Presenting' : ''}
                   </span>
                   <div className="flex items-center gap-1">
@@ -746,7 +746,7 @@ export default function MeetingsPage() {
 
               {remoteParticipants.length === 0 && (
                 <div className="aspect-video rounded-[20px] border border-dashed border-white/20 bg-white/5 flex flex-col items-center justify-center p-6 text-center space-y-2">
-                  <Users size={28} className="text-[#22E2AD]" />
+                  <Users size={28} className="text-[#179373]" />
                   <div className="text-sm font-bold text-white">Waiting for team members to join…</div>
                   <p className="m-0 text-xs text-white/70 max-w-xs">
                     Share the internal room link or invite colleagues — WebRTC peer video connects automatically over Betterway&apos;s network.
@@ -764,7 +764,7 @@ export default function MeetingsPage() {
 
             {/* In-Room Live Chat Sidebar */}
             <div className="rounded-[20px] border border-white/12 bg-white/5 p-3.5 flex flex-col h-[340px] lg:h-auto">
-              <div className="flex items-center gap-1.5 pb-2 border-b border-white/10 text-xs font-bold text-[#FBE8A4]">
+              <div className="flex items-center gap-1.5 pb-2 border-b border-white/10 text-xs font-bold text-[#ECD9A2]">
                 <MessageSquare size={14} /> Room Chat ({activeRoom.chat?.length ?? 0})
               </div>
               <div className="flex-1 overflow-y-auto py-2.5 space-y-2 text-xs">
@@ -825,7 +825,7 @@ export default function MeetingsPage() {
               type="button"
               onClick={() => void toggleScreenShare()}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold cursor-pointer border-0 ${
-                screenSharing ? 'bg-[#22E2AD] text-[#053B2E]' : 'bg-white/15 hover:bg-white/25 text-white'
+                screenSharing ? 'bg-[#179373] text-[#053B2E]' : 'bg-white/15 hover:bg-white/25 text-white'
               }`}
             >
               <ScreenShare size={15} />

@@ -10,8 +10,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if ('error' in auth) return auth.error;
   const { id } = await ctx.params;
   try {
-    const body = (await req.json()) as { nextStage: StageCode; evidenceNote: string };
-    const updated = await advanceMortgageStage(id, body.nextStage, clampString(body.evidenceNote, 2000), auth.user);
+    const body = (await req.json()) as { nextStage: StageCode; evidenceNote: string; allowRollback?: boolean };
+    const updated = await advanceMortgageStage(
+      id,
+      body.nextStage,
+      clampString(body.evidenceNote, 2000),
+      auth.user,
+      { allowRollback: Boolean(body.allowRollback) },
+    );
     const safeCase = {
       ...updated,
       borrower_phone: maskPhoneForRole(updated.borrower_phone, auth.user, false),
@@ -22,7 +28,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const msg = err instanceof Error ? err.message : 'Stage advance failed';
     return NextResponse.json(
       { error: msg },
-      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : 400 },
+      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : msg.startsWith('CONFLICT') ? 409 : 400 },
     );
   }
 }

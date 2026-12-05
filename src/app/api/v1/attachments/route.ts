@@ -7,6 +7,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import type { SessionUser } from '@/lib/domain/types';
 import type { AttachmentItem } from '@/lib/workspace/attachments-types';
+import { canRead, readRecord } from '@/lib/office/store';
 import {
   deleteScopeAttachment,
   getTaskMeta,
@@ -192,13 +193,26 @@ async function assertScopeAccess(
     }
     if (caps.pipelineScope === 'OWN') {
       if (s === 'lead') {
-        const { data: lead } = await db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle();
-        if (!lead || lead.assigned_to !== user.id) {
+        const [{ data: lead }, { data: ulRow }] = await Promise.all([
+          db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle(),
+          db.from('app_settings').select('value').eq('key', `bw_unified_lead:${entityId}`).maybeSingle(),
+        ]);
+        const ul = (ulRow?.value ?? null) as { ownerAdvisorId?: string; createdByUserId?: string } | null;
+        const ownsLead =
+          (lead && lead.assigned_to === user.id) ||
+          (ul && (ul.ownerAdvisorId === user.id || ul.createdByUserId === user.id));
+        if (!ownsLead) {
           return { error: NextResponse.json({ error: 'FORBIDDEN: Lead belongs to another advisor.' }, { status: 403 }) };
         }
       } else if (s === 'pipeline' || s === 'pipeline-stage' || s === 'valuation') {
-        const { data: owned } = await db.from('mortgage_cases').select('id,advisor_id').eq('advisor_id', user.id).limit(500);
-        let mine = (owned ?? []).some((c) => entityId === String(c.id) || entityId.startsWith(`${c.id}-`));
+        const [{ data: owned }, { data: loginRow }] = await Promise.all([
+          db.from('mortgage_cases').select('id,advisor_id').eq('advisor_id', user.id).limit(500),
+          db.from('app_settings').select('value').eq('key', `case_login:${entityId}`).maybeSingle(),
+        ]);
+        const loginVal = (loginRow?.value ?? null) as { createdByUserId?: string } | null;
+        let mine =
+          (owned ?? []).some((c) => entityId === String(c.id) || entityId.startsWith(`${c.id}-`)) ||
+          Boolean(loginVal && loginVal.createdByUserId === user.id);
         if (!mine && s === 'valuation') {
           const { data: val } = await db.from('case_valuations').select('case_id').eq('id', entityId).maybeSingle();
           mine = Boolean(val && (owned ?? []).some((c) => String(c.id) === String(val.case_id)));
@@ -207,11 +221,33 @@ async function assertScopeAccess(
           return { error: NextResponse.json({ error: 'FORBIDDEN: Case belongs to another advisor.' }, { status: 403 }) };
         }
       } else if (entityId !== 'default' && entityId !== user.id && !entityId.startsWith(`${user.id}-`)) {
-        // Scope advisor CRM/sales/coordinator attachments to their own entity IDs or draft keys
-        const { data: lead } = await db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle();
-        const { data: kase } = await db.from('mortgage_cases').select('advisor_id').eq('id', entityId).maybeSingle();
-        if ((lead && lead.assigned_to !== user.id) || (kase && kase.advisor_id !== user.id)) {
+        // Scope advisor CRM/sales/coordinator attachments to their own entity IDs or self-uploaded draft keys
+        const [{ data: lead }, { data: kase }, { data: loginRow }, { data: ulRow }] = await Promise.all([
+          db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle(),
+          db.from('mortgage_cases').select('advisor_id').eq('id', entityId).maybeSingle(),
+          db.from('app_settings').select('value').eq('key', `case_login:${entityId}`).maybeSingle(),
+          db.from('app_settings').select('value').eq('key', `bw_unified_lead:${entityId}`).maybeSingle(),
+        ]);
+        const loginVal = (loginRow?.value ?? null) as { createdByUserId?: string } | null;
+        const ul = (ulRow?.value ?? null) as { ownerAdvisorId?: string; createdByUserId?: string } | null;
+        if (
+          (lead && lead.assigned_to !== user.id) ||
+          (kase && kase.advisor_id !== user.id) ||
+          (loginVal && loginVal.createdByUserId && loginVal.createdByUserId !== user.id) ||
+          (ul && ul.ownerAdvisorId !== user.id && ul.createdByUserId !== user.id)
+        ) {
           return { error: NextResponse.json({ error: 'FORBIDDEN: Record belongs to another advisor.' }, { status: 403 }) };
+        }
+        const matchedKnownMine =
+          Boolean(lead && lead.assigned_to === user.id) ||
+          Boolean(kase && kase.advisor_id === user.id) ||
+          Boolean(loginVal && loginVal.createdByUserId === user.id) ||
+          Boolean(ul && (ul.ownerAdvisorId === user.id || ul.createdByUserId === user.id));
+        if (!matchedKnownMine) {
+          const existingAtts = await listScopeAttachments(db, scope, entityId);
+          if (existingAtts.length > 0 && !existingAtts.some((a) => a.uploadedBy === user.id)) {
+            return { error: NextResponse.json({ error: 'FORBIDDEN: Draft attachments belong to another advisor.' }, { status: 403 }) };
+          }
         }
       }
     }
@@ -220,7 +256,7 @@ async function assertScopeAccess(
 
   // Task scope — verify task membership (uses unified supervisor rule)
   if (s === 'task') {
-    const isSupervisor = user.role === 'OFFICE_ADMIN' || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER';
+    const isSupervisor = user.role === 'OFFICE_ADMIN' || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER' || user.role === 'HR_MANAGER';
     if (!isSupervisor) {
       const { data: task } = await db.from('tasks').select('assigned_to,created_by').eq('id', entityId).maybeSingle();
       if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
@@ -237,11 +273,16 @@ async function assertScopeAccess(
       return { error: NextResponse.json({ error: 'OWNER_ONLY: Private owners chat attachment.' }, { status: 403 }) };
     }
     if (lower.startsWith('dm_')) {
-      const [, a = '', b = ''] = entityId.split('_');
-      const uid = user.id.toLowerCase();
-      const aOk = a.toLowerCase() === uid;
-      const bOk = b.toLowerCase() === uid || b.toLowerCase().startsWith(`${uid}-`);
-      if (!aOk && !bOk) {
+      const withoutTs = lower.replace(/-\d{10,16}$/, '');
+      const rest = withoutTs.slice(3);
+      const parts = rest.split('_').filter(Boolean);
+      const uid = sanitizeSegment(user.id, '').toLowerCase();
+      const isParticipant =
+        Boolean(uid) &&
+        (parts.length === 2
+          ? parts[0] === uid || parts[1] === uid
+          : rest === uid || rest.startsWith(`${uid}_`) || rest.endsWith(`_${uid}`));
+      if (!isParticipant) {
         return { error: NextResponse.json({ error: 'FORBIDDEN: DM thread restricted to participants.' }, { status: 403 }) };
       }
     }
@@ -250,6 +291,18 @@ async function assertScopeAccess(
 
   // Office sticky notes / general workspace notes
   if (s === 'office-note' || s === 'general') {
+    if (s === 'office-note' && entityId !== 'default') {
+      const note = await readRecord('notes', entityId).catch(() => null);
+      if (note && !canRead('notes', user, note)) {
+        return { error: NextResponse.json({ error: 'FORBIDDEN: Private office note attachment.' }, { status: 403 }) };
+      }
+      if (!note) {
+        const existingAtts = await listScopeAttachments(db, scope, entityId);
+        if (existingAtts.length > 0 && !existingAtts.some((a) => a.uploadedBy === user.id)) {
+          return { error: NextResponse.json({ error: 'FORBIDDEN: Private note draft attachment.' }, { status: 403 }) };
+        }
+      }
+    }
     return { ok: true };
   }
 

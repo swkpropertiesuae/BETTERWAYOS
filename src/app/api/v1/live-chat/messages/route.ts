@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { ingestDailyEnquiry } from '@/lib/pipeline/service';
-import { storeWebsiteLiveChatMessage } from '@/lib/cms/website-forms';
+import { readWebsiteLiveChatSession, storeWebsiteLiveChatMessage } from '@/lib/cms/website-forms';
 import {
   checkRateLimit,
   clampString,
@@ -59,14 +59,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Message or contactPhone is required.' }, { status: 400 });
     }
 
-    let leadId: string | undefined;
-    if (contactPhone && contactPhone.length >= 7) {
+    const existingSession = await readWebsiteLiveChatSession(sessionId).catch(() => null);
+    let leadId: string | undefined = existingSession?.leadId;
+    if (!leadId && contactPhone && contactPhone.length >= 7) {
       const lead = await ingestDailyEnquiry({
         contactName,
         contactPhone,
         sourceChannel: 'Website Live Chat',
         sourcePage: page,
         notes: `[Live Chat ${sessionId}] ${message}`.slice(0, 1500),
+        dedupeWindowMinutes: 1440,
       }).catch(() => null);
       leadId = lead?.id;
     }

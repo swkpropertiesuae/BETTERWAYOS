@@ -304,6 +304,24 @@ export async function POST(req: Request) {
       };
 
       await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
+      if (updated.linkedPettyCashId) {
+        const linkedPc = await readSetting<PettyCashEntry | null>(`${PETTY_PREFIX}${updated.linkedPettyCashId}`, null);
+        if (linkedPc) {
+          await writeSetting(
+            `${PETTY_PREFIX}${updated.linkedPettyCashId}`,
+            {
+              ...linkedPc,
+              date: updated.date,
+              amountAed: round2(updated.amountAed),
+              proofRef: updated.proofRef || updated.voucherNo,
+              proofs: updated.proofs,
+              description: `Petty cash reimbursement for ${updated.voucherNo} · ${updated.vendor}${updated.description ? ` — ${updated.description}` : ''}`.slice(0, 800),
+              updatedAt: now,
+            },
+            auth.user.id,
+          );
+        }
+      }
       const payload = await buildPayloadForUser(auth.user);
       return NextResponse.json({ ok: true, claim: updated, data: payload });
     }
@@ -356,6 +374,9 @@ export async function POST(req: Request) {
         };
         await writeSetting(`${PETTY_PREFIX}${pcId}`, pcEntry, auth.user.id);
         linkedPettyCashId = pcId;
+      } else if (linkedPettyCashId && (nextStatus !== 'Reimbursed' || !settleFromPettyCash)) {
+        await deleteSetting(`${PETTY_PREFIX}${linkedPettyCashId}`).catch(() => {});
+        linkedPettyCashId = '';
       }
 
       const updated: StaffExpenseClaim = {
@@ -370,7 +391,7 @@ export async function POST(req: Request) {
             ? settleFromPettyCash
               ? 'Petty Cash Float'
               : clampString(body.reimbursedChannel || 'Corporate Bank Transfer / Payroll', 80)
-            : existing.reimbursedChannel,
+            : '',
         linkedPettyCashId,
         updatedAt: now,
       };
@@ -528,6 +549,9 @@ export async function POST(req: Request) {
         };
         await writeSetting(`${PETTY_PREFIX}${pcId}`, pcEntry, auth.user.id);
         linkedPettyCashId = pcId;
+      } else if (linkedPettyCashId && (status !== 'Paid' || nextChannel !== 'Petty Cash Float')) {
+        await deleteSetting(`${PETTY_PREFIX}${linkedPettyCashId}`).catch(() => {});
+        linkedPettyCashId = '';
       }
 
       const updated: CompanyExpenseRecord = {
@@ -665,6 +689,27 @@ export async function DELETE(req: Request) {
       const existing = await readSetting<PettyCashEntry | null>(`${PETTY_PREFIX}${id}`, null);
       if (!existing) return NextResponse.json({ error: 'Petty cash entry not found.' }, { status: 404 });
       await deleteSetting(`${PETTY_PREFIX}${id}`);
+      const nowIso = new Date().toISOString();
+      if (existing.linkedClaimId) {
+        const claim = await readSetting<StaffExpenseClaim | null>(`${CLAIM_PREFIX}${existing.linkedClaimId}`, null);
+        if (claim && claim.linkedPettyCashId === id) {
+          await writeSetting(
+            `${CLAIM_PREFIX}${existing.linkedClaimId}`,
+            { ...claim, linkedPettyCashId: '', updatedAt: nowIso },
+            auth.user.id,
+          );
+        }
+      }
+      if (existing.linkedCompanyExpenseId) {
+        const exp = await readSetting<CompanyExpenseRecord | null>(`${COMPANY_PREFIX}${existing.linkedCompanyExpenseId}`, null);
+        if (exp && exp.linkedPettyCashId === id) {
+          await writeSetting(
+            `${COMPANY_PREFIX}${existing.linkedCompanyExpenseId}`,
+            { ...exp, linkedPettyCashId: '', updatedAt: nowIso },
+            auth.user.id,
+          );
+        }
+      }
       await logAudit(auth.user, 'petty_cash_cashbook', id, 'PETTY_CASH_DELETED', { voucherNo: existing.voucherNo }).catch(() => {});
       const payload = await buildPayloadForUser(auth.user);
       return NextResponse.json({ ok: true, data: payload });

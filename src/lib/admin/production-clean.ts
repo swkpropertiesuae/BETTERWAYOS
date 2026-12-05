@@ -70,17 +70,41 @@ export const PROTECTED_STAFF_AND_MASTER_TABLES: readonly string[] = [
 const OPERATIONAL_SETTING_EXACT_KEYS = [
   'bw_unified_leads_v1',
   'bw_cold_calling_v1',
+  'bw_case_logins_v1',
   'office:exp_hub:meta',
+  'office:expenses_petty_cash_v1',
+  'office:sticky_board_pinned',
+  'office:sticky_board_state',
+  'office:invoices',
+  'office:commissions',
+  'office:warnings',
+  'office:notes',
 ];
 
 const OPERATIONAL_SETTING_PREFIXES = [
   'case_login:',
+  'bw_unified_lead:',
+  'bw_cold_call:',
+  'task_meta:',
+  'bw_attachments:',
   'office:exp_claim:',
   'office:cmp_expense:',
   'office:petty_cash:',
+  'office:invoices:',
+  'office:commissions:',
+  'office:warnings:',
+  'office:meetings:',
+  'office:meeting_signals:',
   'office:tasks:',
   'office:notes:',
   'office:alerts:',
+  'office:extras:page:',
+  'office:extras:master:',
+  'office:screen_time:',
+  'auth:qr_challenge:',
+  'website:form_submissions:',
+  'website:live_chat:',
+  'website:publish_proposal:',
   'screen_time:',
   'home_sticky:',
 ];
@@ -89,6 +113,8 @@ const LOCAL_TMP_FILES = [
   'betterway-os-unified-leads-v1.json',
   'betterway-os-case-logins-v42.json',
   'betterway-os-cold-calling-v1.json',
+  'betterway-os-office-settings-dev.json',
+  'betterway-os-expenses-petty-cash-v1.json',
 ];
 
 export const PRODUCTION_CLEAN_CONFIRM_PHRASE = 'RESET_PRODUCTION_KEEP_STAFF_ONLY';
@@ -133,9 +159,9 @@ export async function runProductionCleanReset(): Promise<ProductionCleanReport> 
       }
     }
 
-    // Clear operational app_settings keys while keeping TRN, IBANs, EIBOR, theme & push tokens
+    // Clear operational app_settings keys in batches of 100 while keeping TRN, IBANs, EIBOR, theme & push tokens
     try {
-      const { data: settingsRows } = await db.from('app_settings').select('key');
+      const { data: settingsRows } = await db.from('app_settings').select('key').limit(10_000);
       const keysToDelete = (settingsRows ?? [])
         .map((r) => String(r.key))
         .filter(
@@ -143,9 +169,11 @@ export async function runProductionCleanReset(): Promise<ProductionCleanReport> 
             OPERATIONAL_SETTING_EXACT_KEYS.includes(k) ||
             OPERATIONAL_SETTING_PREFIXES.some((p) => k.startsWith(p)),
         );
-      if (keysToDelete.length > 0) {
-        const { error } = await db.from('app_settings').delete().in('key', keysToDelete);
-        if (!error) clearedSettingKeysCount = keysToDelete.length;
+      const BATCH_SIZE = 100;
+      for (let i = 0; i < keysToDelete.length; i += BATCH_SIZE) {
+        const batch = keysToDelete.slice(i, i + BATCH_SIZE);
+        const { error } = await db.from('app_settings').delete().in('key', batch);
+        if (!error) clearedSettingKeysCount += batch.length;
       }
     } catch {
       /* ignore app_settings cleanup errors */

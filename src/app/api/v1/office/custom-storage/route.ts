@@ -2,9 +2,16 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { sanitizeHeaderFileName } from '@/lib/security/guards';
-import { ADMIN_ROLES, type CustomStorageFile } from '@/lib/office/types';
+import {
+  ADMIN_ROLES,
+  type AddedSection,
+  type CustomBlock,
+  type CustomModulesStore,
+  type CustomStorageFile,
+  type PageLayout,
+} from '@/lib/office/types';
 
 interface StoredCustomFile extends CustomStorageFile {
   storagePath?: string | null;
@@ -39,6 +46,62 @@ const MIME_BY_EXT: Record<string, string> = {
 const safeScope = (raw: string) => raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'default';
 const keyFor = (scopeKey: string) => `office:custom_storage:${safeScope(scopeKey)}`;
 
+function layoutContainsBlock(layout: PageLayout | null | undefined, blockId: string): boolean {
+  if (!layout || !Array.isArray(layout.added)) return false;
+  const hasBlk = (blocks?: CustomBlock[]) => Boolean(blocks?.some((b) => b?.id === blockId));
+  for (const sec of layout.added as AddedSection[]) {
+    if (hasBlk(sec.blocks)) return true;
+    for (const pg of sec.pages ?? []) {
+      if (hasBlk(pg.blocks)) return true;
+      for (const ss of pg.subSections ?? []) {
+        if (hasBlk(ss.blocks)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+async function isOwnerOnlyCustomStorageScope(scopeKey: string): Promise<boolean> {
+  const lower = scopeKey.toLowerCase();
+  if (/^(?:_?os_)?(?:executive|place|corner|owners[_.-]private)(?:[_.-]|$)/.test(lower)) {
+    return true;
+  }
+  const modStore = await readSetting<CustomModulesStore | null>('office:custom_modules_v1', null);
+  const ownerSlugs = new Set(
+    (modStore?.modules ?? []).filter((m) => Boolean(m?.ownerOnly)).map((m) => String(m.slug || '').toLowerCase()),
+  );
+  for (const slug of ownerSlugs) {
+    if (
+      slug &&
+      (lower === slug ||
+        lower === `custom_${slug}` ||
+        lower.startsWith(`custom_${slug}_`) ||
+        lower.startsWith(`_os_custom_${slug}`))
+    ) {
+      return true;
+    }
+  }
+  if (scopeKey.startsWith('blk_')) {
+    const blockId = scopeKey.slice(4);
+    const layouts = await listSettings<PageLayout>('office:page_layout:');
+    for (const [pagePath, layout] of Object.entries(layouts)) {
+      const base = (pagePath.split('?')[0] ?? pagePath).toLowerCase();
+      const isOwnerPage =
+        base === '/os/executive' ||
+        base.startsWith('/os/executive/') ||
+        base === '/os/place' ||
+        base.startsWith('/os/place/') ||
+        base === '/os/corner' ||
+        base.startsWith('/os/corner/') ||
+        (base.startsWith('/os/custom/') && ownerSlugs.has(base.slice('/os/custom/'.length)));
+      if (isOwnerPage && layoutContainsBlock(layout, blockId)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function inferMime(fileName: string): string | null {
   if (BLOCKED_EXT.test(fileName)) return null;
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
@@ -56,6 +119,9 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const scopeKey = safeScope(url.searchParams.get('scopeKey') || 'default');
+  if (auth.user.role !== 'OWNER' && (await isOwnerOnlyCustomStorageScope(scopeKey))) {
+    return NextResponse.json({ error: 'OWNER_ONLY: Custom storage scope is restricted to Owners.' }, { status: 403 });
+  }
   const id = url.searchParams.get('id')?.trim();
   const download = url.searchParams.get('download') === '1';
 
@@ -113,6 +179,9 @@ export async function POST(req: Request) {
   try {
     const formData = await req.formData();
     const scopeKey = safeScope(String(formData.get('scopeKey') || 'default'));
+    if (auth.user.role !== 'OWNER' && (await isOwnerOnlyCustomStorageScope(scopeKey))) {
+      return NextResponse.json({ error: 'OWNER_ONLY: Only Owners can upload files into executive private storage.' }, { status: 403 });
+    }
     const rawFiles = [...formData.getAll('files'), ...formData.getAll('file')].filter(
       (f): f is File => f instanceof File && f.size > 0,
     );
@@ -193,6 +262,9 @@ export async function DELETE(req: Request) {
 
   const url = new URL(req.url);
   const scopeKey = safeScope(url.searchParams.get('scopeKey') || 'default');
+  if (auth.user.role !== 'OWNER' && (await isOwnerOnlyCustomStorageScope(scopeKey))) {
+    return NextResponse.json({ error: 'OWNER_ONLY: Restricted executive custom storage scope.' }, { status: 403 });
+  }
   const id = url.searchParams.get('id')?.trim();
   if (!id) return NextResponse.json({ error: 'File id required.' }, { status: 400 });
 

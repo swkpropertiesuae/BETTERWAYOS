@@ -75,20 +75,23 @@ export function AgentCommissions() {
   const shown = com.rows.filter((r) => !agent || r.agentName === agent);
   const sum = shown.reduce(
     (a, r) => {
+      if (r.status === 'Cancelled') return a;
       const f = commissionFigures(r);
       return { gross: a.gross + f.gross, paid: a.paid + f.paid, balance: a.balance + f.balance };
     },
     { gross: 0, paid: 0, balance: 0 },
   );
 
-  const save = async (c: AgentCommission) => {
+  const save = async (c: AgentCommission): Promise<AgentCommission | null> => {
     try {
       const rec = await com.save(c);
       toast('Commission record saved');
       setEdit(null);
       if (view?.id === rec.id) setView(rec);
+      return rec;
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save', 'err');
+      return null;
     }
   };
 
@@ -209,7 +212,7 @@ export function AgentCommissions() {
   );
 }
 
-function CommissionEditor({ initial, onClose, onSave }: { initial: AgentCommission; onClose: () => void; onSave: (c: AgentCommission) => Promise<void> }) {
+function CommissionEditor({ initial, onClose, onSave }: { initial: AgentCommission; onClose: () => void; onSave: (c: AgentCommission) => Promise<AgentCommission | null> }) {
   const { layout } = useFormLayout('commission');
   const [c, setC] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -278,14 +281,43 @@ function CommissionEditor({ initial, onClose, onSave }: { initial: AgentCommissi
   );
 }
 
-function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; admin: boolean; onClose: () => void; onSave: (c: AgentCommission) => Promise<void> }) {
+function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; admin: boolean; onClose: () => void; onSave: (c: AgentCommission) => Promise<AgentCommission | null> }) {
   const { layout } = useFormLayout('commission');
   const f = commissionFigures(c);
+  const [payBusy, setPayBusy] = useState(false);
   const [p, setP] = useState<CommissionPayment>({ id: newId('pay'), date: dubaiToday(), amount: Math.max(0, f.balance), method: 'Bank transfer', reference: '', note: '' });
   const addPayment = async () => {
+    if (payBusy) return;
     if (!(p.amount > 0)) return alert('Enter the amount paid.');
-    await onSave({ ...c, payments: [...c.payments, p] });
-    setP({ id: newId('pay'), date: dubaiToday(), amount: 0, method: 'Bank transfer', reference: '', note: '' });
+    setPayBusy(true);
+    try {
+      const saved = await onSave({ ...c, payments: [...c.payments, p] });
+      if (saved) {
+        setP({
+          id: newId('pay'),
+          date: dubaiToday(),
+          amount: Math.max(0, commissionFigures(saved).balance),
+          method: 'Bank transfer',
+          reference: '',
+          note: '',
+        });
+      }
+    } finally {
+      setPayBusy(false);
+    }
+  };
+  const removePayment = async (paymentId: string) => {
+    if (payBusy) return;
+    if (!window.confirm('Remove this payment record?')) return;
+    setPayBusy(true);
+    try {
+      const saved = await onSave({ ...c, payments: c.payments.filter((y) => y.id !== paymentId) });
+      if (saved) {
+        setP((prev) => ({ ...prev, amount: Math.max(0, commissionFigures(saved).balance) }));
+      }
+    } finally {
+      setPayBusy(false);
+    }
   };
   return (
     <Modal title={`Commission · ${c.agentName}`} onClose={onClose} wide>
@@ -359,8 +391,9 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
                               <button
                                 type="button"
                                 aria-label="Remove payment"
-                                onClick={() => window.confirm('Remove this payment record?') && void onSave({ ...c, payments: c.payments.filter((y) => y.id !== x.id) })}
-                                className="border-0 bg-transparent text-[#c23b3b]"
+                                disabled={payBusy}
+                                onClick={() => void removePayment(x.id)}
+                                className="border-0 bg-transparent text-[#c23b3b] disabled:opacity-50"
                               >
                                 <Trash2 size={13} />
                               </button>
@@ -403,8 +436,8 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
             <Field label="Note"><Text value={p.note} onChange={(v) => setP({ ...p, note: v })} /></Field>
           </div>
           <div className="mt-3">
-            <Btn tone="primary" onClick={() => void addPayment()}>
-              <Banknote size={14} /> Add payment
+            <Btn tone="primary" disabled={payBusy} onClick={() => void addPayment()}>
+              <Banknote size={14} /> {payBusy ? 'Saving…' : 'Add payment'}
             </Btn>
           </div>
         </Section>

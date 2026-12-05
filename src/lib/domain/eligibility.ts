@@ -33,17 +33,18 @@ export function cbuaeMaxLtvPct(p: {
   selfEmployedMethod?: SelfEmployedMethod;
 }): number {
   if (p.offPlan) return 50;
-  if (p.residency === 'non_resident') return NON_RESIDENT_LTV_PCT;
-  if (p.selfEmployedMethod === 'bank_credits_low_doc') return p.firstProperty ? 60 : 50;
+  const lowDocCap = p.selfEmployedMethod === 'bank_credits_low_doc' ? (p.firstProperty ? 60 : 50) : 100;
+  if (p.residency === 'non_resident') return Math.min(NON_RESIDENT_LTV_PCT, lowDocCap);
+  if (p.selfEmployedMethod === 'bank_credits_low_doc') return lowDocCap;
   if (!p.firstProperty) return p.residency === 'uae_national' ? 65 : 60;
   if (p.residency === 'uae_national') return p.propertyValueAed <= 5_000_000 ? 85 : 75;
   return p.propertyValueAed <= 5_000_000 ? 80 : 70;
 }
 
 export function annuityPayment(principal: number, annualPct: number, months: number): number {
-  if (principal <= 0 || months <= 0) return 0;
+  if (!Number.isFinite(principal) || !Number.isFinite(annualPct) || !Number.isFinite(months) || principal <= 0 || months <= 0) return 0;
   const r = annualPct / 100 / 12;
-  if (r === 0) return principal / months;
+  if (r <= 0) return principal / months;
   return (principal * r) / (1 - Math.pow(1 + r, -months));
 }
 
@@ -234,7 +235,9 @@ function resolveUnderwritingRules(i: EligibilityInput, propVal: number) {
     i.customMaxAgeYears != null && Number.isFinite(i.customMaxAgeYears) && i.customMaxAgeYears >= 40
       ? Math.min(85, Math.max(40, i.customMaxAgeYears))
       : defaultMaxAge;
-  const ageCap = i.ageYears != null && Number.isFinite(i.ageYears) ? Math.max(1, maxAge - i.ageYears) : 25;
+  const rawAgeRemaining = i.ageYears != null && Number.isFinite(i.ageYears) ? maxAge - i.ageYears : 25;
+  const underAge = i.ageYears != null && Number.isFinite(i.ageYears) && i.ageYears < 21;
+  const ageCap = Math.max(1, rawAgeRemaining);
   const years = Math.max(1, Math.min(25, Math.min(i.tenureYears || 25, ageCap)));
 
   const defaultLtvCap = cbuaeMaxLtvPct({
@@ -313,6 +316,8 @@ function resolveUnderwritingRules(i: EligibilityInput, propVal: number) {
   return {
     years,
     maxAge,
+    rawAgeRemaining,
+    underAge,
     ltvCap,
     dbrCapPct,
     cardLimitFactorPct,
@@ -384,6 +389,38 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         rules.stressMode === 'fixed' && rules.customStressRatePct != null
           ? Number(rules.customStressRatePct.toFixed(2))
           : Number((rate + rules.stressAddPct).toFixed(2));
+
+      if (rules.underAge || rules.rawAgeRemaining < 1) {
+        const ageNote = rules.underAge
+          ? `Borrower age (${i.ageYears}) is below the minimum 21-year UAE mortgage requirement.`
+          : `Borrower age (${i.ageYears}) reaches/exceeds bank maturity limit (${rules.maxAge} years).`;
+        return {
+          ...base,
+          verdict: 'Not eligible',
+          ratePct: rate,
+          stressRatePct: stressRate,
+          note: ageNote,
+        };
+      }
+
+      const minSalRequired =
+        terms.minSalaryAed != null && Number.isFinite(terms.minSalaryAed) && terms.minSalaryAed > 0
+          ? terms.minSalaryAed
+          : i.residency === 'non_resident'
+            ? 15_000
+            : i.employment === 'salaried'
+              ? 10_000
+              : 0;
+      if (income > 0 && minSalRequired > 0 && income < minSalRequired) {
+        return {
+          ...base,
+          verdict: 'Not eligible',
+          ratePct: rate,
+          stressRatePct: stressRate,
+          note: `Assessed monthly income (${fmt(income)}) is below the ${fmt(minSalRequired)}/mo minimum threshold.`,
+        };
+      }
+
       const unit = annuityPayment(1, stressRate, months);
       const byDbrRaw = unit > 0 ? Math.floor(emiRoom / unit) : 0;
       const byDbr = Math.min(byDbrRaw, maxByIncomeMultiple);
@@ -456,6 +493,9 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
       }
 
       const limited = byDbr < byLtv;
+      const cappedByMultipleOnly = limited && maxByIncomeMultiple < byDbrRaw && cardCutNeeded === 0;
+      const extraIncomeForMultiple =
+        byLtv > maxByIncomeMultiple ? Math.ceil((byLtv - maxByIncomeMultiple) / (12 * rules.incomeMultipleCap)) : 0;
       return {
         ...base,
         verdict: limited ? 'Limited by DBR' : 'Eligible',
@@ -475,7 +515,9 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
         estimatedFeesAed: estFees,
         totalHandoverCashAed: downPaymentAed + estFees,
         note: limited
-          ? `DBR caps loan at ${Math.floor((maxLoan / propVal) * 100)}% LTV (${fmt(maxLoan)} vs ${fmt(byLtv)}). Shortfall ${fmt(shortfallAed)} — cut card limits by ${fmt(cardCutNeeded)} or add ${fmt(shortfallAed)} down payment.`
+          ? cappedByMultipleOnly
+            ? `${rules.incomeMultipleCap}× annual income cap limits loan at ${Math.floor((maxLoan / propVal) * 100)}% LTV (${fmt(maxLoan)} vs ${fmt(byLtv)}). Shortfall ${fmt(shortfallAed)} — add ${fmt(extraIncomeForMultiple)}/mo income or ${fmt(shortfallAed)} down payment.`
+            : `DBR caps loan at ${Math.floor((maxLoan / propVal) * 100)}% LTV (${fmt(maxLoan)} vs ${fmt(byLtv)}). Shortfall ${fmt(shortfallAed)} — cut card limits by ${fmt(cardCutNeeded)} or add ${fmt(shortfallAed)} down payment.`
           : `${rate}% fixed (stress ${stressRate}%) · full ${ltvCap}% LTV eligible.`,
       };
     },
@@ -540,7 +582,14 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
   const shortfallVsLtvAed = Math.max(0, maxLoanByLtvAed - recommendedLoanAed);
   const excessMonthly = benchmarkBank?.excessMonthlyDebtAed ?? emiDeficitAed;
   const requiredCardReductionAed = excessMonthly > 0 && rules.cardFactor > 0 ? Math.ceil(excessMonthly / rules.cardFactor) : 0;
-  const requiredExtraIncomeAed = excessMonthly > 0 ? Math.ceil(excessMonthly / (rules.dbrCapPct / 100)) : 0;
+  const incomeShortfallForMultiple =
+    maxLoanByLtvAed > maxLoanByIncomeMultipleAed
+      ? Math.ceil((maxLoanByLtvAed - maxLoanByIncomeMultipleAed) / (12 * incomeMultipleCap))
+      : 0;
+  const requiredExtraIncomeAed = Math.max(
+    excessMonthly > 0 ? Math.ceil(excessMonthly / (rules.dbrCapPct / 100)) : 0,
+    incomeShortfallForMultiple,
+  );
   const maxAffordablePropertyAed =
     benchmarkBank && ltvCapPct > 0 ? Math.floor(benchmarkBank.byDbrAed / (ltvCapPct / 100)) : 0;
 
@@ -581,6 +630,7 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
       remediationSteps.push(`Option D (Target Budget Fit): At current DBR, full ${ltvCapPct}% LTV works on properties up to ${fmt(maxAffordablePropertyAed)}.`);
     }
   } else {
+    const firstIneligible = rows.find((r) => r.verdict === 'Not eligible');
     if (propVal <= 0 || income <= 0) {
       advisorRemark = 'Incomplete inputs: please enter both Income Details and Property Value above AED 0 to calculate UAE bank eligibility and handover cash.';
     } else if (emiDeficitAed > 0) {
@@ -588,6 +638,9 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
       remediationSteps.push(`Step 1 (Restore ${rules.dbrCapPct}% Cap): Clear ${fmt(emiDeficitAed)}/mo of existing loan EMIs${rules.cardFactor > 0 ? ` OR cancel/reduce credit card limits by ${fmt(Math.ceil(emiDeficitAed / rules.cardFactor))}` : ''} to bring existing DBR back within cap.`);
       remediationSteps.push(`Step 2 (Unlock Full ${ltvCapPct}% LTV = ${fmt(maxLoanByLtvAed)}): Free a total of ${fmt(excessMonthly)}/mo in DBR${requiredCardReductionAed > 0 ? ` (equivalent to ${fmt(requiredCardReductionAed)} in card limits)` : ''} OR add ${fmt(requiredExtraIncomeAed)}/mo income.`);
       remediationSteps.push(`Step 3 (Cash Purchase Fallback): Without debt restructuring, full handover cash required would be ${fmt(totalCashAtHandoverAed)}.`);
+    } else if (firstIneligible?.note) {
+      advisorRemark = `Eligibility blocked across UAE partner banks: ${firstIneligible.note}`;
+      remediationSteps.push('Add a qualified Co-Borrower who meets age and minimum salary criteria, or adjust underwriting inputs.');
     } else {
       advisorRemark = `No matching UAE bank product available for this residency/profile combination (${i.residency.replace('_', ' ')} · ${i.employment}). Review profile or preference filters.`;
       remediationSteps.push('Switch Bank Type filter to "Islamic and conventional" or adjust Residency / Loan Profile.');

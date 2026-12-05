@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser, StageCode } from '@/lib/domain/types';
-import { buildDualApplicantChecklist, PIPELINE_STAGES } from '@/lib/domain/workflow';
+import { buildDualApplicantChecklist, PIPELINE_STAGES, STAGE_ORDER_MAP } from '@/lib/domain/workflow';
 import { dummyVerifyPassword, hashPassword, verifyPassword } from '@/lib/auth/password';
 import { clampString, isAllowedUploadFileName, parseFiniteNumber } from '@/lib/security/guards';
 import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
@@ -13,6 +13,8 @@ import {
   buildInformationSheet,
   CORPORATE_PIPELINE_DESKS,
   createHandoffAlert,
+  deriveCorporateStageFromBanks,
+  deriveOpsHandoffStatusFromBanks,
   hydrateCorporatePipeline,
   isOperationsTeamReviewer,
   isTeamManagerUser,
@@ -22,9 +24,11 @@ import {
 } from './corporate-helpers';
 import {
   analyzeBankMailMessage,
+  canonicalBankKey,
   dispatchPlatformEmailBestEffort,
   extractRefIdFromText,
   formatBankMailSubject,
+  matchBankLoginForEmail,
   resolveDefaultBankEmail,
   summarizeCaseBankConversation,
 } from './mail-analyzer';
@@ -32,6 +36,7 @@ import type {
   ApplicantProfile,
   BankAdditionalDocRequest,
   BankLoginApplication,
+  BankLoginStatus,
   BankMailAttachment,
   BankMailMessage,
   CaseHandoffAlert,
@@ -48,6 +53,54 @@ export { CORPORATE_PIPELINE_DESKS, isOperationsTeamReviewer, isTeamManagerUser }
 const SETTING_PREFIX = 'case_login:';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const VALID_STAGES = new Set<StageCode>(PIPELINE_STAGES.map((s) => s.code));
+
+const caseMutationLocks = new Map<string, Promise<void>>();
+async function withCaseLoginLock<T>(caseId: string, fn: () => Promise<T>): Promise<T> {
+  const key = caseId.trim() || '__global__';
+  const prev = caseMutationLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  caseMutationLocks.set(key, prev.then(() => next, () => next));
+  await prev.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (caseMutationLocks.get(key) === next) {
+      caseMutationLocks.delete(key);
+    }
+  }
+}
+
+const BANK_STATUS_TO_STAGE: Partial<Record<BankLoginStatus, StageCode>> = {
+  'Pre-Approved': '06_PRE_APPROVAL',
+  Valuation: '07_VALUATION',
+  'FOL Issued': '08_FOL',
+  Disbursed: '10_DISBURSAL',
+};
+
+function advancePipelineStageMonotonic(
+  next: CaseLoginRecord,
+  targetStage: StageCode | undefined,
+  updatedBy: string,
+  note: string,
+  nowIso: string,
+): void {
+  if (!targetStage) return;
+  const currentOrder = STAGE_ORDER_MAP[next.pipelineStage] ?? 0;
+  const targetOrder = STAGE_ORDER_MAP[targetStage] ?? 0;
+  if (targetOrder > currentOrder) {
+    next.pipelineStage = targetStage;
+    next.stageHistory.push({
+      stage: targetStage,
+      updatedAt: nowIso,
+      updatedBy,
+      note,
+    });
+  }
+}
 
 const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-case-logins-v42.json');
 
@@ -626,6 +679,7 @@ function buildSeedCaseLogins(): CaseLoginRecord[] {
       ];
       seed.bankAdditionalDocRequests = inboundAnalysis.requestedDocuments.map((docName, idx) => ({
         id: `breq-seed-4105-${idx + 1}`,
+        bankLoginId: blId,
         bankName: 'Emirates NBD',
         mailMessageId: mailInId,
         docName,
@@ -818,6 +872,35 @@ export async function listCaseLoginsForUser(user: SessionUser): Promise<CaseLogi
   return all.filter((r) => canUserViewCaseLogin(user, r));
 }
 
+export async function listAllCaseLoginsSummaryForBoard(): Promise<
+  Array<{
+    id: string;
+    refId: string;
+    createdByUserId: string;
+    pipelineStage: StageCode;
+    createdDateDubai: string;
+    updatedAt: string;
+    requestedLoanAed: number;
+    allDeclined: boolean;
+  }>
+> {
+  const all = await readAllCaseLoginsRaw();
+  return all.map((r) => {
+    const bl = r.bankLogins ?? [];
+    const allDeclined = bl.length > 0 && bl.every((b) => b.status === 'Declined');
+    return {
+      id: r.id,
+      refId: r.refId,
+      createdByUserId: r.createdByUserId,
+      pipelineStage: r.pipelineStage,
+      createdDateDubai: r.createdDateDubai,
+      updatedAt: r.updatedAt,
+      requestedLoanAed: Number(r.propertyDetails?.requestedLoanAed || 0),
+      allDeclined,
+    };
+  });
+}
+
 export async function getCaseLoginForUser(user: SessionUser, id: string): Promise<CaseLoginRecord | null> {
   const rec = await readCaseLoginByIdRaw(id);
   if (!rec) return null;
@@ -917,8 +1000,18 @@ export async function createCaseLogin(
   const cleanedPreferred = clampString(input.preferredRefId ?? '', 40)
     .toUpperCase()
     .replace(/[^A-Z0-9-]/g, '');
+  if (cleanedPreferred && existingRefs.has(cleanedPreferred)) {
+    throw new Error(`CONFLICT: A Case Login already exists for permanent Reference ID ${cleanedPreferred}.`);
+  }
+  const cleanSourceLeadId = input.sourceLeadId ? clampString(input.sourceLeadId, 80) : undefined;
+  if (cleanSourceLeadId) {
+    const dupLead = existing.find((r) => r.sourceLeadId && r.sourceLeadId === cleanSourceLeadId);
+    if (dupLead) {
+      throw new Error(`CONFLICT: Lead ${cleanSourceLeadId} is already linked to Case Login ${dupLead.refId}.`);
+    }
+  }
   const refId =
-    cleanedPreferred && cleanedPreferred.length >= 6 && !existingRefs.has(cleanedPreferred)
+    cleanedPreferred && cleanedPreferred.length >= 6
       ? cleanedPreferred
       : generateRefId(existingRefs);
   const tempPassword = generateTempPassword();
@@ -1069,19 +1162,51 @@ export async function createCaseLogin(
   };
 }
 
-/** Internal shared processor for inbound bank revert emails (used by both staff UI and inbound webhook). */
-async function applyInboundBankRevertToRecord(
+async function applyInboundBankRevertInternal(
   rec: CaseLoginRecord,
   revert: NonNullable<UpdateCaseLoginStaffPatch['recordBankRevertMail']>,
   actorId: string,
-): Promise<CaseLoginRecord> {
+): Promise<{ record: CaseLoginRecord; deduplicated: boolean }> {
   const nowIso = new Date().toISOString();
-  const bankName = clampString(revert.bankName, 100) || rec.bankLogins?.[0]?.bankName || 'Partner Bank';
-  const fromEmail = clampString(revert.fromEmail, 160).toLowerCase() || resolveDefaultBankEmail(bankName);
-  const fromName = clampString(revert.fromName, 120) || `${bankName} Mortgage Underwriting`;
-  const subject = formatBankMailSubject(rec.refId, bankName, rec.mainApplicant.fullName, revert.subject);
   const body = clampString(revert.body, 6000);
   if (!body) throw new Error('BAD_REQUEST: Bank revert email body is required.');
+
+  const clonedBankLogins = (rec.bankLogins ?? []).map((b) => ({ ...b }));
+  const matched = matchBankLoginForEmail({
+    bankLogins: clonedBankLogins,
+    bankLoginId: revert.bankLoginId,
+    bankName: clampString(revert.bankName, 100) || undefined,
+    fromEmail: clampString(revert.fromEmail, 160).toLowerCase() || undefined,
+    subject: revert.subject,
+    body,
+  });
+  const matchedBl = matched.bankLogin;
+  const bankName = matched.bankName;
+  const fromEmail =
+    clampString(revert.fromEmail, 160).toLowerCase() || matchedBl?.bankEmail || resolveDefaultBankEmail(bankName);
+  const fromName = clampString(revert.fromName, 120) || `${bankName} Mortgage Underwriting`;
+  const subject = formatBankMailSubject(rec.refId, bankName, rec.mainApplicant.fullName, revert.subject);
+  const externalMessageId = clampString(revert.externalMessageId, 200) || undefined;
+
+  const existingThread = rec.bankMailThread ?? [];
+  const normBody = body.trim();
+  const normSubj = subject.trim().toLowerCase();
+  const normRawSubj = String(revert.subject || '').trim().toLowerCase();
+  const nowMs = Date.parse(nowIso);
+  const duplicateMsg = existingThread.find((m) => {
+    if (m.direction !== 'INBOUND_FROM_BANK') return false;
+    if (externalMessageId && m.externalMessageId && m.externalMessageId === externalMessageId) return true;
+    const sentMs = Date.parse(m.sentAt || '');
+    const withinWindow = Number.isFinite(sentMs) && Math.abs(nowMs - sentMs) <= 10 * 60 * 1000;
+    if (!withinWindow) return false;
+    const sameSender = String(m.fromEmail || '').toLowerCase() === fromEmail;
+    const msgSubj = String(m.subject || '').trim().toLowerCase();
+    const sameSubject = msgSubj === normSubj || (normRawSubj && msgSubj.includes(normRawSubj));
+    return sameSender && sameSubject && String(m.body || '').trim() === normBody;
+  });
+  if (duplicateMsg) {
+    return { record: rec, deduplicated: true };
+  }
 
   const next: CaseLoginRecord = {
     ...rec,
@@ -1089,16 +1214,11 @@ async function applyInboundBankRevertToRecord(
     stageHistory: [...rec.stageHistory],
     documents: rec.documents.map((d) => ({ ...d })),
     notes: [...rec.notes],
-    bankLogins: (rec.bankLogins ?? []).map((b) => ({ ...b })),
-    bankMailThread: [...(rec.bankMailThread ?? [])],
+    bankLogins: clonedBankLogins,
+    bankMailThread: [...existingThread],
     bankAdditionalDocRequests: [...(rec.bankAdditionalDocRequests ?? [])],
     handoffAlerts: [...(rec.handoffAlerts ?? [])],
   };
-
-  const matchedBl =
-    (revert.bankLoginId ? next.bankLogins!.find((b) => b.id === revert.bankLoginId) : undefined) ??
-    next.bankLogins!.find((b) => b.bankName.toLowerCase() === bankName.toLowerCase()) ??
-    next.bankLogins![0];
 
   const analysis = analyzeBankMailMessage({
     direction: 'INBOUND_FROM_BANK',
@@ -1132,6 +1252,7 @@ async function applyInboundBankRevertToRecord(
     body,
     attachments: mailAttachments,
     deliveryMode: revert.deliveryMode ?? 'PLATFORM_MAILBOX',
+    externalMessageId,
     sentAt: nowIso,
     analysis,
   };
@@ -1139,15 +1260,21 @@ async function applyInboundBankRevertToRecord(
 
   // Auto-create trackable additional doc requests extracted by the analyzer
   if (analysis.requestedDocuments.length > 0) {
+    const targetBankCanon = canonicalBankKey(bankName);
     const existingOpen = new Set(
       next.bankAdditionalDocRequests!
-        .filter((r) => r.status !== 'SENT_TO_BANK' && r.bankName.toLowerCase() === bankName.toLowerCase())
+        .filter((r) => {
+          if (r.status === 'SENT_TO_BANK') return false;
+          if (matchedBl && r.bankLoginId) return r.bankLoginId === matchedBl.id;
+          return canonicalBankKey(r.bankName) === targetBankCanon;
+        })
         .map((r) => r.docName.toLowerCase()),
     );
     for (const docName of analysis.requestedDocuments) {
       if (!existingOpen.has(docName.toLowerCase())) {
         next.bankAdditionalDocRequests!.unshift({
           id: `breq-${crypto.randomUUID().slice(0, 10)}`,
+          bankLoginId: matchedBl?.id,
           bankName,
           mailMessageId: mailMsgId,
           docName,
@@ -1158,17 +1285,31 @@ async function applyInboundBankRevertToRecord(
     }
   }
 
-  // Auto-sync BankLoginApplication status + corporateStage + pipelineStage from analyzed intent
+  // Auto-sync matched BankLoginApplication status + aggregate corporateStage + monotonic pipelineStage
   if (matchedBl) {
-    if (analysis.intent === 'ADDITIONAL_DOCS_REQUESTED') matchedBl.status = 'Bank Revert — Docs Requested';
-    else if (analysis.intent === 'PRE_APPROVAL_ISSUED') matchedBl.status = 'Pre-Approved';
-    else if (analysis.intent === 'VALUATION_SCHEDULED') matchedBl.status = 'Valuation';
-    else if (analysis.intent === 'FOL_ISSUED') matchedBl.status = 'FOL Issued';
-    else if (analysis.intent === 'DISBURSAL_CONFIRMED') matchedBl.status = 'Disbursed';
-    else if (analysis.intent === 'DECLINED_OR_RISK') matchedBl.status = 'Declined';
+    const approvedMilestone =
+      matchedBl.status === 'Pre-Approved' ||
+      matchedBl.status === 'Valuation' ||
+      matchedBl.status === 'FOL Issued' ||
+      matchedBl.status === 'Disbursed';
+    if (analysis.intent === 'ADDITIONAL_DOCS_REQUESTED') {
+      if (!approvedMilestone) matchedBl.status = 'Bank Revert — Docs Requested';
+    } else if (analysis.intent === 'PRE_APPROVAL_ISSUED') {
+      if (!['Valuation', 'FOL Issued', 'Disbursed'].includes(matchedBl.status)) matchedBl.status = 'Pre-Approved';
+    } else if (analysis.intent === 'VALUATION_SCHEDULED') {
+      if (!['FOL Issued', 'Disbursed'].includes(matchedBl.status)) matchedBl.status = 'Valuation';
+    } else if (analysis.intent === 'FOL_ISSUED') {
+      if (matchedBl.status !== 'Disbursed') matchedBl.status = 'FOL Issued';
+    } else if (analysis.intent === 'DISBURSAL_CONFIRMED') {
+      matchedBl.status = 'Disbursed';
+    } else if (analysis.intent === 'DECLINED_OR_RISK') {
+      matchedBl.status = 'Declined';
+    }
   }
 
-  if (analysis.intent === 'ADDITIONAL_DOCS_REQUESTED' || analysis.intent === 'CLARIFICATION_QUERY') {
+  if (next.bankLogins!.length > 0) {
+    next.corporateStage = deriveCorporateStageFromBanks(next);
+  } else if (analysis.intent === 'ADDITIONAL_DOCS_REQUESTED' || analysis.intent === 'CLARIFICATION_QUERY') {
     next.corporateStage = 'BANK_REVERT_DOCS_REQUESTED';
   } else if (
     analysis.intent === 'PRE_APPROVAL_ISSUED' ||
@@ -1185,16 +1326,13 @@ async function applyInboundBankRevertToRecord(
     FOL_ISSUED: '08_FOL',
     DISBURSAL_CONFIRMED: '10_DISBURSAL',
   };
-  const nextPipe = stageFromIntent[analysis.intent];
-  if (nextPipe && nextPipe !== next.pipelineStage) {
-    next.pipelineStage = nextPipe;
-    next.stageHistory.push({
-      stage: nextPipe,
-      updatedAt: nowIso,
-      updatedBy: `${bankName} (Mail Analysis)`,
-      note: analysis.ownerBriefingHeadline,
-    });
-  }
+  advancePipelineStageMonotonic(
+    next,
+    stageFromIntent[analysis.intent],
+    `${bankName} (Mail Analysis)`,
+    analysis.ownerBriefingHeadline,
+    nowIso,
+  );
 
   const docStats = summarizeDocuments(next.documents);
   next.opsHandoff = {
@@ -1207,9 +1345,13 @@ async function applyInboundBankRevertToRecord(
       opsReviewStatus: 'APPROVED',
     }),
     status:
-      analysis.intent === 'ADDITIONAL_DOCS_REQUESTED' || analysis.intent === 'CLARIFICATION_QUERY' || analysis.intent === 'DECLINED_OR_RISK'
-        ? 'BANK_REVERT_ACTION_REQUIRED'
-        : 'BANK_LOGGED_IN',
+      next.bankLogins!.length > 0
+        ? deriveOpsHandoffStatusFromBanks(next)
+        : analysis.intent === 'ADDITIONAL_DOCS_REQUESTED' ||
+            analysis.intent === 'CLARIFICATION_QUERY' ||
+            analysis.intent === 'DECLINED_OR_RISK'
+          ? 'BANK_REVERT_ACTION_REQUIRED'
+          : 'BANK_LOGGED_IN',
     lastAlertedAt: nowIso,
     lastAlertedBy: fromName,
     alertCount: (next.opsHandoff?.alertCount ?? 0) + 1,
@@ -1303,10 +1445,28 @@ async function applyInboundBankRevertToRecord(
     }),
   ]);
 
-  return next;
+  return { record: next, deduplicated: false };
+}
+
+/** Internal shared processor for inbound bank revert emails (used by both staff UI and inbound webhook). */
+async function applyInboundBankRevertToRecord(
+  rec: CaseLoginRecord,
+  revert: NonNullable<UpdateCaseLoginStaffPatch['recordBankRevertMail']>,
+  actorId: string,
+): Promise<CaseLoginRecord> {
+  const { record } = await applyInboundBankRevertInternal(rec, revert, actorId);
+  return record;
 }
 
 export async function updateCaseLoginByStaff(
+  actor: SessionUser,
+  id: string,
+  patch: UpdateCaseLoginStaffPatch,
+): Promise<CaseLoginRecord> {
+  return withCaseLoginLock(id, () => updateCaseLoginByStaffUnlocked(actor, id, patch));
+}
+
+async function updateCaseLoginByStaffUnlocked(
   actor: SessionUser,
   id: string,
   patch: UpdateCaseLoginStaffPatch,
@@ -1357,8 +1517,15 @@ export async function updateCaseLoginByStaff(
   const caseHref = `/os/coordinator?caseId=${encodeURIComponent(next.id)}`;
   const mailHref = `${caseHref}&tab=bank_mail`;
 
-  // 1. Pipeline Stage update
+  // 1. Pipeline Stage update (monotonic unless Owner passes allowStageRollback)
   if (patch.pipelineStage && VALID_STAGES.has(patch.pipelineStage) && patch.pipelineStage !== rec.pipelineStage) {
+    const currentOrder = STAGE_ORDER_MAP[rec.pipelineStage] ?? 0;
+    const nextOrder = STAGE_ORDER_MAP[patch.pipelineStage] ?? 0;
+    if (nextOrder < currentOrder && !(actor.role === 'OWNER' && patch.allowStageRollback === true)) {
+      throw new Error(
+        `BAD_REQUEST: Cannot regress pipeline stage backward (${rec.pipelineStage} -> ${patch.pipelineStage}) without Owner rollback override.`,
+      );
+    }
     next.pipelineStage = patch.pipelineStage;
     next.stageHistory.push({
       stage: patch.pipelineStage,
@@ -1661,6 +1828,15 @@ export async function updateCaseLoginByStaff(
   if (patch.bankLoginViaMail) {
     const bankName = clampString(patch.bankLoginViaMail.bankName, 100);
     if (!bankName) throw new Error('BAD_REQUEST: Select a partner bank for Bank Login.');
+    const bankCanon = canonicalBankKey(bankName);
+    const existingActiveForBank = (next.bankLogins ?? []).find(
+      (b) => b.status !== 'Declined' && canonicalBankKey(b.bankName) === bankCanon,
+    );
+    if (existingActiveForBank) {
+      throw new Error(
+        `CONFLICT: An active Bank Login for ${existingActiveForBank.bankName} already exists on ${next.refId} (${existingActiveForBank.status}). Use Reply to Bank on that thread or mark the prior submission Declined before re-applying.`,
+      );
+    }
     const bankEmail = clampString(patch.bankLoginViaMail.bankEmail, 160).toLowerCase() || resolveDefaultBankEmail(bankName);
     if (!EMAIL_RE.test(bankEmail)) throw new Error('BAD_REQUEST: Provide a valid Bank Mortgage Desk email address.');
 
@@ -1785,7 +1961,7 @@ export async function updateCaseLoginByStaff(
 
     next.bankLogins = [bankLogin, ...(next.bankLogins ?? [])];
     next.bankMailThread = [mailMessage, ...(next.bankMailThread ?? [])];
-    next.corporateStage = 'BANK_LOGIN_EMAILED';
+    next.corporateStage = deriveCorporateStageFromBanks(next);
     next.informationSheet = {
       ...info,
       reviewedByOps: true,
@@ -1801,21 +1977,19 @@ export async function updateCaseLoginByStaff(
         missingMandatoryDocs: summarizeDocuments(next.documents).missingMandatoryDocs,
         opsReviewStatus: 'APPROVED',
       }),
-      status: 'BANK_LOGGED_IN',
+      status: deriveOpsHandoffStatusFromBanks(next),
       unreadByOps: false,
       opsAcknowledgedAt: nowIso,
       opsReviewStatus: 'APPROVED',
     };
 
-    if (['01_ENQUIRY', '02_ELIGIBILITY', '03_PICK_BANKS', '04_COLLECT_PAPERS'].includes(next.pipelineStage)) {
-      next.pipelineStage = '05_SUBMIT';
-      next.stageHistory.push({
-        stage: '05_SUBMIT',
-        updatedAt: nowIso,
-        updatedBy: actor.name,
-        note: `Bank Login emailed to ${bankName} (${bankEmail}) carrying exact same Case Ref ${next.refId}`,
-      });
-    }
+    advancePipelineStageMonotonic(
+      next,
+      '05_SUBMIT',
+      actor.name,
+      `Bank Login emailed to ${bankName} (${bankEmail}) carrying exact same Case Ref ${next.refId}`,
+      nowIso,
+    );
 
     // Notify Team Manager & brief BOTH Owners automatically!
     const tmAlert = createHandoffAlert({
@@ -1870,16 +2044,23 @@ export async function updateCaseLoginByStaff(
 
   // 8. Operations Manager / Coordinator replies to Bank inside the exact same platform mail thread
   if (patch.replyBankMail) {
-    const bankName = clampString(patch.replyBankMail.bankName, 100) || next.bankLogins?.[0]?.bankName || 'Partner Bank';
-    const toEmail = clampString(patch.replyBankMail.toEmail, 160).toLowerCase() || resolveDefaultBankEmail(bankName);
-    if (!EMAIL_RE.test(toEmail)) throw new Error('BAD_REQUEST: Valid bank recipient email is required.');
     const body = clampString(patch.replyBankMail.body, 6000);
     if (!body) throw new Error('BAD_REQUEST: Reply email body cannot be empty.');
 
-    const matchedBl =
-      (patch.replyBankMail.bankLoginId ? next.bankLogins!.find((b) => b.id === patch.replyBankMail!.bankLoginId) : undefined) ??
-      next.bankLogins!.find((b) => b.bankName.toLowerCase() === bankName.toLowerCase()) ??
-      next.bankLogins![0];
+    const matched = matchBankLoginForEmail({
+      bankLogins: next.bankLogins!,
+      bankLoginId: patch.replyBankMail.bankLoginId,
+      bankName: clampString(patch.replyBankMail.bankName, 100) || undefined,
+      fromEmail: clampString(patch.replyBankMail.toEmail, 160).toLowerCase() || undefined,
+      subject: patch.replyBankMail.subject,
+    });
+    const matchedBl = matched.bankLogin;
+    const bankName = matched.bankName;
+    const toEmail =
+      clampString(patch.replyBankMail.toEmail, 160).toLowerCase() ||
+      matchedBl?.bankEmail ||
+      resolveDefaultBankEmail(bankName);
+    if (!EMAIL_RE.test(toEmail)) throw new Error('BAD_REQUEST: Valid bank recipient email is required.');
 
     const subject = formatBankMailSubject(
       next.refId,
@@ -1891,12 +2072,15 @@ export async function updateCaseLoginByStaff(
     // Mark resolved bank-requested additional documents as SENT_TO_BANK
     const explicitIds = new Set(patch.replyBankMail.resolveAdditionalDocIds ?? []);
     const sentDocNames: string[] = [...(patch.replyBankMail.attachedDocNames ?? [])];
+    const targetBankCanon = canonicalBankKey(bankName);
     for (const reqItem of next.bankAdditionalDocRequests!) {
+      const matchesTargetBank =
+        matchedBl && reqItem.bankLoginId
+          ? reqItem.bankLoginId === matchedBl.id
+          : canonicalBankKey(reqItem.bankName) === targetBankCanon;
       const shouldResolve =
         explicitIds.has(reqItem.id) ||
-        (explicitIds.size === 0 &&
-          reqItem.bankName.toLowerCase() === bankName.toLowerCase() &&
-          reqItem.status === 'UPLOADED_BY_TM');
+        (explicitIds.size === 0 && matchesTargetBank && reqItem.status === 'UPLOADED_BY_TM');
       if (shouldResolve) {
         reqItem.status = 'SENT_TO_BANK';
         reqItem.updatedAt = nowIso;
@@ -1966,12 +2150,14 @@ export async function updateCaseLoginByStaff(
     };
 
     next.bankMailThread = [replyMsg, ...(next.bankMailThread ?? [])];
-    next.corporateStage = 'BANK_REVERT_REPLIED';
     if (matchedBl && matchedBl.status === 'Bank Revert — Docs Requested') {
       matchedBl.status = 'Underwriting';
     }
+    next.corporateStage =
+      next.bankLogins!.length > 0 ? deriveCorporateStageFromBanks(next) : 'BANK_REVERT_REPLIED';
     if (next.opsHandoff) {
-      next.opsHandoff.status = 'BANK_LOGGED_IN';
+      next.opsHandoff.status =
+        next.bankLogins!.length > 0 ? deriveOpsHandoffStatusFromBanks(next) : 'BANK_LOGGED_IN';
       next.opsHandoff.unreadByOps = false;
     }
 
@@ -2035,8 +2221,16 @@ export async function updateCaseLoginByStaff(
     if (patch.bankLoginStatusUpdate.notes !== undefined) {
       bl.notes = clampString(patch.bankLoginStatusUpdate.notes, 400) || undefined;
     }
-    if (['Pre-Approved', 'Valuation', 'FOL Issued', 'Disbursed'].includes(bl.status)) {
-      next.corporateStage = 'BANK_APPROVED_STAGE';
+    advancePipelineStageMonotonic(
+      next,
+      BANK_STATUS_TO_STAGE[bl.status],
+      actor.name,
+      `${bl.bankName} status updated to ${bl.status}`,
+      nowIso,
+    );
+    next.corporateStage = deriveCorporateStageFromBanks(next);
+    if (next.opsHandoff) {
+      next.opsHandoff.status = deriveOpsHandoffStatusFromBanks(next);
     }
     const statusAlert = createHandoffAlert({
       record: next,
@@ -2120,14 +2314,11 @@ export async function updateCaseLoginByStaff(
     }
   }
 
-  // 12. Acknowledge alerts addressed to current user
+  // 12. Acknowledge alerts addressed to current user (preserving read isolation across co-Owners / Ops / TM)
   if (patch.acknowledgeAlerts) {
     next.handoffAlerts = (next.handoffAlerts ?? []).map((a) => {
-      const forMe =
-        a.toUserId === actor.id ||
-        (a.audience === 'OPS_TEAM' && isOperationsTeamReviewer(actor)) ||
-        (a.audience === 'OWNERS' && actor.role === 'OWNER');
-      return forMe ? { ...a, readByRecipient: true } : a;
+      const forMe = alertMatchesUser(a, actor);
+      return forMe ? markAlertReadForUser(a, actor.id) : a;
     });
     if (isOperationsTeamReviewer(actor) && next.opsHandoff) {
       next.opsHandoff.unreadByOps = false;
@@ -2138,6 +2329,76 @@ export async function updateCaseLoginByStaff(
   next.bankConversationIntel = summarizeCaseBankConversation(next);
   await writeCaseLoginRaw(next, actor.id);
   return next;
+}
+
+function isSharedAudienceAlert(a: CaseHandoffAlert): boolean {
+  return a.audience === 'OWNERS' || a.toUserId === 'OWNERS' || a.audience === 'OPS_TEAM' || a.audience === 'TEAM_MANAGER';
+}
+
+function alertMatchesUser(a: CaseHandoffAlert, user: SessionUser): boolean {
+  return (
+    (user.role === 'OWNER' && (a.audience === 'OWNERS' || a.toUserId === 'OWNERS' || a.toUserId === user.id)) ||
+    (user.role !== 'OWNER' &&
+      isOperationsTeamReviewer(user) &&
+      (a.audience === 'OPS_TEAM' || a.toUserId === CORPORATE_PIPELINE_DESKS.operationsManagerId || a.toUserId === user.id)) ||
+    (a.audience === 'TEAM_MANAGER' && (a.toUserId === user.id || isTeamManagerUser(user))) ||
+    a.toUserId === user.id
+  );
+}
+
+function isAlertReadByUser(a: CaseHandoffAlert, userId: string): boolean {
+  if (isSharedAudienceAlert(a)) {
+    return Array.isArray(a.readByUserIds) ? a.readByUserIds.includes(userId) : Boolean(a.readByRecipient);
+  }
+  return Boolean(a.readByRecipient) || Boolean(a.readByUserIds?.includes(userId));
+}
+
+function markAlertReadForUser(a: CaseHandoffAlert, userId: string): CaseHandoffAlert {
+  const prevIds = Array.isArray(a.readByUserIds) ? a.readByUserIds : [];
+  const nextIds = prevIds.includes(userId) ? prevIds : [...prevIds, userId];
+  if (isSharedAudienceAlert(a)) {
+    return { ...a, readByUserIds: nextIds };
+  }
+  return { ...a, readByRecipient: true, readByUserIds: nextIds };
+}
+
+export async function ingestInboundBankMailWebhook(payload: {
+  caseRefId?: string;
+  bankName?: string;
+  fromName?: string;
+  fromEmail: string;
+  subject: string;
+  body: string;
+  attachments?: string[];
+  externalMessageId?: string;
+}): Promise<{ record: CaseLoginRecord; deduplicated: boolean }> {
+  const ref =
+    (payload.caseRefId ? clampString(payload.caseRefId, 40).toUpperCase() : null) ||
+    extractRefIdFromText(`${payload.subject}\n${payload.body}`);
+  if (!ref) {
+    throw new Error('BAD_REQUEST: Could not find a valid Betterway Case Reference Number (BW-REF / BW-LGN) in subject or body.');
+  }
+  const initialRec = await findCaseLoginByRefId(ref);
+  if (!initialRec) {
+    throw new Error(`NOT_FOUND: No Case Login found matching Reference Number ${ref}.`);
+  }
+  return withCaseLoginLock(initialRec.id, async () => {
+    const rec = (await readCaseLoginByIdRaw(initialRec.id)) ?? initialRec;
+    return applyInboundBankRevertInternal(
+      rec,
+      {
+        bankName: payload.bankName || '',
+        fromName: payload.fromName,
+        fromEmail: payload.fromEmail,
+        subject: payload.subject,
+        body: payload.body,
+        attachments: payload.attachments,
+        deliveryMode: 'INBOUND_WEBHOOK',
+        externalMessageId: payload.externalMessageId,
+      },
+      'webhook:bank-mail',
+    );
+  });
 }
 
 /**
@@ -2152,30 +2413,10 @@ export async function ingestInboundBankMailByRef(payload: {
   subject: string;
   body: string;
   attachments?: string[];
+  externalMessageId?: string;
 }): Promise<CaseLoginRecord> {
-  const ref =
-    (payload.caseRefId ? clampString(payload.caseRefId, 40).toUpperCase() : null) ||
-    extractRefIdFromText(`${payload.subject}\n${payload.body}`);
-  if (!ref) {
-    throw new Error('BAD_REQUEST: Could not find a valid Betterway Case Reference Number (BW-REF / BW-LGN) in subject or body.');
-  }
-  const rec = await findCaseLoginByRefId(ref);
-  if (!rec) {
-    throw new Error(`NOT_FOUND: No Case Login found matching Reference Number ${ref}.`);
-  }
-  return applyInboundBankRevertToRecord(
-    rec,
-    {
-      bankName: payload.bankName || rec.bankLogins?.[0]?.bankName || 'Partner Bank',
-      fromName: payload.fromName,
-      fromEmail: payload.fromEmail,
-      subject: payload.subject,
-      body: payload.body,
-      attachments: payload.attachments,
-      deliveryMode: 'INBOUND_WEBHOOK',
-    },
-    'webhook:bank-mail',
-  );
+  const { record } = await ingestInboundBankMailWebhook(payload);
+  return record;
 }
 
 /** Lists targeted corporate handoff & Owner Bank Mail Intelligence alerts for the global Notification Bell. */
@@ -2207,15 +2448,7 @@ export async function listCorporateNotificationsForUser(user: SessionUser): Prom
 
   for (const rec of visible) {
     for (const a of rec.handoffAlerts ?? []) {
-      const matchesUser =
-        (user.role === 'OWNER' && (a.audience === 'OWNERS' || a.toUserId === 'OWNERS' || a.toUserId === user.id)) ||
-        (user.role !== 'OWNER' &&
-          isOperationsTeamReviewer(user) &&
-          (a.audience === 'OPS_TEAM' || a.toUserId === CORPORATE_PIPELINE_DESKS.operationsManagerId || a.toUserId === user.id)) ||
-        (a.audience === 'TEAM_MANAGER' && (a.toUserId === user.id || isTeamManagerUser(user))) ||
-        a.toUserId === user.id;
-
-      if (!matchesUser) continue;
+      if (!alertMatchesUser(a, user)) continue;
 
       const isMailEvent =
         a.eventType === 'OWNER_BRIEFING_ISSUED' ||
@@ -2234,7 +2467,7 @@ export async function listCorporateNotificationsForUser(user: SessionUser): Prom
         href: isMailEvent
           ? `/os/coordinator?caseId=${encodeURIComponent(rec.id)}&tab=bank_mail`
           : `/os/coordinator?caseId=${encodeURIComponent(rec.id)}`,
-        is_read: Boolean(a.readByRecipient),
+        is_read: isAlertReadByUser(a, user.id),
         created_at: a.createdAt,
       });
     }
@@ -2246,31 +2479,27 @@ export async function listCorporateNotificationsForUser(user: SessionUser): Prom
 export async function markCorporateNotificationsReadForUser(user: SessionUser): Promise<void> {
   const visible = await listCaseLoginsForUser(user);
   for (const rec of visible) {
-    let changed = false;
-    const updatedAlerts = (rec.handoffAlerts ?? []).map((a) => {
-      const matchesUser =
-        (user.role === 'OWNER' && (a.audience === 'OWNERS' || a.toUserId === 'OWNERS' || a.toUserId === user.id)) ||
-        (user.role !== 'OWNER' &&
-          isOperationsTeamReviewer(user) &&
-          (a.audience === 'OPS_TEAM' || a.toUserId === CORPORATE_PIPELINE_DESKS.operationsManagerId || a.toUserId === user.id)) ||
-        (a.audience === 'TEAM_MANAGER' && (a.toUserId === user.id || isTeamManagerUser(user))) ||
-        a.toUserId === user.id;
-      if (matchesUser && !a.readByRecipient) {
-        changed = true;
-        return { ...a, readByRecipient: true };
-      }
-      return a;
+    await withCaseLoginLock(rec.id, async () => {
+      const fresh = (await readCaseLoginByIdRaw(rec.id)) ?? rec;
+      let changed = false;
+      const updatedAlerts = (fresh.handoffAlerts ?? []).map((a) => {
+        if (alertMatchesUser(a, user) && !isAlertReadByUser(a, user.id)) {
+          changed = true;
+          return markAlertReadForUser(a, user.id);
+        }
+        return a;
+      });
+      const clearOps = isOperationsTeamReviewer(user) && Boolean(fresh.opsHandoff?.unreadByOps);
+      if (!changed && !clearOps) return;
+      const updated: CaseLoginRecord = {
+        ...fresh,
+        handoffAlerts: updatedAlerts,
+        opsHandoff: clearOps
+          ? { ...fresh.opsHandoff!, unreadByOps: false, opsAcknowledgedAt: new Date().toISOString() }
+          : fresh.opsHandoff,
+      };
+      await writeCaseLoginRaw(updated, user.id);
     });
-    const clearOps = isOperationsTeamReviewer(user) && Boolean(rec.opsHandoff?.unreadByOps);
-    if (!changed && !clearOps) continue;
-    const updated: CaseLoginRecord = {
-      ...rec,
-      handoffAlerts: updatedAlerts,
-      opsHandoff: clearOps
-        ? { ...rec.opsHandoff!, unreadByOps: false, opsAcknowledgedAt: new Date().toISOString() }
-        : rec.opsHandoff,
-    };
-    await writeCaseLoginRaw(updated, user.id);
   }
 }
 
@@ -2298,35 +2527,39 @@ export async function activateClientPortalAccount(params: {
     throw new Error('BAD_REQUEST: Provide Reference ID, Temporary Password, and a new password of at least 8 characters.');
   }
 
-  const rec = await findCaseLoginByRefId(ref);
-  if (!rec) {
+  const initialRec = await findCaseLoginByRefId(ref);
+  if (!initialRec) {
     dummyVerifyPassword(tempPw);
     throw new Error('UNAUTHORIZED: Invalid Reference ID or Temporary Password.');
   }
-  if (rec.clientPortal.activated) {
-    throw new Error('CONFLICT: Portal account is already activated. Please use Sign In with your permanent password.');
-  }
-  const ok = verifyPassword(tempPw, rec.clientPortal.tempPasswordHash);
-  if (!ok) {
-    throw new Error('UNAUTHORIZED: Invalid Reference ID or Temporary Password.');
-  }
 
-  const nowIso = new Date().toISOString();
-  const updated: CaseLoginRecord = {
-    ...rec,
-    updatedAt: nowIso,
-    clientPortal: {
-      ...rec.clientPortal,
-      activated: true,
-      activatedAt: nowIso,
-      lastLoginAt: nowIso,
-      passwordHash: hashPassword(newPw),
-      tempPasswordIssuedOnce: undefined, // permanently cleared upon activation
-    },
-  };
+  return withCaseLoginLock(initialRec.id, async () => {
+    const rec = (await readCaseLoginByIdRaw(initialRec.id)) ?? initialRec;
+    if (rec.clientPortal.activated) {
+      throw new Error('CONFLICT: Portal account is already activated. Please use Sign In with your permanent password.');
+    }
+    const ok = verifyPassword(tempPw, rec.clientPortal.tempPasswordHash);
+    if (!ok) {
+      throw new Error('UNAUTHORIZED: Invalid Reference ID or Temporary Password.');
+    }
 
-  await writeCaseLoginRaw(updated, `client:${ref}`);
-  return { record: updated, clientView: sanitizeCaseLoginForClient(updated) };
+    const nowIso = new Date().toISOString();
+    const updated: CaseLoginRecord = {
+      ...rec,
+      updatedAt: nowIso,
+      clientPortal: {
+        ...rec.clientPortal,
+        activated: true,
+        activatedAt: nowIso,
+        lastLoginAt: nowIso,
+        passwordHash: hashPassword(newPw),
+        tempPasswordIssuedOnce: undefined, // permanently cleared upon activation
+      },
+    };
+
+    await writeCaseLoginRaw(updated, `client:${ref}`);
+    return { record: updated, clientView: sanitizeCaseLoginForClient(updated) };
+  });
 }
 
 export async function signInClientPortalAccount(params: {
@@ -2339,37 +2572,44 @@ export async function signInClientPortalAccount(params: {
     throw new Error('BAD_REQUEST: Reference ID and password are required.');
   }
 
-  const rec = await findCaseLoginByRefId(ref);
-  if (!rec) {
+  const initialRec = await findCaseLoginByRefId(ref);
+  if (!initialRec) {
     dummyVerifyPassword(pw);
     throw new Error('UNAUTHORIZED: Invalid Reference ID or password.');
   }
-  if (!rec.clientPortal.activated || !rec.clientPortal.passwordHash) {
-    const matchesTemp = verifyPassword(pw, rec.clientPortal.tempPasswordHash);
-    if (matchesTemp) {
-      throw new Error('ACTIVATION_REQUIRED: First-time login detected. Switch to "First-Time Portal Signup" to set your personal password.');
+
+  return withCaseLoginLock(initialRec.id, async () => {
+    const rec = (await readCaseLoginByIdRaw(initialRec.id)) ?? initialRec;
+    if (!rec.clientPortal.activated || !rec.clientPortal.passwordHash) {
+      const matchesTemp = verifyPassword(pw, rec.clientPortal.tempPasswordHash);
+      if (matchesTemp) {
+        throw new Error('ACTIVATION_REQUIRED: First-time login detected. Switch to "First-Time Portal Signup" to set your personal password.');
+      }
+      throw new Error('UNAUTHORIZED: Invalid Reference ID or password.');
     }
-    throw new Error('UNAUTHORIZED: Invalid Reference ID or password.');
-  }
 
-  const ok = verifyPassword(pw, rec.clientPortal.passwordHash);
-  if (!ok) {
-    throw new Error('UNAUTHORIZED: Invalid Reference ID or password.');
-  }
+    const ok = verifyPassword(pw, rec.clientPortal.passwordHash);
+    if (!ok) {
+      throw new Error('UNAUTHORIZED: Invalid Reference ID or password.');
+    }
 
-  const nowIso = new Date().toISOString();
-  const updated: CaseLoginRecord = {
-    ...rec,
-    clientPortal: { ...rec.clientPortal, lastLoginAt: nowIso },
-  };
-  await writeCaseLoginRaw(updated, `client:${ref}`);
-  return { record: updated, clientView: sanitizeCaseLoginForClient(updated) };
+    const nowIso = new Date().toISOString();
+    const updated: CaseLoginRecord = {
+      ...rec,
+      clientPortal: { ...rec.clientPortal, lastLoginAt: nowIso },
+    };
+    await writeCaseLoginRaw(updated, `client:${ref}`);
+    return { record: updated, clientView: sanitizeCaseLoginForClient(updated) };
+  });
 }
 
 export async function getClientOwnApplication(session: ClientPortalSession): Promise<ClientSafeCaseLogin> {
   const rec = await readCaseLoginByIdRaw(session.caseLoginId);
   if (!rec) throw new Error('NOT_FOUND: Application record not found.');
   assertSingleClientAccess(session, rec.id, rec.refId);
+  if (!rec.clientPortal?.activated) {
+    throw new Error('CLIENT_AUTH_REQUIRED: Portal account must be activated before accessing application records.');
+  }
   return sanitizeCaseLoginForClient(rec);
 }
 
@@ -2387,77 +2627,101 @@ export async function uploadDocumentFromClientPortal(
   const targetId = payload.targetCaseLoginId ? String(payload.targetCaseLoginId) : session.caseLoginId;
   assertSingleClientAccess(session, targetId);
 
-  const rec = await readCaseLoginByIdRaw(session.caseLoginId);
-  if (!rec) throw new Error('NOT_FOUND: Application record not found.');
-  assertSingleClientAccess(session, rec.id, rec.refId);
-
   const cleanFileName = clampString(payload.fileName, 180);
   if (!isAllowedUploadFileName(cleanFileName)) {
     throw new Error('BAD_REQUEST: File type not permitted. Please upload PDF, JPG, PNG, DOC, DOCX, or XLS/XLSX.');
   }
 
-  const nowIso = new Date().toISOString();
-  const docs = rec.documents.map((d) => ({ ...d }));
-  const targetDoc = docs.find((d) => d.id === payload.docId);
-  if (!targetDoc) throw new Error('NOT_FOUND: Requested document slot does not belong to your application.');
+  return withCaseLoginLock(session.caseLoginId, async () => {
+    const rec = await readCaseLoginByIdRaw(session.caseLoginId);
+    if (!rec) throw new Error('NOT_FOUND: Application record not found.');
+    assertSingleClientAccess(session, rec.id, rec.refId);
+    if (!rec.clientPortal?.activated) {
+      throw new Error('CLIENT_AUTH_REQUIRED: Portal account must be activated before uploading documents.');
+    }
 
-  targetDoc.status = 'uploaded';
-  targetDoc.fileName = cleanFileName;
-  targetDoc.fileSizeBytes = parseFiniteNumber(payload.fileSizeBytes, { fallback: 0, min: 0, max: 25_000_000 });
-  targetDoc.mimeType = clampString(payload.mimeType, 100) || 'application/pdf';
-  targetDoc.uploadedAt = nowIso;
-  targetDoc.uploadedBy = 'client';
-  if (payload.notes) targetDoc.notes = clampString(payload.notes, 400);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const docs = rec.documents.map((d) => ({ ...d }));
+    const targetDoc = docs.find((d) => d.id === payload.docId);
+    if (!targetDoc) throw new Error('NOT_FOUND: Requested document slot does not belong to your application.');
+    if (targetDoc.status === 'verified') {
+      throw new Error('CONFLICT: This document has already been verified by Operations and cannot be overwritten.');
+    }
 
-  const docStats = summarizeDocuments(docs);
-  const updated: CaseLoginRecord = {
-    ...rec,
-    updatedAt: nowIso,
-    documents: docs,
-    opsHandoff: {
-      ...(rec.opsHandoff ?? {
-        status: 'ALERTED_TO_OPS',
-        alertCount: 0,
+    // Deduplicate rapid double-click uploads of the exact same file within 60 seconds
+    if (
+      targetDoc.status === 'uploaded' &&
+      targetDoc.fileName === cleanFileName &&
+      targetDoc.uploadedAt &&
+      nowMs - Date.parse(targetDoc.uploadedAt) < 60_000
+    ) {
+      return sanitizeCaseLoginForClient(rec);
+    }
+
+    targetDoc.status = 'uploaded';
+    targetDoc.fileName = cleanFileName;
+    targetDoc.fileSizeBytes = parseFiniteNumber(payload.fileSizeBytes, { fallback: 0, min: 0, max: 25_000_000 });
+    targetDoc.mimeType = clampString(payload.mimeType, 100) || 'application/pdf';
+    targetDoc.uploadedAt = nowIso;
+    targetDoc.uploadedBy = 'client';
+    if (payload.notes) targetDoc.notes = clampString(payload.notes, 400);
+
+    const docStats = summarizeDocuments(docs);
+    const nextCorpStage =
+      rec.corporateStage === 'CASE_LOGIN_OPENED' || rec.corporateStage === 'DOCS_QUERY_TO_TEAM_MANAGER'
+        ? 'DOCS_UPDATED_TO_OPS'
+        : rec.corporateStage;
+    const updated: CaseLoginRecord = {
+      ...rec,
+      updatedAt: nowIso,
+      corporateStage: nextCorpStage,
+      documents: docs,
+      opsHandoff: {
+        ...(rec.opsHandoff ?? {
+          status: 'ALERTED_TO_OPS',
+          alertCount: 0,
+          unreadByOps: true,
+          latestDocumentSummary: docStats.summary,
+          missingMandatoryDocs: docStats.missingMandatoryDocs,
+          opsReviewStatus: 'PENDING',
+        }),
+        lastAlertedAt: nowIso,
+        lastAlertedBy: `${rec.mainApplicant.fullName} (Client Portal)`,
+        alertCount: (rec.opsHandoff?.alertCount ?? 0) + 1,
         unreadByOps: true,
         latestDocumentSummary: docStats.summary,
         missingMandatoryDocs: docStats.missingMandatoryDocs,
-        opsReviewStatus: 'PENDING',
-      }),
-      lastAlertedAt: nowIso,
-      lastAlertedBy: `${rec.mainApplicant.fullName} (Client Portal)`,
-      alertCount: (rec.opsHandoff?.alertCount ?? 0) + 1,
-      unreadByOps: true,
-      latestDocumentSummary: docStats.summary,
-      missingMandatoryDocs: docStats.missingMandatoryDocs,
-    },
-  };
+      },
+    };
 
-  // Auto-alert Operations Manager (Elton Frank) whenever a client uploads a document on /portal
-  const portalAlert = createHandoffAlert({
-    record: updated,
-    eventType: 'DOCUMENT_UPDATED',
-    fromUserId: `client:${rec.refId}`,
-    fromUserName: `${rec.mainApplicant.fullName} (Client Portal)`,
-    toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
-    toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
-    audience: 'OPS_TEAM',
-    severity: 'info',
-    title: `Client Uploaded Document · ${rec.refId} (${targetDoc.name})`,
-    summary: `${rec.mainApplicant.fullName} uploaded "${cleanFileName}" for "${targetDoc.name}" on ${rec.refId}. ${docStats.summary}.`,
-    latestChange: `Client uploaded ${cleanFileName} via Portal`,
-    createdAt: nowIso,
-  });
-  updated.handoffAlerts = [portalAlert, ...(rec.handoffAlerts ?? [])].slice(0, 80);
+    // Auto-alert Operations Manager (Elton Frank) whenever a client uploads a document on /portal
+    const portalAlert = createHandoffAlert({
+      record: updated,
+      eventType: 'DOCUMENT_UPDATED',
+      fromUserId: `client:${rec.refId}`,
+      fromUserName: `${rec.mainApplicant.fullName} (Client Portal)`,
+      toUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      toUserName: CORPORATE_PIPELINE_DESKS.operationsManagerName,
+      audience: 'OPS_TEAM',
+      severity: 'info',
+      title: `Client Uploaded Document · ${rec.refId} (${targetDoc.name})`,
+      summary: `${rec.mainApplicant.fullName} uploaded "${cleanFileName}" for "${targetDoc.name}" on ${rec.refId}. ${docStats.summary}.`,
+      latestChange: `Client uploaded ${cleanFileName} via Portal`,
+      createdAt: nowIso,
+    });
+    updated.handoffAlerts = [portalAlert, ...(rec.handoffAlerts ?? [])].slice(0, 80);
 
-  await writeCaseLoginRaw(updated, `client:${rec.refId}`);
-  await pushSupabaseNotificationBestEffort({
-    recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
-    severity: 'info',
-    title: portalAlert.title,
-    body: portalAlert.summary,
-    href: `/os/coordinator?caseId=${encodeURIComponent(rec.id)}`,
+    await writeCaseLoginRaw(updated, `client:${rec.refId}`);
+    await pushSupabaseNotificationBestEffort({
+      recipientUserId: CORPORATE_PIPELINE_DESKS.operationsManagerId,
+      severity: 'info',
+      title: portalAlert.title,
+      body: portalAlert.summary,
+      href: `/os/coordinator?caseId=${encodeURIComponent(rec.id)}`,
+    });
+    return sanitizeCaseLoginForClient(updated);
   });
-  return sanitizeCaseLoginForClient(updated);
 }
 
 export async function addNoteFromClientPortal(
@@ -2470,27 +2734,53 @@ export async function addNoteFromClientPortal(
   const msg = clampString(payload.message, 1500);
   if (!msg) throw new Error('BAD_REQUEST: Message cannot be empty.');
 
-  const rec = await readCaseLoginByIdRaw(session.caseLoginId);
-  if (!rec) throw new Error('NOT_FOUND: Application record not found.');
-  assertSingleClientAccess(session, rec.id, rec.refId);
+  return withCaseLoginLock(session.caseLoginId, async () => {
+    const rec = await readCaseLoginByIdRaw(session.caseLoginId);
+    if (!rec) throw new Error('NOT_FOUND: Application record not found.');
+    assertSingleClientAccess(session, rec.id, rec.refId);
+    if (!rec.clientPortal?.activated) {
+      throw new Error('CLIENT_AUTH_REQUIRED: Portal account must be activated before sending messages.');
+    }
 
-  const nowIso = new Date().toISOString();
-  const updated: CaseLoginRecord = {
-    ...rec,
-    updatedAt: nowIso,
-    notes: [
-      ...rec.notes,
-      {
-        id: `cnote-${crypto.randomUUID().slice(0, 10)}`,
-        authorType: 'client',
-        authorName: rec.mainApplicant.fullName,
-        message: msg,
-        createdAt: nowIso,
-      },
-    ],
-  };
-  await writeCaseLoginRaw(updated, `client:${rec.refId}`);
-  return sanitizeCaseLoginForClient(updated);
+    const nowMs = Date.now();
+    const lastClientNote = [...rec.notes].reverse().find((n) => n.authorType === 'client');
+    if (
+      lastClientNote &&
+      lastClientNote.message.trim() === msg.trim() &&
+      lastClientNote.createdAt &&
+      nowMs - Date.parse(lastClientNote.createdAt) < 60_000
+    ) {
+      return sanitizeCaseLoginForClient(rec);
+    }
+
+    const nowIso = new Date(nowMs).toISOString();
+    const updated: CaseLoginRecord = {
+      ...rec,
+      updatedAt: nowIso,
+      notes: [
+        ...rec.notes,
+        {
+          id: `cnote-${crypto.randomUUID().slice(0, 10)}`,
+          authorType: 'client',
+          authorName: rec.mainApplicant.fullName,
+          message: msg,
+          createdAt: nowIso,
+        },
+      ],
+    };
+    await writeCaseLoginRaw(updated, `client:${rec.refId}`);
+    const advisorUserId = rec.teamManagerUserId || rec.createdByUserId;
+    if (advisorUserId) {
+      await pushSupabaseNotificationBestEffort({
+        recipientUserId: advisorUserId,
+        severity: 'info',
+        title: `Client Portal Message · ${rec.refId} (${rec.mainApplicant.fullName})`,
+        body: msg.slice(0, 240),
+        href: `/os/coordinator?caseId=${encodeURIComponent(rec.id)}`,
+      });
+    }
+    return sanitizeCaseLoginForClient(updated);
+  });
 }
 
 export function caseLoginErrorStatus(msg: string): number {

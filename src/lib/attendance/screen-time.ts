@@ -129,9 +129,14 @@ export async function recordScreenTimeEvent(
     lastSeenAt: iso,
     activeSeconds: base.activeSeconds + delta,
     unlockCount: base.unlockCount + (input.kind === 'unlock' || input.kind === 'checkin' ? 1 : 0),
-    lockCount: base.lockCount + (input.kind === 'lock' ? 1 : 0),
+    lockCount: base.lockCount + (input.kind === 'lock' || input.kind === 'signout' ? 1 : 0),
     qrScanCount: base.qrScanCount + (input.method === 'qr' ? 1 : 0),
-    currentlyLocked: input.kind === 'lock' ? true : input.kind === 'unlock' || input.kind === 'checkin' || input.kind === 'heartbeat' ? false : base.currentlyLocked,
+    currentlyLocked:
+      input.kind === 'lock' || input.kind === 'signout'
+        ? true
+        : input.kind === 'unlock' || input.kind === 'checkin' || input.kind === 'heartbeat'
+          ? false
+          : base.currentlyLocked,
     pageSeconds,
     events,
   };

@@ -90,6 +90,8 @@ const EMPTY_DASHBOARD = {
       ownerBriefingSummary: string;
       totalMailMessages: number;
       sentAt: string;
+      banksAppliedCount?: number;
+      bankLoginsSummary?: Array<{ id: string; bankName: string; status: string }>;
     }>,
   },
   leadStatusMonitor: [] as Array<{
@@ -486,6 +488,22 @@ export default function DashboardPage() {
                     <div className="font-bold text-[var(--bw-ink)]">{b.ownerBriefingHeadline}</div>
                     <p className="text-[11.5px] text-[var(--bw-body)] leading-relaxed m-0">{b.ownerBriefingSummary}</p>
 
+                    {(b.bankLoginsSummary?.length ?? 0) > 1 && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        {b.bankLoginsSummary!.map((bl) => {
+                          const tone =
+                            bl.status === 'Declined'
+                              ? 'alert'
+                              : ['Pre-Approved', 'Valuation', 'FOL Issued', 'Disbursed'].includes(bl.status)
+                                ? 'emerald'
+                                : bl.status === 'Bank Revert — Docs Requested'
+                                  ? 'gold'
+                                  : 'navy';
+                          return <StatusPill key={bl.id} label={`${bl.bankName}: ${bl.status}`} tone={tone} />;
+                        })}
+                      </div>
+                    )}
+
                     {b.openAdditionalDocs.length > 0 && (
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         <span className="text-[10.5px] font-extrabold text-red-700 dark:text-red-300">Bank Requested Docs:</span>
@@ -498,6 +516,7 @@ export default function DashboardPage() {
                                 : 'bg-white text-red-700 border-red-300'
                             }`}
                           >
+                            {(b.bankLoginsSummary?.length ?? 0) > 1 && d.bankName ? `[${d.bankName}] ` : ''}
                             {d.docName} · {d.status === 'UPLOADED_BY_TM' ? 'Uploaded (Ready for Ops)' : 'Pending TM'}
                           </span>
                         ))}

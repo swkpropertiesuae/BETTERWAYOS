@@ -15,6 +15,8 @@ import {
   type WebsiteFormStatus,
 } from '@/lib/cms/website-forms';
 
+import { maskPhoneForRole } from '@/lib/auth/masking';
+
 const STUDIO_ROLES = new Set(['OWNER', 'IT_MARKETING', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER']);
 const VALID_STATUSES = new Set<WebsiteFormStatus>(['New', 'Contacted', 'Qualified', 'Converted', 'Archived']);
 
@@ -38,10 +40,23 @@ export async function GET() {
       .limit(100),
   ]);
 
+  const safeForms = auth.user.isOwner
+    ? forms
+    : forms.map((f) => ({
+        ...f,
+        contactPhone: maskPhoneForRole(f.contactPhone, auth.user, false),
+      }));
+  const safeChats = auth.user.isOwner
+    ? chats
+    : chats.map((c) => ({
+        ...c,
+        visitorPhone: c.visitorPhone ? maskPhoneForRole(c.visitorPhone, auth.user, false) : c.visitorPhone,
+      }));
+
   return NextResponse.json({
     config,
-    forms,
-    chats,
+    forms: safeForms,
+    chats: safeChats,
     websiteLeads: websiteLeadsRes.data ?? [],
     envStatus: {
       hmacConfigured: Boolean(process.env.BW_INTAKE_HMAC_SECRET?.trim()),

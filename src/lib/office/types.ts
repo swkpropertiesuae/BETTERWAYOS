@@ -196,7 +196,11 @@ export const isValidIfsc = (s: string) => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(s.replac
 /** UAE Tax Registration Number: 15 digits. */
 export const isValidTrn = (s: string) => /^\d{15}$/.test(s.replace(/\s+/g, ''));
 
-export function nextInvoiceNumber(existing: Pick<Invoice, 'number'>[], prefix = 'BW-INV', year = new Date().getFullYear()): string {
+export function nextInvoiceNumber(
+  existing: Pick<Invoice, 'number'>[],
+  prefix = 'BW-INV',
+  year = Number(dubaiToday().slice(0, 4)),
+): string {
   const head = `${prefix}-${year}-`;
   const max = existing.reduce((m, i) => {
     if (!i.number?.startsWith(head)) return m;
@@ -251,11 +255,20 @@ export interface AgentCommission {
 }
 
 export function commissionFigures(c: Pick<AgentCommission, 'loanAmount' | 'commissionPct' | 'commissionAmount' | 'vatPct' | 'payments'>) {
-  const base = round2(Number(c.commissionAmount) > 0 ? Number(c.commissionAmount) : (Number(c.loanAmount) * Number(c.commissionPct)) / 100);
-  const vat = round2((base * Number(c.vatPct || 0)) / 100);
+  const safeLoan = Math.max(0, Number.isFinite(Number(c.loanAmount)) ? Number(c.loanAmount) : 0);
+  const safePct = Math.max(0, Number.isFinite(Number(c.commissionPct)) ? Number(c.commissionPct) : 0);
+  const safeCommAmt = Math.max(0, Number.isFinite(Number(c.commissionAmount)) ? Number(c.commissionAmount) : 0);
+  const safeVatPct = Math.max(0, Number.isFinite(Number(c.vatPct)) ? Number(c.vatPct) : 0);
+  const base = round2(safeCommAmt > 0 ? safeCommAmt : (safeLoan * safePct) / 100);
+  const vat = round2((base * safeVatPct) / 100);
   const gross = round2(base + vat);
-  const paid = round2((c.payments ?? []).reduce((s, p) => s + Number(p.amount || 0), 0));
-  return { base, vat, gross, paid, balance: round2(gross - paid) };
+  const paid = round2(
+    (c.payments ?? []).reduce((s, p) => {
+      const amt = Number(p?.amount);
+      return s + (Number.isFinite(amt) && amt > 0 ? amt : 0);
+    }, 0),
+  );
+  return { base, vat, gross, paid, balance: round2(Math.max(0, gross - paid)) };
 }
 
 export function deriveCommissionStatus(c: AgentCommission): CommissionStatus {
@@ -719,48 +732,79 @@ export function evaluateSpreadsheetCell(raw: string, rows: string[][]): string {
     return idx - 1;
   };
 
-  const readNum = (r: number, c: number): number => {
+  const readNumOrNull = (r: number, c: number): number | null => {
     const val = String(rows[r]?.[c] ?? '').trim();
-    if (!val || val.startsWith('=')) return 0;
+    if (!val || val.startsWith('=')) return null;
     const cleaned = val.replace(/[^0-9.-]/g, '');
+    if (!cleaned || !/\d/.test(cleaned)) return null;
     const n = Number(cleaned);
-    return Number.isFinite(n) ? n : 0;
+    return Number.isFinite(n) ? n : null;
   };
 
-  const rangeValues = (startRef: string, endRef: string): number[] => {
+  const readNum = (r: number, c: number): number => readNumOrNull(r, c) ?? 0;
+
+  const MAX_RANGE_CELLS = 10_000;
+  const rangeValues = (startRef: string, endRef: string): { all: number[]; numeric: number[] } => {
     const m1 = /^([A-Z]+)(\d+)$/i.exec(startRef.trim());
     const m2 = /^([A-Z]+)(\d+)$/i.exec(endRef.trim());
-    if (!m1 || !m2) return [];
-    const c1 = colIndex(m1[1]);
-    const r1 = Number(m1[2]) - 1;
-    const c2 = colIndex(m2[1]);
-    const r2 = Number(m2[2]) - 1;
-    const out: number[] = [];
-    for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
-      for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) {
-        out.push(readNum(r, c));
+    if (!m1 || !m2) return { all: [], numeric: [] };
+    const c1 = Math.max(0, colIndex(m1[1]));
+    const r1 = Math.max(0, Number(m1[2]) - 1);
+    const c2 = Math.max(0, colIndex(m2[1]));
+    const r2 = Math.max(0, Number(m2[2]) - 1);
+    const minR = Math.min(r1, r2);
+    const maxR = Math.min(Math.max(r1, r2), Math.max(rows.length - 1, minR + 500));
+    const minC = Math.min(c1, c2);
+    const maxC = Math.max(c1, c2);
+    const all: number[] = [];
+    const numeric: number[] = [];
+    let visited = 0;
+    for (let r = minR; r <= maxR; r++) {
+      for (let c = minC; c <= maxC; c++) {
+        if (++visited > MAX_RANGE_CELLS) return { all, numeric };
+        const parsed = readNumOrNull(r, c);
+        all.push(parsed ?? 0);
+        if (parsed !== null) numeric.push(parsed);
       }
     }
-    return out;
+    return { all, numeric };
   };
 
   const fnMatch = /^(SUM|AVG|AVERAGE|COUNT|MIN|MAX)\(([^)]+)\)$/i.exec(expr);
   if (fnMatch) {
     const fn = fnMatch[1].toUpperCase();
     const arg = fnMatch[2].trim();
-    const nums = arg.includes(':')
-      ? rangeValues(arg.split(':')[0], arg.split(':')[1])
-      : arg.split(',').map((tok) => {
-          const cm = /^([A-Z]+)(\d+)$/i.exec(tok.trim());
-          return cm ? readNum(Number(cm[2]) - 1, colIndex(cm[1])) : Number(tok.trim()) || 0;
-        });
+    let nums: number[] = [];
+    let numericCells: number[] = [];
+    if (arg.includes(':')) {
+      const [startRef, endRef] = arg.split(':');
+      const rv = rangeValues(startRef, endRef);
+      nums = rv.all;
+      numericCells = rv.numeric;
+    } else {
+      for (const tok of arg.split(',')) {
+        const trimmed = tok.trim();
+        const cm = /^([A-Z]+)(\d+)$/i.exec(trimmed);
+        if (cm) {
+          const parsed = readNumOrNull(Number(cm[2]) - 1, colIndex(cm[1]));
+          nums.push(parsed ?? 0);
+          if (parsed !== null) numericCells.push(parsed);
+        } else if (trimmed && /\d/.test(trimmed) && Number.isFinite(Number(trimmed))) {
+          const n = Number(trimmed);
+          nums.push(n);
+          numericCells.push(n);
+        } else {
+          nums.push(0);
+        }
+      }
+    }
     if (nums.length === 0) return '0';
     let ans = 0;
     if (fn === 'SUM') ans = nums.reduce((a, b) => a + b, 0);
     else if (fn === 'AVG' || fn === 'AVERAGE') ans = nums.reduce((a, b) => a + b, 0) / nums.length;
-    else if (fn === 'COUNT') ans = nums.filter((n) => n !== 0).length;
-    else if (fn === 'MIN') ans = Math.min(...nums);
-    else if (fn === 'MAX') ans = Math.max(...nums);
+    else if (fn === 'COUNT') ans = numericCells.length;
+    else if (fn === 'MIN') ans = numericCells.length > 0 ? Math.min(...numericCells) : 0;
+    else if (fn === 'MAX') ans = numericCells.length > 0 ? Math.max(...numericCells) : 0;
     return Number.isInteger(ans) ? ans.toLocaleString() : ans.toLocaleString(undefined, { maximumFractionDigits: 2 });
   }
 

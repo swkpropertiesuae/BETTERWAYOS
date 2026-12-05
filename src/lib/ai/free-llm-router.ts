@@ -356,9 +356,9 @@ export function buildDeterministicModeResponse(
   }
 
   if (mode === 'doc_analyzer') {
-    const eidHits = (sanitizedPrompt.match(/\[REDACTED-EID\]/g) ?? []).length;
-    const ibanHits = (sanitizedPrompt.match(/\[REDACTED-IBAN\]/g) ?? []).length;
-    const phoneHits = (sanitizedPrompt.match(/\[REDACTED-PHONE\]/g) ?? []).length;
+    const eidHits = (sanitizedPrompt.match(/\[REDACTED_EID\]/g) ?? []).length;
+    const ibanHits = (sanitizedPrompt.match(/\[REDACTED_IBAN\]/g) ?? []).length;
+    const phoneHits = (sanitizedPrompt.match(/\[REDACTED_PHONE\]/g) ?? []).length;
     const aedAmounts = sanitizedPrompt.match(/AED\s*[\d,]+(?:\.\d+)?/gi) ?? [];
     return [
       'Betterway In-House Document & Underwriting Extraction (UAE PDPL Shielded)',

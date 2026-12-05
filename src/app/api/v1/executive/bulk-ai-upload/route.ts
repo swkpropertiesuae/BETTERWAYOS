@@ -30,8 +30,26 @@ export async function POST(req: Request) {
     const target = body.target && VALID_TARGETS.has(body.target) ? body.target : 'leads';
 
     const db = await getSupabaseAdmin();
-    const { data: existingLeads } = await db.from('leads').select('contact_phone').limit(1000);
-    const existingPhones = (existingLeads ?? []).map((r) => String(r.contact_phone || ''));
+    const todayDubai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+    let existingPhones: string[] = [];
+    if (target === 'fast_track') {
+      const { data: existingFt } = await db
+        .from('privacy_fast_track_jobs')
+        .select('client_phone')
+        .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${auth.user.id}`)
+        .limit(2000);
+      existingPhones = (existingFt ?? []).map((r) => String(r.client_phone || ''));
+    } else if (target === 'vault') {
+      const { data: existingVault } = await db.from('vault_leads').select('raw_phone').limit(2000);
+      existingPhones = (existingVault ?? []).map((r) => String(r.raw_phone || ''));
+    } else {
+      const { data: existingLeads } = await db
+        .from('leads')
+        .select('contact_phone')
+        .eq('deleted_soft', false)
+        .limit(2000);
+      existingPhones = (existingLeads ?? []).map((r) => String(r.contact_phone || ''));
+    }
 
     const parsed = parseBulkLeadText(rawText, existingPhones);
     const items = parsed.items.slice(0, 500);
@@ -73,6 +91,7 @@ export async function POST(req: Request) {
         const ref = `BW-AI-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
         const { error } = await db.from('leads').insert({
           reference_code: ref,
+          received_date_dubai: todayDubai,
           contact_name: item.contactName,
           contact_phone: item.contactPhone,
           contact_email: item.contactEmail,

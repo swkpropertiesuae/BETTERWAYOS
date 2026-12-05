@@ -22,6 +22,18 @@ export async function startFieldVisit(
 ) {
   assertValidCoords(input.lat, input.lng);
   const db = await getSupabaseAdmin();
+  const { data: activeVisit } = await db
+    .from('field_visits')
+    .select('id,status,destination_label')
+    .eq('user_id', actor.id)
+    .in('status', ['ACTIVE', 'SOS'])
+    .limit(1)
+    .maybeSingle();
+  if (activeVisit) {
+    throw new Error(
+      `CONFLICT: You already have an active field visit (${activeVisit.destination_label || activeVisit.id}). Check out before starting another.`,
+    );
+  }
   const { data, error } = await db
     .from('field_visits')
     .insert({

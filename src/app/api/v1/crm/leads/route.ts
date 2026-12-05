@@ -19,6 +19,30 @@ function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
 }
 
+function extractEmbeddedPermanentRef(notes: unknown): string | null {
+  const match = /\[Permanent Ref:\s*(BW-[A-Z0-9-]+)\]/i.exec(String(notes || ''));
+  return match?.[1] ? match[1].toUpperCase() : null;
+}
+
+function mapUnifiedStatusToDbStatus(status: LeadLifecycleStatus): 'New' | 'Contacted' | 'Qualified' | 'Converted' | 'Lost' {
+  switch (status) {
+    case 'New':
+      return 'New';
+    case 'Cancelled':
+    case 'Lost':
+      return 'Lost';
+    case 'Logged In':
+    case 'Pre-Approved':
+    case 'Converted':
+      return 'Converted';
+    case 'Enquiry':
+    case 'Proposal Sent':
+      return 'Qualified';
+    default:
+      return 'Contacted';
+  }
+}
+
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -70,7 +94,13 @@ export async function GET(req: Request) {
           : maskPhoneForRole(l.contact_phone, auth.user, false),
     })),
     ...dbLeads
-      .filter((l) => !seenRefs.has(String(l.reference_code || '').toUpperCase()))
+      .filter((l) => {
+        const ref = String(l.reference_code || '').toUpperCase();
+        if (ref && seenRefs.has(ref)) return false;
+        const embeddedRef = extractEmbeddedPermanentRef(l.notes);
+        if (embeddedRef && seenRefs.has(embeddedRef)) return false;
+        return true;
+      })
       .map((l) => ({
         ...l,
         received_date_dubai: String(l.received_date_dubai || ''),
@@ -137,9 +167,10 @@ export async function POST(req: Request) {
       auth.user,
     );
 
-    // Best-effort mirror to Supabase legacy leads table if configured
+    // Mirror to Supabase legacy leads table carrying the exact same permanent BW-REF-... code (no duplicate BW-ENQ twin)
     if (isSupabaseConfigured()) {
       await ingestDailyEnquiry({
+        preferredReferenceCode: lead.reference_code,
         contactName: lead.contact_name,
         contactPhone: lead.contact_phone,
         contactEmail: lead.contact_email,
@@ -194,6 +225,33 @@ export async function PATCH(req: Request) {
       },
       auth.user,
     );
+
+    if (isSupabaseConfigured()) {
+      try {
+        const db = await getSupabaseAdmin();
+        const dbPatch: Record<string, unknown> = {
+          status: mapUnifiedStatusToDbStatus(updated.status),
+          lost_reason: updated.cancellation_reason,
+          assigned_to: updated.assigned_to,
+          notes: `[Permanent Ref: ${updated.reference_code}] ${updated.notes}`.trim().slice(0, 2000),
+          updated_at: updated.updated_at,
+        };
+        const { data: exactRows } = await db
+          .from('leads')
+          .update(dbPatch)
+          .eq('reference_code', updated.reference_code)
+          .select('id');
+        if (!exactRows || exactRows.length === 0) {
+          await db
+            .from('leads')
+            .update(dbPatch)
+            .ilike('notes', `%[Permanent Ref: ${updated.reference_code}]%`);
+        }
+      } catch {
+        /* best-effort mirror sync */
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       lead: {

@@ -6,6 +6,7 @@ import {
   NOTE_COLORS,
   type AddedSection,
   type CustomBlock,
+  type CustomModulesStore,
   type CustomSubPage,
   type CustomSubSection,
   type PageLayout,
@@ -25,16 +26,33 @@ const STICKY_BOARD_KEY = 'office:sticky_board_pinned';
 const TONES = new Set(['plain', 'green', 'gold', 'note']);
 const VALID_COLORS = new Set<string>(NOTE_COLORS);
 const VALID_BLOCK_KINDS = new Set(['spreadsheet', 'table', 'dashboard', 'template', 'sticky_note', 'files']);
+const VALID_STICKY_FONTS_TOP = new Set(['normal', 'serif', 'mono', 'handwritten']);
+const HEX_RE_TOP = /^#[0-9a-fA-F]{6}$/;
 const MAX_LAYOUT_BYTES = 1_500_000;
 
-function isOwnerOnlyPage(page: string): boolean {
+async function isOwnerOnlyPage(page: string): Promise<boolean> {
   const base = page.split('?')[0] ?? page;
-  return OWNER_ONLY_PAGES.some((p) => base === p || base.startsWith(`${p}/`));
+  if (OWNER_ONLY_PAGES.some((p) => base === p || base.startsWith(`${p}/`))) return true;
+  if (base.startsWith('/os/custom/')) {
+    const slug = base.slice('/os/custom/'.length).split('/')[0]?.toLowerCase();
+    if (slug) {
+      const store = await readSetting<CustomModulesStore | null>('office:custom_modules_v1', null);
+      if (store?.modules?.some((m) => m.ownerOnly && String(m.slug || '').toLowerCase() === slug)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function cleanId(raw: unknown, prefix: string): string {
   const s = String(raw ?? '').replace(/[^\w-]/g, '').slice(0, 60);
   return s || `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function safeHexTop(v: unknown): string | undefined {
+  const s = String(v ?? '').trim();
+  return HEX_RE_TOP.test(s) ? s : undefined;
 }
 
 function sanitizeBlock(raw: unknown): CustomBlock | null {
@@ -56,9 +74,20 @@ function sanitizeBlock(raw: unknown): CustomBlock | null {
             color: VALID_COLORS.has(String(b.stickyNote.color))
               ? b.stickyNote.color
               : 'yellow',
+            customBgHex: safeHexTop(b.stickyNote.customBgHex),
+            customTextHex: safeHexTop(b.stickyNote.customTextHex),
+            fontStyle: VALID_STICKY_FONTS_TOP.has(String(b.stickyNote.fontStyle))
+              ? b.stickyNote.fontStyle
+              : undefined,
+            fontSizePx: Number.isFinite(Number(b.stickyNote.fontSizePx))
+              ? Math.min(22, Math.max(10, Math.round(Number(b.stickyNote.fontSizePx))))
+              : undefined,
             title: String(b.stickyNote.title ?? '').slice(0, 160),
             body: String(b.stickyNote.body ?? '').slice(0, 8000),
             checklist: Array.isArray(b.stickyNote.checklist) ? b.stickyNote.checklist.slice(0, 100) : undefined,
+            tags: Array.isArray(b.stickyNote.tags)
+              ? b.stickyNote.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 10)
+              : undefined,
             pinnedToStickyBoard: Boolean(b.stickyNote.pinnedToStickyBoard),
           },
         }
@@ -122,7 +151,12 @@ function collectPinnedStickiesFromLayout(page: string, added: AddedSection[]): P
             title: blk.stickyNote.title || blk.title || 'Sticky Note',
             body: blk.stickyNote.body || '',
             color: blk.stickyNote.color ?? 'yellow',
+            customBgHex: blk.stickyNote.customBgHex,
+            customTextHex: blk.stickyNote.customTextHex,
+            fontStyle: blk.stickyNote.fontStyle,
+            fontSizePx: blk.stickyNote.fontSizePx,
             checklist: blk.stickyNote.checklist,
+            tags: blk.stickyNote.tags,
             createdAt: blk.createdAt || now,
             updatedAt: now,
           });
@@ -147,7 +181,7 @@ export async function GET(req: Request) {
   if ('error' in auth) return auth.error;
   const page = new URL(req.url).searchParams.get('page') ?? '';
   if (!PAGE_RE.test(page)) return NextResponse.json({ error: 'Bad page' }, { status: 400 });
-  if (isOwnerOnlyPage(page) && auth.user.role !== 'OWNER') {
+  if (auth.user.role !== 'OWNER' && (await isOwnerOnlyPage(page))) {
     return NextResponse.json({ error: 'OWNER_ONLY: Page layout restricted.' }, { status: 403 });
   }
   return NextResponse.json({ layout: await readSetting<PageLayout>(keyFor(page), { hidden: [], added: [] }) });
@@ -165,10 +199,15 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: 'Page layout payload exceeds 1.5 MB limit.' }, { status: 413 });
   }
 
-  const body = JSON.parse(rawText || '{}') as { page?: string; layout?: Partial<PageLayout> };
+  let body: { page?: string; layout?: Partial<PageLayout> };
+  try {
+    body = JSON.parse(rawText || '{}') as { page?: string; layout?: Partial<PageLayout> };
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
+  }
   const page = String(body.page ?? '');
   if (!PAGE_RE.test(page)) return NextResponse.json({ error: 'Bad page' }, { status: 400 });
-  if (isOwnerOnlyPage(page) && auth.user.role !== 'OWNER') {
+  if (auth.user.role !== 'OWNER' && (await isOwnerOnlyPage(page))) {
     return NextResponse.json({ error: 'OWNER_ONLY: Executive private pages can only be edited by Owners.' }, { status: 403 });
   }
 

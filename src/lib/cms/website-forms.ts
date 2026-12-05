@@ -135,10 +135,37 @@ export function sanitizeAttribution(raw: unknown): WebsiteAttribution | undefine
   return hasAny ? out : undefined;
 }
 
+function normalizePhoneDigits(phone: string): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 7) return digits;
+  return digits.length > 9 ? digits.slice(-9) : digits;
+}
+
 export async function findSubmissionByEventId(eventId: string): Promise<WebsiteFormSubmission | null> {
   if (!eventId) return null;
   const all = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, 1000);
   return Object.values(all).find((s) => s?.eventId && s.eventId === eventId) ?? null;
+}
+
+export async function findRecentSubmissionByPhoneAndForm(
+  contactPhone: string,
+  formId: string,
+  windowMinutes = 15,
+): Promise<WebsiteFormSubmission | null> {
+  const needle = normalizePhoneDigits(contactPhone);
+  if (needle.length < 7) return null;
+  const cutoffMs = Date.now() - Math.max(1, windowMinutes) * 60_000;
+  const all = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, 1000);
+  const candidates = Object.values(all)
+    .filter((s): s is WebsiteFormSubmission => Boolean(s && s.id))
+    .filter((s) => {
+      if (s.formId !== formId) return false;
+      if (normalizePhoneDigits(s.contactPhone) !== needle) return false;
+      const ts = Date.parse(s.receivedAt || s.syncedAt || '');
+      return Number.isFinite(ts) && ts >= cutoffMs;
+    })
+    .sort((a, b) => String(b.receivedAt ?? b.syncedAt ?? '').localeCompare(String(a.receivedAt ?? a.syncedAt ?? '')));
+  return candidates[0] ?? null;
 }
 
 export async function storeWebsiteFormSubmission(
@@ -176,6 +203,12 @@ export async function updateWebsiteFormStatus(
   const next: WebsiteFormSubmission = { ...existing, status, syncedAt: new Date().toISOString() };
   await writeSetting(`${FORM_PREFIX}${safeId}`, next, updatedBy);
   return next;
+}
+
+export async function readWebsiteLiveChatSession(sessionId: string): Promise<WebsiteLiveChatSession | null> {
+  const safeSession = String(sessionId || '').replace(/[^\w-]/g, '').slice(0, 64);
+  if (!safeSession) return null;
+  return readSetting<WebsiteLiveChatSession | null>(`${CHAT_PREFIX}${safeSession}`, null);
 }
 
 export async function storeWebsiteLiveChatMessage(input: {
@@ -244,13 +277,46 @@ export async function readWebsiteSyncConfig(): Promise<WebsiteSyncConfig> {
   };
 }
 
+function isSafePublicHttpsWebsiteUrl(candidate: string): boolean {
+  try {
+    const u = new URL(candidate);
+    if (u.protocol !== 'https:') return false;
+    if (u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+      return false;
+    }
+    if (
+      host === '::1' ||
+      host === '[::1]' ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^0\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return false;
+    }
+    return host.includes('.');
+  } catch {
+    return false;
+  }
+}
+
 export async function saveWebsiteSyncConfig(
   patch: Partial<WebsiteSyncConfig>,
   updatedBy: string,
 ): Promise<WebsiteSyncConfig> {
   const cur = await readWebsiteSyncConfig();
-  const nextUrl = patch.websiteUrl ? patch.websiteUrl.trim().replace(/\/$/, '') : cur.websiteUrl;
-  const safeUrl = /^https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?(?:\/.*)?$/.test(nextUrl) ? nextUrl : cur.websiteUrl;
+  let safeUrl = cur.websiteUrl;
+  if (patch.websiteUrl !== undefined) {
+    const nextUrl = patch.websiteUrl.trim().replace(/\/$/, '');
+    if (!isSafePublicHttpsWebsiteUrl(nextUrl)) {
+      throw new Error('Website URL must be a public HTTPS domain (no localhost or private network addresses).');
+    }
+    safeUrl = nextUrl;
+  }
   const interval = Number(patch.syncIntervalSec ?? cur.syncIntervalSec);
   const next: WebsiteSyncConfig = {
     ...cur,

@@ -18,13 +18,25 @@ export async function GET(req: Request) {
   const db = await getSupabaseAdmin();
 
   if (pintInvoiceId) {
-    const { data: inv } = await db.from('invoices').select('*').eq('id', pintInvoiceId).single();
+    const [{ data: inv }, { data: trnSetting }] = await Promise.all([
+      db.from('invoices').select('*').eq('id', pintInvoiceId).maybeSingle(),
+      db.from('app_settings').select('value').eq('key', 'company_trn').maybeSingle(),
+    ]);
     if (!inv) return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+    const configuredTrn = String(
+      (trnSetting?.value as { trn?: string; value?: string } | null)?.trn ||
+        (trnSetting?.value as { value?: string } | null)?.value ||
+        (typeof trnSetting?.value === 'string' ? trnSetting.value : '') ||
+        '100000000000003',
+    ).trim();
+    const issueDate = inv.created_at
+      ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date(String(inv.created_at)))
+      : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
     const xml = generatePintAeXml({
       invoiceNo: inv.invoice_no,
-      issueDate: String(inv.created_at).slice(0, 10),
+      issueDate,
       sellerName: 'Betterway Mortgages LLC',
-      sellerTrn: '100000000000003',
+      sellerTrn: configuredTrn || '100000000000003',
       buyerName: inv.counterparty_name,
       subtotalAed: Number(inv.subtotal_aed),
       vatAmountAed: Number(inv.vat_amount_aed),
@@ -41,8 +53,8 @@ export async function GET(req: Request) {
   }
 
   const [invRes, expRes, payRes, glRes, coaRes, brokersRes] = await Promise.all([
-    db.from('invoices').select('*').order('created_at', { ascending: false }).limit(100),
-    db.from('expenses').select('*').order('expense_date', { ascending: false }).limit(100),
+    db.from('invoices').select('*').order('created_at', { ascending: false }),
+    db.from('expenses').select('*').order('expense_date', { ascending: false }),
     db.from('payout_requests').select('*').order('created_at', { ascending: false }).limit(100),
     db.from('journal_entries').select('*').order('created_at', { ascending: false }).limit(100),
     db.from('chart_of_accounts').select('code,name,account_type').order('code', { ascending: true }),
@@ -50,7 +62,12 @@ export async function GET(req: Request) {
   ]);
 
   const invoices = invRes.data ?? [];
-  const activeInvoices = invoices.filter((i) => !['Cancelled', 'Void'].includes(String(i.status || '')));
+  const NON_TAXABLE = new Set(['cancelled', 'canceled', 'void', 'draft', 'proforma', 'proforma invoice']);
+  const activeInvoices = invoices.filter(
+    (i) =>
+      !NON_TAXABLE.has(String(i.status || '').trim().toLowerCase()) &&
+      !String(i.invoice_type || '').toLowerCase().includes('proforma'),
+  );
   const expenses = expRes.data ?? [];
   const revenue = activeInvoices.reduce((s, i) => s + Number(i.subtotal_aed || 0), 0);
   const outputVat = activeInvoices.reduce((s, i) => s + Number(i.vat_amount_aed || 0), 0);
@@ -66,8 +83,8 @@ export async function GET(req: Request) {
       inputVatAed: inputVat,
       netVatPayableAed: outputVat - inputVat,
     },
-    invoices,
-    expenses,
+    invoices: invoices.slice(0, 100),
+    expenses: expenses.slice(0, 100),
     payouts: payRes.data ?? [],
     journalEntries: glRes.data ?? [],
     coa: coaRes.data ?? [],
@@ -85,6 +102,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const db = await getSupabaseAdmin();
+    const dubaiYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
 
     if (body.kind === 'payout') {
       const amountAed = Number(body.amountAed);
@@ -123,7 +141,26 @@ export async function POST(req: Request) {
         bankLetterVerified: Boolean(broker.corporate_bank_verified),
       });
 
-      const code = `PAY-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+      const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const { data: dupPayouts } = await db
+        .from('payout_requests')
+        .select('id,payout_code,status,amount_aed,created_at')
+        .eq('broker_id', broker.id)
+        .in('status', ['PENDING_DUAL_APPROVAL', 'OWNER_1_APPROVED'])
+        .gte('created_at', sinceIso)
+        .limit(20);
+      const existingOpen = (dupPayouts ?? []).find((p) => Math.abs(Number(p.amount_aed || 0) - amountAed) < 0.01);
+      if (existingOpen) {
+        return NextResponse.json(
+          {
+            error: `CONFLICT: An open payout (${existingOpen.payout_code}) for this brokerage and exact AED ${amountAed.toLocaleString()} amount already exists within the last 24 hours.`,
+            existingPayoutId: existingOpen.id,
+          },
+          { status: 409 },
+        );
+      }
+
+      const code = `PAY-${dubaiYear}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
       const { data: payout, error } = await db
         .from('payout_requests')
         .insert({
@@ -163,13 +200,33 @@ export async function POST(req: Request) {
       if (!Number.isFinite(amt) || amt <= 0) {
         return NextResponse.json({ error: 'Expense amountAed must be a positive number.' }, { status: 400 });
       }
+      const vendorName = clampString(body.vendorName, 160);
+      const description = clampString(body.description, 500);
+      const dupExpSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      const { data: dupExps } = await db
+        .from('expenses')
+        .select('id,vendor_name,amount_aed,description,created_at')
+        .eq('created_by', auth.user.id)
+        .eq('vendor_name', vendorName)
+        .gte('created_at', dupExpSince)
+        .limit(5);
+      const existingExp = (dupExps ?? []).find(
+        (e) => Math.abs(Number(e.amount_aed || 0) - amt) < 0.01 && String(e.description || '') === description,
+      );
+      if (existingExp) {
+        return NextResponse.json(
+          { error: 'CONFLICT: Duplicate expense submission detected within the last 5 minutes.', existingExpenseId: existingExp.id },
+          { status: 409 },
+        );
+      }
+
       const vat = body.vatApplicable === false ? 0 : Number(((amt * 5) / 100).toFixed(2));
       const { data: exp, error } = await db
         .from('expenses')
         .insert({
-          vendor_name: clampString(body.vendorName, 160),
+          vendor_name: vendorName,
           account_code: clampString(body.accountCode || '5200', 20),
-          description: clampString(body.description, 500),
+          description,
           amount_aed: amt,
           vat_aed: vat,
           payment_channel: 'Betterway Mortgages LLC Corporate Bank Account (AED)',
@@ -187,9 +244,29 @@ export async function POST(req: Request) {
     if (!Number.isFinite(subtotal) || subtotal <= 0) {
       return NextResponse.json({ error: 'Invoice subtotalAed must be a positive number.' }, { status: 400 });
     }
+    const counterpartyName = clampString(body.counterpartyName, 160);
+    const invoiceType = clampString(body.invoiceType || 'BANK_DSA', 40);
+
+    const dupInvSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { data: dupInvs } = await db
+      .from('invoices')
+      .select('id,invoice_no,subtotal_aed')
+      .eq('created_by', auth.user.id)
+      .eq('counterparty_name', counterpartyName)
+      .eq('invoice_type', invoiceType)
+      .gte('created_at', dupInvSince)
+      .limit(5);
+    const existingInv = (dupInvs ?? []).find((i) => Math.abs(Number(i.subtotal_aed || 0) - subtotal) < 0.01);
+    if (existingInv) {
+      return NextResponse.json(
+        { error: `CONFLICT: Duplicate invoice (${existingInv.invoice_no}) detected within the last 5 minutes.`, existingInvoiceId: existingInv.id },
+        { status: 409 },
+      );
+    }
+
     const vatAmount = Number(((subtotal * 5) / 100).toFixed(2));
     const total = Number((subtotal + vatAmount).toFixed(2));
-    const invoiceNo = `BW-INV-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const invoiceNo = `BW-INV-${dubaiYear}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
     const { data: ibanSetting } = await db.from('app_settings').select('value').eq('key', 'corporate_ibans').maybeSingle();
     const whitelistedIbans = (
@@ -217,8 +294,8 @@ export async function POST(req: Request) {
       .from('invoices')
       .insert({
         invoice_no: invoiceNo,
-        invoice_type: clampString(body.invoiceType || 'BANK_DSA', 40),
-        counterparty_name: clampString(body.counterpartyName, 160),
+        invoice_type: invoiceType,
+        counterparty_name: counterpartyName,
         counterparty_trn: clampString(body.counterpartyTrn, 40),
         subtotal_aed: subtotal,
         vat_rate_pct: 5,

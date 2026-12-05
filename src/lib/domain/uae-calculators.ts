@@ -18,10 +18,11 @@
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? v : min));
 
 export function calcMonthlyEmi(principalAed: number, annualRatePct: number, months: number): number {
-  if (principalAed <= 0 || months <= 0) return 0;
+  if (!Number.isFinite(principalAed) || !Number.isFinite(annualRatePct) || !Number.isFinite(months) || principalAed <= 0 || months <= 0) return 0;
+  const n = Math.max(1, Math.round(months));
   const r = Math.max(0, annualRatePct) / 100 / 12;
-  if (r <= 0) return Math.round(principalAed / months);
-  return Math.round((principalAed * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1));
+  if (r <= 0) return Math.round(principalAed / n);
+  return Math.round((principalAed * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1));
 }
 
 export function calcAmortizationSummary(input: {
@@ -132,8 +133,7 @@ export function calcUpfrontCashToClose(input: {
   const feeFinPct = clamp(Number(input.feeFinancePct) || 0, 0, 10);
 
   const baseLoanAed = Math.round((price * ltv) / 100);
-  const feeFinanceAddedAed = Math.round((price * feeFinPct) / 100);
-  const totalLoanWithFeesAed = baseLoanAed + feeFinanceAddedAed;
+  const rawFeeFinanceRequested = baseLoanAed > 0 ? Math.round((price * feeFinPct) / 100) : 0;
   const downPaymentAed = Math.max(0, price - baseLoanAed);
 
   const transferFeeRate = input.emirate === 'Abu Dhabi (ADM)' ? 0.02 : 0.04;
@@ -142,22 +142,34 @@ export function calcUpfrontCashToClose(input: {
   const trusteeFeeAed = input.emirate === 'Dubai (DLD)' && price > 0 ? (price >= 500_000 ? 4200 : 2100) : 0;
   // Mortgage registration: Dubai 0.25% (DLD); Abu Dhabi 0.1% (ADM); Ras Al Khaimah 0.1% (RAK Municipality); Sharjah 0.25%.
   const mortgageRegRate = input.emirate === 'Abu Dhabi (ADM)' || input.emirate === 'Ras Al Khaimah' ? 0.001 : 0.0025;
-  const mortgageRegFeeAed =
-    totalLoanWithFeesAed > 0 ? Math.round(totalLoanWithFeesAed * mortgageRegRate + (input.emirate === 'Dubai (DLD)' ? 290 : 0)) : 0;
-
   const bankProcessingFeeAed = Math.round(baseLoanAed * (pfPct / 100) * 1.05); // incl 5% VAT
   const valuationInclVatAed = Math.round(valFee);
   const agencyFeeInclVatAed = Math.round(price * (agencyPct / 100) * 1.05);
 
-  const totalFeesAed =
-    landDeptTransferFeeAed +
-    trusteeFeeAed +
-    mortgageRegFeeAed +
-    bankProcessingFeeAed +
-    valuationInclVatAed +
-    agencyFeeInclVatAed;
+  const prelimMortgageReg =
+    baseLoanAed + rawFeeFinanceRequested > 0
+      ? Math.round((baseLoanAed + rawFeeFinanceRequested) * mortgageRegRate + (input.emirate === 'Dubai (DLD)' ? 290 : 0))
+      : 0;
+  const nonRegFees =
+    landDeptTransferFeeAed + trusteeFeeAed + bankProcessingFeeAed + valuationInclVatAed + agencyFeeInclVatAed;
+  const prelimFees = nonRegFees + prelimMortgageReg;
+  // Fee financing cannot exceed actual upfront closing fees (prevents eating into mandatory CBUAE down payment).
+  let feeFinanceAddedAed = Math.min(prelimFees, rawFeeFinanceRequested);
+  let totalLoanWithFeesAed = baseLoanAed + feeFinanceAddedAed;
+  let mortgageRegFeeAed =
+    totalLoanWithFeesAed > 0 ? Math.round(totalLoanWithFeesAed * mortgageRegRate + (input.emirate === 'Dubai (DLD)' ? 290 : 0)) : 0;
+  let totalFeesAed = nonRegFees + mortgageRegFeeAed;
+  if (feeFinanceAddedAed > totalFeesAed) {
+    feeFinanceAddedAed = totalFeesAed;
+    totalLoanWithFeesAed = baseLoanAed + feeFinanceAddedAed;
+    mortgageRegFeeAed =
+      totalLoanWithFeesAed > 0 ? Math.round(totalLoanWithFeesAed * mortgageRegRate + (input.emirate === 'Dubai (DLD)' ? 290 : 0)) : 0;
+    totalFeesAed = nonRegFees + mortgageRegFeeAed;
+    feeFinanceAddedAed = Math.min(feeFinanceAddedAed, totalFeesAed);
+    totalLoanWithFeesAed = baseLoanAed + feeFinanceAddedAed;
+  }
 
-  const netUpfrontCashAed = Math.max(0, downPaymentAed + totalFeesAed - feeFinanceAddedAed);
+  const netUpfrontCashAed = Math.max(0, downPaymentAed + Math.max(0, totalFeesAed - feeFinanceAddedAed));
 
   return {
     baseLoanAed,
@@ -241,13 +253,26 @@ export function calcPrepaymentSavings(input: {
   const lumpYear = Math.max(1, Math.round(Number(input.lumpSumYear) || 1));
 
   const months = tenureYears * 12;
+  if (loan <= 0 || months <= 0) {
+    return {
+      baseEmi: 0,
+      baseTotalInterestAed: 0,
+      newTotalInterestAed: 0,
+      interestSavedAed: 0,
+      monthsSaved: 0,
+      yearsSaved: 0,
+      newPayoffYears: 0,
+    };
+  }
   const r = rate / 100 / 12;
   const baseEmi = calcMonthlyEmi(loan, rate, months);
 
   // Compute exact baseline total interest via the same amortization loop for 100% consistency.
   let baseBal = loan;
   let baseTotalInterest = 0;
+  let baseMonths = 0;
   for (let m = 1; m <= months && baseBal > 0.01; m++) {
+    baseMonths = m;
     const intr = baseBal * r;
     const prin = Math.min(baseBal, Math.max(0, baseEmi - intr));
     baseBal -= prin;
@@ -258,7 +283,7 @@ export function calcPrepaymentSavings(input: {
   let totalInterestWithExtra = 0;
   let actualMonths = 0;
 
-  for (let m = 1; m <= months && bal > 1; m++) {
+  for (let m = 1; m <= months && bal > 0.01; m++) {
     actualMonths = m;
     const interest = bal * r;
     const principal = Math.min(bal, Math.max(0, baseEmi - interest));
@@ -266,15 +291,15 @@ export function calcPrepaymentSavings(input: {
     totalInterestWithExtra += interest;
 
     // Annual free partial prepayment at month 12, 24, 36...
-    if (m % 12 === 0 && annualExtra > 0 && bal > 0) {
+    if (m % 12 === 0 && annualExtra > 0 && bal > 0.01) {
       bal = Math.max(0, bal - annualExtra);
     }
-    if (m === lumpYear * 12 && lumpSum > 0 && bal > 0) {
+    if (m === lumpYear * 12 && lumpSum > 0 && bal > 0.01) {
       bal = Math.max(0, bal - lumpSum);
     }
   }
 
-  const monthsSaved = Math.max(0, months - actualMonths);
+  const monthsSaved = Math.max(0, baseMonths - actualMonths);
   const interestSavedAed = Math.max(0, Math.round(baseTotalInterest - totalInterestWithExtra));
   return {
     baseEmi,
@@ -375,7 +400,7 @@ export function calcBuyToLetYieldAndDscr(input: {
 
   const annualServiceChargeAed = Math.round(sqft * scRate);
   const vacancyMaintAed = Math.round((annualRent * vacPct) / 100);
-  const netOperatingIncomeAed = Math.max(0, annualRent - annualServiceChargeAed - vacancyMaintAed);
+  const netOperatingIncomeAed = annualRent - annualServiceChargeAed - vacancyMaintAed;
   const grossYieldPct = price > 0 ? Number(((annualRent / price) * 100).toFixed(2)) : 0;
   const netYieldPct = price > 0 ? Number(((netOperatingIncomeAed / price) * 100).toFixed(2)) : 0;
 
@@ -387,6 +412,16 @@ export function calcBuyToLetYieldAndDscr(input: {
   const totalCashInvestedAed = Math.round(price - loanAed + price * 0.065);
   const cashOnCashRoiPct = totalCashInvestedAed > 0 ? Number(((annualNetCashflowAed / totalCashInvestedAed) * 100).toFixed(2)) : 0;
   const dscr = annualDebtServiceAed > 0 ? Number((netOperatingIncomeAed / annualDebtServiceAed).toFixed(2)) : 0;
+  const dscrVerdict =
+    annualDebtServiceAed === 0
+      ? annualNetCashflowAed >= 0
+        ? 'Debt-Free Cash Purchase (No Mortgage)'
+        : 'Negative Operating Cashflow'
+      : dscr >= 1.25
+        ? 'Strong Bank Investor DSCR (>=1.25x)'
+        : dscr >= 1.0
+          ? 'Self-Covering (1.0x–1.24x)'
+          : 'Negative Cashflow (<1.0x)';
 
   return {
     annualServiceChargeAed,
@@ -399,7 +434,7 @@ export function calcBuyToLetYieldAndDscr(input: {
     monthlyNetCashflowAed,
     cashOnCashRoiPct,
     dscr,
-    dscrVerdict: dscr >= 1.25 ? 'Strong Bank Investor DSCR (>=1.25x)' : dscr >= 1.0 ? 'Self-Covering (1.0x–1.24x)' : 'Negative Cashflow (<1.0x)',
+    dscrVerdict,
   };
 }
 

@@ -1,4 +1,5 @@
 import { FORBIDDEN_PAYMENT_TERMS } from '@/lib/domain/workflow';
+import { isValidUaeIban } from '@/lib/security/guards';
 
 export function validateCorporateAccountChannel(input: {
   payeeAccountType: string;
@@ -6,6 +7,7 @@ export function validateCorporateAccountChannel(input: {
   channelNote?: string;
   ornVerified?: boolean;
   bankLetterVerified?: boolean;
+  strictIbanChecksum?: boolean;
 }): true {
   const combined = `${input.payeeAccountType} ${input.channelNote || ''}`.toLowerCase();
   if (input.payeeAccountType.toUpperCase() !== 'CORPORATE') {
@@ -17,7 +19,14 @@ export function validateCorporateAccountChannel(input: {
     }
   }
   const iban = input.destinationIban.replace(/\s+/g, '').toUpperCase();
-  if (!/^AE\d{21}$/.test(iban)) {
+  const checkDigits = Number(iban.slice(2, 4));
+  if (
+    !/^AE\d{21}$/.test(iban) ||
+    checkDigits < 2 ||
+    checkDigits > 98 ||
+    /^AE\d{2}0{19}$/.test(iban) ||
+    (input.strictIbanChecksum && !isValidUaeIban(iban))
+  ) {
     throw new Error('CORPORATE_ACCOUNT_REQUIRED: Valid 23-character UAE corporate IBAN (AE + 21 digits) is required.');
   }
   if (!input.ornVerified || !input.bankLetterVerified) {
@@ -88,13 +97,31 @@ export function generateMohreWpsSif(
   employees: Array<{ molId: string; routingCode: string; iban: string; fixedAed: number; variableAed: number }>,
 ): string {
   const [y, m] = periodYm.split('-');
-  const start = `${y}-${m}-01`;
-  const end = `${y}-${m}-28`;
-  const edrLines = employees.map(
-    (e) => `EDR,${e.molId},${e.routingCode},${e.iban},${start},${end},30,${e.fixedAed.toFixed(2)},${e.variableAed.toFixed(2)},0`,
+  const yearNum = Number(y) || new Date().getFullYear();
+  const monthNum = Math.min(12, Math.max(1, Number(m) || 1));
+  const paddedMonth = String(monthNum).padStart(2, '0');
+  const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+  const start = `${yearNum}-${paddedMonth}-01`;
+  const end = `${yearNum}-${paddedMonth}-${String(daysInMonth).padStart(2, '0')}`;
+  const edrLines = employees.map((e) => {
+    const fixed = Math.round((Number(e.fixedAed) || 0) * 100) / 100;
+    const variable = Math.round((Number(e.variableAed) || 0) * 100) / 100;
+    return `EDR,${e.molId},${e.routingCode},${e.iban},${start},${end},${daysInMonth},${fixed.toFixed(2)},${variable.toFixed(2)},0`;
+  });
+  const totalFils = employees.reduce(
+    (s, e) => s + Math.round((Number(e.fixedAed) || 0) * 100) + Math.round((Number(e.variableAed) || 0) * 100),
+    0,
   );
-  const totalSalary = employees.reduce((s, e) => s + e.fixedAed + e.variableAed, 0);
-  const scr = `SCR,${molEmployerId},026100101,${new Date().toISOString().slice(0, 10)},1200,${m}${y},${employees.length},${totalSalary.toFixed(2)},AED,Betterway Mortgages LLC`;
+  const now = new Date();
+  const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(now);
+  const timeParts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Dubai',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const dubaiHhMm = `${timeParts.find((p) => p.type === 'hour')?.value ?? '12'}${timeParts.find((p) => p.type === 'minute')?.value ?? '00'}`;
+  const scr = `SCR,${molEmployerId},026100101,${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,Betterway Mortgages LLC`;
   return [...edrLines, scr].join('\n');
 }
 

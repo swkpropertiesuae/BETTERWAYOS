@@ -283,15 +283,15 @@ export default function UtilitiesPage() {
                 </div>
                 <h2 className="font-display text-2xl font-extrabold text-white">100% of Betterway OS Data in One Excel Workbook</h2>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  Exports all 15 live sheets in 1 click: Staff, Leads CRM, 12-Step Cases, Bank Submissions, Valuations, GPS Field Meetings, 5-Track Disbursals, Manager Cheques, Advisor DSA &amp; Expenses, Daily Tasks, Invoices &amp; VAT, RERA Partners, Bank APL Catalog and Compliance Audit.
+                  Exports all 20 live sheets in 1 click: Staff, Leads CRM, 12-Step Cases, Bank Submissions, Valuations, GPS Field Meetings, 5-Track Disbursals, Manager Cheques, Advisor DSA &amp; Expenses, Daily Tasks, Invoices &amp; VAT, RERA Partners, Bank APL Catalog, Compliance Audit, Case Desk Logins, Unified CRM &amp; Cold Calls, Expenses &amp; Petty Cash, Office Invoices/Commissions, and HR Staff Master.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2.5">
                 <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-primary text-xs">
-                  <Download size={14} /> Download 15-Sheet Master Excel (.xlsx)
+                  <Download size={14} /> Download 20-Sheet Master Excel (.xlsx)
                 </a>
                 <button type="button" disabled={runningBackup} onClick={() => void triggerBackupNow()} className="bw-btn bw-btn-gold text-xs">
-                  <RefreshCw size={14} className={runningBackup ? 'animate-spin' : ''} /> {runningBackup ? 'Saving Backup…' : 'Run Daily Backup Now'}
+                  <RefreshCw size={14} /> {runningBackup ? 'Saving Backup…' : 'Run Daily Backup Now'}
                 </button>
               </div>
             </div>
@@ -299,8 +299,8 @@ export default function UtilitiesPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Workbook Coverage</div>
-                <div className="font-display text-2xl font-extrabold text-white mt-0.5">17 Sheets</div>
-                <div className="text-[11px] text-[var(--bw-primary-bright)]">All Supabase tables</div>
+                <div className="font-display text-2xl font-extrabold text-white mt-0.5">20 Sheets</div>
+                <div className="text-[11px] text-[var(--bw-primary-bright)]">All Supabase &amp; OS stores</div>
               </div>
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Automatic Schedule</div>
@@ -372,7 +372,7 @@ export default function UtilitiesPage() {
                     <div key={h.id} className="py-2.5 flex items-center justify-between gap-2">
                       <div>
                         <div className="font-bold text-[var(--bw-ink)]">{h.entity_id || 'Master Excel Backup'}</div>
-                        <div className="text-[11px] text-[var(--bw-muted)]">{h.metadata?.totalRows ?? 0} rows · {h.metadata?.sheetCount ?? 17} sheets</div>
+                        <div className="text-[11px] text-[var(--bw-muted)]">{h.metadata?.totalRows ?? 0} rows · {h.metadata?.sheetCount ?? 20} sheets</div>
                       </div>
                       <span className="font-mono-num text-[10.5px] text-[var(--bw-muted)]">{new Date(h.created_at).toLocaleDateString()}</span>
                     </div>
@@ -579,7 +579,7 @@ export default function UtilitiesPage() {
                 onClick={() => void loadMobileRelease(true)}
                 className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white px-3 py-1 text-[11px] font-bold transition cursor-pointer"
               >
-                <RefreshCw size={11} className={checkingMobile ? 'animate-spin' : ''} /> {checkingMobile ? 'Checking…' : 'Check for Update'}
+                <RefreshCw size={11} /> {checkingMobile ? 'Checking…' : 'Check for Update'}
               </button>
             </div>
             <h3 className="font-display text-xl font-extrabold text-white">Native Betterway Mobile Apps (Android &amp; iOS)</h3>

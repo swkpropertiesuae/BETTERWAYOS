@@ -151,6 +151,27 @@ export async function hydrateTasksWithMeta<T extends { id: string; status?: stri
   });
 }
 
+const scopeMutexMap = new Map<string, Promise<unknown>>();
+
+async function withScopeLock<T>(lockKey: string, fn: () => Promise<T>): Promise<T> {
+  const prev = scopeMutexMap.get(lockKey) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((res) => {
+    release = res;
+  });
+  const chained = prev.then(() => current, () => current);
+  scopeMutexMap.set(lockKey, chained);
+  await prev.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (scopeMutexMap.get(lockKey) === chained) {
+      scopeMutexMap.delete(lockKey);
+    }
+  }
+}
+
 export async function appendTaskFollowUp(
   db: SupabaseClient,
   taskId: string,
@@ -167,38 +188,127 @@ export async function appendTaskFollowUp(
     contactPhone?: string;
     bankName?: string;
   },
-): Promise<{ meta: TaskMetaRecord; entry: TaskFollowUpEntry }> {
-  const existing = await getTaskMeta(db, taskId);
-  const nowIso = new Date().toISOString();
-  const entry: TaskFollowUpEntry = {
-    id: `fu-${crypto.randomBytes(4).toString('hex')}`,
-    createdAt: nowIso,
-    authorId: user.id,
-    authorName: user.name,
-    authorInitials: user.initials || user.name.slice(0, 2).toUpperCase(),
-    channel: input.channel,
-    outcome: input.outcome,
-    note: input.note.trim(),
-    nextFollowUpDate: input.nextFollowUpDate || null,
-    nextFollowUpTime: input.nextFollowUpTime || null,
-    nextStage: input.nextStage,
-    attachments: input.attachments ?? [],
-  };
+): Promise<{ meta: TaskMetaRecord; entry: TaskFollowUpEntry; deduplicated?: boolean }> {
+  return withScopeLock(taskMetaKey(taskId), async () => {
+    const existing = await getTaskMeta(db, taskId);
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const trimmedNote = input.note.trim();
 
-  const updated: TaskMetaRecord = {
-    ...existing,
-    followUpStage: input.nextStage,
-    nextFollowUpDate: input.nextStage === 'Done' ? null : (input.nextFollowUpDate ?? existing.nextFollowUpDate ?? null),
-    nextFollowUpTime: input.nextStage === 'Done' ? null : (input.nextFollowUpTime ?? existing.nextFollowUpTime ?? null),
-    lastFollowUpAt: nowIso,
-    contactName: input.contactName !== undefined ? input.contactName : existing.contactName,
-    contactPhone: input.contactPhone !== undefined ? input.contactPhone : existing.contactPhone,
-    bankName: input.bankName !== undefined ? input.bankName : existing.bankName,
-    followUps: [entry, ...existing.followUps].slice(0, 100),
-  };
+    // Rapid double-submit guard (30s window on identical author + channel + outcome + stage + note)
+    const latest = existing.followUps[0];
+    if (
+      latest &&
+      latest.authorId === user.id &&
+      latest.channel === input.channel &&
+      latest.outcome === input.outcome &&
+      latest.nextStage === input.nextStage &&
+      latest.note === trimmedNote &&
+      nowMs - new Date(latest.createdAt).getTime() < 30_000
+    ) {
+      return { meta: existing, entry: latest, deduplicated: true };
+    }
 
-  await saveTaskMeta(db, updated, user.id);
-  return { meta: updated, entry };
+    const entry: TaskFollowUpEntry = {
+      id: `fu-${crypto.randomBytes(4).toString('hex')}`,
+      createdAt: nowIso,
+      authorId: user.id,
+      authorName: user.name,
+      authorInitials: user.initials || user.name.slice(0, 2).toUpperCase(),
+      channel: input.channel,
+      outcome: input.outcome,
+      note: trimmedNote,
+      nextFollowUpDate: input.nextFollowUpDate || null,
+      nextFollowUpTime: input.nextFollowUpTime || null,
+      nextStage: input.nextStage,
+      attachments: input.attachments ?? [],
+    };
+
+    // Never overwrite real stored phone with PDPL-masked placeholder characters ('•' or '*') echoed back by a non-Owner UI
+    const incomingPhone = input.contactPhone;
+    const isMaskedPhone = typeof incomingPhone === 'string' && /[•*]/.test(incomingPhone);
+    const resolvedPhone =
+      incomingPhone !== undefined && !isMaskedPhone ? incomingPhone : existing.contactPhone;
+
+    const updated: TaskMetaRecord = {
+      ...existing,
+      followUpStage: input.nextStage,
+      nextFollowUpDate: input.nextStage === 'Done' ? null : (input.nextFollowUpDate ?? existing.nextFollowUpDate ?? null),
+      nextFollowUpTime: input.nextStage === 'Done' ? null : (input.nextFollowUpTime ?? existing.nextFollowUpTime ?? null),
+      lastFollowUpAt: nowIso,
+      contactName: input.contactName !== undefined ? input.contactName : existing.contactName,
+      contactPhone: resolvedPhone,
+      bankName: input.bankName !== undefined ? input.bankName : existing.bankName,
+      followUps: [entry, ...existing.followUps].slice(0, 100),
+    };
+
+    await saveTaskMeta(db, updated, user.id);
+    return { meta: updated, entry };
+  });
+}
+
+export async function syncTaskStatusToMeta(
+  db: SupabaseClient,
+  taskId: string,
+  nextStatus: string,
+  userId: string,
+): Promise<void> {
+  await withScopeLock(taskMetaKey(taskId), async () => {
+    const key = taskMetaKey(taskId);
+    const { data } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
+    if (!data?.value || typeof data.value !== 'object') return;
+    const existing = await getTaskMeta(db, taskId, nextStatus);
+    const desiredStage: TaskFollowUpStage =
+      nextStatus === 'Done'
+        ? 'Done'
+        : existing.followUpStage === 'Done'
+          ? nextStatus === 'Todo'
+            ? 'New'
+            : 'In Progress'
+          : existing.followUpStage;
+    if (desiredStage !== existing.followUpStage) {
+      await saveTaskMeta(db, { ...existing, followUpStage: desiredStage }, userId);
+    }
+  });
+}
+
+export async function purgeTaskArtifacts(db: SupabaseClient, taskId: string): Promise<void> {
+  await withScopeLock(taskMetaKey(taskId), async () => {
+    const meta = await getTaskMeta(db, taskId).catch(() => null);
+    const byBucket = new Map<string, string[]>();
+    const collectPath = (sp?: string | null) => {
+      if (!sp || sp.includes('..')) return;
+      const [bPart, ...rest] = sp.includes(':') ? sp.split(':') : ['client-vault', sp];
+      const bucket = bPart === 'privacy-fast-track' ? 'privacy-fast-track' : 'client-vault';
+      const rel = rest.join(':');
+      if (!rel) return;
+      const arr = byBucket.get(bucket) ?? [];
+      arr.push(rel);
+      byBucket.set(bucket, arr);
+    };
+    if (meta) {
+      for (const a of meta.attachments) collectPath(a.storagePath);
+      for (const fu of meta.followUps) {
+        for (const a of fu.attachments ?? []) collectPath(a.storagePath);
+      }
+    }
+    for (const [bucket, paths] of byBucket.entries()) {
+      if (paths.length > 0) {
+        await db.storage.from(bucket).remove(paths).catch(() => undefined);
+      }
+    }
+    const safeRowId = String(taskId || '').replace(/[^\w.:-]/g, '_').slice(0, 80);
+    await db
+      .from('app_settings')
+      .delete()
+      .in('key', [
+        taskMetaKey(taskId),
+        scopeAttachmentsKey('task', taskId),
+        `office:extras:page:home_tasks:${safeRowId}`,
+        `office:extras:page:crm_followups:${safeRowId}`,
+      ])
+      .then(() => undefined, () => undefined);
+  });
 }
 
 export async function listScopeAttachments(
@@ -226,25 +336,30 @@ export async function saveScopeAttachments(
   newItems: AttachmentItem[],
   userId: string,
 ): Promise<AttachmentItem[]> {
-  if (scope === 'task') {
-    const meta = await getTaskMeta(db, entityId);
-    const merged = [...newItems, ...meta.attachments].slice(0, 50);
-    await saveTaskMeta(db, { ...meta, attachments: merged }, userId);
+  const lockKey = scope === 'task' ? taskMetaKey(entityId) : scopeAttachmentsKey(scope, entityId);
+  return withScopeLock(lockKey, async () => {
+    if (scope === 'task') {
+      const meta = await getTaskMeta(db, entityId);
+      const existingIds = new Set(meta.attachments.map((a) => a.id));
+      const merged = [...newItems.filter((a) => !existingIds.has(a.id)), ...meta.attachments].slice(0, 50);
+      await saveTaskMeta(db, { ...meta, attachments: merged }, userId);
+      return merged;
+    }
+    const existing = await listScopeAttachments(db, scope, entityId);
+    const existingIds = new Set(existing.map((a) => a.id));
+    const merged = [...newItems.filter((a) => !existingIds.has(a.id)), ...existing].slice(0, 50);
+    const { error } = await db.from('app_settings').upsert(
+      {
+        key: scopeAttachmentsKey(scope, entityId),
+        value: { scope, entityId, attachments: merged },
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' },
+    );
+    if (error) throw new Error(error.message);
     return merged;
-  }
-  const existing = await listScopeAttachments(db, scope, entityId);
-  const merged = [...newItems, ...existing].slice(0, 50);
-  const { error } = await db.from('app_settings').upsert(
-    {
-      key: scopeAttachmentsKey(scope, entityId),
-      value: { scope, entityId, attachments: merged },
-      updated_by: userId,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'key' },
-  );
-  if (error) throw new Error(error.message);
-  return merged;
+  });
 }
 
 export async function deleteScopeAttachment(
@@ -254,23 +369,26 @@ export async function deleteScopeAttachment(
   attachmentId: string,
   userId: string,
 ): Promise<AttachmentItem[]> {
-  if (scope === 'task') {
-    const meta = await getTaskMeta(db, entityId);
-    const next = meta.attachments.filter((a) => a.id !== attachmentId);
-    await saveTaskMeta(db, { ...meta, attachments: next }, userId);
+  const lockKey = scope === 'task' ? taskMetaKey(entityId) : scopeAttachmentsKey(scope, entityId);
+  return withScopeLock(lockKey, async () => {
+    if (scope === 'task') {
+      const meta = await getTaskMeta(db, entityId);
+      const next = meta.attachments.filter((a) => a.id !== attachmentId);
+      await saveTaskMeta(db, { ...meta, attachments: next }, userId);
+      return next;
+    }
+    const existing = await listScopeAttachments(db, scope, entityId);
+    const next = existing.filter((a) => a.id !== attachmentId);
+    const { error } = await db.from('app_settings').upsert(
+      {
+        key: scopeAttachmentsKey(scope, entityId),
+        value: { scope, entityId, attachments: next },
+        updated_by: userId,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' },
+    );
+    if (error) throw new Error(error.message);
     return next;
-  }
-  const existing = await listScopeAttachments(db, scope, entityId);
-  const next = existing.filter((a) => a.id !== attachmentId);
-  const { error } = await db.from('app_settings').upsert(
-    {
-      key: scopeAttachmentsKey(scope, entityId),
-      value: { scope, entityId, attachments: next },
-      updated_by: userId,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'key' },
-  );
-  if (error) throw new Error(error.message);
-  return next;
+  });
 }

@@ -54,6 +54,16 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     if (body.kind === 'create_template') {
+      if (
+        auth.user.role !== 'OWNER' &&
+        auth.user.role !== 'OFFICE_ADMIN' &&
+        auth.user.role !== 'OPERATIONS_MANAGER'
+      ) {
+        return NextResponse.json(
+          { error: 'FORBIDDEN: Only Owners, Office Admin, or Operations Manager can publish shared document templates.' },
+          { status: 403 },
+        );
+      }
       const title = clampString(body.title, 180);
       const bodyTemplate = clampString(body.bodyTemplate || body.bodyText, 40_000);
       if (!title || !bodyTemplate) {
@@ -61,6 +71,20 @@ export async function POST(req: Request) {
       }
       const existing = await readSetting<DocumentStudioTemplate[]>(CUSTOM_TPL_KEY, []);
       const list = Array.isArray(existing) ? existing : [];
+      const existingSameTitle = list.find((t) => t.title.trim().toLowerCase() === title.trim().toLowerCase());
+      if (existingSameTitle) {
+        const updatedTpl: DocumentStudioTemplate = {
+          ...existingSameTitle,
+          category: clampString(body.category || existingSameTitle.category || 'Company Ops, DSA & Finance', 80),
+          categoryId: (body.categoryId || existingSameTitle.categoryId || 'company_ops_dsa') as DocumentStudioTemplate['categoryId'],
+          stageTag: clampString(body.stageTag || existingSameTitle.stageTag || 'Custom Template', 40),
+          audience: (body.audience || existingSameTitle.audience || 'Client') as DocumentStudioTemplate['audience'],
+          body_template: bodyTemplate,
+        };
+        const nextList = [updatedTpl, ...list.filter((t) => t.code !== existingSameTitle.code)].slice(0, 60);
+        await writeSetting(CUSTOM_TPL_KEY, nextList, auth.user.id);
+        return NextResponse.json({ ok: true, template: updatedTpl, updated: true });
+      }
       const code = `BW-CUSTOM-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
       const newTpl: DocumentStudioTemplate = {
         id: `custom-${Date.now()}`,
@@ -111,7 +135,22 @@ export async function POST(req: Request) {
     }
 
     const db = await getSupabaseAdmin();
-    const code = `DOC-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const dupSince = new Date(Date.now() - 60_000).toISOString();
+    const { data: recentDoc } = await db
+      .from('word_documents')
+      .select('*')
+      .eq('created_by', auth.user.id)
+      .eq('title', title)
+      .gte('created_at', dupSince)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (recentDoc && String(recentDoc.body_text || '') === bodyText) {
+      return NextResponse.json({ ok: true, doc: recentDoc, deduplicated: true }, { status: 200 });
+    }
+
+    const dubaiYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
+    const code = `DOC-${dubaiYear}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const { data: doc, error } = await db
       .from('word_documents')
       .insert({

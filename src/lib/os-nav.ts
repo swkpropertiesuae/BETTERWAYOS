@@ -57,7 +57,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Target,
   Trash2,
   Trophy,
@@ -177,7 +176,7 @@ export const NAV: NavSection[] = [
       // 3. Private Deals & Disbursals
       { group: '3. Private Deals & Disbursals', label: 'Private Deals', to: '/os/corner?tab=fasttrack', icon: Flame, access: 'owner', desc: 'Urgent and VIP cases only the Owner sees' },
       { group: '3. Private Deals & Disbursals', label: 'Disbursal Closing Files', to: '/os/place?tab=closings', icon: ClipboardCheck, access: 'owner', desc: 'Step-by-step files and cheques for each closing' },
-      { group: '3. Private Deals & Disbursals', label: 'Bulk Client Upload', to: '/os/corner?tab=bulkai', icon: Sparkles, access: 'owner', desc: 'Import a sheet or WhatsApp list into leads' },
+      { group: '3. Private Deals & Disbursals', label: 'Bulk Client Upload', to: '/os/corner?tab=bulkai', icon: FileSpreadsheet, access: 'owner', desc: 'Import a sheet or WhatsApp list into leads' },
 
       // 4. Owner Vault, Docs, KYC & APL
       { group: '4. Vault, Docs & APL', label: 'Owner & Client Vault', to: '/os/place?tab=vault', icon: FileLock2, access: 'owner', desc: 'Passports, Emirates IDs, statements and FOL files' },
@@ -400,7 +399,7 @@ export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: A
   website: { blurb: 'Offers, bank rates and updates on betterwaymortgages.com', icon: Globe, tone: 'oasis' },
   team: { blurb: 'Staff, check-in, attendance, leave, visas and payroll', icon: Contact, tone: 'ocean' },
   field: { blurb: 'Field visits with location and SOS', icon: MapPin, tone: 'champ' },
-  ai_lab: { blurb: 'Underwriting cases the team learns from', icon: Sparkles, tone: 'plum' },
+  ai_lab: { blurb: 'Underwriting cases the team learns from', icon: BookOpen, tone: 'plum' },
   tools: { blurb: 'Word editor, templates, PDF tools, translator and calculators', icon: Wrench, tone: 'plum' },
   admin: { blurb: 'Office settings, roles and access', icon: Settings2, tone: 'navy' },
 };

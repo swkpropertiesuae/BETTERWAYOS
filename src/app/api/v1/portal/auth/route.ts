@@ -40,7 +40,11 @@ export async function POST(req: Request) {
       return clearClientPortalCookie(NextResponse.json({ ok: true }));
     }
 
-    const refKey = `portal:${String(body.refId || '').trim().toUpperCase()}`;
+    const cleanRef = String(body.refId || '').trim().toUpperCase();
+    if (!cleanRef) {
+      return NextResponse.json({ error: 'BAD_REQUEST: Reference ID is required.' }, { status: 400 });
+    }
+    const refKey = `portal:${cleanRef}`;
     const lock = checkLoginLockout(refKey);
     if (lock.locked) {
       return NextResponse.json(

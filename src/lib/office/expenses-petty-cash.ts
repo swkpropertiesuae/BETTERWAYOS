@@ -518,7 +518,7 @@ export function computeCompanyExpensesSummary(expenses: CompanyExpenseRecord[]):
       pendingAed = round2(pendingAed + gross);
       pendingCount += 1;
     }
-    if (e.paymentChannel === 'Petty Cash Float') {
+    if (e.status === 'Paid' && e.paymentChannel === 'Petty Cash Float') {
       pettyCashFundedAed = round2(pettyCashFundedAed + gross);
     }
     const prev = catMap.get(e.category) ?? { totalAed: 0, count: 0 };

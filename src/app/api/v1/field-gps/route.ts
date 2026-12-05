@@ -68,7 +68,7 @@ export async function POST(req: Request) {
     const msg = err instanceof Error ? err.message : 'Field GPS error';
     return NextResponse.json(
       { error: msg },
-      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : 400 },
+      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('NOT_FOUND') ? 404 : msg.startsWith('CONFLICT') ? 409 : 400 },
     );
   }
 }

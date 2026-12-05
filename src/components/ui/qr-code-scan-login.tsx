@@ -43,7 +43,7 @@ export interface QrCodeScanLoginProps {
 /**
  * QR Code Scan Login Form with Password Fallback (inspired by 21st.dev/r/dhxwhy/qr-code-scan-login)
  * tailored for Betterway Mortgages OS:
- * - Animated QR scan laser & corner brackets in Betterway logo emerald (#22E2AD/#119C78) & gold (#D4AE52)
+ * - Animated QR scan laser & corner brackets in Betterway logo emerald (#179373/#0E6954) & gold (#D7B158)
  * - Real expiring QR challenge with live countdown, refresh, scanned/confirmed states
  * - Smooth sliding transition to Email + Password fallback
  * - Logs OS check-in & unlock screen-time sessions automatically
@@ -256,7 +256,7 @@ export function QrCodeScanLogin({
 
                 {status === 'loading' && (
                   <div className="flex flex-col items-center gap-2 text-xs text-[var(--bw-muted)]">
-                    <RefreshCw size={22} className="animate-spin text-[#119C78]" />
+                    <QrCode size={22} className="text-[#0E6954]" />
                     <span>Generating secure QR…</span>
                   </div>
                 )}
@@ -342,7 +342,7 @@ export function QrCodeScanLogin({
                     className="h-full rounded-full transition-all duration-1000"
                     style={{
                       width: `${progressPct}%`,
-                      background: 'linear-gradient(90deg, #119C78 0%, #22E2AD 55%, #D4AE52 100%)',
+                      background: 'linear-gradient(90deg, #0E6954 0%, #179373 55%, #D7B158 100%)',
                     }}
                   />
                 </div>

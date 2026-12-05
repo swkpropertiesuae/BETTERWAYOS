@@ -64,20 +64,37 @@ export async function POST(req: Request) {
     }
 
     const db = await getSupabaseAdmin();
-    const { data, error } = await db
+    const recentSince = new Date(Date.now() - 30_000).toISOString();
+    const { data: dupTask } = await db
       .from('tasks')
-      .insert({
-        title,
-        description: clampString(body.description || '', 2000),
-        priority,
-        due_date: dueDate,
-        assigned_to: assignedTo,
-        created_by: auth.user.id,
-        case_id: body.caseId || null,
-      })
       .select('*')
-      .single();
-    if (error) throw new Error(error.message);
+      .eq('created_by', auth.user.id)
+      .eq('assigned_to', assignedTo)
+      .eq('title', title)
+      .eq('due_date', dueDate)
+      .gte('created_at', recentSince)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    let data = dupTask;
+    if (!data) {
+      const inserted = await db
+        .from('tasks')
+        .insert({
+          title,
+          description: clampString(body.description || '', 2000),
+          priority,
+          due_date: dueDate,
+          assigned_to: assignedTo,
+          created_by: auth.user.id,
+          case_id: body.caseId || null,
+        })
+        .select('*')
+        .single();
+      if (inserted.error) throw new Error(inserted.error.message);
+      data = inserted.data;
+    }
 
     const [{ data: usersData }, hydrated] = await Promise.all([
       db.from('users').select('id,name').in('id', [assignedTo, auth.user.id]),

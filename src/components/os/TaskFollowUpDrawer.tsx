@@ -9,7 +9,6 @@ import {
   FileText,
   History,
   ListChecks,
-  Loader2,
   Mail,
   MessageSquare,
   Paperclip,
@@ -328,7 +327,7 @@ export function TaskFollowUpDrawer({
                   onClick={() => void uploadDirectAttachments()}
                   className="bw-btn bw-btn-obsidian w-full text-xs"
                 >
-                  {uploadingDirect ? <Loader2 size={14} className="animate-spin" /> : <Paperclip size={14} />}
+                  <Paperclip size={14} />
                   {uploadingDirect ? 'Uploading...' : `Upload ${directFiles.length} File${directFiles.length === 1 ? '' : 's'} to Task`}
                 </button>
               )}
@@ -365,7 +364,7 @@ export function TaskFollowUpDrawer({
                   <div className="font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
                     <ListChecks size={13} className="text-[var(--bw-primary)]" /> Quick Follow-Up Templates
                   </div>
-                  {loading && <Loader2 size={13} className="animate-spin text-[var(--bw-muted)]" />}
+                  {loading && <span className="text-[11px] font-semibold text-[var(--bw-muted)]">Refreshing…</span>}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_FOLLOWUP_TEMPLATES.map((tpl) => (
@@ -525,7 +524,7 @@ export function TaskFollowUpDrawer({
                 <button type="submit" disabled={saving} className="bw-btn bw-btn-obsidian w-full text-xs">
                   {saving ? (
                     <>
-                      <Loader2 size={14} className="animate-spin" /> Saving Follow-Up...
+                      <Clock size={14} /> Saving Follow-Up...
                     </>
                   ) : nextStage === 'Done' ? (
                     <>

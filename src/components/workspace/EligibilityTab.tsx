@@ -422,7 +422,7 @@ export function EligibilityTab() {
               Open 3-Bank Proposal
             </Link>
             <Link
-              href={`/os/coordinator?create=1&ref=${encodeURIComponent(leadRef)}&name=${encodeURIComponent(clientName)}&price=${encodeURIComponent(String(propVal || 0))}&income=${encodeURIComponent(String(income || 0))}`}
+              href={`/os/coordinator?create=1&ref=${encodeURIComponent(leadRef)}&name=${encodeURIComponent(clientName)}&price=${encodeURIComponent(String(propVal || 0))}&income=${encodeURIComponent(String(isSelfEmployed ? Math.round(summary.monthlyIncomeAed || 0) : income || 0))}`}
               className="bw-btn bw-btn-primary text-xs min-h-[32px] py-1 px-3"
             >
               Proceed to Case Login (Same Ref #) <ArrowRight size={13} />
@@ -511,7 +511,17 @@ export function EligibilityTab() {
             <Field label="Self-Employed Assessment Method">
               <select
                 value={seMethod}
-                onChange={(e) => setSeMethod(e.target.value as SelfEmployedMethod)}
+                onChange={(e) => {
+                  const nextMethod = e.target.value as SelfEmployedMethod;
+                  setSeMethod(nextMethod);
+                  if (!isNonResident) {
+                    if (nextMethod === 'bank_credits_low_doc') {
+                      setBorrowerProfile('self_employed_low_doc');
+                    } else if (borrowerProfile === 'self_employed_low_doc') {
+                      setBorrowerProfile('self_employed_full');
+                    }
+                  }
+                }}
                 className={input}
               >
                 <option value="turnover_12m">12M Company Turnover × Margin × Share %</option>

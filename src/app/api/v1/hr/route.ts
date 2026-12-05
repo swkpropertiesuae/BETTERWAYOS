@@ -107,8 +107,18 @@ export async function POST(req: Request) {
       }
       const leaveId = clampString(body.leaveId, 80);
       if (!leaveId) return NextResponse.json({ error: 'leaveId is required.' }, { status: 400 });
-      const { data: leaveRow } = await db.from('hr_leave_requests').select('id,user_id').eq('id', leaveId).maybeSingle();
+      const { data: leaveRow } = await db
+        .from('hr_leave_requests')
+        .select('id,user_id,status,leave_type,days')
+        .eq('id', leaveId)
+        .maybeSingle();
       if (!leaveRow) return NextResponse.json({ error: 'Leave request not found.' }, { status: 404 });
+      if (String(leaveRow.status || '') !== 'Pending') {
+        return NextResponse.json(
+          { error: `CONFLICT: Leave request has already been decided (${leaveRow.status}).` },
+          { status: 409 },
+        );
+      }
       if (leaveRow.user_id === auth.user.id && auth.user.role !== 'OWNER') {
         return NextResponse.json({ error: 'FORBIDDEN: You cannot decide your own leave request.' }, { status: 403 });
       }
@@ -117,9 +127,22 @@ export async function POST(req: Request) {
         .from('hr_leave_requests')
         .update({ status: decision, decided_by: auth.user.id })
         .eq('id', leaveId)
+        .eq('status', 'Pending')
         .select('*')
-        .single();
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (!data) {
+        return NextResponse.json({ error: 'CONFLICT: Leave request was already decided concurrently.' }, { status: 409 });
+      }
+      if (decision === 'Approved') {
+        const { syncApprovedLeaveToStaffMaster } = await import('@/lib/hr/staff-master-store');
+        await syncApprovedLeaveToStaffMaster(
+          String(data.user_id),
+          String(data.leave_type || leaveRow.leave_type || 'Annual Leave'),
+          Number(data.days ?? leaveRow.days ?? 0),
+          auth.user.id,
+        ).catch(() => undefined);
+      }
       await logAudit(auth.user, 'hr_leave_requests', leaveId, `HR_LEAVE_${decision.toUpperCase()}`, {
         employeeId: data.user_id,
       });
@@ -131,7 +154,35 @@ export async function POST(req: Request) {
     if (!ISO_DATE_RE.test(fromDate) || !ISO_DATE_RE.test(toDate) || toDate < fromDate) {
       return NextResponse.json({ error: 'Valid ISO fromDate and toDate (toDate >= fromDate) are required.' }, { status: 400 });
     }
-    const days = Math.round(parseFiniteNumber(body.days, { fallback: 1, min: 1, max: 365 }));
+    const fromMs = Date.parse(`${fromDate}T00:00:00Z`);
+    const toMs = Date.parse(`${toDate}T00:00:00Z`);
+    const maxCalendarDays = Math.floor((toMs - fromMs) / 86_400_000) + 1;
+    const requestedDays = Math.round(parseFiniteNumber(body.days, { fallback: maxCalendarDays, min: 1, max: 365 }));
+    if (requestedDays > maxCalendarDays) {
+      return NextResponse.json(
+        { error: `Requested days (${requestedDays}) cannot exceed the inclusive calendar span (${maxCalendarDays} day(s)).` },
+        { status: 400 },
+      );
+    }
+
+    const { data: overlapping } = await db
+      .from('hr_leave_requests')
+      .select('id,from_date,to_date,status')
+      .eq('user_id', auth.user.id)
+      .in('status', ['Pending', 'Approved'])
+      .lte('from_date', toDate)
+      .gte('to_date', fromDate)
+      .limit(5);
+    if ((overlapping ?? []).length > 0) {
+      return NextResponse.json(
+        {
+          error: `CONFLICT: You already have a ${overlapping![0].status} leave request (${overlapping![0].from_date} to ${overlapping![0].to_date}) overlapping these dates.`,
+        },
+        { status: 409 },
+      );
+    }
+
+    const days = requestedDays;
     const leaveType = VALID_LEAVE_TYPES.has(String(body.leaveType)) ? String(body.leaveType) : 'Annual Leave';
 
     const { data, error } = await db

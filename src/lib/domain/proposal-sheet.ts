@@ -117,8 +117,9 @@ export function maxLtvPct(input: {
   propertyValueAed: number;
   firstProperty: boolean;
 }): number {
-  if (input.residency === 'Non-Resident' || input.employment.startsWith('Non-Resident')) return 60;
-  if (input.employment === 'Self Employed (Low Doc)') return input.firstProperty ? 60 : 50;
+  const lowDocCap = input.employment === 'Self Employed (Low Doc)' ? (input.firstProperty ? 60 : 50) : 100;
+  if (input.residency === 'Non-Resident' || input.employment.startsWith('Non-Resident')) return Math.min(60, lowDocCap);
+  if (input.employment === 'Self Employed (Low Doc)') return lowDocCap;
   if (!input.firstProperty) return input.residency === 'UAE National' ? 65 : 60;
   if (input.residency === 'UAE National') return input.propertyValueAed <= 5_000_000 ? 85 : 75;
   return input.propertyValueAed <= 5_000_000 ? 80 : 70;
@@ -146,8 +147,8 @@ export function findBank(code: string, banks: ProposalBank[] = PROPOSAL_BANKS): 
 
 /** Excel PMT for a positive principal (returns the positive payment). */
 export function pmt(monthlyRate: number, months: number, principal: number): number {
-  if (principal <= 0 || months <= 0) return 0;
-  if (monthlyRate === 0) return principal / months;
+  if (!Number.isFinite(monthlyRate) || !Number.isFinite(months) || !Number.isFinite(principal) || principal <= 0 || months <= 0) return 0;
+  if (monthlyRate <= 0) return principal / months;
   return (principal * monthlyRate) / (1 - Math.pow(1 + monthlyRate, -months));
 }
 
@@ -260,10 +261,14 @@ export function bankOptionDefaults(
   }
   const bank = findBank(bankCode, liveOverrides?.banks);
   const terms = bank?.profiles[profile] ?? null;
-  const followOn =
+  const rawFollowOn =
     terms && terms.followOnMarginPct != null
       ? Math.round((terms.followOnMarginPct + eiborPct(terms.followOnEiborMonths, liveOverrides?.eibor)) * 100) / 100
       : null;
+  const followOn =
+    rawFollowOn != null && terms?.floorRatePct != null && Number.isFinite(terms.floorRatePct)
+      ? Math.max(terms.floorRatePct, rawFollowOn)
+      : rawFollowOn;
   return {
     bankCode: bank ? bankCode : '',
     loanProfile: profile,
@@ -620,7 +625,13 @@ export function calculateProposal(p: ProposalInput): ProposalResult {
   const problems: string[] = [];
   if (!(p.propertyValueAed > 0)) problems.push('Enter the property value.');
   if (!outcomes.some((o) => o)) problems.push('Choose at least one bank.');
-  const codes = p.options.map((o) => o.bankCode).filter(Boolean);
+  const codes = p.options
+    .filter((o) => Boolean(o.bankCode))
+    .map((o) =>
+      isCustomBankCode(o.bankCode)
+        ? `custom:${(o.customBankName || o.bankCode).trim().toLowerCase()}`
+        : o.bankCode,
+    );
   if (new Set(codes).size !== codes.length) problems.push('The same bank is chosen twice.');
   outcomes.forEach((o, i) => {
     if (o && !o.ok) problems.push(`Option ${i + 1}: ${o.errors.join(' ')}`);

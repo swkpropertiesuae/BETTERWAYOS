@@ -14,9 +14,18 @@ import {
 } from '@/lib/meetings/types';
 
 const ROOM_PREFIX = 'office:meetings:';
+const SIGNAL_PREFIX = 'office:meeting_signals:';
 const CONNECTOR_KEY = 'office:meeting_connectors';
 
 const roomKey = (id: string) => `${ROOM_PREFIX}${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
+const signalKey = (id: string) => `${SIGNAL_PREFIX}${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
+
+function canViewMeetingRoom(room: MeetingRoom, userId: string, role: string): boolean {
+  if (role === 'OWNER') return true;
+  if (room.kind !== 'direct') return true;
+  if (room.hostId === userId) return true;
+  return Array.isArray(room.invitedUserIds) && room.invitedUserIds.includes(userId);
+}
 
 export async function GET() {
   const auth = await requireSession();
@@ -31,7 +40,7 @@ export async function GET() {
 
   const now = Date.now();
   const rooms = Object.values(roomsMap)
-    .filter((r): r is MeetingRoom => Boolean(r && r.id))
+    .filter((r): r is MeetingRoom => Boolean(r && r.id) && canViewMeetingRoom(r, auth.user.id, auth.user.role))
     .map((r) => ({
       ...r,
       activeParticipants: (r.activeParticipants ?? []).filter(
@@ -56,6 +65,9 @@ export async function POST(req: Request) {
     const action = String(body.action ?? 'create');
 
     if (action === 'save_connectors') {
+      if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+        return NextResponse.json({ error: 'FORBIDDEN: Meeting connector settings are restricted to Owners & Office Admin.' }, { status: 403 });
+      }
       const cur = {
         ...DEFAULT_MEETING_CONNECTORS,
         ...((await readSetting<Partial<MeetingConnectorConfig> | null>(CONNECTOR_KEY, null)) ?? {}),
@@ -117,7 +129,7 @@ export async function POST(req: Request) {
       }
 
       const invitedUserIds = Array.isArray(body.invitedUserIds)
-        ? body.invitedUserIds.map((x) => String(x)).filter(Boolean).slice(0, 40)
+        ? [...new Set(body.invitedUserIds.map((x) => String(x).trim()).filter(Boolean))].slice(0, 40)
         : [];
 
       const room: MeetingRoom = {
@@ -173,10 +185,11 @@ export async function POST(req: Request) {
       if (!roomId) return NextResponse.json({ error: 'roomId required' }, { status: 400 });
       const existing = await readSetting<MeetingRoom | null>(roomKey(roomId), null);
       if (!existing) return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+      if (existing.hostId !== auth.user.id && auth.user.role !== 'OWNER') {
+        return NextResponse.json({ error: `FORBIDDEN: Only the meeting host or Owner can ${action} this meeting.` }, { status: 403 });
+      }
+      await deleteSetting(signalKey(roomId)).catch(() => undefined);
       if (action === 'delete') {
-        if (existing.hostId !== auth.user.id && auth.user.role !== 'OWNER') {
-          return NextResponse.json({ error: 'Only host or Owner can delete this meeting.' }, { status: 403 });
-        }
         await deleteSetting(roomKey(roomId));
         return NextResponse.json({ ok: true });
       }

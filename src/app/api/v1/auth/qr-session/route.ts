@@ -47,6 +47,8 @@ function getOrigin(req: Request): string {
   }
 }
 
+const inFlightConsumptions = new Set<string>();
+
 export async function GET(req: Request) {
   const challengeId = new URL(req.url).searchParams.get('challengeId')?.trim() || '';
   if (!challengeId || !/^qr_[a-zA-Z0-9_-]{8,50}$/.test(challengeId)) {
@@ -63,65 +65,59 @@ export async function GET(req: Request) {
   }
 
   if (rec.status === 'confirmed' && rec.approvedUserId && !rec.consumed) {
-    const db = await getSupabaseAdmin();
-    const { data: userRow } = await db
-      .from('users')
-      .select('id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active')
-      .eq('id', rec.approvedUserId)
-      .eq('active', true)
-      .maybeSingle();
-
-    if (!userRow) {
-      return NextResponse.json({ status: 'expired' as QrChallengeStatus });
+    if (inFlightConsumptions.has(challengeId)) {
+      return NextResponse.json({
+        status: 'confirmed' as QrChallengeStatus,
+        purpose: rec.purpose,
+        expiresAt: rec.expiresAt,
+        approvedUserName: rec.approvedUserName,
+      });
     }
+    inFlightConsumptions.add(challengeId);
+    try {
+      const fresh = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
+      if (!fresh || fresh.consumed || !fresh.approvedUserId) {
+        return NextResponse.json({ status: 'expired' as QrChallengeStatus });
+      }
+      const db = await getSupabaseAdmin();
+      const { data: userRow } = await db
+        .from('users')
+        .select('id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active')
+        .eq('id', fresh.approvedUserId)
+        .eq('active', true)
+        .maybeSingle();
 
-    const sessionUser = toSessionUser(userRow);
-    await writeSetting(keyFor(challengeId), { ...rec, consumed: true }, sessionUser.id);
+      if (!userRow) {
+        return NextResponse.json({ status: 'expired' as QrChallengeStatus });
+      }
 
-    // Log OS screen-time check-in or unlock immediately
-    await recordScreenTimeEvent(sessionUser, {
-      kind: rec.purpose === 'unlock' ? 'unlock' : 'checkin',
-      method: 'qr',
-      deviceLabel: rec.deviceLabel,
-    }).catch(() => {});
+      const sessionUser = toSessionUser(userRow);
+      await writeSetting(keyFor(challengeId), { ...fresh, consumed: true }, sessionUser.id);
 
-    // Also record attendance event if this is a fresh sign-in check-in
-    if (rec.purpose === 'signin') {
-      const dubaiTimeStr = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Dubai',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      })
-        .format(new Date())
-        .toUpperCase();
-      await db
-        .from('attendance_events')
-        .insert({
-          user_id: sessionUser.id,
-          emp_code: sessionUser.empCode,
-          attendance_date_dubai: todayDubaiIso(),
-          source: 'OFFICE_QR',
-          event_kind: 'CHECK_IN',
-          dubai_time_str: dubaiTimeStr,
-          note: `OS QR Sign-In Check-In (${rec.deviceLabel})`,
-        })
-        .then(() => undefined, () => undefined);
+      // Log OS workstation screen-time check-in or unlock (physical attendance requires verified Reception QR / Hikvision / GPS)
+      await recordScreenTimeEvent(sessionUser, {
+        kind: fresh.purpose === 'unlock' ? 'unlock' : 'checkin',
+        method: 'qr',
+        deviceLabel: fresh.deviceLabel,
+      }).catch(() => {});
+
+      await logAudit(sessionUser, 'users', sessionUser.id, fresh.purpose === 'unlock' ? 'QR_OS_UNLOCK' : 'QR_OS_SIGNIN', {
+        challengeId,
+        deviceLabel: fresh.deviceLabel,
+        dateDubai: todayDubaiIso(),
+      }).catch(() => {});
+
+      const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
+      const res = NextResponse.json({
+        ok: true,
+        status: 'confirmed' as QrChallengeStatus,
+        purpose: fresh.purpose,
+        user: sessionUser,
+      });
+      return attachSessionCookie(res, token);
+    } finally {
+      inFlightConsumptions.delete(challengeId);
     }
-
-    await logAudit(sessionUser, 'users', sessionUser.id, rec.purpose === 'unlock' ? 'QR_OS_UNLOCK' : 'QR_OS_SIGNIN', {
-      challengeId,
-      deviceLabel: rec.deviceLabel,
-    }).catch(() => {});
-
-    const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
-    const res = NextResponse.json({
-      ok: true,
-      status: 'confirmed' as QrChallengeStatus,
-      purpose: rec.purpose,
-      user: sessionUser,
-    });
-    return attachSessionCookie(res, token);
   }
 
   return NextResponse.json({

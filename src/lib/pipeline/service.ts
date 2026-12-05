@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { SessionUser, StageCode } from '@/lib/domain/types';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
-import { getChecklistForProfile, PIPELINE_STAGES, type BorrowerProfileType } from '@/lib/domain/workflow';
+import { getChecklistForProfile, PIPELINE_STAGES, STAGE_ORDER_MAP, type BorrowerProfileType } from '@/lib/domain/workflow';
 import { calculateCbuaeEligibility } from '@/lib/domain/cbuae-math';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
@@ -37,6 +37,12 @@ export function todayDubaiIso(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
 }
 
+function normalizePhoneDigits(phone: string): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 7) return digits;
+  return digits.length > 9 ? digits.slice(-9) : digits;
+}
+
 export async function ingestDailyEnquiry(input: {
   contactName: string;
   contactPhone: string;
@@ -56,6 +62,8 @@ export async function ingestDailyEnquiry(input: {
   partnerBrn?: string;
   assignedTo?: string;
   notes?: string;
+  preferredReferenceCode?: string;
+  dedupeWindowMinutes?: number;
 }) {
   // Central trust-boundary validation: every caller (public intake, CRM, sales, WhatsApp) passes through here.
   const contactName = clampString(input.contactName, 160);
@@ -66,7 +74,53 @@ export async function ingestDailyEnquiry(input: {
     ? (input.borrowerProfile as BorrowerProfileType)
     : 'salaried';
   const db = await getSupabaseAdmin();
-  const referenceCode = `BW-ENQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  const dedupeMinutes = Number(input.dedupeWindowMinutes || 0);
+  if (dedupeMinutes > 0) {
+    const targetDigits = normalizePhoneDigits(contactPhone);
+    if (targetDigits.length >= 7) {
+      const sinceIso = new Date(Date.now() - dedupeMinutes * 60_000).toISOString();
+      const { data: recentLeads } = await db
+        .from('leads')
+        .select('*')
+        .eq('deleted_soft', false)
+        .gte('created_at', sinceIso)
+        .order('created_at', { ascending: false })
+        .limit(150);
+      const match = (recentLeads ?? []).find(
+        (r: { status?: string; contact_phone?: string }) =>
+          r.status !== 'Lost' &&
+          r.status !== 'Cancelled' &&
+          normalizePhoneDigits(String(r.contact_phone || '')) === targetDigits,
+      );
+      if (match) {
+        const incomingNote = clampString(input.notes, 1000);
+        const existingNotes = String(match.notes || '');
+        const mergedNotes =
+          incomingNote && !existingNotes.includes(incomingNote)
+            ? clampString(existingNotes ? `${existingNotes}\n${incomingNote}` : incomingNote, 2000)
+            : existingNotes;
+        const { data: refreshed } = await db
+          .from('leads')
+          .update({
+            notes: mergedNotes,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', match.id)
+          .select('*')
+          .single();
+        return refreshed ?? match;
+      }
+    }
+  }
+
+  const cleanedPreferred = clampString(input.preferredReferenceCode ?? '', 40)
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '');
+  const referenceCode =
+    cleanedPreferred.length >= 6
+      ? cleanedPreferred
+      : `BW-ENQ-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const price = parseFiniteNumber(input.propertyPriceAed, { fallback: 2_500_000, min: 0, max: 500_000_000 }) || 2_500_000;
   const downPaymentPct = parseFiniteNumber(input.downPaymentPct, { fallback: 20, min: 0, max: 100 });
   const monthlyIncome = parseFiniteNumber(input.monthlyIncomeAed, { fallback: 45_000, min: 0, max: 50_000_000 }) || 45_000;
@@ -163,14 +217,25 @@ export async function createMortgageCaseWithVault(
 
   let resolvedPhone = String(input.borrowerPhone || '').trim();
   if (input.leadId) {
-    const { data: srcLead } = await db
-      .from('leads')
-      .select('contact_phone,assigned_to')
-      .eq('id', input.leadId)
-      .eq('deleted_soft', false)
-      .maybeSingle();
+    const [{ data: srcLead }, { data: existingCase }] = await Promise.all([
+      db
+        .from('leads')
+        .select('contact_phone,assigned_to,status')
+        .eq('id', input.leadId)
+        .eq('deleted_soft', false)
+        .maybeSingle(),
+      db
+        .from('mortgage_cases')
+        .select('id,case_code')
+        .eq('lead_id', input.leadId)
+        .eq('deleted_soft', false)
+        .maybeSingle(),
+    ]);
     if (!srcLead) {
       throw new Error('NOT_FOUND: Source lead not found.');
+    }
+    if (existingCase) {
+      throw new Error(`CONFLICT: Lead is already converted to Mortgage Case ${existingCase.case_code}.`);
     }
     if (scope === 'OWN' && srcLead.assigned_to !== actor.id) {
       throw new Error('FORBIDDEN: Advisors can only convert their own assigned leads.');
@@ -272,6 +337,7 @@ export async function advanceMortgageStage(
   nextStage: StageCode,
   evidenceNote: string,
   actor: SessionUser,
+  opts?: { allowRollback?: boolean },
 ) {
   if (!evidenceNote.trim()) {
     throw new Error('Mandatory stage exit evidence note is required before advancing stage.');
@@ -280,6 +346,17 @@ export async function advanceMortgageStage(
   if (!stageDef) throw new Error(`Invalid stage code: ${nextStage}`);
 
   const existing = await assertCaseAccess(caseId, actor);
+  const currentOrder = STAGE_ORDER_MAP[existing.stage_code as StageCode] ?? 0;
+  const nextOrder = STAGE_ORDER_MAP[nextStage] ?? 0;
+  if (nextStage === existing.stage_code) {
+    throw new Error(`CONFLICT: Case is already at stage ${nextStage}.`);
+  }
+  if (nextOrder < currentOrder && !(actor.role === 'OWNER' && opts?.allowRollback === true)) {
+    throw new Error(
+      `BAD_REQUEST: Stage cannot move backward (${existing.stage_code} -> ${nextStage}) without Owner rollback override.`,
+    );
+  }
+
   const db = await getSupabaseAdmin();
 
   const prevLog = Array.isArray(existing.stage_evidence_log) ? existing.stage_evidence_log : [];
@@ -322,7 +399,7 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
   const db = await getSupabaseAdmin();
   const { data: doc, error } = await db
     .from('case_documents')
-    .select('id,case_id,doc_name,mortgage_cases(case_code,advisor_id)')
+    .select('id,case_id,doc_name,storage_path,status,mortgage_cases(case_code,advisor_id)')
     .eq('id', docId)
     .single();
   if (error || !doc) throw new Error('Vault document slot not found.');
@@ -331,11 +408,15 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
   if (scope === 'OWN' && mc?.advisor_id !== actor.id) {
     throw new Error('FORBIDDEN: Advisors may only upload documents for their own assigned cases.');
   }
+  if (String(doc.status || '') === 'Verified' && actor.role !== 'OWNER') {
+    throw new Error('CONFLICT: Verified vault documents cannot be overwritten without Owner authorization.');
+  }
 
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
   if (!isAllowedUploadFileName(safeName)) {
     throw new Error('UNSUPPORTED_FILE_TYPE: Only PDF, JPG, PNG, WEBP, Excel, CSV, Word, or TXT files are permitted in the vault.');
   }
+  const previousPath = doc.storage_path ? String(doc.storage_path) : '';
   const storagePath = `${mc?.case_code || doc.case_id}/${doc.id}-${Date.now()}-${safeName}`;
   const { data: signed, error: signErr } = await db.storage.from('client-vault').createSignedUploadUrl(storagePath);
   if (signErr || !signed) throw new Error(`Storage signed URL error: ${signErr?.message}`);
@@ -351,6 +432,10 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
       updated_at: new Date().toISOString(),
     })
     .eq('id', docId);
+
+  if (previousPath && previousPath !== storagePath) {
+    await db.storage.from('client-vault').remove([previousPath]).catch(() => undefined);
+  }
 
   const vaultId = `VLT-${String(doc.id).replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
   await db.from('master_vault_index').upsert(
@@ -389,6 +474,7 @@ export async function bookPropertyValuation(
   actor: SessionUser,
 ) {
   await assertCaseAccess(input.caseId, actor);
+  const bankKey = clampString(input.bankKey, 40);
   const valuationCompany = clampString(input.valuationCompany, 120);
   const accessContact = clampString(input.accessContact, 200);
   const bookedDate = clampString(input.bookedDate, 40);
@@ -397,11 +483,24 @@ export async function bookPropertyValuation(
     throw new Error('Valuation company and a valid booked date are required.');
   }
   const db = await getSupabaseAdmin();
+  const { data: existingVal } = await db
+    .from('case_valuations')
+    .select('id,status,booked_date')
+    .eq('case_id', input.caseId)
+    .eq('bank_key', bankKey)
+    .in('status', ['Booked', 'Scheduled', 'In Progress'])
+    .maybeSingle();
+  if (existingVal) {
+    throw new Error(
+      `CONFLICT: An active valuation (${existingVal.booked_date || existingVal.status}) is already booked for ${bankKey} on this case.`,
+    );
+  }
+
   const { data: val, error } = await db
     .from('case_valuations')
     .insert({
       case_id: input.caseId,
-      bank_key: clampString(input.bankKey, 40),
+      bank_key: bankKey,
       valuation_company: valuationCompany,
       access_contact: accessContact,
       booked_date: bookedDate,
@@ -421,7 +520,7 @@ export async function bookPropertyValuation(
     assigned_to: actor.id,
     case_id: input.caseId,
     status: 'Scheduled',
-    notes,
+    notes: clampString(`[VAL:${val.id}] ${notes}`.trim(), 2000),
   });
 
   await logAudit(actor, 'case_valuations', val.id, 'VALUATION_BOOKED', {

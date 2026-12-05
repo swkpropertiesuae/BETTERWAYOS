@@ -14,13 +14,10 @@ import {
 import { appendTaskFollowUp, getTaskMeta, listScopeAttachments } from '@/lib/workspace/task-followups-server';
 import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
 
+import { canAccessTask } from '@/lib/tasks/unified';
+
 function canManageTask(user: { id: string; role: string }, task: { assigned_to: string; created_by: string }): boolean {
-  const isSupervisor =
-    user.role === 'OWNER' ||
-    user.role === 'OFFICE_ADMIN' ||
-    user.role === 'TEAM_MANAGER' ||
-    user.role === 'OPERATIONS_MANAGER';
-  return isSupervisor || task.assigned_to === user.id || task.created_by === user.id;
+  return canAccessTask(user as Parameters<typeof canAccessTask>[0], task);
 }
 
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -99,7 +96,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const safeNextDate = body.nextFollowUpDate && ISO_DATE_RE.test(body.nextFollowUpDate) ? body.nextFollowUpDate : null;
     const safeNextTime = body.nextFollowUpTime && /^\d{2}:\d{2}$/.test(body.nextFollowUpTime) ? body.nextFollowUpTime : null;
 
-    const { meta, entry } = await appendTaskFollowUp(db, id, auth.user, {
+    const { meta, entry, deduplicated } = await appendTaskFollowUp(db, id, auth.user, {
       channel,
       outcome,
       note,
@@ -128,7 +125,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       .select('*')
       .single();
 
-    if (nextStage === 'Escalated') {
+    if (nextStage === 'Escalated' && !deduplicated) {
       const { data: owners } = await db.from('users').select('id').eq('role', 'OWNER').eq('active', true);
       const notifs = (owners ?? [])
         .filter((o) => o.id !== auth.user.id)

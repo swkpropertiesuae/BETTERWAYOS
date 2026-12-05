@@ -108,7 +108,6 @@ export const ChevronRight = g(P.CaretRight, 'ChevronRight');
 export const Menu = g(P.List, 'Menu');
 export const PanelLeft = g(P.SidebarSimple, 'PanelLeft');
 export const UserRound = g(P.UserCircle, 'UserRound');
-export const Sparkles = g(P.Sparkle, 'Sparkles');
 export const LayoutGrid = g(P.SquaresFour, 'LayoutGrid');
 export const ListChecks = g(P.ListChecks, 'ListChecks');
 export const Loader2 = g(P.CircleNotch, 'Loader2');

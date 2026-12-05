@@ -40,23 +40,34 @@ function round6(v: number): number {
   return Math.round(v * 1_000_000) / 1_000_000;
 }
 
+function formatValidYmd(year: number, month: number, day: number): string | null {
+  if (!Number.isInteger(year) || year < 2000 || year > 2099) return null;
+  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
+  const maxDay = new Date(year, month, 0).getDate();
+  if (!Number.isInteger(day) || day < 1 || day > maxDay) return null;
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 /** Normalizes CBUAE English/Arabic date strings ("04 December 2026", "04/12/2026", "2026-12-04") to YYYY-MM-DD. */
 export function normalizeCbuaeDate(raw: string | null | undefined): string | null {
   const s = String(raw || '').trim();
   if (!s) return null;
   const iso = /\b(20\d{2})-(\d{2})-(\d{2})\b/.exec(s);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  if (iso) {
+    return formatValidYmd(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  }
   const dmySlash = /\b(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})\b/.exec(s);
   if (dmySlash) {
-    return `${dmySlash[3]}-${dmySlash[2].padStart(2, '0')}-${dmySlash[1].padStart(2, '0')}`;
+    return formatValidYmd(Number(dmySlash[3]), Number(dmySlash[2]), Number(dmySlash[1]));
   }
   const tokens = s.replace(/[,]/g, ' ').split(/\s+/).filter(Boolean);
   for (let i = 0; i < tokens.length - 2; i++) {
     const day = Number(tokens[i]);
     const mon = MONTH_MAP[tokens[i + 1].toLowerCase()];
     const year = Number(tokens[i + 2]);
-    if (Number.isInteger(day) && day >= 1 && day <= 31 && mon && Number.isInteger(year) && year >= 2020 && year <= 2040) {
-      return `${year}-${mon}-${String(day).padStart(2, '0')}`;
+    if (mon && year >= 2020 && year <= 2040) {
+      const formatted = formatValidYmd(year, Number(mon), day);
+      if (formatted) return formatted;
     }
   }
   return null;
@@ -548,12 +559,43 @@ export async function saveRatesAutoSyncConfig(patch: Partial<RatesAutoSyncConfig
   return next;
 }
 
+export const LIVE_RATES_DRAFT_PREFIX = 'live_market_rates_draft:';
+let rateDraftMutex: Promise<unknown> = Promise.resolve();
+
+async function withRateDraftLock<T>(fn: () => Promise<T>): Promise<T> {
+  const prev = rateDraftMutex;
+  let release!: () => void;
+  const current = new Promise<void>((res) => {
+    release = res;
+  });
+  rateDraftMutex = prev.then(() => current, () => current);
+  await prev.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
 export async function loadPendingRateDrafts(): Promise<PendingRateDraft[]> {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     try {
       const db = await getSupabaseAdmin();
-      const { data } = await db.from('app_settings').select('value').eq('key', LIVE_RATES_DRAFTS_KEY).maybeSingle();
-      if (Array.isArray(data?.value)) return data.value as PendingRateDraft[];
+      const [{ data: legacy }, { data: perRow }] = await Promise.all([
+        db.from('app_settings').select('value').eq('key', LIVE_RATES_DRAFTS_KEY).maybeSingle(),
+        db.from('app_settings').select('key,value').like('key', `${LIVE_RATES_DRAFT_PREFIX}%`).limit(100),
+      ]);
+      const byId = new Map<string, PendingRateDraft>();
+      if (Array.isArray(legacy?.value)) {
+        for (const d of legacy.value as PendingRateDraft[]) {
+          if (d?.id) byId.set(d.id, d);
+        }
+      }
+      for (const row of perRow ?? []) {
+        const d = row?.value as PendingRateDraft | undefined;
+        if (d?.id) byId.set(d.id, d);
+      }
+      return [...byId.values()].sort((a, b) => String(b.createdAtIso ?? '').localeCompare(String(a.createdAtIso ?? '')));
     } catch {
       /* fallback */
     }
@@ -565,18 +607,38 @@ export async function savePendingRateDrafts(drafts: PendingRateDraft[]): Promise
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     return false;
   }
-  try {
-    const db = await getSupabaseAdmin();
-    const { error } = await db
-      .from('app_settings')
-      .upsert(
-        { key: LIVE_RATES_DRAFTS_KEY, value: drafts.slice(0, 30), updated_at: new Date().toISOString() },
-        { onConflict: 'key' },
-      );
-    return !error;
-  } catch {
-    return false;
-  }
+  return withRateDraftLock(async () => {
+    try {
+      const db = await getSupabaseAdmin();
+      const trimmed = drafts.filter((d) => Boolean(d?.id)).slice(0, 30);
+      const nowIso = new Date().toISOString();
+      if (trimmed.length > 0) {
+        const upserts = trimmed.map((d) => ({
+          key: `${LIVE_RATES_DRAFT_PREFIX}${d.id}`,
+          value: d,
+          updated_at: nowIso,
+        }));
+        const { error } = await db.from('app_settings').upsert(upserts, { onConflict: 'key' });
+        if (error) return false;
+      }
+      const keepKeys = new Set(trimmed.map((d) => `${LIVE_RATES_DRAFT_PREFIX}${d.id}`));
+      const { data: existingRows } = await db
+        .from('app_settings')
+        .select('key')
+        .like('key', `${LIVE_RATES_DRAFT_PREFIX}%`)
+        .limit(200);
+      const staleKeys = (existingRows ?? [])
+        .map((r) => String(r.key))
+        .filter((k) => !keepKeys.has(k));
+      staleKeys.push(LIVE_RATES_DRAFTS_KEY);
+      if (staleKeys.length > 0) {
+        await db.from('app_settings').delete().in('key', staleKeys).then(() => undefined, () => undefined);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**

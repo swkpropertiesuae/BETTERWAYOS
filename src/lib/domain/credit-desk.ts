@@ -18,12 +18,20 @@ export function computeCreditCardDbrImpact(
   stressRatePct = 6.5,
   tenureYears = 25,
 ) {
-  const oldTotal = cards.reduce((s, c) => s + Math.max(0, Number(c.oldLimitAed || 0)), 0);
-  const newTotal = cards.reduce((s, c) => s + Math.max(0, Number(c.newLimitAed || 0)), 0);
+  let oldTotal = 0;
+  let newTotal = 0;
+  for (const c of cards ?? []) {
+    const oldLim = Math.max(0, Number.isFinite(Number(c?.oldLimitAed)) ? Number(c.oldLimitAed) : 0);
+    const rawNew = Math.max(0, Number.isFinite(Number(c?.newLimitAed)) ? Number(c.newLimitAed) : 0);
+    oldTotal += oldLim;
+    newTotal += Math.min(oldLim, rawNew);
+  }
   const limitReduced = Math.max(0, oldTotal - newTotal);
   const monthlyDbrFreedAed = Math.round(limitReduced * 0.05);
+  const safeStress = Number.isFinite(stressRatePct) && stressRatePct >= 0 ? stressRatePct : 6.5;
+  const safeTenure = Number.isFinite(tenureYears) && tenureYears > 0 ? Math.min(25, tenureYears) : 25;
   // Banks count 5% of each card limit as a monthly debt. The freed amount can carry extra mortgage EMI,
   // valued at the stressed rate (default 6.5%) over 25 years, the same test used for eligibility.
-  const extraMortgageCapacityAed = calculateMaxPrincipalFromEmi(monthlyDbrFreedAed, stressRatePct, tenureYears);
+  const extraMortgageCapacityAed = calculateMaxPrincipalFromEmi(monthlyDbrFreedAed, safeStress, safeTenure);
   return { oldTotal, newTotal, limitReduced, monthlyDbrFreedAed, extraMortgageCapacityAed };
 }

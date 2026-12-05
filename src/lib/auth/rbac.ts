@@ -124,8 +124,24 @@ const CAPABILITIES: Record<UserRole, RoleCapabilities> = {
   },
 };
 
+const LEAST_PRIVILEGE_CAPABILITIES: RoleCapabilities = {
+  canAccessExecutive: false,
+  canAccessPrivacyFastTrack: false,
+  canAccessOwnerConsolidatedVat: false,
+  canWriteMasterDirect: false,
+  canProposeMasterChange: false,
+  canEditSecurityMasters: false,
+  canApproveOwnerQueues: false,
+  pipelineScope: 'NONE',
+  canViewStandardAccounts: false,
+  canManageWebsiteStudio: false,
+  canManageHr: false,
+  canViewFieldGpsAll: false,
+  canUnmaskPhoneDirect: false,
+};
+
 export function getCapabilitiesForRole(role: UserRole): RoleCapabilities {
-  return CAPABILITIES[role];
+  return CAPABILITIES[role] ?? LEAST_PRIVILEGE_CAPABILITIES;
 }
 
 export function canAccessExecutive(user: SessionUser): boolean {
@@ -134,11 +150,21 @@ export function canAccessExecutive(user: SessionUser): boolean {
 
 export function canViewRecord(
   user: SessionUser,
-  resource: 'leads' | 'mortgage_cases' | 'case_documents' | 'privacy_fast_track_jobs' | 'privacy_fast_track_invoices',
+  resource:
+    | 'leads'
+    | 'mortgage_cases'
+    | 'case_documents'
+    | 'privacy_fast_track_jobs'
+    | 'privacy_fast_track_invoices'
+    | 'privacy_fast_track_docs',
   assignedUserId?: string | null,
   privateToOwnerId?: string | null,
 ): boolean {
-  if (resource === 'privacy_fast_track_jobs' || resource === 'privacy_fast_track_invoices') {
+  if (
+    resource === 'privacy_fast_track_jobs' ||
+    resource === 'privacy_fast_track_invoices' ||
+    resource === 'privacy_fast_track_docs'
+  ) {
     if (user.role !== 'OWNER') return false;
     if (privateToOwnerId && privateToOwnerId !== user.id) return false;
     return true;

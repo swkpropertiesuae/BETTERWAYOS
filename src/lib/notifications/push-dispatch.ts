@@ -66,52 +66,80 @@ export async function getUserPushState(userId: string): Promise<StoredUserPushSt
   return { devices: [], prefs: DEFAULT_USER_PUSH_PREFS };
 }
 
+const userPushLocks = new Map<string, Promise<unknown>>();
+
+async function withUserPushLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  const key = `${PUSH_KEY_PREFIX}${userId}`;
+  const prev = userPushLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((res) => {
+    release = res;
+  });
+  const chained = prev.then(() => current, () => current);
+  userPushLocks.set(key, chained);
+  await prev.catch(() => undefined);
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (userPushLocks.get(key) === chained) {
+      userPushLocks.delete(key);
+    }
+  }
+}
+
 export async function upsertUserPushDevice(
   userId: string,
   device: { token: string; platform: 'ios' | 'android' | 'web'; deviceName?: string },
 ): Promise<StoredUserPushState> {
-  const state = await getUserPushState(userId);
-  const cleanToken = device.token.trim();
-  const nextDevice: RegisteredPushDevice = {
-    token: cleanToken,
-    platform: device.platform,
-    deviceName: (device.deviceName || `${device.platform.toUpperCase()} Device`).slice(0, 80),
-    updatedAt: new Date().toISOString(),
-  };
-  const deduped = [nextDevice, ...state.devices.filter((d) => d.token !== cleanToken)].slice(0, 8);
-  const nextState: StoredUserPushState = { ...state, devices: deduped };
-  await writeSetting(`${PUSH_KEY_PREFIX}${userId}`, nextState, userId);
-  return nextState;
+  return withUserPushLock(userId, async () => {
+    const state = await getUserPushState(userId);
+    const cleanToken = device.token.trim();
+    const nextDevice: RegisteredPushDevice = {
+      token: cleanToken,
+      platform: device.platform,
+      deviceName: (device.deviceName || `${device.platform.toUpperCase()} Device`).slice(0, 80),
+      updatedAt: new Date().toISOString(),
+    };
+    const deduped = [nextDevice, ...state.devices.filter((d) => d.token !== cleanToken)].slice(0, 8);
+    const nextState: StoredUserPushState = { ...state, devices: deduped };
+    await writeSetting(`${PUSH_KEY_PREFIX}${userId}`, nextState, userId);
+    return nextState;
+  });
 }
 
 export async function removeUserPushDevice(userId: string, token: string): Promise<StoredUserPushState> {
-  const state = await getUserPushState(userId);
-  const nextState: StoredUserPushState = {
-    ...state,
-    devices: state.devices.filter((d) => d.token !== token.trim()),
-  };
-  await writeSetting(`${PUSH_KEY_PREFIX}${userId}`, nextState, userId);
-  return nextState;
+  return withUserPushLock(userId, async () => {
+    const state = await getUserPushState(userId);
+    const nextState: StoredUserPushState = {
+      ...state,
+      devices: state.devices.filter((d) => d.token !== token.trim()),
+    };
+    await writeSetting(`${PUSH_KEY_PREFIX}${userId}`, nextState, userId);
+    return nextState;
+  });
 }
 
 export async function updateUserPushPrefs(
   userId: string,
   prefsPatch: Partial<UserNotificationPrefs>,
 ): Promise<StoredUserPushState> {
-  const state = await getUserPushState(userId);
-  const nextState: StoredUserPushState = {
-    ...state,
-    prefs: {
-      ...state.prefs,
-      ...prefsPatch,
-      channels: {
-        ...state.prefs.channels,
-        ...(prefsPatch.channels ?? {}),
+  return withUserPushLock(userId, async () => {
+    const state = await getUserPushState(userId);
+    const nextState: StoredUserPushState = {
+      ...state,
+      prefs: {
+        ...state.prefs,
+        ...prefsPatch,
+        channels: {
+          ...state.prefs.channels,
+          ...(prefsPatch.channels ?? {}),
+        },
       },
-    },
-  };
-  await writeSetting(`${PUSH_KEY_PREFIX}${userId}`, nextState, userId);
-  return nextState;
+    };
+    await writeSetting(`${PUSH_KEY_PREFIX}${userId}`, nextState, userId);
+    return nextState;
+  });
 }
 
 export interface PushDispatchPayload {

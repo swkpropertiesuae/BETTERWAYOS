@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { clampString } from '@/lib/security/guards';
 
 export type LeadLifecycleStatus =
@@ -328,19 +328,46 @@ function writeLocalLeads(records: UnifiedLeadRecord[]): void {
   }
 }
 
+const LEAD_PREFIX = 'bw_unified_lead:';
+
+async function migrateLegacyLeadsIfNeeded(actorId = 'USR-01'): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const legacy = await readSetting<UnifiedLeadRecord[]>(SETTING_KEY, []);
+    if (!Array.isArray(legacy) || legacy.length === 0) return;
+    const perRecord = await listSettings<UnifiedLeadRecord>(LEAD_PREFIX);
+    for (const r of legacy) {
+      if (r?.id && !perRecord[r.id]) {
+        await writeSetting(`${LEAD_PREFIX}${r.id}`, r, actorId);
+      }
+    }
+    await deleteSetting(SETTING_KEY);
+  } catch {
+    /* ignore migration error */
+  }
+}
+
 export async function loadAllUnifiedLeads(): Promise<UnifiedLeadRecord[]> {
   const allowTestSeed = process.env.VITEST === 'true';
   if (isSupabaseConfigured()) {
-    try {
-      const saved = await readSetting<UnifiedLeadRecord[]>(SETTING_KEY, []);
-      if (Array.isArray(saved) && saved.length > 0) return saved;
-      if (!allowTestSeed) return [];
-      const seeded = buildSeedLeads();
-      await writeSetting(SETTING_KEY, seeded, 'USR-01');
-      return seeded;
-    } catch {
-      /* fall through to local */
+    const [legacy, rowsMap] = await Promise.all([
+      readSetting<UnifiedLeadRecord[]>(SETTING_KEY, []),
+      listSettings<UnifiedLeadRecord>(LEAD_PREFIX),
+    ]);
+    const byId = new Map<string, UnifiedLeadRecord>();
+    if (Array.isArray(legacy)) {
+      for (const r of legacy) if (r?.id) byId.set(r.id, r);
     }
+    for (const r of Object.values(rowsMap)) {
+      if (r?.id) byId.set(r.id, r);
+    }
+    if (byId.size > 0) return [...byId.values()];
+    if (!allowTestSeed) return [];
+    const seeded = buildSeedLeads();
+    for (const r of seeded) {
+      await writeSetting(`${LEAD_PREFIX}${r.id}`, r, 'USR-01');
+    }
+    return seeded;
   }
   const local = readLocalLeads();
   if (local && local.length > 0) return local;
@@ -350,15 +377,17 @@ export async function loadAllUnifiedLeads(): Promise<UnifiedLeadRecord[]> {
   return seeded;
 }
 
-async function saveAllUnifiedLeads(records: UnifiedLeadRecord[], updatedBy = 'USR-01'): Promise<void> {
-  writeLocalLeads(records);
+async function writeSingleUnifiedLead(record: UnifiedLeadRecord, updatedBy = 'USR-01'): Promise<void> {
   if (isSupabaseConfigured()) {
-    try {
-      await writeSetting(SETTING_KEY, records, updatedBy);
-    } catch {
-      /* keep local copy */
-    }
+    await migrateLegacyLeadsIfNeeded(updatedBy);
+    await writeSetting(`${LEAD_PREFIX}${record.id}`, record, updatedBy);
+    return;
   }
+  const local = readLocalLeads() ?? [];
+  const nextLocal = local.some((r) => r.id === record.id)
+    ? local.map((r) => (r.id === record.id ? record : r))
+    : [record, ...local];
+  writeLocalLeads(nextLocal);
 }
 
 export async function listUnifiedLeadsForUser(
@@ -435,8 +464,7 @@ export async function createUnifiedLead(
     updated_at: now,
   };
 
-  const next = [record, ...all];
-  await saveAllUnifiedLeads(next, actor.id);
+  await writeSingleUnifiedLead(record, actor.id);
   return record;
 }
 
@@ -502,9 +530,7 @@ export async function updateUnifiedLead(
     updated_at: new Date().toISOString(),
   };
 
-  const next = [...all];
-  next[idx] = updated;
-  await saveAllUnifiedLeads(next, actor.id);
+  await writeSingleUnifiedLead(updated, actor.id);
   return updated;
 }
 

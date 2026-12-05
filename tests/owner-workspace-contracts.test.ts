@@ -101,7 +101,9 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       { amount_aed: 25_000, status: 'Bounced' },
     ]);
     expect(summary.totalCheques).toBe(5);
-    expect(summary.totalAmountAed).toBe(500_000);
+    expect(summary.activeCheques).toBe(4);
+    expect(summary.totalAmountAed).toBe(475_000);
+    expect(summary.grossLoggedAmountAed).toBe(500_000);
     expect(summary.clearedAed).toBe(300_000);
     expect(summary.receivedAed).toBe(100_000);
     expect(summary.pendingAed).toBe(75_000);

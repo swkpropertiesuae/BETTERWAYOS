@@ -81,17 +81,19 @@ export function normalizeUnifiedTask(
   row: Record<string, unknown>,
   nameOf: Map<string, string>,
 ): UnifiedTaskRow {
-  const assignedTo = String(row.assigned_to ?? row.toId ?? '');
-  const createdBy = String(row.created_by ?? row.fromId ?? '');
-  const dueDate = String(row.due_date ?? row.dueDate ?? dubaiDateIso());
+  const assignedTo = String(row.assigned_to ?? row.toId ?? '').trim();
+  const createdBy = String(row.created_by ?? row.fromId ?? '').trim();
+  const dueDate = String(row.due_date ?? row.dueDate ?? '').trim() || dubaiDateIso();
+  const priority = String(row.priority ?? '').trim() || 'Normal';
+  const status = String(row.status ?? '').trim() || 'Todo';
   const completedAt = (row.completed_at ?? row.completedAt ?? null) as string | null;
   return {
     ...(row as Record<string, unknown>),
     id: String(row.id ?? ''),
     title: String(row.title ?? ''),
     description: String(row.description ?? ''),
-    priority: String(row.priority ?? 'Normal'),
-    status: String(row.status ?? 'Todo'),
+    priority,
+    status,
     due_date: dueDate,
     dueDate,
     assigned_to: assignedTo,
@@ -119,14 +121,14 @@ export function sortUnifiedTasks<T extends { status: string; priority?: string; 
   tasks: T[],
 ): T[] {
   return [...tasks].sort((a, b) => {
-    const aDone = a.status === 'Done' ? 1 : 0;
-    const bDone = b.status === 'Done' ? 1 : 0;
+    const aDone = (a.status?.trim() || 'Todo') === 'Done' ? 1 : 0;
+    const bDone = (b.status?.trim() || 'Todo') === 'Done' ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
-    const aDue = a.due_date ?? a.dueDate ?? '9999-12-31';
-    const bDue = b.due_date ?? b.dueDate ?? '9999-12-31';
+    const aDue = (a.due_date ?? a.dueDate ?? '').trim() || '9999-12-31';
+    const bDue = (b.due_date ?? b.dueDate ?? '').trim() || '9999-12-31';
     if (aDue !== bDue) return aDue.localeCompare(bDue);
-    const aPri = PRIORITY_RANK[a.priority ?? 'Normal'] ?? 2;
-    const bPri = PRIORITY_RANK[b.priority ?? 'Normal'] ?? 2;
+    const aPri = PRIORITY_RANK[a.priority?.trim() || 'Normal'] ?? 2;
+    const bPri = PRIORITY_RANK[b.priority?.trim() || 'Normal'] ?? 2;
     return aPri - bPri;
   });
 }

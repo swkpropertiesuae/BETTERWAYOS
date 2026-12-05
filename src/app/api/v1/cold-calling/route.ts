@@ -106,7 +106,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, row }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Cold calling operation failed';
-    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });
+    return NextResponse.json(
+      { error: msg },
+      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('CONFLICT') ? 409 : 400 },
+    );
   }
 }
 
@@ -122,7 +125,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ ok: true, row });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Update failed';
-    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });
+    return NextResponse.json(
+      { error: msg },
+      { status: msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('CONFLICT') ? 409 : 400 },
+    );
   }
 }
 

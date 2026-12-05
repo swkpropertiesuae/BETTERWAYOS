@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser } from '@/lib/domain/types';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { clampString } from '@/lib/security/guards';
 import { canViewAllLeadStatuses, createUnifiedLead, dubaiTodayIsoLead, type UnifiedLeadRecord } from '@/lib/leads/store';
 import { COLD_CALL_STATUSES, type ColdCallRecord, type ColdCallStatus } from './types';
@@ -11,10 +11,17 @@ import { COLD_CALL_STATUSES, type ColdCallRecord, type ColdCallStatus } from './
 export { COLD_CALL_STATUSES, type ColdCallRecord, type ColdCallStatus };
 
 const SETTING_KEY = 'bw_cold_calling_v1';
+const ROW_PREFIX = 'bw_cold_call:';
 const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-cold-calling-v1.json');
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+}
+
+function normalizePhoneKey(phone: string): string {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length < 7) return digits;
+  return digits.length > 9 ? digits.slice(-9) : digits;
 }
 
 function buildSeedColdCalls(): ColdCallRecord[] {
@@ -174,19 +181,44 @@ function writeLocalColdCalls(rows: ColdCallRecord[]): void {
   }
 }
 
+async function migrateLegacyColdCallsIfNeeded(actorId = 'USR-01'): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const legacy = await readSetting<ColdCallRecord[]>(SETTING_KEY, []);
+    if (!Array.isArray(legacy) || legacy.length === 0) return;
+    const perRecord = await listSettings<ColdCallRecord>(ROW_PREFIX);
+    for (const r of legacy) {
+      if (r?.id && !perRecord[r.id]) {
+        await writeSetting(`${ROW_PREFIX}${r.id}`, r, actorId);
+      }
+    }
+    await deleteSetting(SETTING_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function loadAllColdCalls(): Promise<ColdCallRecord[]> {
   const allowTestSeed = process.env.VITEST === 'true';
   if (isSupabaseConfigured()) {
-    try {
-      const saved = await readSetting<ColdCallRecord[]>(SETTING_KEY, []);
-      if (Array.isArray(saved) && saved.length > 0) return saved;
-      if (!allowTestSeed) return [];
-      const seeded = buildSeedColdCalls();
-      await writeSetting(SETTING_KEY, seeded, 'USR-01');
-      return seeded;
-    } catch {
-      /* fallback */
+    const [legacy, rowsMap] = await Promise.all([
+      readSetting<ColdCallRecord[]>(SETTING_KEY, []),
+      listSettings<ColdCallRecord>(ROW_PREFIX),
+    ]);
+    const byId = new Map<string, ColdCallRecord>();
+    if (Array.isArray(legacy)) {
+      for (const r of legacy) if (r?.id) byId.set(r.id, r);
     }
+    for (const r of Object.values(rowsMap)) {
+      if (r?.id) byId.set(r.id, r);
+    }
+    if (byId.size > 0) return [...byId.values()];
+    if (!allowTestSeed) return [];
+    const seeded = buildSeedColdCalls();
+    for (const r of seeded) {
+      await writeSetting(`${ROW_PREFIX}${r.id}`, r, 'USR-01');
+    }
+    return seeded;
   }
   const local = readLocalColdCalls();
   if (local && local.length > 0) return local;
@@ -196,15 +228,27 @@ export async function loadAllColdCalls(): Promise<ColdCallRecord[]> {
   return seeded;
 }
 
-async function saveAllColdCalls(rows: ColdCallRecord[], actorId = 'USR-01'): Promise<void> {
-  writeLocalColdCalls(rows);
+async function writeSingleColdCall(row: ColdCallRecord, actorId = 'USR-01'): Promise<void> {
   if (isSupabaseConfigured()) {
-    try {
-      await writeSetting(SETTING_KEY, rows, actorId);
-    } catch {
-      /* ignore */
-    }
+    await migrateLegacyColdCallsIfNeeded(actorId);
+    await writeSetting(`${ROW_PREFIX}${row.id}`, row, actorId);
+    return;
   }
+  const local = readLocalColdCalls() ?? [];
+  const nextLocal = local.some((r) => r.id === row.id)
+    ? local.map((r) => (r.id === row.id ? row : r))
+    : [row, ...local];
+  writeLocalColdCalls(nextLocal);
+}
+
+async function deleteSingleColdCall(id: string, actorId = 'USR-01'): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await migrateLegacyColdCallsIfNeeded(actorId);
+    await deleteSetting(`${ROW_PREFIX}${id}`);
+    return;
+  }
+  const local = readLocalColdCalls() ?? [];
+  writeLocalColdCalls(local.filter((r) => r.id !== id));
 }
 
 export async function listColdCallsForUser(user: SessionUser): Promise<ColdCallRecord[]> {
@@ -243,10 +287,18 @@ export async function addColdCallRow(
   actor: SessionUser,
 ): Promise<ColdCallRecord> {
   const phone = clampString(input.phoneNumber, 40);
-  if (phone.replace(/\D/g, '').length < 6) {
+  const phoneKey = normalizePhoneKey(phone);
+  if (phoneKey.length < 6) {
     throw new Error('Enter a valid phone number (at least 6 digits).');
   }
   const all = await loadAllColdCalls();
+  const dup = all.find(
+    (r) => r.status !== 'Cancelled' && normalizePhoneKey(r.phoneNumber) === phoneKey,
+  );
+  if (dup) {
+    throw new Error(`CONFLICT: Phone number ${phone} already exists in the Cold Calling Sheet (${dup.contactName}).`);
+  }
+
   const now = new Date().toISOString();
   const status: ColdCallStatus =
     input.status && COLD_CALL_STATUSES.includes(input.status)
@@ -279,7 +331,7 @@ export async function addColdCallRow(
     updatedAt: now,
   };
 
-  await saveAllColdCalls([row, ...all], actor.id);
+  await writeSingleColdCall(row, actor.id);
   return row;
 }
 
@@ -296,8 +348,12 @@ export async function bulkAddColdCallRows(
   if (lines.length === 0) throw new Error('Paste at least one phone number.');
 
   const all = await loadAllColdCalls();
+  const seenPhones = new Set(
+    all.filter((r) => r.status !== 'Cancelled').map((r) => normalizePhoneKey(r.phoneNumber)).filter((k) => k.length >= 6),
+  );
   const now = new Date().toISOString();
   const created: ColdCallRecord[] = [];
+  let validLineCount = 0;
 
   for (const line of lines.slice(0, 200)) {
     const parts = line.includes('|')
@@ -306,7 +362,11 @@ export async function bulkAddColdCallRows(
         ? line.split('\t')
         : line.split(',');
     const phone = clampString(parts[0] ?? '', 40);
-    if (phone.replace(/\D/g, '').length < 6) continue;
+    const phoneKey = normalizePhoneKey(phone);
+    if (phoneKey.length < 6) continue;
+    validLineCount += 1;
+    if (seenPhones.has(phoneKey)) continue;
+    seenPhones.add(phoneKey);
     const contactName = clampString(parts[1] ?? '', 120) || 'Prospect';
     const remarks = clampString(parts.slice(2).join(' — '), 600);
     created.push({
@@ -332,11 +392,16 @@ export async function bulkAddColdCallRows(
     });
   }
 
-  if (created.length === 0) {
+  if (validLineCount === 0) {
     throw new Error('No valid phone numbers found in pasted text.');
   }
+  if (created.length === 0) {
+    throw new Error('CONFLICT: All pasted phone numbers already exist in the Cold Calling Sheet.');
+  }
 
-  await saveAllColdCalls([...created, ...all], actor.id);
+  for (const row of created) {
+    await writeSingleColdCall(row, actor.id);
+  }
   return created;
 }
 
@@ -389,9 +454,7 @@ export async function updateColdCallRow(
     updatedAt: now,
   };
 
-  const next = [...all];
-  next[idx] = updated;
-  await saveAllColdCalls(next, actor.id);
+  await writeSingleColdCall(updated, actor.id);
   return updated;
 }
 
@@ -412,6 +475,16 @@ export async function convertColdCallToLead(
   const idx = all.findIndex((r) => r.id === id);
   if (idx < 0) throw new Error('Cold calling row not found.');
   const cur = all[idx];
+
+  const canAll = canViewAllLeadStatuses(actor.role);
+  if (!canAll && cur.createdByUserId !== actor.id && cur.assignedToUserId !== actor.id) {
+    throw new Error('FORBIDDEN: You can only convert your own cold calling entries.');
+  }
+  if (cur.generatedLeadId || cur.generatedLeadRef || cur.status === 'Interested - Lead Generated') {
+    throw new Error(
+      `CONFLICT: This cold call was already converted to Lead ${cur.generatedLeadRef || cur.generatedLeadId}.`,
+    );
+  }
 
   const lead = await createUnifiedLead(
     {
@@ -447,9 +520,7 @@ export async function convertColdCallToLead(
     updatedAt: now,
   };
 
-  const next = [...all];
-  next[idx] = updated;
-  await saveAllColdCalls(next, actor.id);
+  await writeSingleColdCall(updated, actor.id);
   return { coldCall: updated, lead };
 }
 
@@ -461,8 +532,5 @@ export async function deleteColdCallRow(id: string, actor: SessionUser): Promise
   if (!canAll && cur.createdByUserId !== actor.id) {
     throw new Error('FORBIDDEN: Only the creator, manager or owner can remove this entry.');
   }
-  await saveAllColdCalls(
-    all.filter((r) => r.id !== id),
-    actor.id,
-  );
+  await deleteSingleColdCall(id, actor.id);
 }

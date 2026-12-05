@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import type { SessionUser } from '@/lib/domain/types';
 import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
 import { normalizeAttachmentUrl } from '@/lib/workspace/attachments-types';
+import { listScopeAttachments } from '@/lib/workspace/task-followups-server';
 
 // Users may only post TEXT or ALERT directly; CHECKIN_CARD and SOS are system-dispatched via attendance/GPS routes.
 const USER_ALLOWED_KINDS = new Set(['TEXT', 'ALERT']);
@@ -178,14 +179,64 @@ export async function POST(req: Request) {
 
     const safeBody = clampString(body.body, 4000);
     const safeMetadata = sanitizeChatMetadata(body.metadata);
+    const db = await getSupabaseAdmin();
+
+    if (Array.isArray(safeMetadata.attachments) && safeMetadata.attachments.length > 0) {
+      const verifiedAttachments: Record<string, unknown>[] = [];
+      const expectedPrefix = channel.toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+      for (const rawAtt of safeMetadata.attachments as Array<Record<string, unknown>>) {
+        const attScope = String(rawAtt.scope || 'inside-chat');
+        const attEntityId = String(rawAtt.entityId || '');
+        const attId = String(rawAtt.id || '');
+        if (!attId || (attScope !== 'inside-chat' && attScope !== 'chat')) continue;
+        if (expectedPrefix && attEntityId && !attEntityId.toLowerCase().startsWith(expectedPrefix)) continue;
+        const stored = await listScopeAttachments(db, attScope, attEntityId).catch(() => []);
+        const hit = stored.find((s) => s.id === attId && (!s.uploadedBy || s.uploadedBy === auth.user.id || auth.user.isOwner));
+        if (hit) {
+          verifiedAttachments.push({
+            id: hit.id,
+            name: hit.name,
+            scope: hit.scope,
+            entityId: hit.entityId,
+            mimeType: hit.mimeType,
+            sizeBytes: hit.sizeBytes,
+            uploadedAt: hit.uploadedAt,
+            downloadUrl: normalizeAttachmentUrl(hit),
+          });
+        }
+      }
+      if (verifiedAttachments.length > 0) {
+        safeMetadata.attachments = verifiedAttachments;
+      } else {
+        delete safeMetadata.attachments;
+      }
+    }
+
     const hasAttachments = Array.isArray(safeMetadata.attachments) && safeMetadata.attachments.length > 0;
     if (!safeBody && !hasAttachments) {
       return NextResponse.json({ error: 'Message body or attachment required' }, { status: 400 });
     }
 
     const safeKind = body.messageKind && USER_ALLOWED_KINDS.has(body.messageKind) ? body.messageKind : 'TEXT';
+    const finalBody = safeBody || 'Shared attachment(s)';
 
-    const db = await getSupabaseAdmin();
+    if (!hasAttachments) {
+      const dupSince = new Date(Date.now() - 5_000).toISOString();
+      const { data: recentDup } = await db
+        .from('chat_messages')
+        .select('*')
+        .eq('channel', channel)
+        .eq('sender_id', auth.user.id)
+        .eq('body', finalBody)
+        .gte('created_at', dupSince)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (recentDup) {
+        return NextResponse.json({ ok: true, message: recentDup, deduplicated: true }, { status: 200 });
+      }
+    }
+
     const { data, error } = await db
       .from('chat_messages')
       .insert({
@@ -195,7 +246,7 @@ export async function POST(req: Request) {
         sender_role: auth.user.role,
         sender_avatar: auth.user.avatarUrl || '',
         message_kind: safeKind,
-        body: safeBody || 'Shared attachment(s)',
+        body: finalBody,
         metadata: safeMetadata,
       })
       .select('*')

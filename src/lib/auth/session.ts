@@ -52,7 +52,7 @@ export function verifySessionToken(token: string | null | undefined): SessionTok
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionTokenPayload;
-    if (!parsed.userId || !parsed.role || !parsed.email || typeof parsed.exp !== 'number') return null;
+    if (!parsed.userId || !parsed.role || !parsed.email || typeof parsed.exp !== 'number' || !Number.isFinite(parsed.exp)) return null;
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
     return parsed;
   } catch {

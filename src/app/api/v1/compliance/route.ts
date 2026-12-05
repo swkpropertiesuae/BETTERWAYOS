@@ -82,15 +82,31 @@ export async function POST(req: Request) {
     const db = await getSupabaseAdmin();
 
     if (body.kind === 'sanctions_import') {
-      const names = String(body.rawNames || '')
+      const rawNames = String(body.rawNames || '')
         .split(/\r?\n/)
         .map((s) => s.trim().slice(0, 200))
         .filter(Boolean)
         .slice(0, 5000);
-      if (names.length === 0) {
+      if (rawNames.length === 0) {
         return NextResponse.json({ error: 'Provide at least one watchlist entry to import.' }, { status: 400 });
       }
       const source = clampString(body.source || 'UAE EOCN / UN', 120);
+      const { data: existingEntries } = await db
+        .from('sanctions_entries')
+        .select('full_name')
+        .eq('list_source', source)
+        .limit(10000);
+      const seenNames = new Set((existingEntries ?? []).map((e) => String(e.full_name || '').trim().toLowerCase()));
+      const names: string[] = [];
+      for (const n of rawNames) {
+        const key = n.toLowerCase();
+        if (seenNames.has(key)) continue;
+        seenNames.add(key);
+        names.push(n);
+      }
+      if (names.length === 0) {
+        return NextResponse.json({ ok: true, imported: 0, deduplicated: rawNames.length });
+      }
       const { data, error } = await db
         .from('sanctions_entries')
         .insert(names.map((n) => ({ list_source: source, full_name: n, imported_by: auth.user.id })))
@@ -99,7 +115,7 @@ export async function POST(req: Request) {
       await logAudit(auth.user, 'sanctions_entries', source, 'SANCTIONS_WATCHLIST_IMPORTED', {
         count: (data ?? []).length,
       });
-      return NextResponse.json({ ok: true, imported: (data ?? []).length }, { status: 201 });
+      return NextResponse.json({ ok: true, imported: (data ?? []).length, deduplicated: rawNames.length - names.length }, { status: 201 });
     }
 
     if (body.kind === 'delete_bin') {
@@ -115,6 +131,24 @@ export async function POST(req: Request) {
       }
       if (!entityId || !recordLabel || !reason) {
         return NextResponse.json({ error: 'entityId, recordLabel, and reason are required.' }, { status: 400 });
+      }
+
+      const { data: existingDel } = await db
+        .from('delete_bin_requests')
+        .select('id,status')
+        .eq('entity_table', entityTable)
+        .eq('entity_id', entityId)
+        .in('status', ['PENDING_DUAL_APPROVAL', 'OWNER_1_APPROVED'])
+        .limit(1)
+        .maybeSingle();
+      if (existingDel) {
+        return NextResponse.json(
+          {
+            error: `CONFLICT: A permanent delete request (${existingDel.status}) for this record is already awaiting Owner approval.`,
+            existingRequestId: existingDel.id,
+          },
+          { status: 409 },
+        );
       }
 
       const { data: delReq, error } = await db

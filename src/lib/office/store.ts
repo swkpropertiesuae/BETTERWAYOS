@@ -6,10 +6,15 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
   ADMIN_ROLES,
   SUPERVISOR_ROLES,
+  commissionFigures,
   deriveCommissionStatus,
+  invoiceTotals,
   type AgentCommission,
+  type Invoice,
   type OfficeCollection,
   type OfficeNote,
+  type PinnedStickyBoardItem,
+  type StickyBoardState,
   type WarningRecord,
 } from './types';
 
@@ -144,7 +149,7 @@ export async function readCollection<T extends AnyRecord>(c: OfficeCollection): 
   return [...byId.values()].sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? ''))) as T[];
 }
 
-async function readRecord(c: OfficeCollection, id: string): Promise<AnyRecord | null> {
+export async function readRecord(c: OfficeCollection, id: string): Promise<AnyRecord | null> {
   const row = await readSetting<AnyRecord | null>(recKey(c, id), null);
   if (row) return row;
   return (await readLegacy(c)).find((r) => r.id === id) ?? null;
@@ -155,7 +160,16 @@ async function migrateLegacy(c: OfficeCollection, by: string): Promise<void> {
   const legacy = await readLegacy(c);
   if (legacy.length === 0) return;
   const existing = await listSettings<AnyRecord>(`office:${c}:`);
-  for (const r of legacy) if (r?.id && ID_RE.test(r.id) && !existing[r.id]) await writeSetting(recKey(c, r.id), r, by);
+  for (const r of legacy) {
+    if (!r || typeof r !== 'object') continue;
+    const rawId = String(r.id ?? '').trim();
+    const cleanId = ID_RE.test(rawId) ? rawId : rawId.replace(/[^\w.:-]/g, '_').slice(0, 80);
+    if (!cleanId) continue;
+    if (!existing[cleanId]) {
+      await writeSetting(recKey(c, cleanId), { ...r, id: cleanId }, by);
+      existing[cleanId] = { ...r, id: cleanId };
+    }
+  }
   await deleteSetting(legacyKey(c));
 }
 
@@ -202,12 +216,35 @@ function stamp(c: OfficeCollection, u: SessionUser, incoming: AnyRecord, existin
   const now = new Date().toISOString();
   const base: AnyRecord = { ...incoming, id: clip(incoming.id, 80), updatedAt: now, createdAt: existing?.createdAt ?? now };
   if (c === 'warnings') {
+    const alreadyAck = Boolean(existing?.acknowledged);
+    // Once an employee acknowledges a warning, substantive allegations/level/employee cannot be rewritten retroactively;
+    // only status ('Open' -> 'Closed'/'Withdrawn'), reviewDate, and extra administrative notes may be updated.
+    const protectedFields = alreadyAck
+      ? {
+          refNo: existing!.refNo,
+          employeeId: existing!.employeeId,
+          employeeName: existing!.employeeName,
+          employeeDesignation: existing!.employeeDesignation,
+          department: existing!.department,
+          level: existing!.level,
+          category: existing!.category,
+          incidentDate: existing!.incidentDate,
+          issuedDate: existing!.issuedDate,
+          subject: existing!.subject,
+          details: existing!.details,
+          previousWarnings: existing!.previousWarnings,
+          actionRequired: existing!.actionRequired,
+          consequence: existing!.consequence,
+          witness: existing!.witness,
+        }
+      : {};
     return {
       ...base,
+      ...protectedFields,
       issuedBy: (existing?.issuedBy as string) ?? u.id,
       issuedByName: (existing?.issuedByName as string) ?? u.name,
       // the acknowledgement belongs to the employee; the Owner cannot fake it
-      acknowledged: Boolean(existing?.acknowledged),
+      acknowledged: alreadyAck,
       acknowledgedAt: (existing?.acknowledgedAt as string) ?? '',
       employeeResponse: (existing?.employeeResponse as string) ?? '',
     };
@@ -221,7 +258,31 @@ function stamp(c: OfficeCollection, u: SessionUser, incoming: AnyRecord, existin
     };
   }
   if (c === 'commissions') {
-    const rec = { ...base, createdBy: (existing?.createdBy as string) ?? u.id } as unknown as AgentCommission;
+    const rawRec = { ...base, createdBy: (existing?.createdBy as string) ?? u.id } as unknown as AgentCommission;
+    const seenPayIds = new Set<string>();
+    const cleanPayments = (Array.isArray(rawRec.payments) ? rawRec.payments : []).map((p, idx) => {
+      const amt = Number(p?.amount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        throw new Error('BAD_REQUEST: Commission payment amount must be a positive number greater than 0.');
+      }
+      const rawPid = String(p?.id || `pay_${idx + 1}`).trim().slice(0, 80);
+      if (seenPayIds.has(rawPid)) {
+        throw new Error('CONFLICT: Duplicate payment entry detected.');
+      }
+      seenPayIds.add(rawPid);
+      return {
+        ...p,
+        id: rawPid,
+        amount: Math.round(amt * 100) / 100,
+      };
+    });
+    const rec: AgentCommission = { ...rawRec, payments: cleanPayments };
+    const figs = commissionFigures(rec);
+    if (cleanPayments.length > 0 && figs.paid > figs.gross + 0.01) {
+      throw new Error(
+        `BAD_REQUEST: Total commission payments (${figs.paid.toFixed(2)}) cannot exceed gross commission payable (${figs.gross.toFixed(2)}).`,
+      );
+    }
     return { ...rec, status: deriveCommissionStatus(rec) } as unknown as AnyRecord;
   }
   return { ...base, createdBy: (existing?.createdBy as string) ?? u.id };
@@ -239,10 +300,47 @@ export async function upsertRecord(c: OfficeCollection, u: SessionUser, incoming
   await migrateLegacy(c, u.id);
   const existing = await readRecord(c, String(incoming.id));
   if (!canWrite(c, u, existing, incoming)) throw new Error('FORBIDDEN: you cannot change this record');
+
+  if (c === 'invoices') {
+    const inv = incoming as unknown as Invoice;
+    const invNo = String(inv.number ?? '').trim();
+    if (!invNo && (inv.status === 'Issued' || inv.status === 'Paid')) {
+      throw new Error('BAD_REQUEST: Invoice number is required.');
+    }
+    if (invNo) {
+      const allInvoices = await readCollection<Invoice & AnyRecord>('invoices');
+      const dup = allInvoices.find(
+        (other) => other.id !== String(incoming.id) && String(other.number ?? '').trim().toUpperCase() === invNo.toUpperCase(),
+      );
+      if (dup) {
+        throw new Error(`CONFLICT: Invoice number ${invNo} is already assigned to another invoice.`);
+      }
+    }
+    if (existing && (existing as unknown as Invoice).status === 'Paid') {
+      const prevInv = existing as unknown as Invoice;
+      const prevTotals = invoiceTotals(Array.isArray(prevInv.lines) ? prevInv.lines : []);
+      const nextTotals = invoiceTotals(Array.isArray(inv.lines) ? inv.lines : []);
+      if (
+        Math.abs(prevTotals.total - nextTotals.total) > 0.009 ||
+        Math.abs(prevTotals.vat - nextTotals.vat) > 0.009 ||
+        String(prevInv.number ?? '').trim() !== invNo
+      ) {
+        throw new Error('CONFLICT: Paid FTA tax invoices cannot have their number, taxable total, or VAT altered. Issue a Credit Note instead.');
+      }
+    }
+  }
+
   const rec = stamp(c, u, incoming, existing);
   await writeSetting(recKey(c, rec.id), rec, u.id);
   return rec;
 }
+
+const ATTACHMENT_SINGULAR_SCOPE: Record<OfficeCollection, string> = {
+  invoices: 'office-invoice',
+  commissions: 'office-commission',
+  warnings: 'office-warning',
+  notes: 'office-note',
+};
 
 export async function deleteRecord(c: OfficeCollection, u: SessionUser, id: string): Promise<void> {
   if (!ID_RE.test(id)) throw new Error('BAD_REQUEST: invalid record id');
@@ -251,6 +349,30 @@ export async function deleteRecord(c: OfficeCollection, u: SessionUser, id: stri
   if (!existing) return;
   if (!canWrite(c, u, existing)) throw new Error('FORBIDDEN: you cannot delete this record');
   await deleteSetting(recKey(c, id));
+
+  // Best-effort cleanup of scoped attachments and Home sticky-board pins referencing the deleted record
+  const attKey = `bw_attachments:${ATTACHMENT_SINGULAR_SCOPE[c]}:${id}`;
+  await deleteSetting(attKey).catch(() => undefined);
+  if (c === 'notes') {
+    try {
+      const pinned = await readSetting<PinnedStickyBoardItem[]>('office:sticky_board_pinned', []);
+      if (Array.isArray(pinned) && pinned.some((p) => p.sourceOfficeNoteId === id)) {
+        const removedIds = new Set(pinned.filter((p) => p.sourceOfficeNoteId === id).map((p) => p.id));
+        const nextPinned = pinned.filter((p) => p.sourceOfficeNoteId !== id);
+        await writeSetting('office:sticky_board_pinned', nextPinned, u.id);
+        const st = await readSetting<Partial<StickyBoardState> | null>('office:sticky_board_state', null);
+        if (st && Array.isArray(st.slotOrder)) {
+          await writeSetting(
+            'office:sticky_board_state',
+            { ...st, slotOrder: st.slotOrder.filter((s) => !removedIds.has(s)) },
+            u.id,
+          );
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 /** Narrow actions a reader may take on a record they do not own. */
@@ -275,7 +397,7 @@ export async function actOnRecord(
   } else if (c === 'notes' && action === 'dismiss') {
     const tag = payload.day && /^\d{4}-\d{2}-\d{2}$/.test(payload.day) ? `${u.id}@${payload.day}` : u.id;
     const list = Array.isArray(row.dismissedBy) ? (row.dismissedBy as string[]) : [];
-    next = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500) };
+    next = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500), updatedAt: now };
   } else if (c === 'notes' && action === 'done') {
     if (row.createdBy !== u.id && row.audience !== u.id && !isAdmin(u)) throw new Error('FORBIDDEN: not yours');
     next = { ...row, done: !row.done, updatedAt: now };
@@ -289,6 +411,7 @@ export async function actOnRecord(
 export function errorStatus(msg: string): number {
   if (msg.startsWith('FORBIDDEN')) return 403;
   if (msg.startsWith('NOT_FOUND')) return 404;
+  if (msg.startsWith('CONFLICT')) return 409;
   if (msg.startsWith('BAD_REQUEST')) return 400;
   return 500;
 }

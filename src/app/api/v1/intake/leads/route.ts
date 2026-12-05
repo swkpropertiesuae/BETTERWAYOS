@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { ingestDailyEnquiry } from '@/lib/pipeline/service';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
+  findRecentSubmissionByPhoneAndForm,
   findSubmissionByEventId,
   sanitizeAttribution,
   storeWebsiteFormSubmission,
@@ -61,31 +62,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'contactName and contactPhone are required.' }, { status: 400 });
     }
 
+    const formId = clampString(b.formId ?? 'website-enquiry', 64) || 'website-enquiry';
     const eventId = clampString(b.eventId ?? '', 64);
-    if (eventId) {
-      const dup = await findSubmissionByEventId(eventId).catch(() => null);
-      if (dup) {
-        return NextResponse.json(
-          {
-            ok: true,
-            syncedToOs: true,
-            duplicate: true,
-            leadId: dup.leadId,
-            formSubmissionId: dup.id,
-            referenceCode: dup.referenceCode,
-            assignedAdvisor: {
-              name: dup.assignedAdvisorName || 'Betterway Advisory Desk',
-              designation: 'Mortgage Advisor',
-              email: 'hello@betterwaymortgages.com',
-            },
+    const dup = eventId
+      ? await findSubmissionByEventId(eventId).catch(() => null)
+      : await findRecentSubmissionByPhoneAndForm(contactPhone, formId, 15).catch(() => null);
+    if (dup) {
+      return NextResponse.json(
+        {
+          ok: true,
+          syncedToOs: true,
+          duplicate: true,
+          leadId: dup.leadId,
+          formSubmissionId: dup.id,
+          referenceCode: dup.referenceCode,
+          assignedAdvisor: {
+            name: dup.assignedAdvisorName || 'Betterway Advisory Desk',
+            designation: 'Mortgage Advisor',
+            email: 'hello@betterwaymortgages.com',
           },
-          { status: 200 },
-        );
-      }
+        },
+        { status: 200 },
+      );
     }
 
     const attribution = sanitizeAttribution(b.attribution);
-    const formId = clampString(b.formId ?? 'website-enquiry', 64) || 'website-enquiry';
     const source = clampString(b.source ?? 'betterway-web', 64) || 'betterway-web';
     const sourcePage = clampString(b.sourcePage ?? '/contact', 160) || '/contact';
     const pageUrl = clampString(b.pageUrl ?? '', 400);
@@ -143,6 +144,7 @@ export async function POST(req: Request) {
       partnerAgency: agencyName,
       partnerBrn: reraBrn,
       notes: noteParts.join(' · ').slice(0, 1500),
+      dedupeWindowMinutes: eventId ? 0 : 15,
     });
 
     const db = await getSupabaseAdmin();

@@ -130,12 +130,16 @@ export function InvoiceStudio() {
 
   const shown = inv.rows.filter((r) => !q || `${r.number} ${r.client.name} ${r.client.company}`.toLowerCase().includes(q.toLowerCase()));
   const totals = useMemo(() => {
-    const issued = inv.rows.filter((r) => r.status === 'Issued');
+    const activeTaxable = inv.rows.filter((r) => r.kind !== 'Proforma Invoice');
+    const signOf = (r: Invoice) => (r.kind === 'Credit Note' ? -1 : 1);
+    const issued = activeTaxable.filter((r) => r.status === 'Issued');
     return {
       count: inv.rows.length,
-      outstanding: issued.reduce((s, r) => s + invoiceTotals(r.lines).total, 0),
-      paid: inv.rows.filter((r) => r.status === 'Paid').reduce((s, r) => s + invoiceTotals(r.lines).total, 0),
-      vat: inv.rows.filter((r) => r.status !== 'Cancelled' && r.status !== 'Draft').reduce((s, r) => s + invoiceTotals(r.lines).vat, 0),
+      outstanding: issued.reduce((s, r) => s + signOf(r) * invoiceTotals(r.lines).total, 0),
+      paid: activeTaxable.filter((r) => r.status === 'Paid').reduce((s, r) => s + signOf(r) * invoiceTotals(r.lines).total, 0),
+      vat: activeTaxable
+        .filter((r) => r.status !== 'Cancelled' && r.status !== 'Draft')
+        .reduce((s, r) => s + signOf(r) * invoiceTotals(r.lines).vat, 0),
     };
   }, [inv.rows]);
 
@@ -200,6 +204,7 @@ export function InvoiceStudio() {
               <tbody>
                 {shown.map((r) => {
                   const t = invoiceTotals(r.lines);
+                  const isPaidLocked = r.status === 'Paid';
                   const cell: Record<string, React.ReactNode> = {
                     client: r.client.company || r.client.name || '—',
                     issueDate: r.issueDate,
@@ -223,13 +228,42 @@ export function InvoiceStudio() {
                       <td className="px-2 py-2">
                         <span className="flex justify-end gap-1">
                           <Btn small onClick={() => setPreview(r)} title="Preview"><Eye size={13} /></Btn>
-                          <Btn small onClick={() => setEdit(r)} title="Edit"><Edit3 size={13} /></Btn>
-                          <Btn small onClick={() => setEdit({ ...r, id: newId('inv'), number: nextInvoiceNumber(inv.rows), status: 'Draft', issueDate: dubaiToday() })} title="Duplicate"><Copy size={13} /></Btn>
+                          <Btn
+                            small
+                            disabled={isPaidLocked}
+                            onClick={() => setEdit(r)}
+                            title={isPaidLocked ? 'Paid invoices are locked; issue a Credit Note for adjustments' : 'Edit'}
+                          >
+                            <Edit3 size={13} />
+                          </Btn>
+                          <Btn
+                            small
+                            onClick={() => {
+                              const today = dubaiToday();
+                              setEdit({
+                                ...r,
+                                id: newId('inv'),
+                                number: nextInvoiceNumber(inv.rows),
+                                status: 'Draft',
+                                issueDate: today,
+                                supplyDate: today,
+                                createdAt: '',
+                                updatedAt: '',
+                                createdBy: '',
+                                lines: r.lines.map((l) => ({ ...l, id: newId('ln') })),
+                              });
+                            }}
+                            title="Duplicate"
+                          >
+                            <Copy size={13} />
+                          </Btn>
                           <Btn
                             small
                             tone="danger"
-                            title="Delete"
+                            disabled={isPaidLocked}
+                            title={isPaidLocked ? 'Paid invoices cannot be deleted' : 'Delete'}
                             onClick={() => {
+                              if (isPaidLocked) return;
                               if (window.confirm(`Delete invoice ${r.number}? This cannot be undone.`)) inv.remove(r.id).catch((e: Error) => toast(e.message, 'err'));
                             }}
                           >
@@ -262,7 +296,16 @@ export function InvoiceStudio() {
               { key: 'stamp', label: 'Signature & Stamp' },
             ]}
             actions={
-              <Btn small onClick={() => { setEdit(preview); setPreview(null); }}>
+              <Btn
+                small
+                disabled={preview.status === 'Paid'}
+                title={preview.status === 'Paid' ? 'Paid invoices are locked; issue a Credit Note for adjustments' : 'Full Edit'}
+                onClick={() => {
+                  if (preview.status === 'Paid') return;
+                  setEdit(preview);
+                  setPreview(null);
+                }}
+              >
                 <Edit3 size={13} /> Full Edit
               </Btn>
             }

@@ -53,7 +53,8 @@ export function verifyClientPortalToken(token: string | null | undefined): Clien
       parsed.kind !== 'CLIENT_PORTAL' ||
       !parsed.caseLoginId ||
       !parsed.refId ||
-      typeof parsed.exp !== 'number'
+      typeof parsed.exp !== 'number' ||
+      !Number.isFinite(parsed.exp)
     ) {
       return null;
     }

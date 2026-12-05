@@ -1,6 +1,8 @@
 import type { SessionUser } from '@/lib/domain/types';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { listCaseLoginsForUser } from '@/lib/case-logins/store';
+import { listUnifiedLeadsForUser } from '@/lib/leads/store';
 
 export interface UnifiedSearchHit {
   type: string;
@@ -24,6 +26,7 @@ export function sanitizePostgrestQuery(raw: string): string {
 export async function runUnifiedSearch(query: string, user: SessionUser): Promise<UnifiedSearchHit[]> {
   const q = sanitizePostgrestQuery(query);
   if (q.length < 2) return [];
+  const qLower = q.toLowerCase();
   const pattern = `%${q}%`;
   const db = await getSupabaseAdmin();
   const caps = getCapabilitiesForRole(user.role);
@@ -47,8 +50,8 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     .limit(8);
   if (caps.pipelineScope === 'OWN') leadQ = leadQ.eq('assigned_to', user.id);
 
-  // 3. Master Data (Communities, Developers, Banks, Case Studies)
-  const [casesRes, leadsRes, comRes, devRes, bankRes, csRes] = await Promise.all([
+  // 3. Master Data (Communities, Developers, Banks, Case Studies) + App-Settings Case Logins & Unified Leads
+  const [casesRes, leadsRes, comRes, devRes, bankRes, csRes, caseLogins, unifiedLeads] = await Promise.all([
     caps.pipelineScope !== 'NONE' ? caseQ : Promise.resolve({ data: [] }),
     caps.pipelineScope !== 'NONE' ? leadQ : Promise.resolve({ data: [] }),
     db.from('communities').select('id,code,name,emirate').or(`name.ilike.${pattern},code.ilike.${pattern}`).limit(5),
@@ -57,14 +60,64 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     caps.pipelineScope !== 'NONE'
       ? db.from('case_study_scenarios').select('id,scenario_code,title,category').or(`title.ilike.${pattern},challenge.ilike.${pattern}`).limit(5)
       : Promise.resolve({ data: [] }),
+    caps.pipelineScope !== 'NONE' ? listCaseLoginsForUser(user).catch(() => []) : Promise.resolve([]),
+    caps.pipelineScope !== 'NONE' ? listUnifiedLeadsForUser(user).catch(() => []) : Promise.resolve([]),
   ]);
 
+  const seenCaseRefs = new Set<string>();
   for (const c of casesRes.data ?? []) {
+    const code = String(c.case_code || '').trim().toUpperCase();
+    if (code) seenCaseRefs.add(code);
     hits.push({ type: 'Case', title: `${c.case_code} · ${c.borrower_name}`, subtitle: `${c.community} · ${c.stage_code}`, href: '/os/pipeline' });
   }
+  if (caps.pipelineScope !== 'NONE') {
+    let addedLogins = 0;
+    for (const lg of caseLogins) {
+      if (addedLogins >= 8) break;
+      const code = String(lg.refId || '').trim().toUpperCase();
+      if (code && seenCaseRefs.has(code)) continue;
+      const banksLabel =
+        (lg.bankLogins ?? []).map((b) => b.bankName).join(', ') ||
+        (lg.propertyDetails?.preferredBanks ?? []).join(', ') ||
+        'Mortgage';
+      const hay = `${lg.refId || ''} ${lg.mainApplicant?.fullName || ''} ${lg.propertyDetails?.community || ''} ${banksLabel}`.toLowerCase();
+      if (!hay.includes(qLower)) continue;
+      if (code) seenCaseRefs.add(code);
+      hits.push({
+        type: 'Case',
+        title: `${lg.refId} · ${lg.mainApplicant?.fullName || 'Client'}`,
+        subtitle: `${lg.propertyDetails?.community || banksLabel} · ${lg.pipelineStage}`,
+        href: '/os/coordinator',
+      });
+      addedLogins += 1;
+    }
+  }
+
+  const seenLeadRefs = new Set<string>();
   for (const l of leadsRes.data ?? []) {
+    const ref = String(l.reference_code || '').trim().toUpperCase();
+    if (ref) seenLeadRefs.add(ref);
     hits.push({ type: 'Enquiry', title: `${l.reference_code} · ${l.contact_name}`, subtitle: `${l.source_channel} · ${l.community}`, href: '/os/crm' });
   }
+  if (caps.pipelineScope !== 'NONE') {
+    let addedLeads = 0;
+    for (const ul of unifiedLeads) {
+      if (addedLeads >= 8) break;
+      const ref = String(ul.reference_code || '').trim().toUpperCase();
+      if (ref && seenLeadRefs.has(ref)) continue;
+      const hay = `${ul.reference_code || ''} ${ul.contact_name || ''} ${ul.community || ''} ${ul.source_channel || ''}`.toLowerCase();
+      if (!hay.includes(qLower)) continue;
+      if (ref) seenLeadRefs.add(ref);
+      hits.push({
+        type: 'Enquiry',
+        title: `${ul.reference_code} · ${ul.contact_name}`,
+        subtitle: `${ul.source_channel} · ${ul.community}`,
+        href: '/os/crm',
+      });
+      addedLeads += 1;
+    }
+  }
+
   for (const c of comRes.data ?? []) {
     hits.push({ type: 'Community', title: `${c.name} (${c.code})`, subtitle: c.emirate, href: '/os/master-log/communities' });
   }
@@ -83,9 +136,8 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     const { data: ft } = await db
       .from('privacy_fast_track_jobs')
       .select('id,job_code,client_name,urgency,private_to_owner_id')
-      .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${user.id}`)
       .or(`client_name.ilike.${pattern},job_code.ilike.${pattern}`)
-      .limit(8);
+      .limit(30);
     for (const j of ft ?? []) {
       if (j.private_to_owner_id && j.private_to_owner_id !== user.id) continue;
       hits.push({

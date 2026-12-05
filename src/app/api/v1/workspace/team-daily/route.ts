@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { getFieldVerifiers, type FieldVerifierEntry } from '@/lib/workspace/verifiers';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
+import { dubaiDayFromIso } from '@/lib/tasks/unified';
 import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
 
 const VALID_TASK_STATUSES = new Set(['Todo', 'In Progress', 'Done']);
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
   const staffBoard = (users ?? []).map((u) => {
     const mine = allTasks.filter((t) => t.assigned_to === u.id);
     const doneToday = mine.filter(
-      (t) => t.status === 'Done' && (t.completed_at ? String(t.completed_at).slice(0, 10) === dateStr : t.due_date === dateStr),
+      (t) => t.status === 'Done' && (t.completed_at ? dubaiDayFromIso(String(t.completed_at)) === dateStr : t.due_date === dateStr),
     );
     const openToday = mine.filter((t) => t.status !== 'Done' && t.due_date <= dateStr);
     const upcoming = mine.filter((t) => t.status !== 'Done' && t.due_date > dateStr);

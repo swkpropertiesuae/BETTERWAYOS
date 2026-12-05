@@ -263,27 +263,42 @@ export interface ChequeLedgerRow {
 
 export function summarizeChequeLedger(cheques: ChequeLedgerRow[]) {
   let totalAmountAed = 0;
+  let grossLoggedAmountAed = 0;
   let clearedAed = 0;
   let receivedAed = 0;
   let pendingAed = 0;
   let bouncedAed = 0;
+  let cancelledAed = 0;
+  let activeCheques = 0;
 
   for (const c of cheques) {
     const amt = Number(c.amount_aed || 0);
+    grossLoggedAmountAed += amt;
+    if (c.status === 'Bounced') {
+      bouncedAed += amt;
+      continue;
+    }
+    if (c.status === 'Cancelled') {
+      cancelledAed += amt;
+      continue;
+    }
+    activeCheques += 1;
     totalAmountAed += amt;
     if (c.status === 'Cleared' || c.status === 'Paid') clearedAed += amt;
     else if (c.status === 'Received' || c.status === 'Deposited') receivedAed += amt;
-    else if (c.status === 'Bounced') bouncedAed += amt;
     else pendingAed += amt;
   }
 
   return {
     totalCheques: cheques.length,
+    activeCheques,
     totalAmountAed: Math.round(totalAmountAed * 100) / 100,
+    grossLoggedAmountAed: Math.round(grossLoggedAmountAed * 100) / 100,
     clearedAed: Math.round(clearedAed * 100) / 100,
     receivedAed: Math.round(receivedAed * 100) / 100,
     pendingAed: Math.round(pendingAed * 100) / 100,
     bouncedAed: Math.round(bouncedAed * 100) / 100,
+    cancelledAed: Math.round(cancelledAed * 100) / 100,
   };
 }
 
@@ -355,7 +370,7 @@ export interface CommissionExpenseEntry {
   gross_amount_aed: number;
   split_pct: number;
   net_amount_aed: number;
-  status: 'Pending' | 'Received' | 'Paid';
+  status: 'Pending' | 'Received' | 'Paid' | 'Cancelled' | 'Rejected';
   payment_mode: string;
   is_third_party: boolean;
 }
@@ -366,6 +381,11 @@ export function computeAgentSettlementSummary(entries: CommissionExpenseEntry[])
   let totalPendingAed = 0;
   let totalExpensesAed = 0;
   let totalThirdPartyAed = 0;
+  let commissionReceivedAed = 0;
+  let commissionPaidAed = 0;
+  let commissionPendingAed = 0;
+  let totalAdvancesAed = 0;
+  let cancelledCount = 0;
 
   const byAgent = new Map<
     string,
@@ -375,14 +395,22 @@ export function computeAgentSettlementSummary(entries: CommissionExpenseEntry[])
       commissionPaidAed: number;
       commissionPendingAed: number;
       expensesByAgentAed: number;
+      expensesReimbursedAed: number;
       advancesAed: number;
       thirdPartySplitAed: number;
       netBalanceDueAed: number;
       count: number;
     }
   >();
+  const unpaidExpensesByAgent = new Map<string, number>();
+  const disbursedAdvancesByAgent = new Map<string, number>();
 
   for (const e of entries) {
+    if (e.status === 'Cancelled' || e.status === 'Rejected') {
+      cancelledCount += 1;
+      continue;
+    }
+
     const net = Number(e.net_amount_aed || 0);
     if (e.status === 'Received') totalReceivedAed += net;
     if (e.status === 'Paid') totalPaidAed += net;
@@ -397,6 +425,7 @@ export function computeAgentSettlementSummary(entries: CommissionExpenseEntry[])
       commissionPaidAed: 0,
       commissionPendingAed: 0,
       expensesByAgentAed: 0,
+      expensesReimbursedAed: 0,
       advancesAed: 0,
       thirdPartySplitAed: 0,
       netBalanceDueAed: 0,
@@ -405,23 +434,44 @@ export function computeAgentSettlementSummary(entries: CommissionExpenseEntry[])
     cur.count += 1;
 
     if (e.entry_type === 'Advisor DSA Commission') {
-      if (e.status === 'Received') cur.commissionReceivedAed += net;
-      else if (e.status === 'Paid') cur.commissionPaidAed += net;
-      else cur.commissionPendingAed += net;
+      if (e.status === 'Received') {
+        cur.commissionReceivedAed += net;
+        commissionReceivedAed += net;
+      } else if (e.status === 'Paid') {
+        cur.commissionPaidAed += net;
+        commissionPaidAed += net;
+      } else {
+        cur.commissionPendingAed += net;
+        commissionPendingAed += net;
+      }
     } else if (e.entry_type === 'Advisor Case Expense') {
       cur.expensesByAgentAed += net;
+      if (e.status === 'Paid') {
+        cur.expensesReimbursedAed += net;
+      } else {
+        unpaidExpensesByAgent.set(key, (unpaidExpensesByAgent.get(key) ?? 0) + net);
+      }
     } else if (e.entry_type === 'Advisor Draw / Advance') {
       cur.advancesAed += net;
+      totalAdvancesAed += net;
+      if (e.status === 'Paid' || e.status === 'Received') {
+        disbursedAdvancesByAgent.set(key, (disbursedAdvancesByAgent.get(key) ?? 0) + net);
+      }
     } else if (e.entry_type === 'RERA Partner Referral Split') {
       cur.thirdPartySplitAed += net;
     }
 
-    // Net Due to Advisor = Pending/Received DSA Commissions + Approved Case Expenses - Draws/Advances
+    const unpaidExpenses = unpaidExpensesByAgent.get(key) ?? 0;
+    const disbursedAdvances = disbursedAdvancesByAgent.get(key) ?? 0;
+    // Net Due to Advisor = Pending/Received DSA Commissions + Unpaid Case Expenses - Disbursed Draws/Advances
     cur.netBalanceDueAed = Number(
-      (cur.commissionPendingAed + cur.commissionReceivedAed + cur.expensesByAgentAed - cur.advancesAed).toFixed(2),
+      (cur.commissionPendingAed + cur.commissionReceivedAed + unpaidExpenses - disbursedAdvances).toFixed(2),
     );
     byAgent.set(key, cur);
   }
+
+  const agents = Array.from(byAgent.values()).sort((a, b) => b.netBalanceDueAed - a.netBalanceDueAed);
+  const totalNetBalanceDueAed = agents.reduce((sum, a) => sum + a.netBalanceDueAed, 0);
 
   return {
     totals: {
@@ -430,7 +480,13 @@ export function computeAgentSettlementSummary(entries: CommissionExpenseEntry[])
       totalPendingAed: Math.round(totalPendingAed * 100) / 100,
       totalExpensesAed: Math.round(totalExpensesAed * 100) / 100,
       totalThirdPartyAed: Math.round(totalThirdPartyAed * 100) / 100,
+      commissionReceivedAed: Math.round(commissionReceivedAed * 100) / 100,
+      commissionPaidAed: Math.round(commissionPaidAed * 100) / 100,
+      commissionPendingAed: Math.round(commissionPendingAed * 100) / 100,
+      totalAdvancesAed: Math.round(totalAdvancesAed * 100) / 100,
+      totalNetBalanceDueAed: Math.round(totalNetBalanceDueAed * 100) / 100,
+      cancelledCount,
     },
-    agents: Array.from(byAgent.values()).sort((a, b) => b.netBalanceDueAed - a.netBalanceDueAed),
+    agents,
   };
 }

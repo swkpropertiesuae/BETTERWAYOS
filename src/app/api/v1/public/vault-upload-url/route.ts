@@ -26,9 +26,16 @@ export async function POST(req: Request) {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Upload URL error';
     const isInvalidToken = msg.includes('INVALID_PORTAL_TOKEN');
+    const isConflict = msg.startsWith('CONFLICT:');
     return NextResponse.json(
-      { error: isInvalidToken ? 'INVALID_PORTAL_TOKEN: Check your secure borrower portal link.' : 'Unable to generate upload URL.' },
-      { status: isInvalidToken ? 401 : 400 },
+      {
+        error: isInvalidToken
+          ? 'INVALID_PORTAL_TOKEN: Check your secure borrower portal link.'
+          : isConflict
+            ? msg
+            : 'Unable to generate upload URL.',
+      },
+      { status: isInvalidToken ? 401 : isConflict ? 409 : 400 },
     );
   }
 }

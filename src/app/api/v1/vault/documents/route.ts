@@ -80,6 +80,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, signedUrl: signed.signedUrl });
     }
     const nextStatus = body.status === 'Rejected' ? 'Rejected' : 'Verified';
+    if (nextStatus === 'Verified' && !docRow.storage_path) {
+      return NextResponse.json(
+        { error: 'Cannot verify an empty document slot before a file is uploaded.' },
+        { status: 400 },
+      );
+    }
     const { data: updated, error } = await db
       .from('case_documents')
       .update({
@@ -92,12 +98,19 @@ export async function POST(req: Request) {
       .select('*')
       .single();
     if (error) throw new Error(error.message);
+    const vaultId = `VLT-${String(docRow.id).replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
+    await db
+      .from('master_vault_index')
+      .update({ verified: nextStatus === 'Verified' })
+      .eq('id', vaultId)
+      .then(() => undefined, () => undefined);
     await logAudit(auth.user, 'case_documents', docRow.id, `VAULT_DOC_${nextStatus.toUpperCase()}`, {
       caseId: docRow.case_id,
     });
     return NextResponse.json({ ok: true, document: updated });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Vault action failed';
-    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });
+    const status = msg.startsWith('FORBIDDEN') ? 403 : msg.startsWith('CONFLICT') ? 409 : 400;
+    return NextResponse.json({ error: msg }, { status });
   }
 }

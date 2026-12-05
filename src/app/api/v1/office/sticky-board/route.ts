@@ -67,6 +67,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (!ADMIN_ROLES.has(auth.user.role)) {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can customise the Home sticky board.' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
@@ -170,7 +173,13 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'reorder_slots' && Array.isArray(body.slotOrder)) {
-      const clean = body.slotOrder.filter((x): x is string => typeof x === 'string').slice(0, 120);
+      const validIds = new Set([...DEFAULT_DEPT_SLOTS, ...list.map((i) => i.id)]);
+      const clean = Array.from(
+        new Set(body.slotOrder.filter((x): x is string => typeof x === 'string' && validIds.has(x))),
+      ).slice(0, 120);
+      for (const id of validIds) {
+        if (!clean.includes(id)) clean.push(id);
+      }
       slotOrder = clean;
       await saveStateOnly();
       return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });

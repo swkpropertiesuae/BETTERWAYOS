@@ -16,6 +16,7 @@ import {
 import { sanitizeCaseLoginForClient } from '@/lib/case-logins/portal-auth';
 import { analyzeBankMailMessage, extractRefIdFromText, extractRequestedDocuments } from '@/lib/case-logins/mail-analyzer';
 import { hydrateCorporatePipeline, normalizeCorporateStage } from '@/lib/case-logins/corporate-helpers';
+import { buildSyncedCoordinatorRows, summarizeCoordinatorRows } from '@/lib/case-logins/coordinator-helpers';
 import type { CaseLoginRecord, CreateCaseLoginInput } from '@/lib/case-logins/types';
 
 function makeSessionUser(email: string) {
@@ -498,6 +499,7 @@ describe('Corporate Pipeline: Team Manager -> Operations Manager (Elton) -> Bank
       'src/lib/case-logins/types.ts',
       'src/lib/case-logins/mail-analyzer.ts',
       'src/lib/case-logins/corporate-helpers.ts',
+      'src/lib/case-logins/coordinator-helpers.ts',
       'src/lib/case-logins/store.ts',
       'src/app/api/v1/case-logins/route.ts',
       'src/app/api/v1/case-logins/[id]/route.ts',
@@ -520,5 +522,223 @@ describe('Corporate Pipeline: Team Manager -> Operations Manager (Elton) -> Bank
         expect(content, `${rel} must not contain banned token ${word}`).not.toContain(word);
       }
     }
+  });
+
+  it('handles parallel multi-bank logins cleanly: email routing, monotonic stage, aggregate health, same-bank disambiguation, and Coordinator deduplication', async () => {
+    const teamManager = makeSessionUser('daniel@betterwaymortgages.com'); // USR-03
+    const opsManager = makeSessionUser('elton@betterwaymortgages.com'); // USR-04
+
+    // Case 1: AED 3,000,000 loan applied across 3 parallel banks
+    const input1 = buildCaseInput('BW-REF-2026-9950');
+    input1.propertyDetails.propertyValueAed = 3_750_000;
+    input1.propertyDetails.requestedLoanAed = 3_000_000;
+    input1.propertyDetails.preferredBanks = ['Emirates NBD', 'ADIB', 'Mashreq Bank'];
+
+    const created = await createCaseLogin(teamManager, input1);
+    const caseId = created.record.id;
+    const lockedRef = created.record.refId;
+
+    await updateCaseLoginByStaff(opsManager, caseId, {
+      opsReview: { decision: 'APPROVED', remarks: 'Cleared for parallel bank logins.' },
+    });
+
+    // Email Bank 1 (Emirates NBD) and Bank 2 (ADIB) -> bankLogins is newest-first: [ADIB, Emirates NBD]
+    await updateCaseLoginByStaff(opsManager, caseId, {
+      bankLoginViaMail: {
+        bankName: 'Emirates NBD',
+        bankEmail: 'mortgages@emiratesnbd.com',
+        loanAmountAed: 3_000_000,
+      },
+    });
+    const afterTwo = await updateCaseLoginByStaff(opsManager, caseId, {
+      bankLoginViaMail: {
+        bankName: 'ADIB',
+        bankEmail: 'homefinance@adib.ae',
+        loanAmountAed: 3_000_000,
+      },
+    });
+    expect(afterTwo.bankLogins).toHaveLength(2);
+    const adibBl = afterTwo.bankLogins!.find((b) => b.bankName === 'ADIB')!;
+    const enbdBl = afterTwo.bankLogins!.find((b) => b.bankName === 'Emirates NBD')!;
+
+    // 1. Inbound webhook WITHOUT bankName from ENBD subdomain routes to ENBD (NOT bankLogins[0] ADIB)
+    const afterEnbdDomainRevert = await ingestInboundBankMailByRef({
+      fromName: 'ENBD Credit Ops',
+      fromEmail: 'credit.ops@emiratesnbd.com',
+      subject: `Re: [${lockedRef}] Underwriting Check`,
+      body: `Please provide updated Salary Certificate for ${lockedRef}.`,
+    });
+    expect(afterEnbdDomainRevert.bankLogins!.find((b) => b.id === enbdBl.id)?.status).toBe('Bank Revert — Docs Requested');
+    expect(afterEnbdDomainRevert.bankLogins!.find((b) => b.id === adibBl.id)?.status).toBe('Emailed to Bank');
+    expect(afterEnbdDomainRevert.corporateStage).toBe('BANK_REVERT_DOCS_REQUESTED');
+    expect(afterEnbdDomainRevert.bankAdditionalDocRequests!.every((r) => r.bankLoginId === enbdBl.id)).toBe(true);
+
+    // 2. Inbound webhook WITHOUT bankName from generic sender mentioning Emirates NBD in subject matches ENBD
+    const afterSubjectMatch = await ingestInboundBankMailByRef({
+      fromName: 'Mortgage Desk',
+      fromEmail: 'desk@partner-relay.ae',
+      subject: `Re: [${lockedRef}] Emirates NBD — AECB required`,
+      body: `Kindly upload updated AECB Credit Bureau Report for ${lockedRef}.`,
+    });
+    expect(afterSubjectMatch.bankMailThread![0].bankLoginId).toBe(enbdBl.id);
+    expect(afterSubjectMatch.bankMailThread![0].bankName).toBe('Emirates NBD');
+
+    // 3. Emailing Bank 3 (Mashreq Bank) while ENBD has open docs MUST NOT overwrite corporateStage back to BANK_LOGIN_EMAILED
+    const afterMashreq = await updateCaseLoginByStaff(opsManager, caseId, {
+      bankLoginViaMail: {
+        bankName: 'Mashreq Bank',
+        bankEmail: 'mortgages@mashreq.com',
+        loanAmountAed: 3_000_000,
+      },
+    });
+    const mashreqBl = afterMashreq.bankLogins!.find((b) => b.bankName === 'Mashreq Bank')!;
+    expect(afterMashreq.corporateStage).toBe('BANK_REVERT_DOCS_REQUESTED');
+    expect(afterMashreq.opsHandoff?.status).toBe('BANK_REVERT_ACTION_REQUIRED');
+
+    // Resolve ENBD requested docs via TM + Ops reply so ENBD has zero open docs
+    let curr = afterMashreq;
+    for (const reqItem of curr.bankAdditionalDocRequests!) {
+      curr = await updateCaseLoginByStaff(teamManager, caseId, {
+        resolveAdditionalDoc: {
+          requestId: reqItem.id,
+          fileName: `${reqItem.docName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.pdf`,
+        },
+      });
+    }
+    curr = await updateCaseLoginByStaff(opsManager, caseId, {
+      replyBankMail: {
+        bankLoginId: enbdBl.id,
+        bankName: 'Emirates NBD',
+        toEmail: 'mortgages@emiratesnbd.com',
+        body: `Attached requested documents for ${lockedRef}.`,
+      },
+    });
+
+    // 4. ENBD reaches Valuation (07_VALUATION); ADIB then sends Pre-Approval (06_PRE_APPROVAL) -> pipelineStage MUST NOT regress!
+    const afterEnbdValuation = await updateCaseLoginByStaff(opsManager, caseId, {
+      bankLoginStatusUpdate: {
+        bankLoginId: enbdBl.id,
+        status: 'Valuation',
+      },
+    });
+    expect(afterEnbdValuation.pipelineStage).toBe('07_VALUATION');
+    expect(afterEnbdValuation.corporateStage).toBe('BANK_APPROVED_STAGE');
+
+    const afterAdibPreApproval = await ingestInboundBankMailByRef({
+      fromEmail: 'homefinance@adib.ae',
+      subject: `Re: [${lockedRef}] ADIB Pre-Approval Issued`,
+      body: `Congratulations! ${lockedRef} is Pre-Approved in principle.`,
+    });
+    expect(afterAdibPreApproval.bankLogins!.find((b) => b.id === adibBl.id)?.status).toBe('Pre-Approved');
+    expect(afterAdibPreApproval.pipelineStage).toBe('07_VALUATION'); // monotonic: never regresses to 06_PRE_APPROVAL
+    expect(afterAdibPreApproval.corporateStage).toBe('BANK_APPROVED_STAGE');
+
+    // 5. Mashreq subsequently declines -> Mashreq becomes Declined, overallHealth stays APPROVED_PROGRESS (not AT_RISK)
+    const afterMashreqDecline = await ingestInboundBankMailByRef({
+      fromEmail: 'mortgages@mashreq.com',
+      subject: `Re: [${lockedRef}] Mashreq Decision`,
+      body: `Unfortunately we cannot approve and the application is declined due to policy.`,
+    });
+    expect(afterMashreqDecline.bankLogins!.find((b) => b.id === mashreqBl.id)?.status).toBe('Declined');
+    expect(afterMashreqDecline.bankConversationIntel?.overallHealth).toBe('APPROVED_PROGRESS');
+    expect(afterMashreqDecline.bankConversationIntel?.totalBanksApplied).toBe(3);
+    expect(afterMashreqDecline.bankConversationIntel?.activeBanksCount).toBe(2);
+    expect(afterMashreqDecline.bankConversationIntel?.approvedBankNames).toEqual(
+      expect.arrayContaining(['Emirates NBD', 'ADIB']),
+    );
+    expect(afterMashreqDecline.bankConversationIntel?.declinedBankNames).toEqual(['Mashreq Bank']);
+
+    // 6. Coordinator Master Sheet & Payout deduplication check across this 1-case / 3-bank scenario
+    const syncedRows = buildSyncedCoordinatorRows([afterMashreqDecline]);
+    expect(syncedRows).toHaveLength(3);
+    for (const r of syncedRows) {
+      expect([r.bank1, r.bank2, r.bank3].filter(Boolean)).toEqual(
+        expect.arrayContaining(['Emirates NBD', 'ADIB', 'Mashreq Bank']),
+      );
+      expect(new Set([r.bank1, r.bank2, r.bank3].filter(Boolean)).size).toBe(3);
+    }
+    const adibRow = syncedRows.find((r) => r.bank1 === 'ADIB')!;
+    const mashreqRow = syncedRows.find((r) => r.bank1 === 'Mashreq Bank')!;
+    expect(adibRow.bankMailSummary).toContain('2 mail(s)');
+    expect(mashreqRow.bankMailSummary).toContain('2 mail(s)');
+
+    const summary = summarizeCoordinatorRows(syncedRows);
+    expect(summary.totalBankFiles).toBe(3);
+    expect(summary.uniqueCaseCount).toBe(1);
+    expect(summary.totalLoanVol).toBe(3_000_000); // NOT 9,000,000
+    expect(summary.totalPayout).toBe(25_500); // 3,000,000 * 0.85% = 25,500 (NOT 76,500)
+    expect(summary.payoutRows).toHaveLength(1);
+    expect(summary.payoutRows[0].bank1).toBe('Emirates NBD'); // highest priority (Valuation)
+
+    // Case 2: Declined-only bank doc request exclusion + all-banks-declined escalation + same-bank ID disambiguation
+    const case2Created = await createCaseLogin(teamManager, buildCaseInput('BW-REF-2026-9951'));
+    const c2Id = case2Created.record.id;
+    const c2Ref = case2Created.record.refId;
+    await updateCaseLoginByStaff(opsManager, c2Id, { opsReview: { decision: 'APPROVED' } });
+    await updateCaseLoginByStaff(opsManager, c2Id, {
+      bankLoginViaMail: { bankName: 'Emirates NBD', bankEmail: 'mortgages@emiratesnbd.com' },
+    });
+    const c2Two = await updateCaseLoginByStaff(opsManager, c2Id, {
+      bankLoginViaMail: { bankName: 'ADIB', bankEmail: 'homefinance@adib.ae' },
+    });
+    const c2Enbd = c2Two.bankLogins!.find((b) => b.bankName === 'Emirates NBD')!;
+    const c2Adib = c2Two.bankLogins!.find((b) => b.bankName === 'ADIB')!;
+
+    // ENBD asks for docs, then is Declined while ADIB is still active -> stale ENBD doc request excluded -> ON_TRACK
+    await ingestInboundBankMailByRef({
+      fromEmail: 'mortgages@emiratesnbd.com',
+      subject: `Re: [${c2Ref}] Docs Needed`,
+      body: `Please provide updated Salary Certificate for ${c2Ref}.`,
+    });
+    const afterC2EnbdDecline = await updateCaseLoginByStaff(opsManager, c2Id, {
+      bankLoginStatusUpdate: { bankLoginId: c2Enbd.id, status: 'Declined' },
+    });
+    expect(afterC2EnbdDecline.bankConversationIntel?.openAdditionalDocRequests).toBe(0);
+    expect(afterC2EnbdDecline.bankConversationIntel?.overallHealth).toBe('ON_TRACK');
+    expect(afterC2EnbdDecline.corporateStage).toBe('BANK_LOGIN_EMAILED');
+
+    // Now ADIB is also Declined -> all banks declined -> AT_RISK + BANK_REVERT_ACTION_REQUIRED
+    const afterC2AllDeclined = await updateCaseLoginByStaff(opsManager, c2Id, {
+      bankLoginStatusUpdate: { bankLoginId: c2Adib.id, status: 'Declined' },
+    });
+    expect(afterC2AllDeclined.bankConversationIntel?.overallHealth).toBe('AT_RISK');
+    expect(afterC2AllDeclined.opsHandoff?.status).toBe('BANK_REVERT_ACTION_REQUIRED');
+
+    // Re-apply to Emirates NBD (2nd Emirates NBD submission) and disambiguate explicitly by bankLoginId
+    const afterReapplyEnbd = await updateCaseLoginByStaff(opsManager, c2Id, {
+      bankLoginViaMail: {
+        bankName: 'Emirates NBD',
+        bankEmail: 'mortgages@emiratesnbd.com',
+        productType: '5-Year Fixed Restructured',
+      },
+    });
+    const c2EnbdNew = afterReapplyEnbd.bankLogins![0];
+    expect(c2EnbdNew.id).not.toBe(c2Enbd.id);
+    expect(c2EnbdNew.status).toBe('Emailed to Bank');
+
+    const afterExplicitRevert = await updateCaseLoginByStaff(opsManager, c2Id, {
+      recordBankRevertMail: {
+        bankLoginId: c2EnbdNew.id,
+        bankName: 'Emirates NBD',
+        fromEmail: 'mortgages@emiratesnbd.com',
+        subject: `Re: [${c2Ref}] Emirates NBD Restructured Query`,
+        body: `Please provide latest 3-month payslips for ${c2Ref}.`,
+      },
+    });
+    expect(afterExplicitRevert.bankLogins!.find((b) => b.id === c2EnbdNew.id)?.status).toBe(
+      'Bank Revert — Docs Requested',
+    );
+    expect(afterExplicitRevert.bankLogins!.find((b) => b.id === c2Enbd.id)?.status).toBe('Declined');
+
+    const afterExplicitReply = await updateCaseLoginByStaff(opsManager, c2Id, {
+      replyBankMail: {
+        bankLoginId: c2EnbdNew.id,
+        bankName: 'Emirates NBD',
+        toEmail: 'mortgages@emiratesnbd.com',
+        body: `Attached updated payslips for ${c2Ref}.`,
+      },
+    });
+    expect(afterExplicitReply.bankLogins!.find((b) => b.id === c2EnbdNew.id)?.status).toBe('Underwriting');
+    expect(afterExplicitReply.bankLogins!.find((b) => b.id === c2Enbd.id)?.status).toBe('Declined');
   });
 });

@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
+import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { getMasterRegistry } from '@/lib/domain/masters';
+import { listUnifiedLeadsForUser } from '@/lib/leads/store';
+import { listCaseLoginsForUser } from '@/lib/case-logins/store';
 import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { PAGE_SCOPES, canUseScope, type FormLayouts } from '@/lib/office/types';
 
@@ -12,19 +16,46 @@ import { PAGE_SCOPES, canUseScope, type FormLayouts } from '@/lib/office/types';
  * overwrite each other. Older data kept in a single `office:extras:<scope>` map is still read (per-record rows win).
  */
 type Values = Record<string, string>;
-const validScope = (s: string) => /^master:[a-z_]{2,40}$/.test(s) || s in PAGE_SCOPES || s === 'board';
+const validScope = (s: string) =>
+  (s.startsWith('master:') && Boolean(getMasterRegistry(s.slice('master:'.length)))) ||
+  s in PAGE_SCOPES ||
+  s === 'board';
 const legacyKey = (scope: string) => `office:extras:${scope}`;
 const rowPrefix = (scope: string) => `office:extras:${scope}:`;
 const RESTRICTED_MASTER_READ = new Set(['master:office_branches', 'master:roles_permissions', 'master:employees', 'master:rera_brokers', 'master:chart_of_accounts']);
+const PIPELINE_MASTER_READ = new Set(['master:contacts', 'master:master_vault_index']);
 
 /** Record ids this user may touch when the scope is limited to the user's own rows; null = all rows. */
 async function ownIds(scope: string, user: SessionUser): Promise<Set<string> | null> {
+  if (scope === 'master:contacts') {
+    const cap = getCapabilitiesForRole(user.role);
+    if (cap.pipelineScope === 'ALL') return null;
+    if (cap.pipelineScope === 'NONE') return new Set();
+    const db = await getSupabaseAdmin();
+    const { data, error } = await db.from('contacts').select('id').eq('assigned_advisor_id', user.id).limit(1000);
+    if (error) throw new Error(error.message);
+    return new Set((data ?? []).map((r: { id: unknown }) => String(r.id)));
+  }
   const own = PAGE_SCOPES[scope]?.ownRows;
   if (!own || own.fullRoles.includes(user.role)) return null;
-  const db = await getSupabaseAdmin();
-  const { data, error } = await db.from(own.table).select('id').eq(own.column, user.id).limit(1000);
-  if (error) throw new Error(error.message);
-  return new Set((data ?? []).map((r: { id: unknown }) => String(r.id)));
+  const ids = new Set<string>();
+  try {
+    const db = await getSupabaseAdmin();
+    const { data, error } = await db.from(own.table).select('id').eq(own.column, user.id).limit(1000);
+    if (!error) {
+      for (const r of data ?? []) ids.add(String((r as { id: unknown }).id));
+    }
+  } catch {
+    /* allow app_settings-backed fallback below in offline dev */
+  }
+  if (scope === 'page:crm_leads') {
+    const unified = await listUnifiedLeadsForUser(user).catch(() => []);
+    for (const l of unified) ids.add(l.id);
+  } else if (scope === 'page:pipeline_cases') {
+    const cases = await listCaseLoginsForUser(user).catch(() => []);
+    for (const c of cases) ids.add(c.id);
+  }
+  return ids;
 }
 
 export async function GET(req: Request) {
@@ -33,6 +64,9 @@ export async function GET(req: Request) {
   const scope = new URL(req.url).searchParams.get('scope') ?? '';
   if (!validScope(scope)) return NextResponse.json({ error: 'Bad scope' }, { status: 400 });
   if (RESTRICTED_MASTER_READ.has(scope) && auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
+    return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
+  }
+  if (PIPELINE_MASTER_READ.has(scope) && getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'Not allowed' }, { status: 403 });
   }
   if (scope !== 'board' && !scope.startsWith('master:') && !canUseScope(scope, auth.user.role)) {

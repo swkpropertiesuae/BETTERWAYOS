@@ -3,6 +3,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
+import { purgeTaskArtifacts, syncTaskStatusToMeta } from '@/lib/workspace/task-followups-server';
 import {
   ALLOWED_TASK_PRIORITIES,
   ALLOWED_TASK_STATUSES,
@@ -56,6 +57,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
     const { data, error } = await db.from('tasks').update(patch).eq('id', id).select('*').single();
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (body.status) {
+      await syncTaskStatusToMeta(db, id, body.status, auth.user.id).catch(() => undefined);
+    }
     await logAudit(auth.user, 'tasks', id, 'TASK_UPDATED', patch).catch(() => {});
     return NextResponse.json({ ok: true, task: data });
   } catch {
@@ -75,6 +79,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   }
   const { error } = await db.from('tasks').delete().eq('id', id);
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  await purgeTaskArtifacts(db, id).catch(() => undefined);
   await logAudit(auth.user, 'tasks', id, 'TASK_DELETED', { title: existing.title }).catch(() => {});
   return NextResponse.json({ ok: true });
 }

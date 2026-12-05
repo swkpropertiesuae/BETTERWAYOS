@@ -6,6 +6,12 @@ import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { sanitizeSpreadsheetRow } from '@/lib/security/guards';
 import type { SessionUser } from '@/lib/domain/types';
+import { listCaseLoginsForUser } from '@/lib/case-logins/store';
+import { listUnifiedLeadsForUser } from '@/lib/leads/store';
+import { listColdCallsForUser } from '@/lib/cold-calling/store';
+import { listSettings, readCollection } from '@/lib/office/store';
+import { listStaffHrRecords } from '@/lib/hr/staff-master-store';
+import type { CompanyExpenseRecord, PettyCashEntry, StaffExpenseClaim } from '@/lib/office/expenses-petty-cash';
 import {
   appendExcelCorporateFooter,
   applyExcelCorporateHeader,
@@ -30,14 +36,37 @@ function addSafeRow(ws: ExcelJS.Worksheet, cells: unknown[]) {
   ws.addRow(sanitizeSpreadsheetRow(cells));
 }
 
-async function safeSelect(db: SupabaseClient, table: string, selectCols = '*', limit = 1000): Promise<any[]> {
+async function runPaginatedQuery(buildQuery: () => unknown, limit = 10_000): Promise<any[]> {
   try {
-    const { data, error } = await db.from(table).select(selectCols).limit(limit);
-    if (error || !Array.isArray(data)) return [];
-    return data;
+    const pageSize = Math.min(1000, Math.max(1, limit));
+    const out: any[] = [];
+    for (let offset = 0; offset < limit; offset += pageSize) {
+      const q = buildQuery() as {
+        range?: (from: number, to: number) => Promise<{ data: any[] | null; error: { message: string } | null }>;
+        limit?: (n: number) => Promise<{ data: any[] | null; error: { message: string } | null }>;
+      };
+      if (typeof q?.range === 'function') {
+        const to = Math.min(limit - 1, offset + pageSize - 1);
+        const { data, error } = await q.range(offset, to);
+        if (error || !Array.isArray(data)) break;
+        out.push(...data);
+        if (data.length < to - offset + 1) break;
+      } else if (typeof q?.limit === 'function') {
+        const { data, error } = await q.limit(limit);
+        if (error || !Array.isArray(data)) return [];
+        return data;
+      } else {
+        break;
+      }
+    }
+    return out;
   } catch {
     return [];
   }
+}
+
+async function safeSelect(db: SupabaseClient, table: string, selectCols = '*', limit = 10_000): Promise<any[]> {
+  return runPaginatedQuery(() => db.from(table).select(selectCols), limit);
 }
 
 export interface MasterBackupResult {
@@ -52,8 +81,8 @@ export interface MasterBackupResult {
 }
 
 /**
- * Generates the complete 15-Sheet Betterway Mortgages OS Master Excel Workbook (.xlsx)
- * covering all operational tables.
+ * Generates the complete 20-Sheet Betterway Mortgages OS Master Excel Workbook (.xlsx)
+ * covering all PostgreSQL operational tables and app_settings-backed stores.
  * Fail-closed: requires an authenticated viewer OR explicit `{ systemCron: true }` option.
  */
 export async function buildMasterBackupWorkbook(
@@ -68,24 +97,48 @@ export async function buildMasterBackupWorkbook(
   const isSystemCron = Boolean(opts.systemCron && !viewer);
   const isOwner = isSystemCron || viewer?.role === 'OWNER';
   const isOwnerOrAdmin = isSystemCron || viewer?.role === 'OWNER' || viewer?.role === 'OFFICE_ADMIN';
+  const canReadHrMaster =
+    isSystemCron || viewer?.role === 'OWNER' || viewer?.role === 'OFFICE_ADMIN' || viewer?.role === 'HR_MANAGER';
   const caps = viewer ? getCapabilitiesForRole(viewer.role) : null;
   const canReadPipeline = isSystemCron || (caps ? caps.pipelineScope !== 'NONE' : false);
   const ownPipelineOnly = !isSystemCron && caps?.pipelineScope === 'OWN';
 
+  const effectiveViewer: SessionUser = viewer ?? {
+    id: 'USR-01',
+    empCode: 'BW-CRON',
+    slug: 'system-backup',
+    name: 'System Backup',
+    nameAr: 'نسخ احتياطي',
+    email: 'cron@betterwaymortgages.ae',
+    phone: '',
+    role: 'OWNER',
+    tier: 'Owner',
+    designation: 'System Backup Cron',
+    department: 'Executive',
+    avatarUrl: null,
+    portraitUrl: null,
+    initials: 'BW',
+    isOwner: true,
+    executiveAppTitle: null,
+    privacyLaneTitle: null,
+  };
+
   const selectLeads = async () => {
     if (!canReadPipeline) return [];
-    let q = db.from('leads').select('*').eq('deleted_soft', false);
-    if (ownPipelineOnly && viewer) q = q.eq('assigned_to', viewer.id);
-    const { data } = await q.limit(1500);
-    return data ?? [];
+    return runPaginatedQuery(() => {
+      let q = db.from('leads').select('*').eq('deleted_soft', false);
+      if (ownPipelineOnly && viewer) q = q.eq('assigned_to', viewer.id);
+      return q;
+    }, 10_000);
   };
 
   const selectCases = async () => {
     if (!canReadPipeline) return [];
-    let q = db.from('mortgage_cases').select('*').eq('deleted_soft', false);
-    if (ownPipelineOnly && viewer) q = q.eq('advisor_id', viewer.id);
-    const { data } = await q.limit(1500);
-    return data ?? [];
+    return runPaginatedQuery(() => {
+      let q = db.from('mortgage_cases').select('*').eq('deleted_soft', false);
+      if (ownPipelineOnly && viewer) q = q.eq('advisor_id', viewer.id);
+      return q;
+    }, 10_000);
   };
 
   const [
@@ -108,27 +161,52 @@ export async function buildMasterBackupWorkbook(
     units,
     complianceChecks,
     auditEvents,
+    caseLogins,
+    unifiedLeads,
+    coldCalls,
+    claimsMap,
+    companyExpensesMap,
+    pettyCashMap,
+    officeInvoices,
+    officeCommissions,
+    officeWarnings,
+    hrStaffResult,
   ] = await Promise.all([
-    safeSelect(db, 'users', 'id,emp_code,name,email,role,designation,department,active', 200),
+    safeSelect(db, 'users', 'id,emp_code,name,email,role,designation,department,active', 2000),
     selectLeads(),
     selectCases(),
-    isOwnerOrAdmin ? safeSelect(db, 'bank_submissions', '*', 1500) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'case_valuations', '*', 1000) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'calendar_events', '*', 1000) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'forensic_field_reports', '*', 1000) : Promise.resolve([]),
-    isOwner ? safeSelect(db, 'closing_forensic_dossiers', '*', 1000) : Promise.resolve([]),
-    isOwner ? safeSelect(db, 'closing_cheque_ledger', '*', 1500) : Promise.resolve([]),
-    isOwner ? safeSelect(db, 'owner_commission_expenses', '*', 1500) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'tasks', '*', 1500) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'invoices', '*', 1500) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'rera_brokers', '*', 500) : Promise.resolve([]),
-    safeSelect(db, 'communities', '*', 500),
-    safeSelect(db, 'developers', '*', 500),
-    safeSelect(db, 'master_properties', '*', 500),
-    safeSelect(db, 'property_units', '*', 1000),
-    isOwnerOrAdmin ? safeSelect(db, 'compliance_checks', '*', 1000) : Promise.resolve([]),
-    isOwnerOrAdmin ? safeSelect(db, 'audit_events', '*', 1000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'bank_submissions', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'case_valuations', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'calendar_events', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'forensic_field_reports', '*', 10_000) : Promise.resolve([]),
+    isOwner ? safeSelect(db, 'closing_forensic_dossiers', '*', 10_000) : Promise.resolve([]),
+    isOwner ? safeSelect(db, 'closing_cheque_ledger', '*', 10_000) : Promise.resolve([]),
+    isOwner ? safeSelect(db, 'owner_commission_expenses', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'tasks', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'invoices', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'rera_brokers', '*', 5000) : Promise.resolve([]),
+    safeSelect(db, 'communities', '*', 5000),
+    safeSelect(db, 'developers', '*', 5000),
+    safeSelect(db, 'master_properties', '*', 5000),
+    safeSelect(db, 'property_units', '*', 10_000),
+    isOwnerOrAdmin ? safeSelect(db, 'compliance_checks', '*', 10_000) : Promise.resolve([]),
+    isOwnerOrAdmin ? safeSelect(db, 'audit_events', '*', 10_000) : Promise.resolve([]),
+    canReadPipeline ? listCaseLoginsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
+    canReadPipeline ? listUnifiedLeadsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
+    canReadPipeline ? listColdCallsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
+    isOwnerOrAdmin ? listSettings<StaffExpenseClaim>('office:exp_claim:').catch(() => ({})) : Promise.resolve({}),
+    isOwnerOrAdmin ? listSettings<CompanyExpenseRecord>('office:cmp_expense:').catch(() => ({})) : Promise.resolve({}),
+    isOwnerOrAdmin ? listSettings<PettyCashEntry>('office:petty_cash:').catch(() => ({})) : Promise.resolve({}),
+    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('invoices').catch(() => []) : Promise.resolve([]),
+    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('commissions').catch(() => []) : Promise.resolve([]),
+    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('warnings').catch(() => []) : Promise.resolve([]),
+    canReadHrMaster ? listStaffHrRecords(effectiveViewer).catch(() => null) : Promise.resolve(null),
   ]);
+
+  const expClaims = Object.values(claimsMap);
+  const cmpExpenses = Object.values(companyExpensesMap);
+  const pettyCashEntries = Object.values(pettyCashMap);
+  const hrStaffList = hrStaffResult?.staff ?? [];
 
   const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
   const generatedAtDubai = new Intl.DateTimeFormat('en-GB', {
@@ -156,6 +234,11 @@ export async function buildMasterBackupWorkbook(
     RERA_Partners: reraBrokers.length,
     APL_Catalog: communities.length + developers.length + properties.length + units.length,
     Compliance_Audit: complianceChecks.length + auditEvents.length,
+    Case_Desk_Logins: caseLogins.length,
+    Unified_CRM_Cold_Calls: unifiedLeads.length + coldCalls.length,
+    Expenses_Petty_Cash: expClaims.length + cmpExpenses.length + pettyCashEntries.length,
+    Office_Invoices_Comms: officeInvoices.length + officeCommissions.length + officeWarnings.length,
+    HR_Staff_Master: hrStaffList.length,
   };
 
   const refCode = `BW-MASTER-${dubaiDate.replace(/-/g, '')}`;
@@ -276,6 +359,123 @@ export async function buildMasterBackupWorkbook(
   for (const ae of auditEvents) {
     if (!isOwner && (String(ae.entity_table || '').startsWith('privacy_fast_track') || String(ae.action || '').includes('FAST_TRACK'))) continue;
     addSafeRow(ws15, ['Audit', ae.actor_role, ae.action, ae.entity_table || '', ae.created_at || '']);
+  }
+
+  // 16 Case Desk Bank Logins (app_settings)
+  const ws16 = wb.addWorksheet('16_Case_Desk_Bank_Logins');
+  hdr(
+    ws16,
+    ['Ref ID', 'Primary Applicant', 'Phone', 'Preferred Banks', 'All Bank Logins', 'Stage', 'Loan AED', 'Created By', 'Created Date'],
+    'Case Desk Bank Logins',
+  );
+  for (const lg of caseLogins) {
+    const rawPhone = lg.mainApplicant?.phone || '';
+    const phone = viewer ? maskPhoneForRole(rawPhone, viewer, false) : rawPhone;
+    const banksSummary = (lg.bankLogins ?? []).map((b) => `${b.bankName} (${b.status})`).join(' | ');
+    const preferredBanks = (lg.propertyDetails?.preferredBanks ?? []).join(', ');
+    addSafeRow(ws16, [
+      lg.refId,
+      lg.mainApplicant?.fullName || '',
+      phone,
+      preferredBanks,
+      banksSummary,
+      lg.pipelineStage,
+      lg.propertyDetails?.requestedLoanAed || 0,
+      lg.createdByName || lg.createdByUserId,
+      lg.createdDateDubai || '',
+    ]);
+  }
+
+  // 17 Unified CRM & Cold Calls (app_settings)
+  const ws17 = wb.addWorksheet('17_Unified_CRM_Cold_Calls');
+  hdr(
+    ws17,
+    ['Kind', 'Ref / ID', 'Client Name', 'Phone', 'Source / List', 'Status', 'Property / Follow-Up', 'Owner / Assigned', 'Date'],
+    'Unified CRM & Cold Calls',
+  );
+  for (const ul of unifiedLeads) {
+    const phone = viewer ? maskPhoneForRole(ul.contact_phone, viewer, false) : ul.contact_phone;
+    addSafeRow(ws17, [
+      'Unified Lead',
+      ul.reference_code,
+      ul.contact_name,
+      phone,
+      ul.source_channel,
+      ul.status,
+      ul.property_price_aed || 0,
+      ul.assigned_to_name || ul.assigned_to,
+      ul.received_date_dubai || '',
+    ]);
+  }
+  for (const cc of coldCalls) {
+    const phone = viewer ? maskPhoneForRole(cc.phoneNumber, viewer, false) : cc.phoneNumber;
+    addSafeRow(ws17, [
+      'Cold Call',
+      cc.generatedLeadRef || cc.id,
+      cc.contactName,
+      phone,
+      cc.listName || cc.companyOrSource,
+      cc.status,
+      cc.followUpDate || '',
+      cc.assignedToName || cc.assignedToUserId,
+      cc.createdAt || '',
+    ]);
+  }
+
+  // 18 Expenses & Petty Cash (app_settings, Owner/Admin only)
+  const ws18 = wb.addWorksheet('18_Expenses_Petty_Cash');
+  hdr(
+    ws18,
+    ['Ledger', 'Voucher / Ref', 'Date', 'Party / Vendor', 'Category', 'Gross AED', 'VAT AED', 'Status', 'Channel / Type'],
+    'Expenses & Petty Cash',
+  );
+  for (const cl of expClaims) {
+    addSafeRow(ws18, ['Staff Claim', cl.voucherNo, cl.date, cl.submittedByName || cl.vendor, cl.category, cl.amountAed, cl.vatAed, cl.status, cl.paymentMethod]);
+  }
+  for (const ce of cmpExpenses) {
+    addSafeRow(ws18, ['Company Expense', ce.refNo, ce.date, ce.vendor, ce.category, ce.amountAed, ce.vatAed, ce.status, ce.paymentChannel]);
+  }
+  for (const pc of pettyCashEntries) {
+    addSafeRow(ws18, ['Petty Cash', pc.voucherNo, pc.date, pc.partyName, pc.category, pc.amountAed, 0, pc.entryType, pc.proofRef || '']);
+  }
+
+  // 19 Office Invoices, Commissions & Warnings (app_settings, Owner/Admin only)
+  const ws19 = wb.addWorksheet('19_Office_Invoices_Comms');
+  hdr(
+    ws19,
+    ['Collection', 'Record ID', 'Number / Subject', 'Party / Advisor', 'Amount AED', 'Status', 'Date'],
+    'Office Invoices, Commissions & Warnings',
+  );
+  for (const inv of officeInvoices) {
+    addSafeRow(ws19, ['Invoice', inv.id, inv.invoiceNo ?? inv.number ?? '', inv.counterparty ?? inv.clientName ?? '', inv.totalAed ?? inv.amountAed ?? 0, inv.status ?? '', inv.createdAt ?? '']);
+  }
+  for (const cm of officeCommissions) {
+    addSafeRow(ws19, ['Commission', cm.id, cm.dealRef ?? cm.title ?? '', cm.agentName ?? cm.advisorName ?? '', cm.netAed ?? cm.amountAed ?? 0, cm.status ?? '', cm.createdAt ?? '']);
+  }
+  for (const wrn of officeWarnings) {
+    addSafeRow(ws19, ['Warning', wrn.id, wrn.subject ?? wrn.title ?? '', wrn.staffName ?? wrn.userName ?? '', 0, wrn.severity ?? wrn.status ?? '', wrn.createdAt ?? '']);
+  }
+
+  // 20 HR Staff Master (app_settings, Owner/Admin/HR only; salaries redacted unless Owner/HR Manager)
+  const ws20 = wb.addWorksheet('20_HR_Staff_Master');
+  hdr(
+    ws20,
+    ['Emp Code', 'Full Name', 'Role', 'Department', 'Status', 'Phone', 'Monthly Gross AED', 'EOSB Gratuity AED', 'Doc Completion %'],
+    'HR Staff Master',
+  );
+  for (const st of hrStaffList) {
+    const phone = viewer ? maskPhoneForRole(st.phone, viewer, false) : st.phone;
+    addSafeRow(ws20, [
+      st.empCode,
+      st.fullName,
+      st.role,
+      st.department,
+      st.employmentStatus,
+      phone,
+      st.grossSalaryAed ?? 'Redacted',
+      st.eosbGratuityAed ?? 'Redacted',
+      st.hrDocCompletionPct,
+    ]);
   }
 
   for (const sheet of wb.worksheets) {

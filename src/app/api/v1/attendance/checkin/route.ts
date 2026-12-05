@@ -79,6 +79,20 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'checkout') {
+      const { data: todayEvents } = await db
+        .from('attendance_events')
+        .select('id,event_kind')
+        .eq('user_id', auth.user.id)
+        .eq('attendance_date_dubai', today);
+      const hasCheckIn = (todayEvents ?? []).some((e) => e.event_kind === 'CHECK_IN');
+      if (!hasCheckIn) {
+        return NextResponse.json({ error: 'Cannot check out before checking in today.' }, { status: 400 });
+      }
+      const hasCheckOut = (todayEvents ?? []).some((e) => e.event_kind === 'CHECK_OUT');
+      if (hasCheckOut) {
+        return NextResponse.json({ error: 'CONFLICT: You have already checked out today.' }, { status: 409 });
+      }
+
       const { data: hasReport } = await db
         .from('daily_close_reports')
         .select('id')

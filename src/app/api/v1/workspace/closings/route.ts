@@ -80,13 +80,35 @@ export async function POST(req: Request) {
     if (body.action === 'add_cheque') {
       const dossierId = clampString(body.dossierId, 80);
       if (!dossierId) return NextResponse.json({ error: 'dossierId is required' }, { status: 400 });
+      const chequeNo = clampString(body.chequeNo, 80);
       const chequeStatus = VALID_CHEQUE_STATUSES.has(String(body.status)) ? String(body.status) : 'Pending';
+      if (chequeNo) {
+        const { data: existingCheques } = await db
+          .from('closing_cheque_ledger')
+          .select('id,cheque_no,status')
+          .eq('dossier_id', dossierId)
+          .limit(200);
+        const dupCheque = (existingCheques ?? []).find((c) => {
+          const st = String(c.status || '').trim().toLowerCase();
+          if (st === 'cancelled' || st === 'bounced' || st === 'replaced') return false;
+          return String(c.cheque_no || '').trim().toLowerCase() === chequeNo.toLowerCase();
+        });
+        if (dupCheque) {
+          return NextResponse.json(
+            {
+              error: `CONFLICT: Cheque number ${chequeNo} already exists on this closing dossier.`,
+              existingChequeId: dupCheque.id,
+            },
+            { status: 409 },
+          );
+        }
+      }
       const amountAed = parseFiniteNumber(body.amountAed, { fallback: 0, min: 0, max: 500_000_000 });
       const { data, error } = await db
         .from('closing_cheque_ledger')
         .insert({
           dossier_id: dossierId,
-          cheque_no: clampString(body.chequeNo, 80),
+          cheque_no: chequeNo,
           bank_name: clampString(body.bankName, 120),
           payee_name: clampString(body.payeeName, 160),
           payer_name: clampString(body.payerName, 160),
@@ -95,7 +117,7 @@ export async function POST(req: Request) {
           amount_aed: amountAed,
           cheque_date: body.chequeDate || null,
           status: chequeStatus,
-          cleared_date: body.clearedDate || null,
+          cleared_date: chequeStatus === 'Cleared' || chequeStatus === 'Paid' ? body.clearedDate || null : body.clearedDate || null,
           notes: clampString(body.notes, 1000),
         })
         .select('*')
@@ -161,6 +183,24 @@ export async function POST(req: Request) {
     const track: ClosingTrack = CLOSING_TRACKS.includes(body.track) ? body.track : 'Ready Purchase Mortgage';
     const clientName = String(body.clientName || '').trim();
     if (!clientName) return NextResponse.json({ error: 'Borrower name is required' }, { status: 400 });
+
+    const caseId = body.caseId ? clampString(body.caseId, 80) : null;
+    if (caseId) {
+      const { data: existingDossier } = await db
+        .from('closing_forensic_dossiers')
+        .select('id,dossier_no')
+        .eq('case_id', caseId)
+        .maybeSingle();
+      if (existingDossier) {
+        return NextResponse.json(
+          {
+            error: `CONFLICT: A closing dossier (${existingDossier.dossier_no}) already exists for this mortgage case.`,
+            existingDossierId: existingDossier.id,
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     const dossierNo = `MCF-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const defaultStages = buildDefaultStagesForTrack(track);

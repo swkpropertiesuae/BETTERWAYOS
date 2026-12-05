@@ -736,7 +736,23 @@ export function AllMortgageCalculatorsSuite() {
                         <span className="font-bold">Underwriting Method</span>
                         <select
                           value={dbrIn.selfEmployedMethod}
-                          onChange={(e) => setDbrIn({ ...dbrIn, selfEmployedMethod: e.target.value as SelfEmployedMethod })}
+                          onChange={(e) => {
+                            const nextMethod = e.target.value as SelfEmployedMethod;
+                            const nextProfile: CbuaeBorrowerProfile =
+                              dbrIn.residency === 'non_resident'
+                                ? dbrIn.borrowerProfile
+                                : nextMethod === 'bank_credits_low_doc'
+                                  ? 'self_employed_low_doc'
+                                  : dbrIn.borrowerProfile === 'self_employed_low_doc'
+                                    ? 'self_employed_full'
+                                    : dbrIn.borrowerProfile;
+                            setDbrIn({
+                              ...dbrIn,
+                              selfEmployedMethod: nextMethod,
+                              borrowerProfile: nextProfile,
+                              interestRatePct: defaultRateForProfile(dbrIn.residency, nextProfile),
+                            });
+                          }}
                           className={sel}
                         >
                           <option value="turnover_12m">12-Month Company Turnover × Industry Margin × Share %</option>
@@ -776,6 +792,10 @@ export function AllMortgageCalculatorsSuite() {
                               ))}
                             </select>
                           </label>
+                          <label className="col-span-2 space-y-1">
+                            <span className="font-bold">Expensed Director Salary (AED/mo)</span>
+                            <input type="number" min={0} value={dbrIn.directorSalaryMonthlyAed} onChange={(e) => setDbrIn({ ...dbrIn, directorSalaryMonthlyAed: num(e.target.value) })} className={inp} />
+                          </label>
                         </>
                       )}
 
@@ -789,15 +809,37 @@ export function AllMortgageCalculatorsSuite() {
                             <span className="font-bold">Year 2 (Latest) Profit (AED)</span>
                             <input type="number" value={dbrIn.netProfitYear2Aed} onChange={(e) => setDbrIn({ ...dbrIn, netProfitYear2Aed: num(e.target.value) })} className={`${inp} font-bold`} />
                           </label>
-                          <label className="col-span-2 space-y-1">
+                          <label className="space-y-1">
                             <span className="font-bold">Annual Depreciation Add-Back (AED)</span>
                             <input type="number" value={dbrIn.depreciationAddBackAed} onChange={(e) => setDbrIn({ ...dbrIn, depreciationAddBackAed: num(e.target.value) })} className={inp} />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="font-bold">Expensed Director Salary (AED/mo)</span>
+                            <input type="number" min={0} value={dbrIn.directorSalaryMonthlyAed} onChange={(e) => setDbrIn({ ...dbrIn, directorSalaryMonthlyAed: num(e.target.value) })} className={inp} />
                           </label>
                         </>
                       )}
 
                       {dbrIn.selfEmployedMethod === 'bank_credits_low_doc' && (
                         <>
+                          <label className="col-span-2 space-y-1">
+                            <span className="font-bold">Statement Account Type</span>
+                            <select
+                              value={dbrIn.creditsBelongToCompany ? 'company' : 'personal'}
+                              onChange={(e) => {
+                                const isCompany = e.target.value === 'company';
+                                setDbrIn({
+                                  ...dbrIn,
+                                  creditsBelongToCompany: isCompany,
+                                  lowDocRecognitionPct: isCompany ? 30 : 100,
+                                });
+                              }}
+                              className={sel}
+                            >
+                              <option value="personal">Personal Bank Account Credits (100% default recognition)</option>
+                              <option value="company">Company Bank Account Credits (× Share % × 30% default)</option>
+                            </select>
+                          </label>
                           <label className="space-y-1">
                             <span className="font-bold">Avg Monthly Bank Credits (AED)</span>
                             <input type="number" value={dbrIn.avgMonthlyBankCreditsAed} onChange={(e) => setDbrIn({ ...dbrIn, avgMonthlyBankCreditsAed: num(e.target.value) })} className={`${inp} font-bold`} />
@@ -816,6 +858,10 @@ export function AllMortgageCalculatorsSuite() {
                       <label className="space-y-1">
                         <span className="font-bold">Company Loan EMIs (AED/mo)</span>
                         <input type="number" value={dbrIn.companyMonthlyEmisAed} onChange={(e) => setDbrIn({ ...dbrIn, companyMonthlyEmisAed: num(e.target.value) })} className={inp} />
+                      </label>
+                      <label className="col-span-2 space-y-1">
+                        <span className="font-bold">Length of Business (Years · Min 2 Yrs Standard)</span>
+                        <input type="number" min={0} max={50} step="0.5" value={dbrIn.lengthOfBusinessYears} onChange={(e) => setDbrIn({ ...dbrIn, lengthOfBusinessYears: Math.max(0, Number(e.target.value) || 0) })} className={inp} />
                       </label>
                     </div>
                   </div>

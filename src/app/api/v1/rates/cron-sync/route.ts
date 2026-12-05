@@ -120,6 +120,25 @@ export async function GET(req: Request) {
     });
   }
 
+  const sameEibor =
+    Number(nextEibor.overnight) === Number(prev.eibor.overnight) &&
+    Number(nextEibor.oneWeek) === Number(prev.eibor.oneWeek) &&
+    Number(nextEibor.oneMonth) === Number(prev.eibor.oneMonth) &&
+    Number(nextEibor.threeMonth) === Number(prev.eibor.threeMonth) &&
+    Number(nextEibor.sixMonth) === Number(prev.eibor.sixMonth) &&
+    Number(nextEibor.oneYear) === Number(prev.eibor.oneYear);
+  const sameFx = JSON.stringify(nextFx) === JSON.stringify(prev.fxPerAed);
+  const sameOverrides = JSON.stringify(nextOverrides) === JSON.stringify(prev.bankOverrides);
+  if (sameEibor && sameFx && sameOverrides) {
+    return NextResponse.json({
+      ok: true,
+      published: false,
+      reason: 'Rates unchanged; retained existing snapshot.',
+      snapshotVersion: prev.version,
+      eibor3m: prev.eibor.threeMonth,
+    });
+  }
+
   const parts: string[] = [];
   if (eiborRes.live) parts.push(`Live EIBOR (${eiborRes.provider})`);
   if (fxRes.ok) parts.push('Live AED FX');

@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 import { LogoAmbientBackground } from '@/components/os/LogoAmbientBackground';
+import { calculateAssessedMonthlyIncome } from '@/lib/domain/cbuae-math';
 import { PIPELINE_STAGES, STAGE_ORDER_MAP } from '@/lib/domain/workflow';
 import type { ApplicantProfile, CaseLoginDocument, ClientSafeCaseLogin } from '@/lib/case-logins/types';
 
@@ -38,6 +39,7 @@ function formatDateTime(iso?: string): string {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: 'Asia/Dubai',
     });
   } catch {
     return iso;
@@ -119,6 +121,18 @@ function ApplicantSummaryCard({
     applicant.employmentType === 'self_employed_low_doc' ||
     applicant.employmentType === 'non_resident_self_employed';
 
+  const assessedMonthlyAed = calculateAssessedMonthlyIncome({
+    residency: applicant.residency,
+    borrowerProfile: applicant.employmentType,
+    selfEmployedMethod:
+      applicant.selfEmployedMethod ??
+      (isSelfEmployed && applicant.annualTurnover12mAed > 0 ? 'turnover_12m' : undefined),
+    monthlyIncomeAed: applicant.monthlyIncomeAed,
+    annualCompanyTurnover12mAed: applicant.annualTurnover12mAed,
+    industryMarginPct: applicant.industryMarginPct,
+    companySharePct: applicant.companySharePct,
+  }).assessedMonthlyIncomeAed;
+
   return (
     <div className="rounded-xl border border-[#DDD9CF] bg-white p-5 shadow-[0_1px_2px_rgba(7,14,26,0.04)]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EAE6DC] pb-3">
@@ -177,8 +191,8 @@ function ApplicantSummaryCard({
           </dt>
           <dd className="mt-0.5 font-semibold text-[#0E6954]">
             {isSelfEmployed && applicant.annualTurnover12mAed > 0
-              ? `${formatAed(applicant.annualTurnover12mAed)} / yr (${formatAed(applicant.monthlyIncomeAed)}/mo)`
-              : `${formatAed(applicant.monthlyIncomeAed)} / mo`}
+              ? `${formatAed(applicant.annualTurnover12mAed)} / yr (${formatAed(assessedMonthlyAed)}/mo)`
+              : `${formatAed(assessedMonthlyAed)} / mo`}
           </dd>
         </div>
         <div>
@@ -336,11 +350,17 @@ export default function ClientApplicationPortalPage() {
       body: JSON.stringify({ action: 'logout' }),
     }).catch(() => {});
     setApplication(null);
+    setDocTab('main_applicant');
     setBanner(null);
   };
 
   const handleUploadFile = async (doc: CaseLoginDocument, file: File | null) => {
     if (!file || !application) return;
+    if (doc.status === 'verified') {
+      setBanner({ kind: 'error', text: 'Verified documents are locked and cannot be overwritten.' });
+      return;
+    }
+    if (uploadingDocId !== null) return;
     setUploadingDocId(doc.id);
     setBanner(null);
     try {
@@ -421,10 +441,11 @@ export default function ClientApplicationPortalPage() {
 
   const activeStageOrder = application ? (STAGE_ORDER_MAP[application.pipelineStage] ?? 1) : 1;
 
+  const effectiveDocTab = docTab === 'co_borrower' && !application?.coBorrower ? 'main_applicant' : docTab;
   const visibleDocs =
-    docTab === 'main_applicant'
+    effectiveDocTab === 'main_applicant'
       ? docStats.main
-      : docTab === 'co_borrower'
+      : effectiveDocTab === 'co_borrower'
         ? docStats.co
         : docStats.prop;
 
@@ -919,7 +940,7 @@ export default function ClientApplicationPortalPage() {
                     type="button"
                     onClick={() => setDocTab('main_applicant')}
                     className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                      docTab === 'main_applicant'
+                      effectiveDocTab === 'main_applicant'
                         ? 'bg-[#070E1A] text-white'
                         : 'text-[#475569] hover:text-[#070E1A]'
                     }`}
@@ -931,7 +952,7 @@ export default function ClientApplicationPortalPage() {
                       type="button"
                       onClick={() => setDocTab('co_borrower')}
                       className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                        docTab === 'co_borrower'
+                        effectiveDocTab === 'co_borrower'
                           ? 'bg-[#070E1A] text-white'
                           : 'text-[#475569] hover:text-[#070E1A]'
                       }`}
@@ -943,7 +964,7 @@ export default function ClientApplicationPortalPage() {
                     type="button"
                     onClick={() => setDocTab('property')}
                     className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                      docTab === 'property'
+                      effectiveDocTab === 'property'
                         ? 'bg-[#070E1A] text-white'
                         : 'text-[#475569] hover:text-[#070E1A]'
                     }`}
@@ -956,6 +977,8 @@ export default function ClientApplicationPortalPage() {
               <div className="mt-4 divide-y divide-[#EAE6DC]">
                 {visibleDocs.map((doc) => {
                   const isUploading = uploadingDocId === doc.id;
+                  const isVerifiedLocked = doc.status === 'verified';
+                  const isUploadBlocked = isVerifiedLocked || uploadingDocId !== null;
                   return (
                     <div
                       key={doc.id}
@@ -989,6 +1012,7 @@ export default function ClientApplicationPortalPage() {
                           }}
                           id={`portal-file-${doc.id}`}
                           type="file"
+                          disabled={isUploadBlocked}
                           accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
                           className="sr-only"
                           onChange={(e) => {
@@ -997,19 +1021,24 @@ export default function ClientApplicationPortalPage() {
                           }}
                         />
                         <label
-                          htmlFor={`portal-file-${doc.id}`}
-                          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                            doc.status === 'verified'
-                              ? 'border border-[#DDD9CF] bg-[#FBFAF7] text-[#475569] hover:bg-[#F1EFE9]'
-                              : 'bg-[#0E6954] text-white hover:bg-[#0B5544]'
+                          htmlFor={isUploadBlocked ? undefined : `portal-file-${doc.id}`}
+                          aria-disabled={isUploadBlocked}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                            isVerifiedLocked
+                              ? 'border border-[#DDD9CF] bg-[#FBFAF7] text-[#64748B] cursor-not-allowed opacity-75'
+                              : uploadingDocId !== null
+                                ? 'bg-[#0E6954]/60 text-white cursor-not-allowed'
+                                : 'bg-[#0E6954] text-white hover:bg-[#0B5544] cursor-pointer'
                           }`}
                         >
                           <FileUp className="h-3.5 w-3.5" />
                           {isUploading
                             ? 'Uploading…'
-                            : doc.fileName
-                              ? 'Replace File'
-                              : 'Upload Document'}
+                            : isVerifiedLocked
+                              ? 'Verified & Locked'
+                              : doc.fileName
+                                ? 'Replace File'
+                                : 'Upload Document'}
                         </label>
                       </div>
                     </div>

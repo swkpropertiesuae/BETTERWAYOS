@@ -9,6 +9,7 @@ import {
   listCaseLoginsForUser,
   sanitizeCaseLoginForStaff,
 } from '@/lib/case-logins/store';
+import { summarizeCaseBankConversation } from '@/lib/case-logins/mail-analyzer';
 import type { CreateCaseLoginInput } from '@/lib/case-logins/types';
 import { getDemoCaseLogins, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
@@ -30,7 +31,8 @@ export async function GET() {
 
     const opsUnreadCount = records.filter((r) => Boolean(r.opsHandoff?.unreadByOps)).length;
     const openBankDocRequestsCount = records.reduce(
-      (sum, r) => sum + (r.bankAdditionalDocRequests ?? []).filter((d) => d.status !== 'SENT_TO_BANK').length,
+      (sum, r) =>
+        sum + (r.bankConversationIntel?.openAdditionalDocRequests ?? summarizeCaseBankConversation(r).openAdditionalDocRequests),
       0,
     );
 

@@ -5,6 +5,8 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { clampString } from '@/lib/security/guards';
 import {
   analyzeBankMailMessage,
+  canonicalBankKey,
+  isDocRequestForDeclinedOnlyBank,
   resolveDefaultBankEmail,
   summarizeCaseBankConversation,
 } from './mail-analyzer';
@@ -68,6 +70,13 @@ const VALID_BANK_LOGIN_STATUSES = new Set<BankLoginStatus>([
   'Declined',
 ]);
 
+export const APPROVED_BANK_STATUSES = new Set<BankLoginStatus>([
+  'Pre-Approved',
+  'Valuation',
+  'FOL Issued',
+  'Disbursed',
+]);
+
 const VALID_OPS_HANDOFF_STATUSES = new Set<OpsHandoffState['status']>([
   'ALERTED_TO_OPS',
   'UNDER_OPS_REVIEW',
@@ -89,6 +98,97 @@ const VALID_OPS_REVIEW_STATUSES = new Set<OpsHandoffState['opsReviewStatus']>([
   'APPROVED',
 ]);
 
+function hasUnansweredClarificationOnActiveBank(
+  activeBanks: BankLoginApplication[],
+  msgs: BankMailMessage[],
+): boolean {
+  for (const bl of activeBanks) {
+    const latestForBank = msgs.find(
+      (m) =>
+        m.bankLoginId === bl.id ||
+        (!m.bankLoginId && canonicalBankKey(m.bankName) === canonicalBankKey(bl.bankName)),
+    );
+    if (
+      latestForBank &&
+      latestForBank.direction === 'INBOUND_FROM_BANK' &&
+      latestForBank.analysis?.intent === 'CLARIFICATION_QUERY'
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function deriveCorporateStageFromBanks(
+  record: Pick<CaseLoginRecord, 'bankLogins' | 'bankMailThread' | 'bankAdditionalDocRequests'>,
+): CorporatePipelineStage {
+  const bankLogins = Array.isArray(record.bankLogins) ? record.bankLogins : [];
+  const msgs = Array.isArray(record.bankMailThread) ? record.bankMailThread : [];
+  const docReqs = Array.isArray(record.bankAdditionalDocRequests) ? record.bankAdditionalDocRequests : [];
+
+  if (bankLogins.length === 0) return 'READY_FOR_BANK_LOGIN';
+  if (bankLogins.some((b) => APPROVED_BANK_STATUSES.has(b.status))) {
+    return 'BANK_APPROVED_STAGE';
+  }
+
+  const activeBanks = bankLogins.filter((b) => b.status !== 'Declined');
+  if (activeBanks.length === 0) {
+    return 'BANK_REVERT_DOCS_REQUESTED';
+  }
+  const activeOpenDocs = docReqs.filter(
+    (d) => d.status !== 'SENT_TO_BANK' && !isDocRequestForDeclinedOnlyBank(d, bankLogins),
+  );
+
+  if (
+    activeBanks.some((b) => b.status === 'Bank Revert — Docs Requested') ||
+    activeOpenDocs.length > 0 ||
+    hasUnansweredClarificationOnActiveBank(activeBanks, msgs)
+  ) {
+    return 'BANK_REVERT_DOCS_REQUESTED';
+  }
+
+  const hasActiveReply = msgs.some(
+    (m) =>
+      m.direction === 'OUTBOUND_TO_BANK' &&
+      m.analysis?.intent === 'OPS_REPLY_SENT' &&
+      (m.bankLoginId
+        ? activeBanks.some((b) => b.id === m.bankLoginId)
+        : activeBanks.some((b) => canonicalBankKey(b.bankName) === canonicalBankKey(m.bankName))),
+  );
+  if (activeBanks.some((b) => b.status === 'Underwriting') || hasActiveReply) {
+    return 'BANK_REVERT_REPLIED';
+  }
+
+  return 'BANK_LOGIN_EMAILED';
+}
+
+export function deriveOpsHandoffStatusFromBanks(
+  record: Pick<CaseLoginRecord, 'bankLogins' | 'bankMailThread' | 'bankAdditionalDocRequests'>,
+): OpsHandoffState['status'] {
+  const bankLogins = Array.isArray(record.bankLogins) ? record.bankLogins : [];
+  const msgs = Array.isArray(record.bankMailThread) ? record.bankMailThread : [];
+  const docReqs = Array.isArray(record.bankAdditionalDocRequests) ? record.bankAdditionalDocRequests : [];
+
+  const activeBanks = bankLogins.filter((b) => b.status !== 'Declined');
+  if (bankLogins.length > 0 && activeBanks.length === 0) {
+    return 'BANK_REVERT_ACTION_REQUIRED';
+  }
+
+  const activeOpenDocs = docReqs.filter(
+    (d) => d.status !== 'SENT_TO_BANK' && !isDocRequestForDeclinedOnlyBank(d, bankLogins),
+  );
+
+  if (
+    activeBanks.some((b) => b.status === 'Bank Revert — Docs Requested') ||
+    activeOpenDocs.length > 0 ||
+    hasUnansweredClarificationOnActiveBank(activeBanks, msgs)
+  ) {
+    return 'BANK_REVERT_ACTION_REQUIRED';
+  }
+
+  return 'BANK_LOGGED_IN';
+}
+
 export function normalizeCorporateStage(
   rawStage: unknown,
   bankLogins: BankLoginApplication[] = [],
@@ -104,9 +204,11 @@ export function normalizeCorporateStage(
     }
   }
   if (bankLogins.length > 0) {
-    return bankAdditionalDocRequests.some((d) => d.status !== 'SENT_TO_BANK')
-      ? 'BANK_REVERT_DOCS_REQUESTED'
-      : 'BANK_LOGIN_EMAILED';
+    return deriveCorporateStageFromBanks({
+      bankLogins,
+      bankAdditionalDocRequests,
+      bankMailThread: [],
+    });
   }
   return 'CASE_LOGIN_OPENED';
 }
@@ -181,15 +283,23 @@ export function buildInformationSheet(
   const mainAssessed = calculateAssessedMonthlyIncome({
     residency: mainResidency,
     borrowerProfile: mainEmployment,
+    selfEmployedMethod: main?.selfEmployedMethod,
     monthlyIncomeAed: mainMonthlyIncome,
     annualCompanyTurnover12mAed: mainAnnualTurnover,
     industryMarginPct: mainIndustryMargin,
     companySharePct: mainCompanyShare,
   });
+  const coResidency = co
+    ? ((co.residency || 'expat_resident') as CaseLoginRecord['mainApplicant']['residency'])
+    : null;
+  const coEmployment = co
+    ? ((co.employmentType || 'salaried') as CaseLoginRecord['mainApplicant']['employmentType'])
+    : null;
   const coAssessed = co
     ? calculateAssessedMonthlyIncome({
-        residency: (co.residency || 'expat_resident') as CaseLoginRecord['mainApplicant']['residency'],
-        borrowerProfile: (co.employmentType || 'salaried') as CaseLoginRecord['mainApplicant']['employmentType'],
+        residency: coResidency!,
+        borrowerProfile: coEmployment!,
+        selfEmployedMethod: co.selfEmployedMethod,
         monthlyIncomeAed: Number(co.monthlyIncomeAed || 0),
         annualCompanyTurnover12mAed: Number(co.annualTurnover12mAed || 0),
         industryMarginPct: Number(co.industryMarginPct || 12),
@@ -204,18 +314,35 @@ export function buildInformationSheet(
   const reqLoan = Number(prop?.requestedLoanAed || 0);
   const prefBanks = Array.isArray(prop?.preferredBanks) ? prop.preferredBanks : [];
 
+  const mainMaxAge = mainEmployment.includes('self_employed') || mainResidency === 'uae_national' ? 70 : 65;
+  const mainRemYears = mainMaxAge - mainAge;
+  const coAge = co ? Number(co.ageYears || 35) : mainAge;
+  const coMaxAge =
+    co && coEmployment && coResidency
+      ? coEmployment.includes('self_employed') || coResidency === 'uae_national'
+        ? 70
+        : 65
+      : mainMaxAge;
+  const coRemYears = co ? coMaxAge - coAge : mainRemYears;
+  const requestedTenure = Math.max(1, Math.min(25, Number(prop?.tenureYears || 25)));
+  const minRemainingYears = Math.min(mainRemYears, coRemYears, requestedTenure);
+  const syntheticAgeForTenure = mainMaxAge - minRemainingYears;
+  const effectiveResidency: CaseLoginRecord['mainApplicant']['residency'] =
+    mainResidency === 'non_resident' || coResidency === 'non_resident' ? 'non_resident' : mainResidency;
+
   const math = calculateCbuaeEligibility({
     propertyPriceAed: propValue,
     monthlyIncomeAed: assessedMonthlyIncomeAed,
     existingEmisAed,
     creditCardLimitsAed: totalCardLimits,
-    residency: mainResidency,
+    residency: effectiveResidency,
     borrowerProfile: mainEmployment,
-    ageYears: co ? Math.max(mainAge, Number(co.ageYears || 35)) : mainAge,
+    selfEmployedMethod: main?.selfEmployedMethod,
+    ageYears: syntheticAgeForTenure,
     isFirstHome: prop?.isFirstHome !== false,
     isOffPlan: Boolean(prop?.isOffPlan),
-    requestedLoanAed: reqLoan,
-    interestRatePct: mainResidency === 'non_resident' ? 4.99 : 3.99,
+    requestedLoanAed: reqLoan > 0 ? reqLoan : undefined,
+    interestRatePct: effectiveResidency === 'non_resident' ? 4.99 : 3.99,
   });
 
   const clientSummary = `${main?.fullName || 'Client'} · ${mainEmployment.replace(/_/g, ' ')} (${mainResidency.replace(/_/g, ' ')}) · ${main?.employerOrCompanyName || 'Employer TBC'} (${main?.designationOrActivity || 'Role TBC'}) · Work Email: ${main?.workEmail || '—'} · Mobile: ${main?.phone || '—'}`;
@@ -237,7 +364,7 @@ export function buildInformationSheet(
       existingEmisAed: Math.round(existingEmisAed),
       cardMonthly5PctAed: Math.round(totalCardLimits * 0.05),
       stressedRatePct: math.stressRatePct,
-      stressedMonthlyEmiAed: Math.round(math.targetLoanEmiAtStressAed || math.monthlyEmiAtStressAed),
+      stressedMonthlyEmiAed: Math.round(math.monthlyEmiAtStressAed || math.targetLoanEmiAtStressAed),
       stressedDbrPct: math.stressedDbrPct,
       maxLtvPct: math.maxLtvPct,
       actualLtvPct: math.actualLtvPct,
