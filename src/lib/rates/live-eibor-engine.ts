@@ -440,15 +440,31 @@ export async function loadLiveRatesHistory(): Promise<LiveRatesSnapshot[]> {
       const { data } = await db.from('app_settings').select('value').eq('key', LIVE_RATES_HISTORY_KEY).maybeSingle();
       const arr = Array.isArray(data?.value) ? (data.value as LiveRatesSnapshot[]) : [];
       if (arr.length > 0) {
-        // Ensure baseline fields (oneWeek, valueDate) exist on legacy snapshots
+        // Ensure baseline fields (oneWeek, valueDate) exist on legacy snapshots,
+        // and auto-upgrade the head snapshot's EIBOR when its fixing date is strictly older than our verified CBUAE fixing.
         const base = getDefaultLiveRatesSnapshot();
-        return arr.map((s) => ({
-          ...s,
-          eibor: {
-            ...base.eibor,
-            ...s.eibor,
-          },
-        }));
+        let upgradedHead = false;
+        const normalized = arr.map((s, idx) => {
+          const mergedEibor = { ...base.eibor, ...s.eibor };
+          if (idx === 0 && mergedEibor.asOfDate && base.eibor.asOfDate && mergedEibor.asOfDate < base.eibor.asOfDate) {
+            upgradedHead = true;
+            return {
+              ...s,
+              eibor: { ...base.eibor },
+              source: `${base.eibor.source || 'Central Bank of the UAE'} (${base.eibor.asOfDate}) · ${s.source}`,
+            };
+          }
+          return { ...s, eibor: mergedEibor };
+        });
+        if (upgradedHead) {
+          void db
+            .from('app_settings')
+            .upsert(
+              { key: LIVE_RATES_HISTORY_KEY, value: normalized.slice(0, 50), updated_at: new Date().toISOString() },
+              { onConflict: 'key' },
+            );
+        }
+        return normalized;
       }
     } catch {
       /* fall back cleanly */
