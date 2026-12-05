@@ -210,7 +210,12 @@ Confirm:
 
 This repository ships turnkey IaC templates for attaching the frontend domain on **Cloudflare** to the **AWS Backend (`me-central-1` UAE)**:
 
-### Step A — Deploy AWS Backend (`me-central-1` UAE)
+- **Live Cloudflare Edge Proxy Worker**: `https://betterway-os-edge.mortgageuae17.workers.dev` (health check: `/_edge/health`, Logs & Traces enabled, currently proxying the live cloud origin and ready for instant 1-line switch to AWS App Runner).
+
+### Step A — Create Secrets Manager Secret & Deploy AWS Backend (`me-central-1` UAE)
+Create AWS Secrets Manager JSON secret `betterway-os/prod` containing `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `BW_SESSION_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_CLOUDFLARE_EDGE_SECRET`, `BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_HIKVISION_HMAC_SECRET`, and `CRON_SECRET`.
+
+Push the initial Docker image via GitHub Actions (`Deploy Betterway OS to AWS → target: ecr-only`), then deploy App Runner:
 ```bash
 aws cloudformation deploy \
   --region me-central-1 \
@@ -218,17 +223,17 @@ aws cloudformation deploy \
   --template-file infra/aws/cloudformation-betterway-os.yaml \
   --capabilities CAPABILITY_IAM \
   --parameter-overrides \
-    SecretsManagerArn="arn:aws:secretsmanager:me-central-1:<ACCOUNT_ID>:secret:betterway-os/prod"
+    SecretsManagerArn="arn:aws:secretsmanager:me-central-1:<ACCOUNT_ID>:secret:betterway-os/prod-<SUFFIX>"
 ```
 Copy the `AwsBackendOriginUrl` output (e.g. `https://xxxx.me-central-1.awsapprunner.com`).
 
-### Step B — Deploy Cloudflare Frontend Edge Proxy (`os.betterwaymortgages.com`)
+### Step B — Point Cloudflare Edge Proxy Worker to AWS & Custom Domain (`os.betterwaymortgages.com`)
 1. Add `betterwaymortgages.com` to your Cloudflare account and update `AWS_BACKEND_ORIGIN` + uncomment `routes` inside [`infra/cloudflare/wrangler.toml`](../infra/cloudflare/wrangler.toml).
 2. Store the shared origin lock secret matching `BW_CLOUDFLARE_EDGE_SECRET` on AWS:
    ```bash
    npx wrangler secret put CF_EDGE_SECRET --config infra/cloudflare/wrangler.toml
    ```
-3. Deploy the Cloudflare Edge Worker:
+3. Deploy the updated Cloudflare Edge Worker:
    ```bash
    npx wrangler deploy --config infra/cloudflare/wrangler.toml
    ```

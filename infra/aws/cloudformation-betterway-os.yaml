@@ -115,10 +115,16 @@ Resources:
                 Value: !Sub '${SecretsManagerArn}:SUPABASE_SERVICE_ROLE_KEY::'
               - Name: BW_SESSION_SECRET
                 Value: !Sub '${SecretsManagerArn}:BW_SESSION_SECRET::'
+              - Name: BW_CLIENT_PORTAL_SECRET
+                Value: !Sub '${SecretsManagerArn}:BW_CLIENT_PORTAL_SECRET::'
               - Name: BW_CLOUDFLARE_EDGE_SECRET
                 Value: !Sub '${SecretsManagerArn}:BW_CLOUDFLARE_EDGE_SECRET::'
               - Name: BW_INTAKE_HMAC_SECRET
                 Value: !Sub '${SecretsManagerArn}:BW_INTAKE_HMAC_SECRET::'
+              - Name: BW_CMS_REVALIDATE_SECRET
+                Value: !Sub '${SecretsManagerArn}:BW_CMS_REVALIDATE_SECRET::'
+              - Name: BW_HIKVISION_HMAC_SECRET
+                Value: !Sub '${SecretsManagerArn}:BW_HIKVISION_HMAC_SECRET::'
               - Name: CRON_SECRET
                 Value: !Sub '${SecretsManagerArn}:CRON_SECRET::'
       InstanceConfiguration:
