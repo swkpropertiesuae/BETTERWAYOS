@@ -329,10 +329,12 @@ function writeLocalLeads(records: UnifiedLeadRecord[]): void {
 }
 
 export async function loadAllUnifiedLeads(): Promise<UnifiedLeadRecord[]> {
+  const allowTestSeed = process.env.VITEST === 'true';
   if (isSupabaseConfigured()) {
     try {
       const saved = await readSetting<UnifiedLeadRecord[]>(SETTING_KEY, []);
       if (Array.isArray(saved) && saved.length > 0) return saved;
+      if (!allowTestSeed) return [];
       const seeded = buildSeedLeads();
       await writeSetting(SETTING_KEY, seeded, 'USR-01');
       return seeded;
@@ -342,6 +344,7 @@ export async function loadAllUnifiedLeads(): Promise<UnifiedLeadRecord[]> {
   }
   const local = readLocalLeads();
   if (local && local.length > 0) return local;
+  if (!allowTestSeed) return [];
   const seeded = buildSeedLeads();
   writeLocalLeads(seeded);
   return seeded;

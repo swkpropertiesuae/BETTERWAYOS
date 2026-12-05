@@ -327,6 +327,8 @@ export const NAV: NavSection[] = [
       { label: 'Team Directory', to: '/os/employees', icon: Contact, desc: 'Profiles, bios and role access' },
       { label: 'Staff & HR Records', to: '/os/employees?tab=records', icon: Users, desc: 'Employee master directory' },
       { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
+      { label: 'Fixed QR Scanner & Kiosk', to: '/os/qr-scanner', icon: ScanText, desc: 'Final QR attendance terminal & fixed reception kiosk locked to Betterway_Mortgage Wi-Fi' },
+      { label: 'NFC & Digital Cards (Staff Kits)', to: '/os/digital-cards', icon: BadgeCheck, desc: 'Quiet-luxury NFC metal/cotton cards, vCards, email signatures, LinkedIn & video backdrops' },
       { label: 'Attendance Log', to: '/os/employees?tab=attendance_log', icon: Clock, desc: 'Daily check-in and check-out log' },
       { label: 'Leave Requests', to: '/os/employees?tab=leaves', icon: Plane, desc: 'Annual and sick leave approvals' },
       { label: 'Visas & Emirates IDs', to: '/os/employees?tab=visas', icon: FileText, desc: 'Visa and EID expiry tracking' },
@@ -354,6 +356,8 @@ export const NAV: NavSection[] = [
     label: 'Tools',
     items: [
       { label: 'All utility tools', to: '/os/utilities', icon: Wrench, desc: 'PDF merge/split, IBAN/EID tools, AED words, QR, OCR & translator' },
+      { label: 'Self-Learning Academy & Workbook', to: '/os/academy', icon: BookOpen, desc: 'Plain-English UAE mortgage academy, encyclopedia, 68 jargons, formulas, checklists & workbook' },
+      { label: '16 Niche Demo Scenarios', to: '/os/demo-scenarios', icon: Target, desc: 'Complete UAE mortgage Wins, Rescues, Bank Reverts & Loss case studies' },
       { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: '40+ official mortgage, ops, HR & compliance templates on editable letterhead' },
       { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
       { label: 'Document templates', to: '/os/utilities?tab=letters', icon: FileText, desc: 'Bank letters, quotes and agreements' },

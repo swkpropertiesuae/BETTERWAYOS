@@ -13,6 +13,7 @@ import {
   updateUnifiedLead,
   type LeadLifecycleStatus,
 } from '@/lib/leads/store';
+import { getDemoUnifiedLeads, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -30,11 +31,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM is restricted from your role.' }, { status: 403 });
   }
 
-  const unifiedLeads = await listUnifiedLeadsForUser(auth.user, dateFilter || undefined);
+  const isDemo = isDemoSandboxUser(auth.user);
+  const unifiedLeads = isDemo
+    ? getDemoUnifiedLeads().filter((l) => !dateFilter || l.received_date_dubai === dateFilter)
+    : await listUnifiedLeadsForUser(auth.user, dateFilter || undefined);
   let dbLeads: Record<string, unknown>[] = [];
   let vaultLeads: Record<string, unknown>[] = [];
 
-  if (isSupabaseConfigured()) {
+  if (!isDemo && isSupabaseConfigured()) {
     try {
       const db = await getSupabaseAdmin();
       let q = db.from('leads').select('*').eq('deleted_soft', false).order('created_at', { ascending: false }).limit(250);
@@ -101,6 +105,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is read-only to keep production CRM clean.' }, { status: 403 });
+  }
   const caps = getCapabilitiesForRole(auth.user.role);
   if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM writes are restricted from your role.' }, { status: 403 });
@@ -160,6 +167,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is read-only to keep production CRM clean.' }, { status: 403 });
+  }
   const caps = getCapabilitiesForRole(auth.user.role);
   if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Client CRM updates are restricted from your role.' }, { status: 403 });

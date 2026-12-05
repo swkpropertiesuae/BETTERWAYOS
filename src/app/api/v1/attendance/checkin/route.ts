@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { processOfficeQrCheckIn } from '@/lib/attendance/hikvision';
+import { processFixedKioskBadgeScan, processOfficeQrCheckIn } from '@/lib/attendance/hikvision';
+import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
@@ -14,7 +15,7 @@ export async function GET() {
   const [{ data: branch }, { data: events }] = await Promise.all([
     db
       .from('office_branches')
-      .select('id,name,latitude,longitude,geofence_radius_m,geofence_lock_enabled')
+      .select('id,name,latitude,longitude,geofence_radius_m,geofence_lock_enabled,wifi_ssid,wifi_lock_enabled')
       .eq('id', 'BR-OUDMETHA')
       .maybeSingle(),
     db
@@ -24,7 +25,22 @@ export async function GET() {
       .eq('attendance_date_dubai', today)
       .order('created_at', { ascending: true }),
   ]);
-  return NextResponse.json({ todayDubai: today, branch, events: events ?? [] });
+  return NextResponse.json({
+    todayDubai: today,
+    branch: branch
+      ? { ...branch, wifi_ssid: branch.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid }
+      : {
+          id: OFFICIAL_OFFICE_WIFI.branchId,
+          name: OFFICIAL_OFFICE_WIFI.branchName,
+          latitude: OFFICIAL_OFFICE_WIFI.latitude,
+          longitude: OFFICIAL_OFFICE_WIFI.longitude,
+          geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+          geofence_lock_enabled: true,
+          wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
+          wifi_lock_enabled: true,
+        },
+    events: events ?? [],
+  });
 }
 
 export async function POST(req: Request) {
@@ -93,15 +109,33 @@ export async function POST(req: Request) {
     }
 
     const clientIp = extractTrustedClientIp(req);
+    const wifiSsid = body.wifiSsid ? clampString(body.wifiSsid, 80) : undefined;
+    const latitude = typeof body.latitude === 'number' && Number.isFinite(body.latitude) ? body.latitude : undefined;
+    const longitude = typeof body.longitude === 'number' && Number.isFinite(body.longitude) ? body.longitude : undefined;
+
+    if (body.action === 'kiosk_badge_scan' || String(body.qrToken || '').startsWith('BWSTAFF:')) {
+      const kioskRes = await processFixedKioskBadgeScan({
+        kioskActor: auth.user,
+        badgeToken: clampString(body.badgeToken || body.qrToken, 80),
+        clientIp,
+        wifiSsid,
+        latitude,
+        longitude,
+      });
+      return NextResponse.json({ ok: true, mode: 'kiosk_badge_scan', ...kioskRes }, { status: 201 });
+    }
+
     const res = await processOfficeQrCheckIn({
       user: auth.user,
       qrToken: clampString(body.qrToken, 80),
       clientIp,
-      latitude: typeof body.latitude === 'number' && Number.isFinite(body.latitude) ? body.latitude : undefined,
-      longitude: typeof body.longitude === 'number' && Number.isFinite(body.longitude) ? body.longitude : undefined,
+      wifiSsid,
+      latitude,
+      longitude,
     });
     return NextResponse.json({ ok: true, ...res }, { status: 201 });
   } catch (err: unknown) {
-    return NextResponse.json({ error: err instanceof Error ? err.message : 'Attendance error' }, { status: 400 });
+    const msg = err instanceof Error ? err.message : 'Attendance error';
+    return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });
   }
 }

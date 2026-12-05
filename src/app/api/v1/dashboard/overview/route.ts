@@ -16,6 +16,13 @@ import {
   listUnifiedLeadsForUser,
   type UnifiedLeadRecord,
 } from '@/lib/leads/store';
+import {
+  getDemoCaseLogins,
+  getDemoNotifications,
+  getDemoPipelineCases,
+  getDemoUnifiedLeads,
+  isDemoSandboxUser,
+} from '@/lib/demo/demo-sandbox';
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -61,25 +68,28 @@ export async function GET() {
   const caps = getCapabilitiesForRole(auth.user.role);
   const isSupervisor = canManageAllTasks(auth.user.role);
   const todayDubai = dubaiDateIso();
+  const isDemo = isDemoSandboxUser(auth.user);
 
-  // Always load creator-isolated (or Owner-global) Case Logins + Unified Leads (Creator + Main Manager + Owner visibility)
-  const [caseLogins, unifiedLeads]: [CaseLoginRecord[], UnifiedLeadRecord[]] = await Promise.all([
-    listCaseLoginsForUser(auth.user).catch(() => []),
-    listUnifiedLeadsForUser(auth.user).catch(() => []),
-  ]);
+  // Always load creator-isolated (or Owner-global) Case Logins + Unified Leads (or isolated Demo Sandbox)
+  const [caseLogins, unifiedLeads]: [CaseLoginRecord[], UnifiedLeadRecord[]] = isDemo
+    ? [getDemoCaseLogins(), getDemoUnifiedLeads()]
+    : await Promise.all([
+        listCaseLoginsForUser(auth.user).catch(() => []),
+        listUnifiedLeadsForUser(auth.user).catch(() => []),
+      ]);
 
-  let cases: Array<Record<string, any>> = [];
+  let cases: Array<Record<string, any>> = isDemo ? getDemoPipelineCases() : [];
   let dbLeads: Array<Record<string, any>> = [];
   let staffList: Array<Record<string, any>> = [];
   let allTasks: any[] = [];
   let myTasks: any[] = [];
   let checkedInUserIds = new Set<string>();
   let activeFieldVisits: any[] = [];
-  let criticalAlerts: any[] = [];
+  let criticalAlerts: any[] = isDemo ? getDemoNotifications() : [];
   let pendingApprovals: any[] = [];
   let upcomingDeadlines: any[] = [];
 
-  if (isSupabaseConfigured()) {
+  if (!isDemo && isSupabaseConfigured()) {
     try {
       const db = await getSupabaseAdmin();
       let casesQ = db.from('mortgage_cases').select('*').eq('deleted_soft', false);

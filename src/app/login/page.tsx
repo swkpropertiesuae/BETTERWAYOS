@@ -311,42 +311,91 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Subtle Collapsible Demo Workspace Switcher (Only in Demo Mode — keeps UI completely uncluttered) */}
-            {demoMode && demoAccounts.length > 0 && (
-              <div className="pt-2 border-t border-[#e5e1d8]">
+            {/* Dedicated Isolated Demo Showcase Account (16 Full UAE Mortgage Scenarios — Zero Impact on Live Staff DB) */}
+            <div className="pt-3 border-t border-[#e5e1d8] space-y-2.5">
+              <div className="rounded-2xl border border-[#d7b158]/45 bg-white p-3.5 shadow-xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#8a6518]">
+                      Interactive Demo Showcase
+                    </div>
+                    <div className="text-[12px] text-[#516075]">
+                      Explore 16 real UAE mortgage Wins, Rescues, Bank Reverts &amp; Loss lessons safely isolated from live staff data.
+                    </div>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setDemoOpen((v) => !v)}
-                  className="flex w-full items-center justify-between rounded-xl px-2 py-2 text-[12px] font-semibold text-[#516075] hover:text-[#07382f] transition cursor-pointer"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError('');
+                    try {
+                      const res = await fetch('/api/v1/auth/demo-account', { method: 'POST' });
+                      const data = (await res.json().catch(() => ({}))) as { error?: string; redirectTo?: string };
+                      if (!res.ok) {
+                        setError(data.error || 'Unable to launch demo account.');
+                        return;
+                      }
+                      try {
+                        window.sessionStorage.removeItem('bw_os_screen_locked');
+                      } catch {
+                        /* ignore */
+                      }
+                      await refreshUser();
+                      window.location.href = data.redirectTo || '/os/demo-scenarios';
+                    } catch {
+                      setError('Unable to launch Demo Showcase right now.');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  className="w-full rounded-xl border border-[#0e6954]/30 bg-[#edf7f4] hover:bg-[#dfeee9] text-[#07382f] py-2 px-3 text-[12px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Users size={13} className="text-[#0e6954]" />
-                    Quick Demo Workspace Access ({demoAccounts.length})
-                  </span>
-                  <ChevronDown size={14} className={`transition-transform ${demoOpen ? 'rotate-180' : ''}`} />
+                  <span>Open Full-Scenario Demo Account</span>
+                  <ArrowRight size={13} />
                 </button>
-                {demoOpen && (
-                  <div className="mt-2 grid grid-cols-1 gap-1.5 max-h-52 overflow-y-auto pr-1">
-                    {demoAccounts.map((acc) => (
-                      <button
-                        key={acc.email}
-                        type="button"
-                        onClick={() => void switchDemoAccount(acc.email)}
-                        className="flex items-center justify-between rounded-xl border border-[#dedad0] bg-white px-3 py-2 text-left text-[12px] hover:border-[#0e6954] hover:bg-[#edf7f4]/50 transition cursor-pointer"
-                      >
-                        <span className="min-w-0">
-                          <span className="block font-bold text-[#07382f] truncate">{acc.name}</span>
-                          <span className="block text-[10.5px] text-[#516075] truncate">{acc.designation}</span>
-                        </span>
-                        <span className="shrink-0 rounded-full bg-[#edf7f4] px-2 py-0.5 text-[10px] font-bold text-[#0a4a3e]">
-                          Enter
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="text-[10.5px] font-mono-num text-[#64748b] text-center">
+                  demo@betterwaymortgages.com · Isolated Sandbox
+                </div>
               </div>
-            )}
+
+              {demoMode && demoAccounts.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setDemoOpen((v) => !v)}
+                    className="flex w-full items-center justify-between rounded-xl px-2 py-2 text-[12px] font-semibold text-[#516075] hover:text-[#07382f] transition cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users size={13} className="text-[#0e6954]" />
+                      Dev Quick Staff Switcher ({demoAccounts.length})
+                    </span>
+                    <ChevronDown size={14} className={`transition-transform ${demoOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  {demoOpen && (
+                    <div className="mt-2 grid grid-cols-1 gap-1.5 max-h-52 overflow-y-auto pr-1">
+                      {demoAccounts.map((acc) => (
+                        <button
+                          key={acc.email}
+                          type="button"
+                          onClick={() => void switchDemoAccount(acc.email)}
+                          className="flex items-center justify-between rounded-xl border border-[#dedad0] bg-white px-3 py-2 text-left text-[12px] hover:border-[#0e6954] hover:bg-[#edf7f4]/50 transition cursor-pointer"
+                        >
+                          <span className="min-w-0">
+                            <span className="block font-bold text-[#07382f] truncate">{acc.name}</span>
+                            <span className="block text-[10.5px] text-[#516075] truncate">{acc.designation}</span>
+                          </span>
+                          <span className="shrink-0 rounded-full bg-[#edf7f4] px-2 py-0.5 text-[10px] font-bold text-[#0a4a3e]">
+                            Enter
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Minimal Clean Footer */}

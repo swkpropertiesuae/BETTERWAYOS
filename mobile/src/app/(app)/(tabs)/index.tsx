@@ -58,6 +58,9 @@ export default function Home() {
         title={firstName(user?.name) || 'Betterway'}
         right={
           <Row style={{ gap: space.md }}>
+            <Pressable onPress={() => router.push('/digital-card')} hitSlop={10} accessibilityLabel="My Digital NFC Card">
+              <Icon name="qr" size={21} color={t.text} />
+            </Pressable>
             <Pressable onPress={() => router.push('/utilities')} hitSlop={10} accessibilityLabel="Utilities">
               <Icon name="bolt" size={22} color={t.text} />
             </Pressable>

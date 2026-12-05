@@ -930,6 +930,30 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
               <div className="w-full max-w-[1380px] mx-auto">
+                {user?.isDemoAccount && (
+                  <div className="mb-3 rounded-2xl border border-[var(--bw-gold-line)] bg-[#070E1A] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs no-print">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--bw-gold)] text-[#070E1A] font-extrabold text-[10px] uppercase tracking-wider">
+                        Demo Sandbox
+                      </span>
+                      <span>
+                        Exploring <strong>16 UAE Mortgage Scenarios</strong> (Wins, Rescues, Bank Reverts &amp; Losses) — 100% isolated from live staff records.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link href="/os/demo-scenarios" className="px-3 py-1 rounded-lg bg-white/12 hover:bg-white/20 text-[var(--bw-gold-soft)] font-bold no-underline">
+                        Open All 16 Scenarios →
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void logout()}
+                        className="px-3 py-1 rounded-lg bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white font-bold cursor-pointer"
+                      >
+                        Switch to Live Staff Login
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <PageQuickGuideBar hidden={isHome || isChat || isBlockedByOwner} />
                 {isBlockedByOwner ? (
                   <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">

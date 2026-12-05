@@ -5,10 +5,18 @@ import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { createMortgageCaseWithVault } from '@/lib/pipeline/service';
 import { PIPELINE_STAGES } from '@/lib/domain/workflow';
+import { getDemoPipelineCases, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({
+      stages: PIPELINE_STAGES,
+      cases: getDemoPipelineCases(),
+      isDemoAccount: true,
+    });
+  }
   const caps = getCapabilitiesForRole(auth.user.role);
   if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Mortgage Pipeline is restricted from your role.' }, { status: 403 });
@@ -40,6 +48,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is read-only.' }, { status: 403 });
+  }
   if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'FORBIDDEN: Pipeline writes are restricted from your role.' }, { status: 403 });
   }

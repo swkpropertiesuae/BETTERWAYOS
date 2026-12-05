@@ -697,10 +697,14 @@ function readLocalStore(): CaseLoginRecord[] {
       }
     }
   } catch {
-    /* fall through to seed */
+    /* fall through */
   }
-  memoryCache = buildSeedCaseLogins();
-  persistLocalStore(memoryCache);
+  if (process.env.VITEST === 'true') {
+    memoryCache = buildSeedCaseLogins();
+    persistLocalStore(memoryCache);
+    return memoryCache;
+  }
+  memoryCache = [];
   return memoryCache;
 }
 

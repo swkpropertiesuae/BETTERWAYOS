@@ -199,3 +199,34 @@ Confirm:
 - Login works, session cookie persists across reloads, and `/os` loads cleanly.
 - Attendance & Audit Logs record the real user IP (via `CF-Connecting-IP`).
 - Mobile app (Android/iOS) connects to `https://os.betterwaymortgages.com`.
+
+---
+
+## 7. Ready-to-Deploy Infrastructure-as-Code (Cloudflare Edge + AWS Backend)
+
+This repository ships turnkey IaC templates for attaching the frontend domain on **Cloudflare** to the **AWS Backend (`me-central-1` UAE)**:
+
+### Step A — Deploy AWS Backend (`me-central-1` UAE)
+```bash
+aws cloudformation deploy \
+  --region me-central-1 \
+  --stack-name betterway-os-prod \
+  --template-file infra/aws/cloudformation-betterway-os.yaml \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides \
+    SecretsManagerArn="arn:aws:secretsmanager:me-central-1:<ACCOUNT_ID>:secret:betterway-os/prod"
+```
+Copy the `AwsBackendOriginUrl` output (e.g. `https://xxxx.me-central-1.awsapprunner.com`).
+
+### Step B — Deploy Cloudflare Frontend Edge Proxy (`os.betterwaymortgages.com`)
+1. Add `betterwaymortgages.com` to your Cloudflare account and update `AWS_BACKEND_ORIGIN` + uncomment `routes` inside [`infra/cloudflare/wrangler.toml`](../infra/cloudflare/wrangler.toml).
+2. Store the shared origin lock secret matching `BW_CLOUDFLARE_EDGE_SECRET` on AWS:
+   ```bash
+   npx wrangler secret put CF_EDGE_SECRET --config infra/cloudflare/wrangler.toml
+   ```
+3. Deploy the Cloudflare Edge Worker:
+   ```bash
+   npx wrangler deploy --config infra/cloudflare/wrangler.toml
+   ```
+`src/middleware.ts` automatically validates `X-Betterway-Edge-Secret` against `BW_CLOUDFLARE_EDGE_SECRET` when configured (while keeping `/api/health` open for AWS App Runner / ALB health checks), guaranteeing 100% of production traffic flows cleanly through Cloudflare WAF & TLS 1.3 into AWS.
+

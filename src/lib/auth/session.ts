@@ -3,6 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { OFFICIAL_ROSTER, toSessionUser } from '@/lib/domain/staff';
+import { DEMO_SANDBOX_CREDENTIALS, DEMO_SANDBOX_USER } from '@/lib/demo/demo-sandbox';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
 export const SESSION_COOKIE_NAME = 'bw_os_session';
@@ -70,6 +71,14 @@ export async function getCurrentSessionUser(): Promise<SessionUser | null> {
   const raw = cookieStore.get(SESSION_COOKIE_NAME)?.value || readBearerToken((await headers()).get('authorization'));
   const payload = verifySessionToken(raw);
   if (!payload) return null;
+
+  // Dedicated isolated Demo Showcase account — never reads or writes production staff DB rows
+  if (
+    payload.userId === DEMO_SANDBOX_CREDENTIALS.id ||
+    payload.email.toLowerCase() === DEMO_SANDBOX_CREDENTIALS.email
+  ) {
+    return DEMO_SANDBOX_USER;
+  }
 
   // Strictly non-production local offline preview when Supabase env vars are unprovisioned
   if (

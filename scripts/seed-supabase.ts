@@ -282,28 +282,28 @@ async function main() {
     for (const ip of issuedPasswords) console.log(`   ${ip.email}  ${ip.password}`);
   }
 
-  console.log('2. Seeding Al Nasr Plaza Oud Metha Office Branch, Departments, Roles...');
+  console.log('2. Seeding Betterway Office Branch (Betterway_Mortgage Wi-Fi), Departments, Roles...');
   await db.from('office_branches').upsert(
     {
       id: 'BR-OUDMETHA',
       code: 'DXB-OM-HQ',
-      name: 'Betterway Mortgages HQ — Oud Metha',
-      building: 'Al Nasr Plaza',
+      name: 'Betterway Mortgages HQ — Umm Hurair 2 / Oud Metha',
+      building: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building',
       plot_number: 'Plot 319-310',
       street: 'Oud Metha Road',
-      district: 'Oud Metha',
+      district: 'Umm Hurair 2 / Oud Metha',
       city: 'Dubai',
       country: 'United Arab Emirates',
       latitude: 25.2397,
       longitude: 55.3119,
       geofence_radius_m: 150,
-      wifi_ssid: 'Betterway-OudMetha-5G',
-      wifi_bssid: '',
-      office_ip_cidr: '',
-      wifi_lock_enabled: false,
-      geofence_lock_enabled: false,
+      wifi_ssid: 'Betterway_Mortgage',
+      wifi_bssid: '9C:C7:D3:B8:75:FC',
+      office_ip_cidr: '10.255.254.0/24,127.0.0.1/32',
+      wifi_lock_enabled: true,
+      geofence_lock_enabled: true,
       hikvision_device_serial: 'DS-K1T342MFX-OUDMETHA',
-      hikvision_local_ip: '192.168.1.64',
+      hikvision_local_ip: '10.255.254.64',
       hikvision_reader_mode: 'SINGLE_ENTRY_READER',
       shift_start_gst: '09:00',
       shift_end_gst: '19:00',

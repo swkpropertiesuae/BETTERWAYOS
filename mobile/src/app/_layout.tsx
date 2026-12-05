@@ -4,25 +4,39 @@ import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-rout
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { LockScreen } from '@/components/lock-screen';
+import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
+import {
+  mapWebHrefToNativeRoute,
+  registerDeviceForPushNotifications,
+  syncLiveNotificationsAndBadge,
+  unregisterDevicePushToken,
+} from '@/lib/notifications-engine';
 import { OwnerConfigProvider } from '@/lib/owner-config';
 import { FONT_FILES, useTheme } from '@/lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
 // Notifications are native-only; the web build is a UI preview.
 const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
-if (Platform.OS !== 'web') Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-});
+if (Platform.OS !== 'web') {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: true,
+      shouldSetBadge: true,
+    }),
+  });
+}
 
 function Gate() {
   const { status, locked } = useAuth();
   const t = useTheme();
-  // a failed font load falls back to the system font rather than blocking the app
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || Boolean(fontError);
 
@@ -30,11 +44,54 @@ function Gate() {
     if (status !== 'loading' && fontsReady) SplashScreen.hideAsync().catch(() => {});
   }, [status, fontsReady]);
 
-  // Geofence reminders carry a route (/check-in, /day-close); open it only once unlocked.
+  // Register Expo Push token, native channels & interactive categories on sign-in, and keep badge live
+  useEffect(() => {
+    if (status !== 'signedIn') {
+      void unregisterDevicePushToken();
+      return;
+    }
+    void registerDeviceForPushNotifications();
+    void syncLiveNotificationsAndBadge();
+
+    const timer = setInterval(() => {
+      void syncLiveNotificationsAndBadge();
+    }, 30_000);
+
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void syncLiveNotificationsAndBadge();
+      }
+    });
+
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [status]);
+
+  // Handle taps & interactive notification action buttons (Open Case Desk, Review Approval, Scan QR, Mark Read)
   const lastResponse = useLastNotificationResponse();
   useEffect(() => {
-    const url = lastResponse?.notification.request.content.data?.url;
-    if (status === 'signedIn' && !locked && typeof url === 'string' && url.startsWith('/')) router.push(url as never);
+    if (!lastResponse || status !== 'signedIn' || locked) return;
+    const actionId = lastResponse.actionIdentifier;
+    if (actionId === 'MARK_READ') {
+      void api('/notifications', { body: {} }).catch(() => {});
+      if (Platform.OS !== 'web') void Notifications.setBadgeCountAsync(0).catch(() => {});
+      return;
+    }
+    if (actionId === 'OPEN_CHECKIN') {
+      router.push('/check-in' as never);
+      return;
+    }
+    if (actionId === 'OPEN_APPROVALS') {
+      router.push('/approvals' as never);
+      return;
+    }
+    const rawUrl = lastResponse.notification.request.content.data?.url;
+    if (typeof rawUrl === 'string') {
+      const target = mapWebHrefToNativeRoute(rawUrl);
+      router.push(target as never);
+    }
   }, [lastResponse, status, locked]);
 
   if (status === 'loading' || !fontsReady) return null;

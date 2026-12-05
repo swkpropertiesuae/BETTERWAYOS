@@ -265,6 +265,25 @@ export default function SignIn() {
                     onPress={bio}
                   />
                 ) : null}
+
+                <Button
+                  title="Explore 16-Scenario Demo Account"
+                  icon="globe"
+                  kind="secondary"
+                  onPress={async () => {
+                    setBusy(true);
+                    setError(null);
+                    try {
+                      await signIn('demo@betterwaymortgages.com', 'BetterwayDemo@2026', false);
+                      success();
+                    } catch (err) {
+                      setError((err as Error).message);
+                      warn();
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
               </View>
             ) : (
               <View style={{ gap: space.md, marginTop: space.lg }}>

@@ -30,6 +30,8 @@ import { uploadFilesToScope } from '@/lib/workspace/attachments-types';
 import { BETTERWAY_EXTENSIONS, dialViaSip } from '@/lib/sip-store';
 import { ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
 import { FormCustomiser } from '@/components/office/FormCustomiser';
+import { FixedQrScanner } from '@/components/os/FixedQrScanner';
+import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
 
 type EmployeesSubTab =
   | 'directory'
@@ -80,6 +82,9 @@ interface HrPayload {
 interface QrTerminalPayload {
   token: string;
   qrDataUrl: string;
+  staffBadgeToken?: string;
+  staffBadgeQrDataUrl?: string;
+  canOperateKiosk?: boolean;
   secondsRemaining: number;
   todayDubai: string;
   branch: Record<string, unknown> | null;
@@ -514,38 +519,64 @@ export default function EmployeesPage() {
 
       {/* 03 RECEPTION QR DESK */}
       {tab === 'qr_desk' && (
-        <div className="grid lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-5 bw-glossy-black p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <QrCode size={16} className="text-[var(--bw-gold-soft)]" />
-                <h2 className="font-display text-sm font-extrabold text-white">Oud Metha Reception QR</h2>
+        <div className="space-y-5">
+          <div className="grid lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-5 bw-glossy-black p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <QrCode size={16} className="text-[var(--bw-gold-soft)]" />
+                  <h2 className="font-display text-sm font-extrabold text-white">Oud Metha Reception QR</h2>
+                </div>
+                <span className="font-mono-num text-xs px-2.5 py-0.5 rounded-full bg-[var(--bw-primary-bright)]/15 text-[var(--bw-primary-bright)] border border-[var(--bw-primary-bright)]/35">
+                  Rotates in {countdown}s
+                </span>
               </div>
-              <span className="font-mono-num text-xs px-2.5 py-0.5 rounded-full bg-[var(--bw-primary-bright)]/15 text-[var(--bw-primary-bright)] border border-[var(--bw-primary-bright)]/35">
-                Rotates in {countdown}s
-              </span>
+              <div className="bg-white rounded-2xl p-4 flex items-center justify-center">
+                {qr?.qrDataUrl ? <img src={qr.qrDataUrl} alt="Oud Metha Office Rotating QR" className="w-52 h-52" /> : <div className="w-52 h-52 flex items-center justify-center text-slate-400 text-xs">Loading QR…</div>}
+              </div>
+              <div className="text-[11px] text-slate-300 space-y-1">
+                <div className="flex items-center gap-1.5"><MapPin size={12} className="text-[var(--bw-gold-soft)]" /> Office 603, Umm Hurair 2 / Oud Metha, Dubai</div>
+                <div className="flex items-center gap-1.5"><Wifi size={12} className="text-[var(--bw-primary-bright)]" /> Locked Wi-Fi: <strong>{String(qr?.branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid)}</strong> ({OFFICIAL_OFFICE_WIFI.lanCidr}) · Geofence {String(qr?.branch?.geofence_radius_m || OFFICIAL_OFFICE_WIFI.geofenceRadiusM)}m</div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" disabled={busy} onClick={doQrCheckIn} className="bw-btn bw-btn-primary text-xs py-2.5">1-Click QR Check-In</button>
+                <button type="button" onClick={() => void loadQr()} className="rounded-full bg-white/10 hover:bg-white/20 text-white py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
+                  <RefreshCw size={12} /> Refresh
+                </button>
+              </div>
+              <div className="pt-2 border-t border-white/12 flex flex-wrap gap-2">
+                <Link href="/os/qr-scanner" className="flex-1 text-center rounded-xl bg-[var(--bw-gold)] text-[#070E1A] py-2 text-[11px] font-extrabold no-underline">
+                  Open Full-Screen Kiosk →
+                </Link>
+                <Link href="/os/inside" className="flex-1 text-center rounded-xl bg-white/10 text-white py-2 text-[11px] font-bold no-underline">
+                  #attendance-checkin
+                </Link>
+              </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 flex items-center justify-center">
-              {qr?.qrDataUrl ? <img src={qr.qrDataUrl} alt="Oud Metha Office Rotating QR" className="w-52 h-52" /> : <div className="w-52 h-52 flex items-center justify-center text-slate-400 text-xs">Loading QR…</div>}
-            </div>
-            <div className="text-[11px] text-slate-300 space-y-1">
-              <div className="flex items-center gap-1.5"><MapPin size={12} className="text-[var(--bw-gold-soft)]" /> Al Nasr Plaza, Plot 319-310, Oud Metha Road, Dubai</div>
-              <div className="flex items-center gap-1.5"><Wifi size={12} className="text-[var(--bw-primary-bright)]" /> Wi-Fi: {String(qr?.branch?.wifi_ssid || 'Betterway-OudMetha-5G')} · Geofence {String(qr?.branch?.geofence_radius_m || 150)}m</div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" disabled={busy} onClick={doQrCheckIn} className="bw-btn bw-btn-primary text-xs py-2.5">Scan QR Check-In</button>
-              <button type="button" onClick={() => void loadQr()} className="rounded-full bg-white/10 hover:bg-white/20 text-white py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer">
-                <RefreshCw size={12} /> Refresh
-              </button>
-            </div>
-          </div>
-          <div className="lg:col-span-7 bw-card p-6 space-y-3 text-xs">
-            <h3 className="font-display text-base font-extrabold">Auto Betterway Inside Check-In Feed</h3>
-            <p className="text-[var(--bw-muted)] leading-relaxed">
-              Every 20 seconds the Oud Metha reception terminal issues a cryptographically signed QR code. When a team member checks in within office geofence/Wi-Fi, Betterway OS verifies attendance and broadcasts a verified Check-In Card straight into <strong>Betterway Inside → #attendance-checkin</strong>.
-            </p>
-            <div className="pt-2">
-              <Link href="/os/inside" className="bw-btn bw-btn-obsidian text-xs">View Live #attendance-checkin Feed →</Link>
+
+            <div className="lg:col-span-7 space-y-4">
+              <FixedQrScanner
+                canOperateKiosk={Boolean(qr?.canOperateKiosk)}
+                defaultMode={qr?.canOperateKiosk ? 'kiosk_badge_scan' : 'self_qr'}
+                onVerified={(res) => {
+                  setNotice(`Verified ${res.staffName} at ${res.dubaiTimeStr}`);
+                  void loadQr();
+                }}
+              />
+              {qr?.staffBadgeQrDataUrl && (
+                <div className="bw-card p-4 flex items-center gap-4 text-xs">
+                  <div className="bg-white rounded-xl p-1.5 border border-[var(--bw-line)] shrink-0">
+                    <img src={qr.staffBadgeQrDataUrl} alt="Personal Staff Badge QR" className="w-20 h-20" />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--bw-gold-ink)]">Personal Reception Badge QR</div>
+                    <div className="font-extrabold text-sm">{user?.name} ({user?.empCode})</div>
+                    <p className="text-[11px] text-[var(--bw-muted)]">
+                      Show this signed QR badge at the fixed Oud Metha Reception Kiosk or USB scanner for instant attendance verification.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

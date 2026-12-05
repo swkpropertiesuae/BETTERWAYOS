@@ -598,6 +598,21 @@ export async function pushSupabaseNotificationBestEffort(params: {
   body: string;
   href: string;
 }): Promise<void> {
+  // Always attempt native mobile Expo Push delivery for registered staff/owner phones
+  try {
+    const { dispatchExpoPushToUsers } = await import('@/lib/notifications/push-dispatch');
+    await dispatchExpoPushToUsers([params.recipientUserId], {
+      title: params.title,
+      body: params.body,
+      channelId: params.severity === 'warning' ? 'urgent-alerts' : 'case-handoffs',
+      categoryId: 'bw_case_action',
+      url: params.href.startsWith('/os/approvals') ? '/approvals' : '/notifications',
+      severity: params.severity === 'warning' ? 'warning' : 'info',
+    });
+  } catch {
+    /* push best-effort */
+  }
+
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     return;
   }

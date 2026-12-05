@@ -25,6 +25,7 @@ export interface SessionUser {
   isOwner: boolean;
   executiveAppTitle: string | null;
   privacyLaneTitle: string | null;
+  isDemoAccount?: boolean;
 }
 
 export type StageCode =

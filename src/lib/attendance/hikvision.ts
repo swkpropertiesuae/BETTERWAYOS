@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { HikvisionEventPayload, SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
+import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid } from './office-network';
 
 function getHikSecret(): string {
   const s = process.env.BW_HIKVISION_HMAC_SECRET?.trim();
@@ -105,6 +106,27 @@ export function verifyRotatingQrToken(token: string, nowMs = Date.now()): boolea
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+/** Cryptographically signed Staff Digital Badge QR token for the Fixed Reception Desk Scanner. */
+export function generateStaffBadgeQrToken(empCode: string): string {
+  const clean = empCode.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const sig = crypto.createHmac('sha256', getQrSecret()).update(`BW-STAFF-BADGE:${clean}`).digest('hex').slice(0, 16);
+  return `BWSTAFF:${clean}:${sig}`;
+}
+
+export function verifyStaffBadgeQrToken(token: string): string | null {
+  const trimmed = String(token || '').trim();
+  if (!trimmed.startsWith('BWSTAFF:')) return null;
+  const parts = trimmed.split(':');
+  if (parts.length !== 3) return null;
+  const [, empCode, sig] = parts;
+  if (!empCode || !/^[A-Z0-9-]{3,20}$/.test(empCode) || !/^[0-9a-f]{16}$/i.test(sig)) return null;
+  const expected = crypto.createHmac('sha256', getQrSecret()).update(`BW-STAFF-BADGE:${empCode}`).digest('hex').slice(0, 16);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  return empCode;
 }
 
 export function haversineDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
@@ -256,6 +278,7 @@ export async function processOfficeQrCheckIn(params: {
   user: SessionUser;
   qrToken: string;
   clientIp?: string;
+  wifiSsid?: string;
   latitude?: number;
   longitude?: number;
 }) {
@@ -264,6 +287,7 @@ export async function processOfficeQrCheckIn(params: {
   }
   const db = await getSupabaseAdmin();
   const { data: branch } = await db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle();
+  const requiredSsid = branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid;
 
   let distanceM: number | null = null;
   if (branch?.geofence_lock_enabled) {
@@ -278,9 +302,12 @@ export async function processOfficeQrCheckIn(params: {
     distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude, params.longitude);
   }
 
-  if (branch?.wifi_lock_enabled && branch.office_ip_cidr) {
-    if (!params.clientIp || !ipMatchesCidrList(params.clientIp, branch.office_ip_cidr)) {
-      throw new Error(`Office Wi-Fi IP Lock active: connect to ${branch.wifi_ssid} (${branch.office_ip_cidr}).`);
+  if (branch?.wifi_lock_enabled) {
+    if (params.wifiSsid && !isAllowedOfficeWifiSsid(params.wifiSsid, requiredSsid)) {
+      throw new Error(`Office Wi-Fi Lock active: connect strictly to "${requiredSsid}" (detected "${params.wifiSsid}").`);
+    }
+    if (branch.office_ip_cidr && (!params.clientIp || !ipMatchesCidrList(params.clientIp, branch.office_ip_cidr))) {
+      throw new Error(`Office Wi-Fi IP Lock active: connect to ${requiredSsid} (${branch.office_ip_cidr}).`);
     }
   }
 
@@ -314,7 +341,7 @@ export async function processOfficeQrCheckIn(params: {
       latitude: params.latitude ?? null,
       longitude: params.longitude ?? null,
       distance_m: distanceM,
-      note: 'Al Nasr Plaza Oud Metha 20s Rotating QR',
+      note: `Reception QR · Wi-Fi ${requiredSsid}`,
     })
     .select('*')
     .single();
@@ -326,12 +353,128 @@ export async function processOfficeQrCheckIn(params: {
       userName: params.user.name,
       userRole: params.user.role,
       avatarUrl: params.user.avatarUrl,
-      sourceLabel: 'Oud Metha Reception QR',
+      sourceLabel: `Reception QR (${requiredSsid})`,
       dubaiTimeStr,
       lateMinutes,
-      branchName: branch?.name || 'Al Nasr Plaza, Oud Metha',
+      branchName: branch?.name || OFFICIAL_OFFICE_WIFI.branchName,
     });
   }
 
-  return { event, dubaiTimeStr, lateMinutes, distanceM };
+  return { event, dubaiTimeStr, lateMinutes, distanceM, wifiSsid: requiredSsid };
+}
+
+/**
+ * Fixed Reception Desk Scanner Mode:
+ * Authorized office kiosk (Owner / Office Admin / HR on Betterway_Mortgage Wi-Fi)
+ * scans any employee's signed Digital Badge QR (`BWSTAFF:<empCode>:<sig>`) to log
+ * instant Check-In without the staff member needing to unlock their own phone.
+ */
+export async function processFixedKioskBadgeScan(params: {
+  kioskActor: SessionUser;
+  badgeToken: string;
+  clientIp?: string;
+  wifiSsid?: string;
+  latitude?: number;
+  longitude?: number;
+}) {
+  if (
+    params.kioskActor.role !== 'OWNER' &&
+    params.kioskActor.role !== 'OFFICE_ADMIN' &&
+    params.kioskActor.role !== 'HR_MANAGER'
+  ) {
+    throw new Error('FORBIDDEN: Fixed Reception Kiosk Scanner requires Owner, HR, or Office Admin terminal.');
+  }
+
+  const empCode = verifyStaffBadgeQrToken(params.badgeToken);
+  if (!empCode) {
+    throw new Error('Invalid or tampered Staff Digital Badge QR code.');
+  }
+
+  const db = await getSupabaseAdmin();
+  const [{ data: branch }, { data: staffUser }] = await Promise.all([
+    db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle(),
+    db
+      .from('users')
+      .select('id,emp_code,name,role,designation,avatar_url')
+      .eq('emp_code', empCode)
+      .eq('active', true)
+      .maybeSingle(),
+  ]);
+
+  if (!staffUser) {
+    throw new Error(`No active Betterway staff account found for badge ${empCode}.`);
+  }
+
+  const requiredSsid = branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid;
+  if (branch?.wifi_lock_enabled) {
+    if (params.wifiSsid && !isAllowedOfficeWifiSsid(params.wifiSsid, requiredSsid)) {
+      throw new Error(`Fixed Scanner must be connected to "${requiredSsid}" Wi-Fi.`);
+    }
+    if (branch.office_ip_cidr && (!params.clientIp || !ipMatchesCidrList(params.clientIp, branch.office_ip_cidr))) {
+      throw new Error(`Fixed Scanner IP Lock active: connect kiosk to ${requiredSsid} (${branch.office_ip_cidr}).`);
+    }
+  }
+
+  const todayDubai = todayDubaiIso();
+  const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
+    branch?.shift_start_gst || '09:00',
+    branch?.grace_minutes ?? 15,
+  );
+
+  const { data: existing } = await db
+    .from('attendance_events')
+    .select('id')
+    .eq('user_id', staffUser.id)
+    .eq('attendance_date_dubai', todayDubai)
+    .eq('event_kind', 'CHECK_IN')
+    .maybeSingle();
+
+  const eventKind = existing ? 'DOOR_REENTRY' : 'CHECK_IN';
+
+  const { data: event, error } = await db
+    .from('attendance_events')
+    .insert({
+      user_id: staffUser.id,
+      emp_code: staffUser.emp_code,
+      attendance_date_dubai: todayDubai,
+      source: 'OFFICE_QR',
+      event_kind: eventKind,
+      dubai_time_str: dubaiTimeStr,
+      late_minutes: eventKind === 'CHECK_IN' ? lateMinutes : 0,
+      client_ip: params.clientIp || '',
+      latitude: params.latitude ?? null,
+      longitude: params.longitude ?? null,
+      note: `Fixed Reception QR Scanner · Kiosk ${params.kioskActor.empCode} · Wi-Fi ${requiredSsid}`,
+    })
+    .select('*')
+    .single();
+
+  if (error || !event) throw new Error(error?.message || 'Fixed Kiosk check-in failed');
+
+  if (eventKind === 'CHECK_IN') {
+    await postTeamGroupCheckInCard({
+      userId: staffUser.id,
+      userName: staffUser.name,
+      userRole: staffUser.role,
+      avatarUrl: staffUser.avatar_url,
+      sourceLabel: `Fixed Reception QR Scanner (${requiredSsid})`,
+      dubaiTimeStr,
+      lateMinutes,
+      branchName: branch?.name || OFFICIAL_OFFICE_WIFI.branchName,
+    });
+  }
+
+  return {
+    event,
+    eventKind,
+    dubaiTimeStr,
+    lateMinutes,
+    staff: {
+      id: staffUser.id,
+      empCode: staffUser.emp_code,
+      name: staffUser.name,
+      designation: staffUser.designation,
+      avatarUrl: staffUser.avatar_url,
+    },
+  };
 }

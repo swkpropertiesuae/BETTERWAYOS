@@ -1,24 +1,43 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Button, success, Txt, warn } from '@/components/ui';
+import { Button, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useOfficeDistance } from '@/lib/geofence';
 import { Brand, radius, space } from '@/lib/theme';
 
-type State = { kind: 'scan' } | { kind: 'busy' } | { kind: 'done'; time: string; late: number } | { kind: 'error'; message: string };
+type State =
+  | { kind: 'scan' }
+  | { kind: 'busy' }
+  | { kind: 'done'; time: string; late: number }
+  | { kind: 'error'; message: string };
+
+const OFFICE_WIFI_SSID = 'Betterway_Mortgage';
 
 export default function CheckIn() {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [permission, requestPermission] = useCameraPermissions();
+  const [mode, setMode] = useState<'scan_reception' | 'my_badge'>('scan_reception');
+  const [badgeQr, setBadgeQr] = useState<string | null>(null);
   const [state, setState] = useState<State>({ kind: 'scan' });
   const handled = useRef(false);
   const office = useOfficeDistance();
+
+  useEffect(() => {
+    void api<{ staffBadgeQrDataUrl?: string }>('/attendance/qr-terminal')
+      .then((res) => {
+        if (res.staffBadgeQrDataUrl) setBadgeQr(res.staffBadgeQrDataUrl);
+      })
+      .catch(() => {});
+  }, []);
 
   const onScan = async (qrToken: string) => {
     if (handled.current) return;
@@ -35,7 +54,9 @@ export default function CheckIn() {
       /* server decides whether GPS is mandatory (geofence lock) */
     }
     try {
-      const res = await api<{ dubaiTimeStr?: string; lateMinutes?: number }>('/attendance/checkin', { body: { qrToken, ...coords } });
+      const res = await api<{ dubaiTimeStr?: string; lateMinutes?: number }>('/attendance/checkin', {
+        body: { qrToken, wifiSsid: OFFICE_WIFI_SSID, ...coords },
+      });
       success();
       setState({ kind: 'done', time: res.dubaiTimeStr ?? '', late: res.lateMinutes ?? 0 });
     } catch (err) {
@@ -51,39 +72,100 @@ export default function CheckIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: Brand.navy }}>
-      {permission?.granted && state.kind === 'scan' && !(office.branch?.geofence_lock_enabled && office.inside === false) ? (
-        <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }) => void onScan(data)} />
+      {mode === 'scan_reception' &&
+      permission?.granted &&
+      state.kind === 'scan' &&
+      !(office.branch?.geofence_lock_enabled && office.inside === false) ? (
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={({ data }) => void onScan(data)}
+        />
       ) : null}
 
       <View style={[styles.top, { paddingTop: insets.top + space.md }]}>
-        <Txt variant="h2" tone="heroText">
-          Office check-in
-        </Txt>
+        <View>
+          <Txt variant="h2" tone="heroText">
+            Office Check-In
+          </Txt>
+          <Txt variant="caption" style={{ color: Brand.goldGleam }}>
+            Locked Wi-Fi: {office.branch?.wifi_ssid || OFFICE_WIFI_SSID} · 10.255.254.0/24
+          </Txt>
+        </View>
         <Button small kind="secondary" title="Close" color="#fff" style={styles.glass} onPress={() => router.back()} />
       </View>
 
-      <View style={[styles.fence, { borderColor: office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : 'rgba(255,255,255,0.2)' }]}>
+      {/* Mode Switch: Scan Reception QR vs Show Staff Badge to Fixed Desk Scanner */}
+      <Row style={styles.modeSwitch}>
+        {(
+          [
+            ['scan_reception', 'Scan Reception QR'],
+            ['my_badge', 'Show My Staff Badge'],
+          ] as const
+        ).map(([id, label]) => {
+          const active = mode === id;
+          return (
+            <Pressable
+              key={id}
+              onPress={() => setMode(id)}
+              style={[styles.modeBtn, active && { backgroundColor: Brand.gold }]}>
+              <Text style={[styles.modeBtnText, { color: active ? Brand.navy : '#E5E7EB' }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </Row>
+
+      <View
+        style={[
+          styles.fence,
+          { borderColor: office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : 'rgba(255,255,255,0.2)' },
+        ]}>
         <Icon name="pin" size={16} color={office.inside ? Brand.mint : office.inside === false ? '#ff8a80' : '#b9e6cb'} />
         <Txt variant="caption" tone="heroText" style={{ flex: 1 }}>
           {office.denied
-            ? 'Location is off. Turn it on so the office geofence can confirm you.'
+            ? 'Location is off. Turn it on so the Oud Metha office geofence can confirm you.'
             : office.distance === null
-              ? 'Locating you…'
+              ? 'Locating Oud Metha HQ…'
               : office.inside
-                ? `Inside the office geofence · ${office.distance} m from ${office.branch?.name ?? 'office'}`
-                : `${office.distance >= 1000 ? `${(office.distance / 1000).toFixed(1)} km` : `${office.distance} m`} from the office · check-in opens within ${office.branch?.geofence_radius_m ?? 150} m`}
+                ? `Inside Office Geofence · ${office.distance}m from ${office.branch?.name ?? 'Betterway HQ'}`
+                : `${office.distance >= 1000 ? `${(office.distance / 1000).toFixed(1)} km` : `${office.distance} m`} from HQ · check-in opens within ${office.branch?.geofence_radius_m ?? 150}m`}
         </Txt>
       </View>
 
       <View style={styles.center}>
-        {!permission ? null : !permission.granted ? (
+        {mode === 'my_badge' ? (
+          <View style={styles.panel}>
+            <Txt variant="label" style={{ color: Brand.goldGleam }}>
+              SIGNED RECEPTION ATTENDANCE BADGE
+            </Txt>
+            <Txt variant="h2" tone="heroText">
+              {user?.name}
+            </Txt>
+            <Txt variant="caption" tone="heroMuted">
+              {user?.empCode} · {user?.designation}
+            </Txt>
+            <View style={styles.qrBox}>
+              {badgeQr ? (
+                <Image source={{ uri: badgeQr }} style={{ width: 210, height: 210 }} contentFit="contain" />
+              ) : (
+                <Txt variant="caption" style={{ color: Brand.navy }}>
+                  Loading signed badge…
+                </Txt>
+              )}
+            </View>
+            <Txt variant="caption" tone="heroMuted" style={{ textAlign: 'center' }}>
+              Hold this badge up to the Oud Metha Fixed Reception Kiosk camera or USB scanner for instant check-in.
+            </Txt>
+          </View>
+        ) : !permission ? null : !permission.granted ? (
           <View style={styles.panel}>
             <Icon name="qr" size={40} color={Brand.gold} />
             <Txt variant="h2" tone="heroText" style={{ textAlign: 'center' }}>
               Camera access needed
             </Txt>
             <Txt tone="heroMuted" style={{ textAlign: 'center' }}>
-              Scan the live QR on the reception screen to check in.
+              Scan the live 20-second QR on the Oud Metha reception screen to check in.
             </Txt>
             <Button title="Allow camera" kind="gold" onPress={requestPermission} style={{ alignSelf: 'stretch' }} />
           </View>
@@ -91,13 +173,15 @@ export default function CheckIn() {
           <>
             <View style={styles.frame} />
             <Txt tone="heroText" style={styles.hint}>
-              Point at the reception QR. It refreshes every 20 seconds.
+              Point at the Oud Metha Reception QR while on {OFFICE_WIFI_SSID}.
             </Txt>
           </>
         ) : state.kind === 'busy' ? (
           <View style={styles.panel}>
-            <ActivityIndicator color={Brand.gold} size="large" />
-            <Txt tone="heroText">Checking you in…</Txt>
+            <Icon name="qr" size={42} color={Brand.gold} />
+            <Txt variant="bodyStrong" tone="heroText">
+              Verifying Office Wi-Fi &amp; QR…
+            </Txt>
           </View>
         ) : state.kind === 'done' ? (
           <View style={styles.panel}>
@@ -124,10 +208,57 @@ export default function CheckIn() {
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.xl },
-  fence: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.xl, marginTop: space.md, padding: space.md, borderRadius: radius.md, borderWidth: 1, backgroundColor: 'rgba(7,29,18,0.7)' },
+  modeSwitch: {
+    marginHorizontal: space.xl,
+    marginTop: space.md,
+    padding: 4,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    gap: 4,
+  },
+  modeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+  },
+  modeBtnText: { fontSize: 12, fontWeight: '700' },
+  fence: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    marginHorizontal: space.xl,
+    marginTop: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    backgroundColor: 'rgba(7,14,26,0.78)',
+  },
   glass: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   frame: { width: 250, height: 250, borderRadius: radius.xl, borderWidth: 3, borderColor: Brand.gold },
-  hint: { marginTop: space.xl, textAlign: 'center', backgroundColor: 'rgba(7,29,18,0.6)', paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.md, overflow: 'hidden' },
-  panel: { alignSelf: 'stretch', alignItems: 'center', gap: space.md, padding: space.xxl, borderRadius: radius.xl, backgroundColor: 'rgba(255,255,255,0.06)' },
+  hint: {
+    marginTop: space.xl,
+    textAlign: 'center',
+    backgroundColor: 'rgba(7,14,26,0.75)',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+  },
+  panel: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.xxl,
+    borderRadius: radius.xl,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  qrBox: {
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

@@ -5,6 +5,7 @@ import {
   listCorporateNotificationsForUser,
   markCorporateNotificationsReadForUser,
 } from '@/lib/case-logins/store';
+import { getDemoNotifications, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 const isSupabaseConfigured = () =>
   Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -12,6 +13,10 @@ const isSupabaseConfigured = () =>
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ notifications: getDemoNotifications(), isDemoAccount: true });
+  }
 
   const corporateAlerts = await listCorporateNotificationsForUser(auth.user).catch(() => []);
   let dbNotifs: Array<Record<string, unknown>> = [];
@@ -52,6 +57,9 @@ export async function GET() {
 export async function POST() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ ok: true, isDemoAccount: true });
+  }
 
   await markCorporateNotificationsReadForUser(auth.user).catch(() => null);
 

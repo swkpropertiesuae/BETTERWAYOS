@@ -13,15 +13,18 @@
     "typecheck": "tsc --noEmit",
     "lint": "next lint",
     "test": "vitest run",
-    "test:ci": "vitest run tests/domain-and-seed.test.ts tests/ci-offline-contracts.test.ts tests/owner-workspace-contracts.test.ts tests/mobile-native-app.test.ts tests/os-nav.test.ts tests/office.test.ts tests/office-store.test.ts tests/ultimate-features.test.ts tests/sovereign-os-lifecycle-portal.test.ts tests/home-sidebars-aws-cloudflare.test.ts tests/corporate-bank-mail-pipeline.test.ts tests/staff-hr-role-access.test.ts tests/visual-guide-system.test.ts",
+    "test:ci": "vitest run tests/domain-and-seed.test.ts tests/ci-offline-contracts.test.ts tests/owner-workspace-contracts.test.ts tests/mobile-native-app.test.ts tests/os-nav.test.ts tests/office.test.ts tests/office-store.test.ts tests/ultimate-features.test.ts tests/sovereign-os-lifecycle-portal.test.ts tests/home-sidebars-aws-cloudflare.test.ts tests/corporate-bank-mail-pipeline.test.ts tests/staff-hr-role-access.test.ts tests/visual-guide-system.test.ts tests/enterprise-production-ready.test.ts",
     "db:migrate": "tsx scripts/migrate-supabase.ts",
-    "seed": "tsx scripts/seed-supabase.ts"
+    "seed": "tsx scripts/seed-supabase.ts",
+    "db:reset-clean": "tsx scripts/reset-production-clean.ts",
+    "staff:sync-website": "tsx scripts/sync-website-staff.ts"
   },
   "dependencies": {
     "@mlc-ai/web-llm": "^0.2.89",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.99.0",
     "exceljs": "^4.4.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.84.0",
     "motion": "^14.14.0",
     "next": "^15.5.29",

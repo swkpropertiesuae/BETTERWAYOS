@@ -1,8 +1,10 @@
+import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { requireOwner, requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
 
 const SAFE_READABLE_SETTINGS = new Set([
   'company_trn',
@@ -49,23 +51,56 @@ export async function GET() {
       { status: 403 },
     );
   }
-  const db = await getSupabaseAdmin();
-  const [{ data: branch }, { data: settings }] = await Promise.all([
-    db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle(),
-    db.from('app_settings').select('key,value').in('key', Array.from(SAFE_READABLE_SETTINGS)),
-  ]);
+  const h = await headers();
+  const detectedClientIp =
+    h.get('cf-connecting-ip')?.trim() ||
+    h.get('x-real-ip')?.trim() ||
+    h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    '127.0.0.1';
+  let branch: Record<string, unknown> | null = null;
+  let settingsRows: Array<{ key: string; value: unknown }> = [];
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    try {
+      const db = await getSupabaseAdmin();
+      const [branchRes, settingsRes] = await Promise.all([
+        db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle(),
+        db.from('app_settings').select('key,value').in('key', Array.from(SAFE_READABLE_SETTINGS)),
+      ]);
+      branch = (branchRes.data as Record<string, unknown> | null) ?? null;
+      settingsRows = (settingsRes.data as Array<{ key: string; value: unknown }>) ?? [];
+    } catch {
+      /* fallback to OFFICIAL_OFFICE_WIFI defaults */
+    }
+  }
   return NextResponse.json({
-    branch,
-    settings: Object.fromEntries((settings ?? []).map((s) => [s.key, s.value])),
+    branch: branch ?? {
+      id: OFFICIAL_OFFICE_WIFI.branchId,
+      name: OFFICIAL_OFFICE_WIFI.branchName,
+      address: OFFICIAL_OFFICE_WIFI.address,
+      wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
+      wifi_bssid: OFFICIAL_OFFICE_WIFI.referenceStationMac,
+      office_ip_cidr: OFFICIAL_OFFICE_WIFI.defaultAllowedCidr,
+      geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+      wifi_lock_enabled: true,
+      geofence_lock_enabled: true,
+      shift_start_gst: '09:00',
+      grace_minutes: 15,
+    },
+    officeWifi: OFFICIAL_OFFICE_WIFI,
+    detectedClientIp,
+    settings: Object.fromEntries(settingsRows.map((s) => [s.key, s.value])),
     websiteUrl: process.env.BW_WEBSITE_URL || 'https://betterwaymortgages.com',
     hikvisionWebhookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.com'}/api/v1/attendance/hikvision`,
-    canEditSecurity: auth.user.role === 'OWNER',
+    canEditSecurity: auth.user.role === 'OWNER' && !auth.user.isDemoAccount,
   });
 }
 
 export async function PATCH(req: Request) {
   const auth = await requireOwner();
   if ('error' in auth) return auth.error;
+  if (auth.user.isDemoAccount) {
+    return NextResponse.json({ error: 'Demo sandbox cannot modify live office security settings.' }, { status: 403 });
+  }
   try {
     const body = await req.json();
     const db = await getSupabaseAdmin();
@@ -95,8 +130,9 @@ export async function PATCH(req: Request) {
       const { error } = await db
         .from('office_branches')
         .update({
-          wifi_ssid: clampString(body.branch.wifi_ssid, 80),
-          office_ip_cidr: cidrRaw,
+          wifi_ssid: clampString(body.branch.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid, 80),
+          wifi_bssid: clampString(body.branch.wifi_bssid || OFFICIAL_OFFICE_WIFI.referenceStationMac, 64),
+          office_ip_cidr: cidrRaw || OFFICIAL_OFFICE_WIFI.defaultAllowedCidr,
           geofence_radius_m: geofenceRadius,
           wifi_lock_enabled: Boolean(body.branch.wifi_lock_enabled),
           geofence_lock_enabled: Boolean(body.branch.geofence_lock_enabled),
@@ -111,6 +147,7 @@ export async function PATCH(req: Request) {
       if (error) throw new Error(error.message);
 
       await logAudit(auth.user, 'office_branches', 'BR-OUDMETHA', 'SECURITY_SETTINGS_UPDATED', {
+        wifiSsid: clampString(body.branch.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid, 80),
         wifiLockEnabled: Boolean(body.branch.wifi_lock_enabled),
         geofenceLockEnabled: Boolean(body.branch.geofence_lock_enabled),
         geofenceRadius,

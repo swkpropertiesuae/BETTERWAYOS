@@ -10,12 +10,15 @@ import {
   sanitizeCaseLoginForStaff,
 } from '@/lib/case-logins/store';
 import type { CreateCaseLoginInput } from '@/lib/case-logins/types';
+import { getDemoCaseLogins, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   try {
-    const records = await listCaseLoginsForUser(auth.user);
+    const records = isDemoSandboxUser(auth.user)
+      ? getDemoCaseLogins()
+      : await listCaseLoginsForUser(auth.user);
     const scope =
       auth.user.role === 'OWNER'
         ? 'OWNER_ALL_COMPANY'
@@ -40,6 +43,7 @@ export async function GET() {
       desks: CORPORATE_PIPELINE_DESKS,
       viewerId: auth.user.id,
       viewerRole: auth.user.role,
+      isDemoAccount: isDemoSandboxUser(auth.user),
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unable to load Case Logins';
@@ -50,6 +54,12 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'Demo Showcase is read-only to protect live production staff records. Sign in with a staff account to log a real Case Login.' },
+      { status: 403 },
+    );
+  }
   try {
     const body = (await req.json()) as CreateCaseLoginInput;
     const { record, clientPortalProvisioned } = await createCaseLogin(auth.user, body);

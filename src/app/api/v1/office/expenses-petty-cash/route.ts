@@ -26,6 +26,7 @@ import {
   type StaffExpenseClaim,
   type VatMode,
 } from '@/lib/office/expenses-petty-cash';
+import { getDemoExpenseHubPayload, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 const CLAIM_PREFIX = 'office:exp_claim:';
 const COMPANY_PREFIX = 'office:cmp_expense:';
@@ -40,7 +41,7 @@ const VALID_COMPANY_STATUSES = new Set<CompanyExpenseStatus>(['Paid', 'Pending P
 const VALID_PETTY_TYPES = new Set<PettyCashEntryType>(['TOP_UP', 'DISBURSEMENT']);
 
 function isDemoSeedingEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_DEMO_MODE === 'true' && process.env.NODE_ENV !== 'test';
+  return false;
 }
 
 function makeShortCode(prefix: string): string {
@@ -141,6 +142,9 @@ async function buildPayloadForUser(user: {
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(getDemoExpenseHubPayload(), { headers: { 'Cache-Control': 'no-store' } });
+  }
 
   try {
     const payload = await buildPayloadForUser(auth.user);
@@ -156,6 +160,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase expenses are read-only.' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as Record<string, unknown>;

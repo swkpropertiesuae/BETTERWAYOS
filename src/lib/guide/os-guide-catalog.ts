@@ -1031,6 +1031,34 @@ export const PAGE_GUIDES: Record<string, PageGuideInfo> = {
     whoUsesIt: 'All Staff',
     visualType: 'home-launcher',
   },
+  '/os/academy': {
+    title: 'Betterway Self-Learning Academy & Workbook',
+    summary: 'Learn every UAE mortgage rule, 68 jargons, live formulas, role checklists, and printable corporate workbooks in plain English.',
+    whyUsed: 'Trains new joiners and sharpens advisors without jargon confusion.',
+    whoUsesIt: 'All Staff',
+    visualType: 'docs-vault-tools',
+  },
+  '/os/digital-cards': {
+    title: 'Quiet-Luxury NFC Cards & Individual Staff Kits',
+    summary: 'Export print-ready Matte Obsidian, Alabaster, or Titanium NFC cards, vCards, email signatures, LinkedIn banners, and Zoom backdrops for every team member.',
+    whyUsed: 'Equips every owner and staff member with restrained private-banking corporate identity assets.',
+    whoUsesIt: 'All Staff · HR · Owners',
+    visualType: 'staff-hr-access',
+  },
+  '/os/qr-scanner': {
+    title: 'Fixed QR Attendance Scanner & Reception Kiosk',
+    summary: 'Scan the 20-second rotating QR or run full-screen Fixed Reception Kiosk mode locked strictly to Betterway_Mortgage office Wi-Fi.',
+    whyUsed: 'Guarantees verified Oud Metha office attendance via live camera, USB desk scanner, or mobile badge.',
+    whoUsesIt: 'All Staff · Reception · HR · Owners',
+    visualType: 'staff-hr-access',
+  },
+  '/os/demo-scenarios': {
+    title: 'Full Niche UAE Mortgage Scenarios Showcase',
+    summary: 'Walk through 16 complete Dubai mortgage Wins, Rescues, Bank Reverts, and Educational Losses with exact numbers & CBUAE lessons.',
+    whyUsed: 'Demonstrates every real-world niche scenario cleanly inside an isolated Demo Sandbox.',
+    whoUsesIt: 'Demo Account · Training · All Staff',
+    visualType: 'case-desk',
+  },
 };
 
 export function getPageGuide(pathname: string, search = ''): PageGuideInfo {

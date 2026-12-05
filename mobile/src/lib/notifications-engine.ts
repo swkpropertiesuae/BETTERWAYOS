@@ -1,0 +1,281 @@
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
+
+import { api } from './api';
+import type { NotificationItem } from './types';
+
+export type NativeChannelId =
+  | 'urgent-alerts'
+  | 'approvals'
+  | 'case-handoffs'
+  | 'messages'
+  | 'attendance';
+
+export const NOTIFICATION_CHANNELS: ReadonlyArray<{
+  id: NativeChannelId;
+  name: string;
+  description: string;
+  importance: Notifications.AndroidImportance;
+  lightColor: string;
+  vibrationPattern: number[];
+}> = [
+  {
+    id: 'urgent-alerts',
+    name: 'Urgent Bank Reverts & Alerts',
+    description: 'Bank document reverts, DBR warnings, and Owner escalations',
+    importance: Notifications.AndroidImportance.MAX,
+    lightColor: '#B83227',
+    vibrationPattern: [0, 220, 120, 220],
+  },
+  {
+    id: 'approvals',
+    name: 'Executive Decisions & Approvals',
+    description: 'Leave approvals, expense reimbursements, and payouts',
+    importance: Notifications.AndroidImportance.HIGH,
+    lightColor: '#D7B158',
+    vibrationPattern: [0, 180, 100, 180],
+  },
+  {
+    id: 'case-handoffs',
+    name: 'Case Logins & Bank Progress',
+    description: 'Team Manager handoffs, Elton bank submissions, valuations, FOLs',
+    importance: Notifications.AndroidImportance.HIGH,
+    lightColor: '#0E6954',
+    vibrationPattern: [0, 160],
+  },
+  {
+    id: 'messages',
+    name: 'Betterway Inside Chat',
+    description: 'Direct messages and team channel mentions',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    lightColor: '#179373',
+    vibrationPattern: [0, 120],
+  },
+  {
+    id: 'attendance',
+    name: 'Office Check-In & Daily Close',
+    description: 'Betterway_Mortgage Wi-Fi geofence arrivals and EOD report reminders',
+    importance: Notifications.AndroidImportance.HIGH,
+    lightColor: '#070E1A',
+    vibrationPattern: [0, 140],
+  },
+];
+
+let registeredExpoToken: string | null = null;
+const seenNotificationIds = new Set<string>();
+let initialSyncDone = false;
+
+/** Maps web OS hrefs (/os/coordinator, /os/approvals, etc.) to native Expo Router paths. */
+export function mapWebHrefToNativeRoute(href: string | undefined | null): string {
+  const clean = String(href || '').trim();
+  if (!clean) return '/notifications';
+  if (clean.startsWith('/approvals') || clean.startsWith('/os/approvals')) return '/approvals';
+  if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
+  if (clean.startsWith('/day-close')) return '/day-close';
+  if (clean.startsWith('/os/inside') || clean.startsWith('/inbox')) return '/inbox';
+  if (clean.startsWith('/os/coordinator') || clean.startsWith('/os/pipeline') || clean.startsWith('/pipeline')) return '/pipeline';
+  if (clean.startsWith('/os/digital-cards') || clean.startsWith('/digital-card')) return '/digital-card';
+  if (clean.startsWith('/os/calculator') || clean.startsWith('/calculator')) return '/calculator';
+  if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks')) return '/tasks';
+  if (clean.startsWith('/case/')) return clean;
+  return '/notifications';
+}
+
+/** Creates native Android channels & iOS interactive notification action buttons. */
+export async function setupNativeNotificationChannelsAndCategories(): Promise<void> {
+  if (Platform.OS === 'web') return;
+
+  if (Platform.OS === 'android') {
+    for (const ch of NOTIFICATION_CHANNELS) {
+      await Notifications.setNotificationChannelAsync(ch.id, {
+        name: ch.name,
+        description: ch.description,
+        importance: ch.importance,
+        vibrationPattern: ch.vibrationPattern,
+        lightColor: ch.lightColor,
+        sound: 'default',
+        enableVibrate: true,
+        showBadge: true,
+        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      }).catch(() => {});
+    }
+  }
+
+  await Promise.all([
+    Notifications.setNotificationCategoryAsync('bw_case_action', [
+      {
+        identifier: 'OPEN_ITEM',
+        buttonTitle: 'Open Case Desk',
+        options: { opensAppToForeground: true },
+      },
+      {
+        identifier: 'MARK_READ',
+        buttonTitle: 'Mark Read',
+        options: { opensAppToForeground: false },
+      },
+    ]).catch(() => {}),
+    Notifications.setNotificationCategoryAsync('bw_approval_action', [
+      {
+        identifier: 'OPEN_APPROVALS',
+        buttonTitle: 'Review Now',
+        options: { opensAppToForeground: true },
+      },
+    ]).catch(() => {}),
+    Notifications.setNotificationCategoryAsync('bw_attendance_action', [
+      {
+        identifier: 'OPEN_CHECKIN',
+        buttonTitle: 'Scan Office QR',
+        options: { opensAppToForeground: true },
+      },
+    ]).catch(() => {}),
+  ]);
+}
+
+/** Requests OS notification permissions (with sound & badge) and registers Expo Push Token with backend. */
+export async function registerDeviceForPushNotifications(): Promise<{
+  granted: boolean;
+  expoPushToken: string | null;
+  statusLabel: string;
+}> {
+  if (Platform.OS === 'web') {
+    return { granted: false, expoPushToken: null, statusLabel: 'Web preview mode' };
+  }
+
+  await setupNativeNotificationChannelsAndCategories();
+
+  const existing = await Notifications.getPermissionsAsync();
+  let finalStatus = existing.status;
+  if (finalStatus !== 'granted') {
+    const req = await Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true,
+      },
+    });
+    finalStatus = req.status;
+  }
+
+  if (finalStatus !== 'granted') {
+    return { granted: false, expoPushToken: null, statusLabel: 'Notifications disabled in OS Settings' };
+  }
+
+  let expoPushToken: string | null = null;
+  if (Device.isDevice) {
+    try {
+      const projectId =
+        (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ||
+        Constants.easConfig?.projectId;
+      const tokenRes = projectId
+        ? await Notifications.getExpoPushTokenAsync({ projectId })
+        : await Notifications.getExpoPushTokenAsync();
+      expoPushToken = tokenRes.data;
+    } catch {
+      expoPushToken = null;
+    }
+  }
+
+  if (expoPushToken) {
+    registeredExpoToken = expoPushToken;
+    await api('/notifications/device-token', {
+      body: {
+        action: 'register',
+        token: expoPushToken,
+        platform: Platform.OS === 'android' ? 'android' : 'ios',
+        deviceName: Device.modelName || `${Platform.OS.toUpperCase()} Phone`,
+      },
+    }).catch(() => {});
+    return { granted: true, expoPushToken, statusLabel: 'Live Push + Sound + Badges Active' };
+  }
+
+  return {
+    granted: true,
+    expoPushToken: null,
+    statusLabel: 'Live In-App + Local Push Banners Active',
+  };
+}
+
+export async function unregisterDevicePushToken(): Promise<void> {
+  if (Platform.OS !== 'web') {
+    await Notifications.setBadgeCountAsync(0).catch(() => {});
+  }
+  if (!registeredExpoToken) return;
+  const tok = registeredExpoToken;
+  registeredExpoToken = null;
+  seenNotificationIds.clear();
+  initialSyncDone = false;
+  await api('/notifications/device-token', {
+    method: 'DELETE',
+    body: { token: tok },
+  }).catch(() => {});
+}
+
+/**
+ * Syncs unread notifications from Betterway OS, updates the native app icon badge count,
+ * and fires an immediate native banner (with sound) whenever a brand-new alert arrives!
+ */
+export async function syncLiveNotificationsAndBadge(): Promise<number> {
+  if (Platform.OS === 'web') return 0;
+  try {
+    const res = await api<{ notifications: NotificationItem[] }>('/notifications');
+    const items = res.notifications ?? [];
+    const unread = items.filter((n) => !n.is_read);
+    await Notifications.setBadgeCountAsync(unread.length).catch(() => {});
+
+    if (!initialSyncDone) {
+      for (const n of items) seenNotificationIds.add(n.id);
+      initialSyncDone = true;
+      return unread.length;
+    }
+
+    for (const n of unread) {
+      if (seenNotificationIds.has(n.id)) continue;
+      seenNotificationIds.add(n.id);
+      const channelId: NativeChannelId =
+        n.severity === 'critical' || n.severity === 'warning' ? 'urgent-alerts' : 'case-handoffs';
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: n.title,
+          body: n.body || 'Tap to view inside Betterway OS',
+          sound: 'default',
+          badge: unread.length,
+          categoryIdentifier: 'bw_case_action',
+          data: {
+            url: mapWebHrefToNativeRoute(n.href),
+            notificationId: n.id,
+          },
+        },
+        trigger:
+          Platform.OS === 'android'
+            ? { channelId }
+            : null,
+      }).catch(() => {});
+    }
+    return unread.length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Fires an instant real native OS notification with sound & badge to verify phone delivery. */
+export async function sendInstantTestNotification(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await setupNativeNotificationChannelsAndCategories();
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: 'Betterway Mortgages OS · Notifications Active',
+      body: 'Real-time sound, lockscreen banners, and app badge alerts are live on your device.',
+      sound: 'default',
+      badge: 1,
+      categoryIdentifier: 'bw_case_action',
+      data: { url: '/notifications' },
+    },
+    trigger:
+      Platform.OS === 'android'
+        ? { channelId: 'urgent-alerts' }
+        : null,
+  });
+  await api('/notifications/device-token', { body: { action: 'send_test' } }).catch(() => {});
+}

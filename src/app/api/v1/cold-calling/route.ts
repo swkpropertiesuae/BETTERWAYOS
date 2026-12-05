@@ -10,6 +10,7 @@ import {
   updateColdCallRow,
 } from '@/lib/cold-calling/store';
 import { dubaiTodayIsoLead } from '@/lib/leads/store';
+import { getDemoColdCalls, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -17,7 +18,9 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const onlyFollowUps = url.searchParams.get('followups') === '1';
-  const rows = await listColdCallsForUser(auth.user);
+  const rows = isDemoSandboxUser(auth.user)
+    ? getDemoColdCalls()
+    : await listColdCallsForUser(auth.user);
   const today = dubaiTodayIsoLead();
   const followUps = rows.filter(isFollowUpColdCall);
 
@@ -42,6 +45,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is isolated & read-only.' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

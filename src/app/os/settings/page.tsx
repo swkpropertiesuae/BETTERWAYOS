@@ -1,11 +1,28 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Globe, Lock, MapPin, Shield, Wifi } from '@/components/ui/icons';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  DatabaseBackup,
+  Globe,
+  Lock,
+  MapPin,
+  QrCode,
+  RefreshCw,
+  Shield,
+  ShieldCheck,
+  Trash2,
+  Wifi,
+} from '@/components/ui/icons';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
+import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
 
 interface SettingsPayload {
   branch: Record<string, unknown> | null;
+  officeWifi?: typeof OFFICIAL_OFFICE_WIFI;
+  detectedClientIp?: string;
   settings: Record<string, unknown>;
   websiteUrl: string;
   hikvisionWebhookUrl: string;
@@ -17,14 +34,18 @@ export default function SettingsPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [cleanBusy, setCleanBusy] = useState(false);
+  const [cleanConfirm, setCleanConfirm] = useState('');
 
-  const [wifiSsid, setWifiSsid] = useState('Betterway-OudMetha-5G');
-  const [ipCidr, setIpCidr] = useState('127.0.0.1/32,10.0.0.0/8,192.168.0.0/16');
-  const [geoRadius, setGeoRadius] = useState('150');
+  const [wifiSsid, setWifiSsid] = useState<string>(OFFICIAL_OFFICE_WIFI.ssid);
+  const [wifiBssid, setWifiBssid] = useState<string>(OFFICIAL_OFFICE_WIFI.referenceStationMac);
+  const [ipCidr, setIpCidr] = useState<string>(OFFICIAL_OFFICE_WIFI.defaultAllowedCidr);
+  const [geoRadius, setGeoRadius] = useState(String(OFFICIAL_OFFICE_WIFI.geofenceRadiusM));
   const [wifiLock, setWifiLock] = useState(true);
   const [geoLock, setGeoLock] = useState(true);
   const [hikSerial, setHikSerial] = useState('DS-K1T342MFX-OUDMETHA');
-  const [hikIp, setHikIp] = useState('192.168.1.201');
+  const [hikIp, setHikIp] = useState('10.255.254.201');
   const [hikMode, setHikMode] = useState<'SINGLE_ENTRY_READER' | 'DUAL_READER'>('SINGLE_ENTRY_READER');
   const [shiftStart, setShiftStart] = useState('09:00');
   const [graceMin, setGraceMin] = useState('15');
@@ -35,13 +56,14 @@ export default function SettingsPage() {
     const j = (await r.json()) as SettingsPayload;
     setData(j);
     if (j.branch) {
-      setWifiSsid(String(j.branch.wifi_ssid || 'Betterway-OudMetha-5G'));
-      setIpCidr(String(j.branch.office_ip_cidr || ''));
-      setGeoRadius(String(j.branch.geofence_radius_m || 150));
-      setWifiLock(Boolean(j.branch.wifi_lock_enabled));
-      setGeoLock(Boolean(j.branch.geofence_lock_enabled));
+      setWifiSsid(String(j.branch.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid));
+      setWifiBssid(String(j.branch.wifi_bssid || OFFICIAL_OFFICE_WIFI.referenceStationMac));
+      setIpCidr(String(j.branch.office_ip_cidr || OFFICIAL_OFFICE_WIFI.defaultAllowedCidr));
+      setGeoRadius(String(j.branch.geofence_radius_m || OFFICIAL_OFFICE_WIFI.geofenceRadiusM));
+      setWifiLock(j.branch.wifi_lock_enabled !== undefined ? Boolean(j.branch.wifi_lock_enabled) : true);
+      setGeoLock(j.branch.geofence_lock_enabled !== undefined ? Boolean(j.branch.geofence_lock_enabled) : true);
       setHikSerial(String(j.branch.hikvision_device_serial || 'DS-K1T342MFX-OUDMETHA'));
-      setHikIp(String(j.branch.hikvision_local_ip || '192.168.1.201'));
+      setHikIp(String(j.branch.hikvision_local_ip || '10.255.254.201'));
       setHikMode((j.branch.hikvision_reader_mode as 'SINGLE_ENTRY_READER' | 'DUAL_READER') || 'SINGLE_ENTRY_READER');
       setShiftStart(String(j.branch.shift_start_gst || '09:00'));
       setGraceMin(String(j.branch.grace_minutes ?? 15));
@@ -49,8 +71,34 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
+
+  function pinDetectedOfficeIp() {
+    const ip = data?.detectedClientIp?.trim();
+    if (!ip || ip === '127.0.0.1' || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+      setError('Connect from the Betterway_Mortgage office Wi-Fi to detect your live Etisalat public IPv4.');
+      return;
+    }
+    const existing = ipCidr.split(',').map((s) => s.trim()).filter(Boolean);
+    const entry = `${ip}/32`;
+    if (!existing.includes(entry) && !existing.includes(ip)) {
+      setIpCidr([...existing, entry].join(','));
+      setNotice(`Added live office IP ${entry} to Allowed Office CIDR list. Click "Save Owner Security Configuration" to lock it.`);
+    } else {
+      setNotice(`Current office IP ${entry} is already pinned.`);
+    }
+  }
+
+  function applyOfficialWifiPreset() {
+    setWifiSsid(OFFICIAL_OFFICE_WIFI.ssid);
+    setWifiBssid(OFFICIAL_OFFICE_WIFI.referenceStationMac);
+    setIpCidr(OFFICIAL_OFFICE_WIFI.defaultAllowedCidr);
+    setGeoRadius(String(OFFICIAL_OFFICE_WIFI.geofenceRadiusM));
+    setWifiLock(true);
+    setGeoLock(true);
+    setNotice('Loaded verified Betterway_Mortgage office router profile. Click Save to apply.');
+  }
 
   async function saveSecurity(e: React.FormEvent) {
     e.preventDefault();
@@ -64,6 +112,7 @@ export default function SettingsPage() {
         body: JSON.stringify({
           branch: {
             wifi_ssid: wifiSsid,
+            wifi_bssid: wifiBssid,
             office_ip_cidr: ipCidr,
             geofence_radius_m: Number(geoRadius),
             wifi_lock_enabled: wifiLock,
@@ -78,7 +127,7 @@ export default function SettingsPage() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Settings save failed');
-      setNotice('Oud Metha Office Wi-Fi & GPS Geofence QR settings saved cleanly.');
+      setNotice(`Office Wi-Fi (${wifiSsid}) & GPS Geofence QR security settings saved cleanly.`);
       await load();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Save failed');
@@ -87,27 +136,119 @@ export default function SettingsPage() {
     }
   }
 
+  async function syncStaffFromWebsite() {
+    setSyncBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const r = await fetch('/api/v1/staff/sync-website', { method: 'POST' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Staff sync failed');
+      setNotice(`Synced ${j.synced ?? 9} real staff profiles & studio portraits from BetterwayMortgages.com (passwords untouched).`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Sync failed');
+    } finally {
+      setSyncBusy(false);
+    }
+  }
+
+  async function runProductionCleanReset() {
+    setCleanBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const r = await fetch('/api/v1/admin/production-clean', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: cleanConfirm.trim() }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Clean reset failed');
+      setCleanConfirm('');
+      setNotice(
+        `Production clean slate complete! Wiped dummy operational rows across ${j.clearedTables?.length ?? 0} tables while keeping all 9 real Staff & Owner logins + passwords intact.`,
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Clean reset failed');
+    } finally {
+      setCleanBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Owner-Locked Security · Al Nasr Plaza Oud Metha · QR Geofence · Website Sync"
+        eyebrow="Owner-Locked Security · Betterway_Mortgage Wi-Fi · Cloudflare + AWS · Production Controls"
         title="Settings &"
         accent="Office Security"
-        subtitle="Configure Oud Metha office Wi-Fi CIDR, GPS geofence lock, 20-second Reception QR shift rules, and live BetterwayMortgages.com two-way webhook connectivity."
+        subtitle="Lock QR attendance strictly to the Betterway_Mortgage office Wi-Fi (10.255.254.0/24), sync real staff photos from BetterwayMortgages.com, and run commercial production resets."
+        actions={
+          <Link href="/os/qr-scanner" className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline">
+            <QrCode size={13} /> Open Fixed QR Scanner
+          </Link>
+        }
       />
 
-      {error && <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">{error}</div>}
+      {error && (
+        <div className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">
+          {error}
+        </div>
+      )}
       {notice && (
-        <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] dark:bg-[var(--bw-primary-tint)]/30 p-3 text-xs font-semibold text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] flex items-center gap-2">
+        <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] p-3 text-xs font-semibold text-[var(--bw-primary-ink)] flex items-center gap-2">
           <CheckCircle2 size={14} /> {notice}
         </div>
       )}
 
+      {/* Verified Office Router Hardware Specification Banner */}
+      <div className="bw-glossy-black p-5 grid md:grid-cols-4 gap-4 text-xs text-white">
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-[var(--bw-gold-soft)] font-bold flex items-center gap-1">
+            <Wifi size={12} /> Verified Office Wi-Fi
+          </div>
+          <div className="font-mono-num text-base font-extrabold mt-0.5">{OFFICIAL_OFFICE_WIFI.ssid}</div>
+          <div className="text-[11px] text-slate-300">{OFFICIAL_OFFICE_WIFI.protocol} · {OFFICIAL_OFFICE_WIFI.security}</div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Band &amp; Gateway</div>
+          <div className="font-mono-num text-sm font-bold mt-0.5">{OFFICIAL_OFFICE_WIFI.gatewayIp}</div>
+          <div className="text-[11px] text-slate-300">{OFFICIAL_OFFICE_WIFI.bandChannel} · LAN {OFFICIAL_OFFICE_WIFI.lanCidr}</div>
+        </div>
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">ISP DNS &amp; Reference MAC</div>
+          <div className="font-mono-num text-[11.5px] font-bold mt-0.5">{OFFICIAL_OFFICE_WIFI.dnsServers.join(' / ')}</div>
+          <div className="text-[11px] text-slate-300 font-mono-num">MAC: {OFFICIAL_OFFICE_WIFI.referenceStationMac}</div>
+        </div>
+        <div className="flex flex-col justify-between items-start md:items-end gap-2">
+          <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+            Detected Request IP: <span className="text-white font-mono-num">{data?.detectedClientIp || '—'}</span>
+          </div>
+          {data?.canEditSecurity && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={pinDetectedOfficeIp}
+                className="px-3 py-1.5 rounded-lg bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white text-[11px] font-bold cursor-pointer"
+              >
+                + Pin Current Office Public IP
+              </button>
+              <button
+                type="button"
+                onClick={applyOfficialWifiPreset}
+                className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer"
+              >
+                Load Preset
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="grid lg:grid-cols-3 gap-5">
         <form onSubmit={saveSecurity} className="lg:col-span-2 rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold flex items-center gap-1.5">
-              <MapPin size={15} className="text-[var(--bw-emerald)]" /> Oud Metha HQ — Al Nasr Plaza (Plot 319-310)
+              <MapPin size={15} className="text-[var(--bw-emerald)]" /> Office 603 HQ — Umm Hurair 2 / Oud Metha
             </h2>
             <StatusPill label={data?.canEditSecurity ? 'Owner Write Enabled' : 'Read-Only (Owner Required)'} tone={data?.canEditSecurity ? 'emerald' : 'gold'} />
           </div>
@@ -115,18 +256,29 @@ export default function SettingsPage() {
           <div className="grid sm:grid-cols-2 gap-3 text-xs">
             <div>
               <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">
-                <Wifi size={11} className="inline mr-1" /> Office Wi-Fi SSID
+                <Wifi size={11} className="inline mr-1" /> Fixed Office Wi-Fi SSID
               </label>
               <input
                 disabled={!data?.canEditSecurity}
                 value={wifiSsid}
                 onChange={(e) => setWifiSsid(e.target.value)}
-                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2"
+                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
               />
             </div>
             <div>
               <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">
-                Allowed Office IP / CIDR List
+                Office Reference MAC / BSSID
+              </label>
+              <input
+                disabled={!data?.canEditSecurity}
+                value={wifiBssid}
+                onChange={(e) => setWifiBssid(e.target.value)}
+                className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">
+                Allowed Office IP / CIDR List (LAN {OFFICIAL_OFFICE_WIFI.lanCidr} + Office Etisalat Public IPv4/32)
               </label>
               <input
                 disabled={!data?.canEditSecurity}
@@ -173,16 +325,16 @@ export default function SettingsPage() {
           <div className="flex flex-wrap gap-4 text-xs">
             <label className="flex items-center gap-2">
               <input disabled={!data?.canEditSecurity} type="checkbox" checked={wifiLock} onChange={(e) => setWifiLock(e.target.checked)} />
-              Enforce Oud Metha Office Wi-Fi IP Lock
+              Enforce <strong>Betterway_Mortgage</strong> Office Wi-Fi &amp; IP Lock
             </label>
             <label className="flex items-center gap-2">
               <input disabled={!data?.canEditSecurity} type="checkbox" checked={geoLock} onChange={(e) => setGeoLock(e.target.checked)} />
-              Enforce GPS Geofence Lock
+              Enforce Oud Metha GPS Geofence Lock
             </label>
           </div>
 
           {data?.canEditSecurity ? (
-            <button disabled={busy} className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-5 py-2.5 text-xs font-bold">
+            <button disabled={busy} className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-5 py-2.5 text-xs font-bold cursor-pointer">
               {busy ? 'Saving…' : 'Save Owner Security Configuration'}
             </button>
           ) : (
@@ -193,36 +345,69 @@ export default function SettingsPage() {
         </form>
 
         <div className="space-y-4">
-          <div className="rounded-2xl bg-[var(--bw-primary-hover)] text-white border border-[var(--bw-gold)]/35 p-5 space-y-2.5">
-            <h3 className="text-sm font-extrabold flex items-center gap-1.5 text-[var(--bw-gold-bright)]">
-              <Shield size={15} /> Reception QR Attendance Active
+          <div className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-3 text-xs">
+            <h3 className="text-sm font-extrabold flex items-center gap-1.5">
+              <Globe size={15} className="text-[var(--bw-emerald)]" /> Website Repo &amp; Real Staff Sync
             </h3>
-            <p className="text-[11px] text-slate-300 leading-relaxed">
-              Staff check-in runs via the 20-second rotating cryptographic QR code at Al Nasr Plaza, Oud Metha with Wi-Fi CIDR &amp; GPS geofence verification, automatically posting Check-In cards to <strong>#attendance-checkin</strong>. Optional door hardware integration is currently paused.
+            <p className="text-[11px] text-[var(--bw-muted)] leading-relaxed">
+              Connected to <strong>swkpropertiesuae/BETTERWAYMORTGAGES</strong> ({data?.websiteUrl}). Syncs official studio portraits, bios, LinkedIn profiles, and verified UAE phone numbers for all 9 Owners &amp; Staff without touching passwords.
             </p>
+            <button
+              type="button"
+              disabled={syncBusy}
+              onClick={() => void syncStaffFromWebsite()}
+              className="bw-btn bw-btn-obsidian w-full text-xs py-2"
+            >
+              <RefreshCw size={13} className="text-[var(--bw-gold-soft)]" />
+              {syncBusy ? 'Syncing Staff & Photos…' : 'Sync Real Staff & Photos from Website'}
+            </button>
+            <div className="pt-2 border-t border-[var(--bw-line)] flex items-center gap-1.5 text-[11px] text-[var(--bw-primary-ink)] font-semibold">
+              <ShieldCheck size={13} /> Cloudflare Edge Frontend + AWS Backend Ready
+            </div>
           </div>
 
-          <div className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-2.5 text-xs">
-            <h3 className="text-sm font-extrabold flex items-center gap-1.5">
-              <Globe size={15} className="text-[var(--bw-emerald)]" /> Website &amp; OS Two-Way Sync
+          {/* Owner-Only Commercial Production Clean Slate Reset */}
+          <div className="rounded-2xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)]/50 p-5 space-y-3 text-xs">
+            <h3 className="text-sm font-extrabold text-[var(--bw-danger)] flex items-center gap-1.5">
+              <DatabaseBackup size={15} /> Commercial Production Clean Reset
             </h3>
-            <div>
-              <span className="text-[var(--bw-muted)]">Connected Public Website:</span>{' '}
-              <strong className="font-mono-num">{data?.websiteUrl}</strong>
-            </div>
-            <div>
-              <span className="text-[var(--bw-muted)]">Live CMS Feed:</span>{' '}
-              <code className="text-[11px] text-[var(--bw-emerald)]">/api/v1/public/cms</code>
-            </div>
-            <div>
-              <span className="text-[var(--bw-muted)]">Website Lead Intake Webhook:</span>{' '}
-              <code className="text-[11px] text-[var(--bw-emerald)]">/api/v1/intake/leads</code>
-            </div>
-            <div className="pt-2 border-t border-[var(--bw-line)] flex items-center gap-1.5 text-[11px] text-[var(--bw-primary-ink)] dark:text-[var(--bw-primary-bright)] font-semibold">
-              <Shield size={13} /> Zero SWK Public Branding Guard Enforced
-            </div>
+            <p className="text-[11px] text-[var(--bw-ink)] leading-relaxed">
+              Permanently deletes all test/dummy leads, case logins, pipeline deals, chat messages, attendance logs, expenses, and notifications while keeping <strong>all 9 real Staff &amp; Owner accounts with their exact usernames &amp; passwords</strong> plus master bank/document catalogs intact.
+            </p>
+            {data?.canEditSecurity ? (
+              <div className="space-y-2">
+                <input
+                  value={cleanConfirm}
+                  onChange={(e) => setCleanConfirm(e.target.value)}
+                  placeholder="Type RESET_PRODUCTION_KEEP_STAFF_ONLY"
+                  className="w-full rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-card)] px-3 py-2 text-[11px] font-mono-num"
+                />
+                <button
+                  type="button"
+                  disabled={cleanBusy || cleanConfirm.trim() !== 'RESET_PRODUCTION_KEEP_STAFF_ONLY'}
+                  onClick={() => void runProductionCleanReset()}
+                  className="w-full rounded-xl bg-[var(--bw-danger)] disabled:opacity-45 text-white py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Trash2 size={13} /> {cleanBusy ? 'Clearing Dummy Data…' : 'Wipe Dummy Data & Keep Staff Only'}
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 text-[11px] text-[var(--bw-muted)]">
+                <AlertTriangle size={13} /> Owner sign-in required to execute Production Clean Reset.
+              </div>
+            )}
           </div>
         </div>
+      </div>
+
+      <div className="rounded-2xl bg-[var(--bw-primary-hover)] text-white border border-[var(--bw-gold)]/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2">
+          <Shield size={15} className="text-[var(--bw-gold-soft)]" />
+          <span>
+            <strong>Infrastructure Architecture:</strong> Frontend &amp; Domain served via <strong>Cloudflare Edge</strong> (WAF, TLS 1.3, Worker proxy) connected to <strong>AWS Backend</strong> (<code>me-central-1</code> UAE ECS Fargate / ALB + RDS/Supabase).
+          </span>
+        </div>
+        <span className="font-mono-num text-[11px] text-[var(--bw-gold-soft)]">Zero SWK Public Branding Guard Active</span>
       </div>
     </div>
   );

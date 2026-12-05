@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { dummyVerifyPassword, verifyPassword } from '@/lib/auth/password';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
+import { DEMO_SANDBOX_CREDENTIALS, DEMO_SANDBOX_USER } from '@/lib/demo/demo-sandbox';
 import { logAudit } from '@/lib/auth/approvals';
 import { recordScreenTimeEvent } from '@/lib/attendance/screen-time';
 import {
@@ -29,6 +30,26 @@ export async function POST(req: Request) {
     const password = String(body.password || '');
     if (!email || !password || password.length > 256) {
       return NextResponse.json({ error: 'Email and password are required.' }, { status: 400 });
+    }
+
+    // Dedicated isolated Demo Account (full UAE mortgage scenarios without touching live production DB)
+    if (email === DEMO_SANDBOX_CREDENTIALS.email) {
+      if (password !== DEMO_SANDBOX_CREDENTIALS.password) {
+        return NextResponse.json({ error: 'Invalid demo password.' }, { status: 401 });
+      }
+      const token = signSessionToken({
+        userId: DEMO_SANDBOX_USER.id,
+        role: DEMO_SANDBOX_USER.role,
+        email: DEMO_SANDBOX_USER.email,
+      });
+      const isNative = req.headers.get('x-bw-client') === 'native';
+      const res = NextResponse.json({
+        ok: true,
+        user: DEMO_SANDBOX_USER,
+        isDemoAccount: true,
+        ...(isNative ? { token } : {}),
+      });
+      return attachSessionCookie(res, token);
     }
 
     const lockout = checkLoginLockout(email);

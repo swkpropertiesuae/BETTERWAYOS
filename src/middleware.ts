@@ -7,6 +7,7 @@ const PUBLIC_EXACT = new Set([
   '/api/health',
   '/api/v1/auth/login',
   '/api/v1/auth/me',
+  '/api/v1/auth/demo-account',
   '/api/v1/auth/demo-switch',
   '/api/v1/auth/qr-session',
   '/api/v1/attendance/hikvision',
@@ -17,8 +18,9 @@ const PUBLIC_EXACT = new Set([
   '/apple-touch-icon.png',
 ]);
 
-// Public directory prefixes (static assets + signed webhooks + isolated client portal APIs). Each ends with '/'.
+// Public directory prefixes (static assets + signed webhooks + isolated client portal & public NFC cards). Each ends with '/'.
 const PUBLIC_PREFIXES = [
+  '/card/',
   '/api/v1/portal/',
   '/api/v1/intake/',
   '/api/v1/live-chat/',
@@ -197,6 +199,16 @@ function isAllowedCsrfOrigin(req: NextRequest): boolean {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const publicOrigin = resolvePublicOrigin(req);
+
+  // Optional Cloudflare Edge → AWS origin lock: when BW_CLOUDFLARE_EDGE_SECRET is configured,
+  // reject direct origin bypasses while keeping /api/health open for AWS App Runner / ALB probes.
+  const expectedEdgeSecret = process.env.BW_CLOUDFLARE_EDGE_SECRET?.trim();
+  if (expectedEdgeSecret && pathname !== '/api/health') {
+    const provided = req.headers.get('x-betterway-edge-secret')?.trim() || '';
+    if (provided !== expectedEdgeSecret) {
+      return NextResponse.json({ error: 'ORIGIN_LOCKED: Route traffic through Cloudflare Edge.' }, { status: 403 });
+    }
+  }
 
   if (pathname === '/') {
     const raw = req.cookies.get('bw_os_session')?.value;

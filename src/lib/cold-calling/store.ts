@@ -175,10 +175,12 @@ function writeLocalColdCalls(rows: ColdCallRecord[]): void {
 }
 
 export async function loadAllColdCalls(): Promise<ColdCallRecord[]> {
+  const allowTestSeed = process.env.VITEST === 'true';
   if (isSupabaseConfigured()) {
     try {
       const saved = await readSetting<ColdCallRecord[]>(SETTING_KEY, []);
       if (Array.isArray(saved) && saved.length > 0) return saved;
+      if (!allowTestSeed) return [];
       const seeded = buildSeedColdCalls();
       await writeSetting(SETTING_KEY, seeded, 'USR-01');
       return seeded;
@@ -188,6 +190,7 @@ export async function loadAllColdCalls(): Promise<ColdCallRecord[]> {
   }
   const local = readLocalColdCalls();
   if (local && local.length > 0) return local;
+  if (!allowTestSeed) return [];
   const seeded = buildSeedColdCalls();
   writeLocalColdCalls(seeded);
   return seeded;
