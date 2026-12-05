@@ -4,7 +4,7 @@ import { requireOwner, requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
-import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
+import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 
 const SAFE_READABLE_SETTINGS = new Set([
   'company_trn',
@@ -66,7 +66,20 @@ export async function GET() {
         db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle(),
         db.from('app_settings').select('key,value').in('key', Array.from(SAFE_READABLE_SETTINGS)),
       ]);
-      branch = (branchRes.data as Record<string, unknown> | null) ?? null;
+      const rawBranch = (branchRes.data as Record<string, unknown> | null) ?? null;
+      if (rawBranch) {
+        const { normalized, upgraded } = normalizeOfficeBranchWifi(rawBranch);
+        branch = normalized;
+        if (upgraded) {
+          void db
+            .from('office_branches')
+            .update({
+              wifi_ssid: normalized.wifi_ssid,
+              office_ip_cidr: normalized.office_ip_cidr,
+            })
+            .eq('id', 'BR-OUDMETHA');
+        }
+      }
       settingsRows = (settingsRes.data as Array<{ key: string; value: unknown }>) ?? [];
     } catch {
       /* fallback to OFFICIAL_OFFICE_WIFI defaults */

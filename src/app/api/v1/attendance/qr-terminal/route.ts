@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 import { requireSession } from '@/lib/auth/session';
 import { generateRotatingQrToken, generateStaffBadgeQrToken } from '@/lib/attendance/hikvision';
-import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
+import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 
@@ -30,7 +30,20 @@ export async function GET() {
         db.from('attendance_events').select('*, users(name,designation,avatar_url)').eq('attendance_date_dubai', today).order('created_at', { ascending: false }),
         db.from('daily_close_reports').select('*, users(name,designation)').eq('report_date_dubai', today).order('created_at', { ascending: false }),
       ]);
-      branch = (branchRes.data as Record<string, unknown> | null) ?? null;
+      const rawBranch = (branchRes.data as Record<string, unknown> | null) ?? null;
+      if (rawBranch) {
+        const { normalized, upgraded } = normalizeOfficeBranchWifi(rawBranch);
+        branch = normalized;
+        if (upgraded) {
+          void db
+            .from('office_branches')
+            .update({
+              wifi_ssid: normalized.wifi_ssid,
+              office_ip_cidr: normalized.office_ip_cidr,
+            })
+            .eq('id', 'BR-OUDMETHA');
+        }
+      }
       events = (eventsRes.data as Array<Record<string, unknown>>) ?? [];
       dailyReports = (reportsRes.data as Array<Record<string, unknown>>) ?? [];
     } catch {

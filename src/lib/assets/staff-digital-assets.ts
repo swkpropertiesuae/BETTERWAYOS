@@ -81,7 +81,14 @@ export function getStaffPublicCardUrl(staff: Pick<StaffProfileSeed, 'slug'>): st
 
 export function getStaffBySlug(slug: string): StaffProfileSeed | undefined {
   const clean = slug.trim().toLowerCase();
-  return OFFICIAL_ROSTER.find((s) => s.slug.toLowerCase() === clean);
+  return OFFICIAL_ROSTER.find((s) => {
+    const nameSlug = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return (
+      s.slug.toLowerCase() === clean ||
+      nameSlug === clean ||
+      s.empCode.toLowerCase() === clean
+    );
+  });
 }
 
 /** Formats UAE phone cleanly for display (+971 58 585 7900). */

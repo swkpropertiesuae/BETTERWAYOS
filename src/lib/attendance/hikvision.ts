@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { HikvisionEventPayload, SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
-import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid } from './office-network';
+import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid, isLegacyPlaceholderSsid } from './office-network';
 
 function getHikSecret(): string {
   const s = process.env.BW_HIKVISION_HMAC_SECRET?.trim();
@@ -287,7 +287,9 @@ export async function processOfficeQrCheckIn(params: {
   }
   const db = await getSupabaseAdmin();
   const { data: branch } = await db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle();
-  const requiredSsid = branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid;
+  const requiredSsid = isLegacyPlaceholderSsid(branch?.wifi_ssid)
+    ? OFFICIAL_OFFICE_WIFI.ssid
+    : String(branch?.wifi_ssid).trim();
 
   let distanceM: number | null = null;
   if (branch?.geofence_lock_enabled) {

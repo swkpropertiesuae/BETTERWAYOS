@@ -24,16 +24,51 @@ export const OFFICIAL_OFFICE_WIFI = {
   geofenceRadiusM: 150,
 } as const;
 
+export const LEGACY_PLACEHOLDER_SSIDS = new Set([
+  'betterway-oudmetha-5g',
+  'betterway-office-wifi',
+]);
+
+export function isLegacyPlaceholderSsid(ssid: string | null | undefined): boolean {
+  const clean = String(ssid || '').trim().toLowerCase();
+  return !clean || LEGACY_PLACEHOLDER_SSIDS.has(clean);
+}
+
+/** Upgrades any pre-production legacy SSID placeholder to the verified Betterway_Mortgage router config. */
+export function normalizeOfficeBranchWifi<T extends Record<string, unknown>>(branch: T): {
+  normalized: T;
+  upgraded: boolean;
+} {
+  const currentSsid = typeof branch.wifi_ssid === 'string' ? branch.wifi_ssid : '';
+  const currentCidr = typeof branch.office_ip_cidr === 'string' ? branch.office_ip_cidr : '';
+  const needsSsidUpgrade = isLegacyPlaceholderSsid(currentSsid);
+  const needsCidrUpgrade = !currentCidr.trim() || currentCidr.includes('192.168.');
+  if (!needsSsidUpgrade && !needsCidrUpgrade) {
+    return { normalized: branch, upgraded: false };
+  }
+  return {
+    upgraded: true,
+    normalized: {
+      ...branch,
+      wifi_ssid: needsSsidUpgrade ? OFFICIAL_OFFICE_WIFI.ssid : currentSsid,
+      wifi_bssid: branch.wifi_bssid || OFFICIAL_OFFICE_WIFI.referenceStationMac,
+      office_ip_cidr: needsCidrUpgrade ? OFFICIAL_OFFICE_WIFI.defaultAllowedCidr : currentCidr,
+    },
+  };
+}
+
 /** Normalizes SSID comparisons (case-trimmed exact match for Betterway_Mortgage). */
 export function isAllowedOfficeWifiSsid(reportedSsid: string | null | undefined, configuredSsid?: string | null): boolean {
-  const expected = (configuredSsid || OFFICIAL_OFFICE_WIFI.ssid).trim();
+  const rawExpected = isLegacyPlaceholderSsid(configuredSsid)
+    ? OFFICIAL_OFFICE_WIFI.ssid
+    : String(configuredSsid).trim();
   const actual = String(reportedSsid || '').trim().replace(/^"(.*)"$/, '$1');
   if (!actual) return true; // Browsers cannot read Wi-Fi SSID directly; IP CIDR enforces network lock for web clients.
-  return actual.toLowerCase() === expected.toLowerCase();
+  return actual.toLowerCase() === rawExpected.toLowerCase();
 }
 
 export function formatOfficeNetworkSummary(ssid?: string | null, cidr?: string | null): string {
-  const name = ssid?.trim() || OFFICIAL_OFFICE_WIFI.ssid;
+  const name = isLegacyPlaceholderSsid(ssid) ? OFFICIAL_OFFICE_WIFI.ssid : String(ssid).trim();
   const net = cidr?.trim() || OFFICIAL_OFFICE_WIFI.lanCidr;
   return `${name} · ${OFFICIAL_OFFICE_WIFI.bandChannel} · Gateway ${OFFICIAL_OFFICE_WIFI.gatewayIp} (${net})`;
 }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_ROSTER, BETTERWAY_WEBSITE_CORP_DATA } from '@/lib/domain/staff';
-import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid } from '@/lib/attendance/office-network';
+import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 import { generateStaffBadgeQrToken, verifyStaffBadgeQrToken } from '@/lib/attendance/hikvision';
 import {
   OPERATIONAL_TABLES_TO_CLEAN,
@@ -142,6 +142,15 @@ describe('Enterprise Commercial Production Readiness (Items 1–8)', () => {
     expect(isAllowedOfficeWifiSsid('Betterway_Mortgage')).toBe(true);
     expect(isAllowedOfficeWifiSsid('"Betterway_Mortgage"')).toBe(true);
     expect(isAllowedOfficeWifiSsid('Starbucks_Guest_WiFi')).toBe(false);
+
+    const legacyUpgrade = normalizeOfficeBranchWifi({
+      id: 'BR-OUDMETHA',
+      wifi_ssid: 'Betterway-OudMetha-5G',
+      office_ip_cidr: '',
+    });
+    expect(legacyUpgrade.upgraded).toBe(true);
+    expect(legacyUpgrade.normalized.wifi_ssid).toBe('Betterway_Mortgage');
+    expect(legacyUpgrade.normalized.office_ip_cidr).toContain('10.255.254.0/24');
 
     const badge = generateStaffBadgeQrToken('BW-003');
     expect(badge.startsWith('BWSTAFF:BW-003:')).toBe(true);

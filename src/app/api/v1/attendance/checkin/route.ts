@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { processFixedKioskBadgeScan, processOfficeQrCheckIn } from '@/lib/attendance/hikvision';
-import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
+import { OFFICIAL_OFFICE_WIFI, isLegacyPlaceholderSsid } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
@@ -28,7 +28,12 @@ export async function GET() {
   return NextResponse.json({
     todayDubai: today,
     branch: branch
-      ? { ...branch, wifi_ssid: branch.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid }
+      ? {
+          ...branch,
+          wifi_ssid: isLegacyPlaceholderSsid(branch.wifi_ssid)
+            ? OFFICIAL_OFFICE_WIFI.ssid
+            : branch.wifi_ssid,
+        }
       : {
           id: OFFICIAL_OFFICE_WIFI.branchId,
           name: OFFICIAL_OFFICE_WIFI.branchName,

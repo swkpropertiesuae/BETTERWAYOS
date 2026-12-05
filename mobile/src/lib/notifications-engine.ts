@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { api } from './api';
@@ -13,19 +14,19 @@ export type NativeChannelId =
   | 'messages'
   | 'attendance';
 
-export const NOTIFICATION_CHANNELS: ReadonlyArray<{
+export const NOTIFICATION_CHANNELS: readonly {
   id: NativeChannelId;
   name: string;
   description: string;
-  importance: Notifications.AndroidImportance;
+  importance: AndroidImportance;
   lightColor: string;
   vibrationPattern: number[];
-}> = [
+}[] = [
   {
     id: 'urgent-alerts',
     name: 'Urgent Bank Reverts & Alerts',
     description: 'Bank document reverts, DBR warnings, and Owner escalations',
-    importance: Notifications.AndroidImportance.MAX,
+    importance: AndroidImportance.MAX,
     lightColor: '#B83227',
     vibrationPattern: [0, 220, 120, 220],
   },
@@ -33,7 +34,7 @@ export const NOTIFICATION_CHANNELS: ReadonlyArray<{
     id: 'approvals',
     name: 'Executive Decisions & Approvals',
     description: 'Leave approvals, expense reimbursements, and payouts',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     lightColor: '#D7B158',
     vibrationPattern: [0, 180, 100, 180],
   },
@@ -41,7 +42,7 @@ export const NOTIFICATION_CHANNELS: ReadonlyArray<{
     id: 'case-handoffs',
     name: 'Case Logins & Bank Progress',
     description: 'Team Manager handoffs, Elton bank submissions, valuations, FOLs',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     lightColor: '#0E6954',
     vibrationPattern: [0, 160],
   },
@@ -49,7 +50,7 @@ export const NOTIFICATION_CHANNELS: ReadonlyArray<{
     id: 'messages',
     name: 'Betterway Inside Chat',
     description: 'Direct messages and team channel mentions',
-    importance: Notifications.AndroidImportance.DEFAULT,
+    importance: AndroidImportance.DEFAULT,
     lightColor: '#179373',
     vibrationPattern: [0, 120],
   },
@@ -57,7 +58,7 @@ export const NOTIFICATION_CHANNELS: ReadonlyArray<{
     id: 'attendance',
     name: 'Office Check-In & Daily Close',
     description: 'Betterway_Mortgage Wi-Fi geofence arrivals and EOD report reminders',
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     lightColor: '#070E1A',
     vibrationPattern: [0, 140],
   },
@@ -98,7 +99,7 @@ export async function setupNativeNotificationChannelsAndCategories(): Promise<vo
         sound: 'default',
         enableVibrate: true,
         showBadge: true,
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
       }).catch(() => {});
     }
   }

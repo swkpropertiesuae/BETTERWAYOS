@@ -28,7 +28,7 @@ export default function NotificationsScreen() {
     void registerDeviceForPushNotifications().then((res) => setPushStatus(res.statusLabel));
   }, []);
 
-  const items = data?.notifications ?? [];
+  const items = useMemo(() => data?.notifications ?? [], [data?.notifications]);
   const unreadCount = useMemo(() => items.filter((n) => !n.is_read).length, [items]);
 
   const filtered = useMemo(() => {
