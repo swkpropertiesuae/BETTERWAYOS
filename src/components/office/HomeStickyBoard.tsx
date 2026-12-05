@@ -230,6 +230,7 @@ export function HomeStickyBoard({ layout = 'sidebox' }: { layout?: 'sidebox' | '
       {/* 1. Office Reminders (Notes, Alerts & Alarms) */}
       <section
         aria-label="Office Reminders"
+        data-bw-guide="home-reminders"
         className={`${isSide ? '' : 'xl:col-span-4'} bw-card p-4 sm:p-5 space-y-3`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--bw-line)]">
@@ -280,6 +281,7 @@ export function HomeStickyBoard({ layout = 'sidebox' }: { layout?: 'sidebox' | '
       <section
         id="assigned-tasks"
         aria-label="Assigned Tasks"
+        data-bw-guide="home-tasks"
         className={`${isSide ? '' : 'xl:col-span-8'} bw-card overflow-hidden`}
       >
         <div className="px-4 py-3.5 sm:px-5 border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/70 space-y-2.5">

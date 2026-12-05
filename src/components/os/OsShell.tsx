@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
+  HelpCircle,
   Home,
   KanbanSquare,
   Languages,
@@ -45,6 +46,7 @@ import {
   X,
 } from '@/components/ui/icons';
 import { useOs } from './OsProvider';
+import { GuideOverlayLayer, PageQuickGuideBar } from './GuideOverlay';
 import { LogoAmbientBackground } from './LogoAmbientBackground';
 import { formatShortDuration, LOCK_OS_EVENT, SCREEN_TIME_UPDATE_EVENT, type LiveScreenTimeState } from './ScreenLockGate';
 import { PageSections, TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
@@ -528,7 +530,7 @@ function WorkflowStepper({ label, items, activeTo }: { label: string; items: Nav
   const prev = idx > 0 ? items[idx - 1] : null;
   const next = idx >= 0 && idx < items.length - 1 ? items[idx + 1] : null;
   return (
-    <div className="swk-workflow-bar no-print" role="region" aria-label={`${label} workflow steps`}>
+    <div className="swk-workflow-bar no-print" role="region" aria-label={`${label} workflow steps`} data-bw-guide="workflow-stepper">
       <div className="swk-workflow-steps">
         {items.map((step, n) => {
           const active = n === idx;
@@ -609,7 +611,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
 }
 
 export function OsShell({ children }: { children: React.ReactNode }) {
-  const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen, canCustomise, uiConfig } = useOs();
+  const { user, dark, toggleDark, toggleRtl, logout, setCustomizerOpen, canCustomise, uiConfig, guideMode, toggleGuideMode } = useOs();
   const pathname = usePathname() || START;
   const sp = useSearchParams();
   const router = useRouter();
@@ -782,6 +784,29 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <span className="font-mono-num text-[11.5px] font-bold">{formatShortDuration(screenTimeSec)}</span>
             <Lock size={12} className="opacity-70" />
           </button>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={guideMode}
+            data-bw-guide-toggle="1"
+            className="bw-guide-toggle"
+            onClick={toggleGuideMode}
+            title={
+              guideMode
+                ? 'Visual Guide ON — click any ? badge to see what a box does & its visual usage. Click to turn OFF.'
+                : 'Turn ON Visual Guide — shows a ? button on every section & box explaining what it is and how to use it.'
+            }
+            aria-label={guideMode ? 'Turn Visual Guide off' : 'Turn Visual Guide on'}
+          >
+            <HelpCircle size={15} className={guideMode ? 'text-[#d7b158]' : 'text-[#0e6954]'} />
+            <span className="hidden sm:inline">Guide</span>
+            <span className="bw-guide-switch-track" aria-hidden>
+              <span className="bw-guide-switch-knob" />
+            </span>
+            <span className={`text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
+              {guideMode ? 'ON' : 'OFF'}
+            </span>
+          </button>
           <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
             <Search size={15} />
             <span className="swk-hide-sm">Search OS…</span>
@@ -823,6 +848,9 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
                 <div className="sep" />
+                <button type="button" className="item" onClick={() => { setUserMenu(false); toggleGuideMode(); }}>
+                  <span className="ic"><HelpCircle size={16} /></span>Visual Guide (?) — {guideMode ? 'Turn OFF' : 'Turn ON'}
+                </button>
                 <Link href="/os/sidebar" onClick={() => setUserMenu(false)}>
                   <span className="ic"><LayoutGrid size={16} /></span>Dedicated Sidebar Page
                 </Link>
@@ -875,49 +903,52 @@ export function OsShell({ children }: { children: React.ReactNode }) {
         {/* Full-Width Dedicated Page Body (Zero Fixed Left Sidebar) */}
         <div className="swk-body">
           <main className="swk-main" id="main">
-            {showSectionNav && here && !isChat && !isOwnerWorkspace && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
-            {showSectionNav && here && isOwnerWorkspace && (
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--bw-gold-line)] bg-[var(--bw-card)] px-4 py-2.5 shadow-xs no-print">
-                <div className="flex items-center gap-2 text-xs">
-                  <Crown size={15} className="text-[var(--bw-gold-deep)]" />
-                  <span className="font-bold text-[var(--bw-ink)]">Owner Dedicated Page:</span>
-                  <span className="bw-pill-ongoing rounded-full border px-2.5 py-0.5 text-[11px] font-bold">{pageTitle}</span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href="/os/sidebar?section=shabib_corner"
-                    className="bw-btn bw-btn-outline text-xs min-h-[32px] px-3 py-1 no-underline"
-                  >
-                    Dedicated Sidebar
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => setNavPopupOpen(true)}
-                    className="bw-btn bw-btn-obsidian text-xs min-h-[32px] px-3 py-1"
-                  >
-                    <LayoutGrid size={13} /> Switch Owner Page ({items.length})
-                  </button>
-                </div>
-              </div>
-            )}
-            <div className="w-full max-w-[1380px] mx-auto">
-              {isBlockedByOwner ? (
-                <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">
-                  <div className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]">
-                    <Crown size={22} />
+            <GuideOverlayLayer>
+              {showSectionNav && here && !isChat && !isOwnerWorkspace && <WorkflowStepper label={here.section.label} items={items} activeTo={here.item.to} />}
+              {showSectionNav && here && isOwnerWorkspace && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--bw-gold-line)] bg-[var(--bw-card)] px-4 py-2.5 shadow-xs no-print">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Crown size={15} className="text-[var(--bw-gold-deep)]" />
+                    <span className="font-bold text-[var(--bw-ink)]">Owner Dedicated Page:</span>
+                    <span className="bw-pill-ongoing rounded-full border px-2.5 py-0.5 text-[11px] font-bold">{pageTitle}</span>
                   </div>
-                  <h2 className="m-0 font-display text-xl font-semibold text-[var(--bw-ink)]">Hidden by Owner</h2>
-                  <p className="m-0 text-sm text-[var(--bw-muted)]">
-                    This workspace section is currently turned off in the Owner&apos;s navigation controls. Contact Warda Kapadia or Shabib Siraj if you need access.
-                  </p>
-                  <Link href={START} className="bw-btn bw-btn-primary inline-flex no-underline">
-                    Return to Home
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href="/os/sidebar?section=shabib_corner"
+                      className="bw-btn bw-btn-outline text-xs min-h-[32px] px-3 py-1 no-underline"
+                    >
+                      Dedicated Sidebar
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setNavPopupOpen(true)}
+                      className="bw-btn bw-btn-obsidian text-xs min-h-[32px] px-3 py-1"
+                    >
+                      <LayoutGrid size={13} /> Switch Owner Page ({items.length})
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <PageSections>{children}</PageSections>
               )}
-            </div>
+              <div className="w-full max-w-[1380px] mx-auto">
+                <PageQuickGuideBar hidden={isHome || isChat || isBlockedByOwner} />
+                {isBlockedByOwner ? (
+                  <div className="bw-card mx-auto mt-10 max-w-lg p-8 text-center space-y-4">
+                    <div className="mx-auto grid size-12 place-items-center rounded-full bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]">
+                      <Crown size={22} />
+                    </div>
+                    <h2 className="m-0 font-display text-xl font-semibold text-[var(--bw-ink)]">Hidden by Owner</h2>
+                    <p className="m-0 text-sm text-[var(--bw-muted)]">
+                      This workspace section is currently turned off in the Owner&apos;s navigation controls. Contact Warda Kapadia or Shabib Siraj if you need access.
+                    </p>
+                    <Link href={START} className="bw-btn bw-btn-primary inline-flex no-underline">
+                      Return to Home
+                    </Link>
+                  </div>
+                ) : (
+                  <PageSections>{children}</PageSections>
+                )}
+              </div>
+            </GuideOverlayLayer>
           </main>
         </div>
       </div>

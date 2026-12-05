@@ -1185,7 +1185,7 @@ export function CaseLoginWorkbench({
   return (
     <section className="space-y-4">
       {/* ── Simple desk header: what this page is + the one main button ── */}
-      <div className="bw-card p-5 flex flex-wrap items-start justify-between gap-4">
+      <div data-bw-guide="case-desk-header" className="bw-card p-5 flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-[10.5px] font-bold text-[var(--bw-muted)] inline-flex items-center gap-1">
@@ -1223,7 +1223,7 @@ export function CaseLoginWorkbench({
       </div>
 
       {/* ── The 5 steps (click one to filter the list) ── */}
-      <nav aria-label="Case steps" className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <nav aria-label="Case steps" data-bw-guide="case-desk-steps" className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {SIMPLE_STEPS.map((s) => {
           const active = stepFilter === s.step;
           return (
@@ -1257,7 +1257,7 @@ export function CaseLoginWorkbench({
 
       {/* ── Your to-do: only the cases where it is YOUR turn ── */}
       {myQueue.length > 0 && (
-        <div className="bw-card p-4 space-y-2 border-l-4 border-l-[var(--bw-gold)]">
+        <div data-bw-guide="case-desk-todo" className="bw-card p-4 space-y-2 border-l-4 border-l-[var(--bw-gold)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-extrabold text-[var(--bw-ink)] flex items-center gap-2">
               <Bell size={15} className="text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]" /> Your to-do ({myQueue.length})

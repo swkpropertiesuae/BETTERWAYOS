@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
   Globe,
   GripVertical,
+  HelpCircle,
   KanbanSquare,
   Landmark,
   Layers,
@@ -44,7 +45,8 @@ import { useOs } from '@/components/os/OsProvider';
 import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
 import { useInstantApi } from '@/lib/client-cache';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
-import { LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
+import { canSee, LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
+import { getRoleHomeGuide } from '@/lib/guide/os-guide-catalog';
 import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
 import { HomeExpensePettyCashHub } from '@/components/office/HomeExpensePettyCashHub';
 import { TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
@@ -98,14 +100,26 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
+const CAT_SHORT_LABEL: Record<string, string> = {
+  crm: 'Mortgage Flow',
+  internal: 'Dashboards & Chat',
+  erp: 'Money & Docs',
+  hrm: 'Team & HR',
+  social: 'Website',
+  tools: 'Tools & Settings',
+};
+
 export default function OsApplicationsLauncherPage() {
-  const { user, setCustomizerOpen, canCustomise, uiConfig, setUiConfig, toast } = useOs();
+  const { user, setCustomizerOpen, canCustomise, uiConfig, setUiConfig, toast, guideMode, toggleGuideMode } = useOs();
   const router = useRouter();
   const [q, setQ] = useState('');
+  const [activeCat, setActiveCat] = useState<string>('all');
   const { data: overview } = useInstantApi<{
     kpis?: { todayEnquiriesCount: number; checkedInCount: number; totalStaffCount: number; pendingApprovalsCount: number };
   }>('/api/v1/dashboard/overview');
   const k = overview?.kpis;
+  const roleGuide = useMemo(() => getRoleHomeGuide(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
+  const hasPipelineAccess = canSee('pipeline', user);
 
   // God-Level Module Customizer state (loaded from DB across all devices)
   const [modStore, setModStore] = useState<CustomModulesStore>({
@@ -295,58 +309,97 @@ export default function OsApplicationsLauncherPage() {
         {/* LEFT MAIN COLUMN: Welcome Hero + All Sections */}
         <div className="lg:col-span-8 space-y-6 min-w-0">
           <SovereignWelcomeBanner
+            guideId="home-hero"
             className="flex flex-col justify-between"
             eyebrow="Betterway Mortgages · Dubai OS"
-            roleBadge={user?.designation ?? 'Executive Workspace'}
+            roleBadge={user?.designation ?? roleGuide.roleLabel}
             title={`${greeting()},`}
             accentText={user?.name?.split(' ')[0] ?? 'team'}
-            subtitle="Pick a workspace below, track today’s live pulse, reminders & assigned tasks on the right, or search instantly across every desk."
+            subtitle={roleGuide.welcomeLine}
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href="/os/dashboard"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 px-3.5 py-2 text-xs font-bold text-white no-underline transition"
+                <button
+                  type="button"
+                  onClick={toggleGuideMode}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold cursor-pointer transition ${
+                    guideMode
+                      ? 'bg-[#d7b158] border-[#d7b158] text-[#070e1a]'
+                      : 'bg-white/10 hover:bg-white/18 border-white/20 text-white'
+                  }`}
                 >
-                  <LayoutDashboard size={13} className="text-[#8adbc4]" /> Dashboard
-                </Link>
+                  <HelpCircle size={13} /> {guideMode ? 'Guide (?) ON' : 'Show ? Guide'}
+                </button>
                 <Link
-                  href="/os/pipeline"
+                  href={roleGuide.primaryCta.href}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#d7b158]/20 hover:bg-[#d7b158]/30 border border-[#d7b158]/50 px-3.5 py-2 text-xs font-bold text-[#ecd9a2] no-underline transition"
                 >
-                  <KanbanSquare size={13} /> Deals Board <ArrowUpRight size={13} />
+                  {roleGuide.primaryCta.label} <ArrowUpRight size={13} />
                 </Link>
               </div>
             }
-            metrics={[
-              {
-                label: '3M EIBOR Live',
-                value: `${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%`,
-                sub: 'CBUAE Benchmark',
-                tone: 'gold',
-                href: '/os/mortgage-desk',
-              },
-              {
-                label: 'Today Enquiries',
-                value: k?.todayEnquiriesCount ?? '—',
-                sub: 'Active advisory desk',
-                tone: 'emerald',
-                href: '/os/crm',
-              },
-              {
-                label: 'Team Checked In',
-                value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—',
-                sub: 'Oud Metha HQ · QR',
-                tone: 'neutral',
-                href: '/os/employees?tab=qr_desk',
-              },
-              {
-                label: 'Approvals Queue',
-                value: k?.pendingApprovalsCount ?? '—',
-                sub: user?.isOwner ? 'Owner decisions' : 'SLA governance',
-                tone: 'gold',
-                href: user?.isOwner ? '/os/corner?tab=approvals' : '/os/dashboard',
-              },
-            ]}
+            metrics={
+              hasPipelineAccess
+                ? [
+                    {
+                      label: '3M EIBOR Live',
+                      value: `${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%`,
+                      sub: 'CBUAE Benchmark',
+                      tone: 'gold',
+                      href: '/os/mortgage-desk',
+                    },
+                    {
+                      label: 'Today Enquiries',
+                      value: k?.todayEnquiriesCount ?? '—',
+                      sub: 'Active advisory desk',
+                      tone: 'emerald',
+                      href: '/os/crm',
+                    },
+                    {
+                      label: 'Team Checked In',
+                      value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—',
+                      sub: 'Oud Metha HQ · QR',
+                      tone: 'neutral',
+                      href: '/os/employees?tab=qr_desk',
+                    },
+                    {
+                      label: 'Approvals Queue',
+                      value: k?.pendingApprovalsCount ?? '—',
+                      sub: user?.isOwner ? 'Owner decisions' : 'SLA governance',
+                      tone: 'gold',
+                      href: user?.isOwner ? '/os/corner?tab=approvals' : '/os/dashboard',
+                    },
+                  ]
+                : [
+                    {
+                      label: 'Team Checked In',
+                      value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—',
+                      sub: 'Oud Metha HQ · QR',
+                      tone: 'emerald',
+                      href: '/os/employees?tab=qr_desk',
+                    },
+                    {
+                      label: 'Staff HR Master',
+                      value: k?.totalStaffCount ?? 9,
+                      sub: 'UAE HR dossiers & visas',
+                      tone: 'gold',
+                      href: '/os/staff',
+                    },
+                    {
+                      label: 'Role Access List',
+                      value: '40 Rules',
+                      sub: '7 roles permission checklist',
+                      tone: 'neutral',
+                      href: '/os/roles-access',
+                    },
+                    {
+                      label: user?.role === 'IT_MARKETING' ? 'Website Studio' : 'Expenses Hub',
+                      value: user?.role === 'IT_MARKETING' ? 'Live' : 'Open',
+                      sub: user?.role === 'IT_MARKETING' ? 'Rates & hot offers' : 'Petty cash & claims',
+                      tone: 'gold',
+                      href: user?.role === 'IT_MARKETING' ? '/os/website-studio' : '/os/expenses',
+                    },
+                  ]
+            }
           >
             <form
               className="relative flex items-center gap-2"
@@ -365,7 +418,7 @@ export default function OsApplicationsLauncherPage() {
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search apps, calculators, pipeline stages, or screens…"
+                  placeholder="Type anything to open fast (e.g. DBR, cases, visa, expense, invoice)…"
                   aria-label="Search apps and screens"
                   className="h-11 w-full rounded-full border border-[#d7b158]/35 bg-white ps-11 pe-10 text-[13.5px] text-[#0b1320] outline-none placeholder:text-[#64748b] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.45)] focus:ring-2 focus:ring-[#d7b158]/60"
                 />
@@ -407,6 +460,49 @@ export default function OsApplicationsLauncherPage() {
               </ul>
             )}
           </SovereignWelcomeBanner>
+
+          {/* START HERE — 4 SIMPLE DAILY ACTIONS TAILORED TO THIS ACCOUNT'S ROLE */}
+          {!needle && (
+            <section
+              aria-label="Start Here Quick Actions"
+              data-bw-guide="home-quick-start"
+              className="bw-card p-4 sm:p-5 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-primary)]">
+                    Start Here · {roleGuide.roleLabel}
+                  </div>
+                  <h2 className="m-0 mt-0.5 font-display text-[17px] font-bold tracking-[-0.02em] text-[var(--bw-ink)]">
+                    Your 4 main buttons for today
+                  </h2>
+                </div>
+                <span className="text-[11px] text-[var(--bw-muted)]">
+                  Need help on any box? Turn <b>Guide ON</b> at the top.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {roleGuide.quickActions.map((qa) => (
+                  <Link
+                    key={qa.step + qa.href}
+                    href={qa.href}
+                    className="flex items-center gap-3 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/65 hover:border-[var(--bw-primary)] px-3.5 py-3 no-underline transition"
+                  >
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#074637] text-[11px] font-mono font-bold text-[#ecd9a2]">
+                      {qa.step}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-display text-[13.5px] font-bold text-[var(--bw-ink)]">
+                        {qa.title}
+                      </span>
+                      <span className="block truncate text-[11.5px] text-[var(--bw-muted)]">{qa.hint}</span>
+                    </span>
+                    <ArrowRight size={14} className="shrink-0 text-[var(--bw-primary)]" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* ALL SECTIONS (Clean, Orderly, One After Another) */}
           {shown.length > 0 || editModules ? (
@@ -531,6 +627,7 @@ export default function OsApplicationsLauncherPage() {
                         href={a.landing}
                         data-tone={TONE[a.tone]}
                         data-pinned={isPinned ? 'true' : undefined}
+                        data-bw-guide={`app:${a.key}`}
                         className="swk-tone swk-tint-card swk-app-card flex h-full items-center gap-3 p-3.5 no-underline"
                       >
                         {cardBody}
@@ -618,12 +715,58 @@ export default function OsApplicationsLauncherPage() {
                 }).filter((cat) => cat.items.length > 0);
 
                 const customModules = shown.filter((a) => !assignedKeys.has(a.key));
+                const effectiveCat = activeCat === 'all' || categoryBlocks.some((c) => c.id === activeCat) ? activeCat : 'all';
+                const visibleCategories =
+                  effectiveCat === 'all' ? categoryBlocks : categoryBlocks.filter((c) => c.id === effectiveCat);
 
                 return (
                   <section aria-label="Apps" className="space-y-4">
-                    {categoryBlocks.map((cat) => (
+                    {categoryBlocks.length > 1 && (
+                      <div
+                        role="tablist"
+                        aria-label="Filter workspaces by category"
+                        data-bw-guide="home-sections"
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={effectiveCat === 'all'}
+                          onClick={() => setActiveCat('all')}
+                          className={`rounded-full px-3 py-1.5 text-[11.5px] font-bold cursor-pointer border transition ${
+                            effectiveCat === 'all'
+                              ? 'bg-[#070e1a] text-[#ecd9a2] border-[#070e1a]'
+                              : 'bg-[var(--bw-card)] text-[var(--bw-muted)] border-[var(--bw-line)] hover:text-[var(--bw-ink)]'
+                          }`}
+                        >
+                          All ({shown.length})
+                        </button>
+                        {categoryBlocks.map((cat) => {
+                          const isSel = effectiveCat === cat.id;
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={isSel}
+                              onClick={() => setActiveCat(cat.id)}
+                              className={`rounded-full px-3 py-1.5 text-[11.5px] font-bold cursor-pointer border transition ${
+                                isSel
+                                  ? 'bg-[#0e6954] text-white border-[#0e6954]'
+                                  : 'bg-[var(--bw-card)] text-[var(--bw-muted)] border-[var(--bw-line)] hover:text-[var(--bw-ink)]'
+                              }`}
+                            >
+                              {CAT_SHORT_LABEL[cat.id] ?? cat.title} ({cat.items.length})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {visibleCategories.map((cat) => (
                       <div
                         key={cat.id}
+                        data-bw-guide={`cat:${cat.id}`}
                         className="bw-card p-4 sm:p-5"
                       >
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bw-line)] pb-2.5">
@@ -643,7 +786,7 @@ export default function OsApplicationsLauncherPage() {
                       </div>
                     ))}
 
-                    {(customModules.length > 0 || (editModules && canCustomise)) && (
+                    {effectiveCat === 'all' && (customModules.length > 0 || (editModules && canCustomise)) && (
                       <div className="bw-card p-4 sm:p-5">
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bw-line)] pb-2.5">
                           <div className="min-w-0">
@@ -684,7 +827,7 @@ export default function OsApplicationsLauncherPage() {
         {/* RIGHT SIDE BOX (Exact Order: 1. Today Live Pulse -> 2. Office Reminders -> 3. Assigned Tasks -> 4. Pinned Mortgage Workflow) */}
         <aside aria-label="Today Pulse, Reminders, Tasks and Pinned Workflow" className="lg:col-span-4 space-y-4 min-w-0">
           {/* 1. Today · Live Pulse */}
-          <div data-tone="emerald" className="swk-tone swk-tint-panel relative overflow-hidden p-4 sm:p-5 flex flex-col justify-between gap-4 border border-[var(--bw-line)]">
+          <div data-tone="emerald" data-bw-guide="home-live-pulse" className="swk-tone swk-tint-panel relative overflow-hidden p-4 sm:p-5 flex flex-col justify-between gap-4 border border-[var(--bw-line)]">
             <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(90deg,var(--bw-primary),var(--bw-gold),var(--bw-panel))]" />
             <div className="flex items-start gap-3">
               <span className="swk-tone-icon grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-[var(--bw-primary-line)]">
@@ -749,6 +892,7 @@ export default function OsApplicationsLauncherPage() {
           {/* 4. Pinned Mortgage Workflow */}
           <section
             aria-label="Pinned Workflow"
+            data-bw-guide="home-pinned-workflow"
             className="bw-card p-4 sm:p-5 space-y-3"
           >
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--bw-line)]">

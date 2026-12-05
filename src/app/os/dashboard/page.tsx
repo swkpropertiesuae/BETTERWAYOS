@@ -410,7 +410,7 @@ export default function DashboardPage() {
           return null;
         }
         return (
-          <section className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] overflow-hidden shadow-sm" aria-label="Owner Bank Mail Intelligence">
+          <section data-bw-guide="dash-bank-intel" className="rounded-[22px] border border-[var(--bw-line)] bg-[var(--bw-card)] overflow-hidden shadow-sm" aria-label="Owner Bank Mail Intelligence">
             <div className="bg-[#070e1a] text-white px-5 py-4 border-b border-[#d7b158]/35 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="grid size-9 place-items-center rounded-xl bg-[#d7b158]/20 border border-[#d7b158]/50 text-[#ecd9a2]">
@@ -521,7 +521,7 @@ export default function DashboardPage() {
       })()}
 
       {/* ================================================================= LIVE LEAD STATUS MONITOR (CREATOR · MAIN MANAGER · OWNER) */}
-      <section className="space-y-4" aria-label="Live Lead Status Monitor">
+      <section data-bw-guide="dash-lead-monitor" className="space-y-4" aria-label="Live Lead Status Monitor">
         {/* SHINING RED ALERT BANNER FOR CANCELLED / LOST LEADS WITH NOTICE & REASON */}
         {cancelledLostLeads.length > 0 && (
           <div className="bw-shine-red p-4 sm:p-5 space-y-3">
@@ -825,7 +825,7 @@ export default function DashboardPage() {
       )}
 
       {/* 3-Stage Betterway Mortgage Lifecycle Architecture Strip (1. Leads -> 2. Enquiry -> 3. Client) */}
-      <section className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
+      <section data-bw-guide="dash-lifecycle" className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
         <Link href="/os/crm" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-panel)] no-underline space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-muted)]">

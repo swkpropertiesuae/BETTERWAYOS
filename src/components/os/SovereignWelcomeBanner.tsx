@@ -28,6 +28,7 @@ export function SovereignWelcomeBanner({
   actions,
   children,
   className = '',
+  guideId,
 }: {
   eyebrow: string;
   title: string;
@@ -38,6 +39,7 @@ export function SovereignWelcomeBanner({
   actions?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  guideId?: string;
 }) {
   const [dubaiDateTime, setDubaiDateTime] = useState('Dubai · UAE GST');
 
@@ -66,7 +68,7 @@ export function SovereignWelcomeBanner({
   }, []);
 
   return (
-    <section className={`bw-welcome-hero p-6 sm:p-7 ${className}`}>
+    <section className={`bw-welcome-hero p-6 sm:p-7 ${className}`} data-bw-guide={guideId}>
       {/* Subtle architectural concentric vault arc watermark echoing the sculpted b emblem */}
       <svg
         aria-hidden="true"

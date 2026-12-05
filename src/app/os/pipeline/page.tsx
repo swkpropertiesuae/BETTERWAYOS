@@ -165,7 +165,7 @@ export default function PipelinePage() {
       <CaseLoginWorkbench deskLabel="Client Case Desk" />
 
       {/* Exact Stage Counts Strip */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">
+      <div data-bw-guide="pipe-stages" className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2">
         {PIPELINE_STAGES.map((st) => {
           const count = cases.filter((c) => c.stage_code === st.code).length;
           return (

@@ -208,3 +208,8 @@ export const Rows = g(P.Rows, 'Rows');
 export const PlusCircle = g(P.PlusCircle, 'PlusCircle');
 export const Timer = g(P.Timer, 'Timer');
 export const Laptop = g(P.Laptop, 'Laptop');
+export const HelpCircle = g(P.Question, 'HelpCircle');
+export const Compass = g(P.Compass, 'Compass');
+export const Lightbulb = g(P.Lightbulb, 'Lightbulb');
+export const CursorClick = g(P.CursorClick, 'CursorClick');
+

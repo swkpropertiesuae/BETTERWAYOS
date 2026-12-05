@@ -1056,6 +1056,7 @@ export function HomeExpensePettyCashHub({
       <section
         id="home-expense-petty-cash"
         aria-label="Quick Expense Sheet"
+        data-bw-guide="home-expenses"
         className="rounded-[24px] border border-[var(--bw-line)] bg-[var(--bw-card)] shadow-[var(--bw-shadow-sm)] overflow-hidden"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)]/55 px-5 py-4">
@@ -1203,6 +1204,7 @@ export function HomeExpensePettyCashHub({
     <section
       id="home-expense-petty-cash"
       aria-label="Expense Sheet & Petty Cash"
+      data-bw-guide="home-expenses"
       className="rounded-[24px] border border-[var(--bw-line)] bg-[var(--bw-card)] shadow-[var(--bw-shadow-sm)] overflow-hidden"
     >
       {/* Glossy Institutional Emerald Command Header */}

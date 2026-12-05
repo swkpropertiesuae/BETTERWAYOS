@@ -67,6 +67,10 @@ interface OsContextValue {
   setCustomizerOpen: (open: boolean) => void;
   /** Only the Owner customises the OS; their theme and layout apply to every account. */
   canCustomise: boolean;
+  /** Visual Guide (? on every section & box + visual walkthrough) — available to every account. */
+  guideMode: boolean;
+  toggleGuideMode: () => void;
+  setGuideMode: (next: boolean) => void;
 }
 
 const OsContext = createContext<OsContextValue | null>(null);
@@ -81,6 +85,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [dark, setDark] = useState(false);
   const [rtl, setRtl] = useState(false);
+  const [guideMode, setGuideModeState] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [uiConfig, setUiConfigState] = useState<UiCustomConfig>(DEFAULT_UI_CONFIG);
   const [customizerOpen, setCustomizerOpenState] = useState(false);
@@ -180,6 +185,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
     try {
       setDark(window.localStorage.getItem('bw.theme.dark') === '1');
       setRtl(window.localStorage.getItem('bw.dir.rtl') === '1');
+      setGuideModeState(window.localStorage.getItem('bw.guide.mode') === '1');
     } catch {
       /* ignore */
     }
@@ -196,6 +202,31 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
     }
     void refreshUser();
   }, [refreshUser]);
+
+  const setGuideMode = useCallback((next: boolean) => {
+    setGuideModeState(next);
+    try {
+      window.localStorage.setItem('bw.guide.mode', next ? '1' : '0');
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const toggleGuideMode = useCallback(() => {
+    setGuideModeState((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('bw.guide.mode', next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.bwGuide = guideMode ? 'on' : 'off';
+  }, [guideMode]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -277,6 +308,9 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         customizerOpen,
         setCustomizerOpen,
         canCustomise,
+        guideMode,
+        toggleGuideMode,
+        setGuideMode,
       }}
     >
       {children}
