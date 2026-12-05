@@ -457,12 +457,19 @@ export async function loadLiveRatesHistory(): Promise<LiveRatesSnapshot[]> {
           return { ...s, eibor: mergedEibor };
         });
         if (upgradedHead) {
-          void db
-            .from('app_settings')
-            .upsert(
-              { key: LIVE_RATES_HISTORY_KEY, value: normalized.slice(0, 50), updated_at: new Date().toISOString() },
-              { onConflict: 'key' },
-            );
+          try {
+            await db
+              .from('app_settings')
+              .upsert(
+                { key: LIVE_RATES_HISTORY_KEY, value: normalized.slice(0, 50), updated_at: new Date().toISOString() },
+                { onConflict: 'key' },
+              );
+            if (normalized[0]) {
+              await mirrorRatesToWebsiteAndSettings(normalized[0]);
+            }
+          } catch {
+            /* non-fatal persistence upgrade */
+          }
         }
         return normalized;
       }

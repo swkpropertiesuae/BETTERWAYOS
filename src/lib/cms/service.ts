@@ -102,25 +102,34 @@ export async function getPublicCmsPayload() {
     };
   } | undefined;
 
-  const liveEibor = latestSnap?.eibor
-    ? {
-        ...EIBOR_SNAPSHOT,
-        asOfDate: latestSnap.eibor.asOfDate || EIBOR_SNAPSHOT.asOfDate,
-        valueDate: latestSnap.eibor.valueDate || EIBOR_SNAPSHOT.valueDate,
-        baseRatePct: latestSnap.eibor.baseRatePct ?? EIBOR_SNAPSHOT.baseRatePct,
-        latest: {
-          ...EIBOR_SNAPSHOT.latest,
-          overnight: latestSnap.eibor.overnight ?? EIBOR_SNAPSHOT.latest.overnight,
-          oneWeek: latestSnap.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek,
-          oneMonth: latestSnap.eibor.oneMonth ?? EIBOR_SNAPSHOT.latest.oneMonth,
-          threeMonth: latestSnap.eibor.threeMonth ?? EIBOR_SNAPSHOT.latest.threeMonth,
-          sixMonth: latestSnap.eibor.sixMonth ?? EIBOR_SNAPSHOT.latest.sixMonth,
-          oneYear: latestSnap.eibor.oneYear ?? EIBOR_SNAPSHOT.latest.oneYear,
-        },
-        snapshotVersion: latestSnap.version ?? 1,
-        syncedSource: latestSnap.source || EIBOR_SNAPSHOT.source,
-      }
-    : EIBOR_SNAPSHOT;
+  const hasNewerOrEqualStoredEibor =
+    Boolean(latestSnap?.eibor) &&
+    (!latestSnap?.eibor?.asOfDate || latestSnap.eibor.asOfDate >= EIBOR_SNAPSHOT.asOfDate);
+
+  const liveEibor =
+    hasNewerOrEqualStoredEibor && latestSnap?.eibor
+      ? {
+          ...EIBOR_SNAPSHOT,
+          asOfDate: latestSnap.eibor.asOfDate || EIBOR_SNAPSHOT.asOfDate,
+          valueDate: latestSnap.eibor.valueDate || EIBOR_SNAPSHOT.valueDate,
+          baseRatePct: latestSnap.eibor.baseRatePct ?? EIBOR_SNAPSHOT.baseRatePct,
+          latest: {
+            ...EIBOR_SNAPSHOT.latest,
+            overnight: latestSnap.eibor.overnight ?? EIBOR_SNAPSHOT.latest.overnight,
+            oneWeek: latestSnap.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek,
+            oneMonth: latestSnap.eibor.oneMonth ?? EIBOR_SNAPSHOT.latest.oneMonth,
+            threeMonth: latestSnap.eibor.threeMonth ?? EIBOR_SNAPSHOT.latest.threeMonth,
+            sixMonth: latestSnap.eibor.sixMonth ?? EIBOR_SNAPSHOT.latest.sixMonth,
+            oneYear: latestSnap.eibor.oneYear ?? EIBOR_SNAPSHOT.latest.oneYear,
+          },
+          snapshotVersion: latestSnap.version ?? 1,
+          syncedSource: latestSnap.source || EIBOR_SNAPSHOT.source,
+        }
+      : {
+          ...EIBOR_SNAPSHOT,
+          snapshotVersion: latestSnap?.version ?? 1,
+          syncedSource: EIBOR_SNAPSHOT.source,
+        };
 
   return sanitizeDeep({
     brand: 'Betterway Mortgages LLC',
