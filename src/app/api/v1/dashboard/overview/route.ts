@@ -4,6 +4,7 @@ import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { PIPELINE_STAGES } from '@/lib/domain/workflow';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
+import { getLatestLiveRatesSnapshot } from '@/lib/rates/live-eibor-engine';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
@@ -464,6 +465,18 @@ export async function GET() {
     recentBriefings,
   };
 
+  let liveEibor3m = EIBOR_SNAPSHOT.latest.threeMonth;
+  let liveEiborAsOf = EIBOR_SNAPSHOT.asOfDate;
+  try {
+    const latestLiveSnap = await getLatestLiveRatesSnapshot();
+    if (Number.isFinite(Number(latestLiveSnap?.eibor?.threeMonth))) {
+      liveEibor3m = Number(latestLiveSnap.eibor.threeMonth);
+      if (latestLiveSnap.eibor.asOfDate) liveEiborAsOf = latestLiveSnap.eibor.asOfDate;
+    }
+  } catch {
+    /* keep baseline EIBOR */
+  }
+
   return NextResponse.json({
     user: auth.user,
     todayDubai,
@@ -486,7 +499,8 @@ export async function GET() {
       totalStaffCount: staffList.length,
       activeFieldVisitsCount: activeFieldVisits.length,
       pendingApprovalsCount: pendingApprovals.length,
-      eibor3m: EIBOR_SNAPSHOT.latest.threeMonth,
+      eibor3m: liveEibor3m,
+      eiborAsOfDate: liveEiborAsOf,
     },
     lifecycleSummary: {
       totalLeads: leads.length,

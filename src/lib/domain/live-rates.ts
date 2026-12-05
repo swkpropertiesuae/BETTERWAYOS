@@ -1,14 +1,72 @@
 import { EIBOR_SNAPSHOT } from './banks';
-import { PROPOSAL_BANKS, type LoanProfile } from './proposal-rates';
+import { PROPOSAL_BANKS, type BankProfileTerms, type LoanProfile, type ProposalBank } from './proposal-rates';
 import { AED_FX_RATES } from './uae-calculators';
+
+export interface LiveEiborTenors {
+  asOfDate: string;
+  valueDate?: string;
+  baseRatePct: number;
+  overnight: number;
+  oneWeek?: number;
+  oneMonth: number;
+  threeMonth: number;
+  sixMonth: number;
+  oneYear: number;
+  source?: string;
+  fetchedAtIso?: string;
+}
 
 export interface BankRateOverride {
   bankCode: string;
   profile: LoanProfile;
-  fixedRatePct: number;
+  fixedRatePct?: number;
   fixedMonths?: number;
+  followOnMarginPct?: number;
+  followOnEiborMonths?: number;
+  floorRatePct?: number;
+  processingFeePct?: number;
+  processingFeeMinAed?: number;
+  processingText?: string;
   valuationFeeAed?: number;
+  valuationText?: string;
+  lifeInsurancePaPct?: number;
+  lifeInsuranceText?: string;
+  propertyInsurancePaPct?: number;
+  propertyInsuranceText?: string;
+  propertyInsuranceFreeMonths?: number;
+  partialPaymentText?: string;
+  earlySettlementText?: string;
+  locationsText?: string;
+  rateTermsText?: string;
+  followOnText?: string;
+  minSalaryAed?: number;
+  maxLtvPct?: number;
+  effectiveDate?: string;
+  circularRef?: string;
   note?: string;
+}
+
+export interface PendingRateDraft {
+  id: string;
+  createdAtIso: string;
+  submittedBy: string;
+  sourceLabel: string;
+  rawExcerpt?: string;
+  changes: BankRateOverride[];
+  eiborPatch?: Partial<LiveEiborTenors>;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewedBy?: string;
+  reviewedAtIso?: string;
+}
+
+export interface RatesAutoSyncConfig {
+  googleSheetCsvUrl?: string;
+  eiborProviderLabel?: string;
+  lastAutoSyncIso?: string;
+  lastAutoSyncStatus?: string;
+  lastEiborLiveSyncIso?: string;
+  lastSheetSyncIso?: string;
+  dailyCronDubaiGst: string;
 }
 
 export interface LiveRatesSnapshot {
@@ -17,18 +75,36 @@ export interface LiveRatesSnapshot {
   effectiveFromIso: string;
   updatedBy: string;
   source: string;
-  eibor: {
-    asOfDate: string;
-    baseRatePct: number;
-    overnight: number;
-    oneMonth: number;
-    threeMonth: number;
-    sixMonth: number;
-    oneYear: number;
-  };
+  eibor: LiveEiborTenors;
   fxPerAed: Record<'USD' | 'EUR' | 'GBP' | 'SAR' | 'INR', number>;
   bankOverrides: BankRateOverride[];
   note?: string;
+}
+
+export interface LiveBankProfileTerms extends BankProfileTerms {
+  floorRatePct?: number | null;
+  liveEiborTenorPct: number;
+  liveFollowOnRatePct: number | null;
+  minSalaryAed?: number | null;
+  maxLtvPct?: number | null;
+  effectiveDate?: string | null;
+  circularRef?: string | null;
+}
+
+export interface ResolvedLiveBank extends Omit<ProposalBank, 'profiles'> {
+  profiles: Record<LoanProfile, LiveBankProfileTerms | null>;
+  hasLiveOverride: boolean;
+  lastCircularRef?: string | null;
+  lastEffectiveDate?: string | null;
+}
+
+export interface BankRateDiffItem {
+  bankCode: string;
+  bankName: string;
+  profile: LoanProfile;
+  field: string;
+  oldValue: string;
+  newValue: string;
 }
 
 /** Extra international banks from the "RATES ONLY" sheet of Updated_Bank_Rates_(1)_(1).xlsx. */
@@ -44,6 +120,8 @@ export const EXTRA_PANEL_BANK_RATES = [
     valuationText: 'AED 3,150/- inclusive of VAT',
     lifeInsuranceText: 'Bank policy',
     propertyInsuranceText: 'Bank policy',
+    followOnMarginPct: 1.49,
+    followOnEiborMonths: 3,
     source: 'Updated Bank Rates (RATES ONLY tab)',
   },
   {
@@ -57,9 +135,34 @@ export const EXTRA_PANEL_BANK_RATES = [
     valuationText: 'AED 3,150/- inclusive of VAT',
     lifeInsuranceText: 'Bank policy',
     propertyInsuranceText: 'Bank policy',
+    followOnMarginPct: 1.09,
+    followOnEiborMonths: 3,
     source: 'Updated Bank Rates (RATES ONLY tab)',
   },
 ] as const;
+
+/** Picks the exact live EIBOR tenor matching a bank's reset frequency (1M, 3M, 6M, 1Y). */
+export function pickLiveEiborTenorPct(months: number, eibor?: Partial<LiveEiborTenors>): number {
+  const fallback = EIBOR_SNAPSHOT.latest;
+  if (months === 1) return Number.isFinite(Number(eibor?.oneMonth)) ? Number(eibor?.oneMonth) : fallback.oneMonth;
+  if (months === 6) return Number.isFinite(Number(eibor?.sixMonth)) ? Number(eibor?.sixMonth) : fallback.sixMonth;
+  if (months === 12) return Number.isFinite(Number(eibor?.oneYear)) ? Number(eibor?.oneYear) : fallback.oneYear;
+  return Number.isFinite(Number(eibor?.threeMonth)) ? Number(eibor?.threeMonth) : fallback.threeMonth;
+}
+
+/** Computes exact live follow-on / reversion interest rate = max(floor, margin + live EIBOR tenor). */
+export function computeLiveFollowOnRate(
+  marginPct: number | null | undefined,
+  eiborMonths: number,
+  eibor?: Partial<LiveEiborTenors>,
+  floorRatePct?: number | null,
+): number | null {
+  if (marginPct == null || !Number.isFinite(marginPct)) return null;
+  const bench = pickLiveEiborTenorPct(eiborMonths, eibor);
+  const raw = marginPct + bench;
+  const bounded = floorRatePct != null && Number.isFinite(floorRatePct) ? Math.max(floorRatePct, raw) : raw;
+  return Math.round(bounded * 100) / 100;
+}
 
 export function getDefaultLiveRatesSnapshot(): LiveRatesSnapshot {
   const fxMap = Object.fromEntries(AED_FX_RATES.map((f) => [f.code, f.perAed])) as Record<
@@ -67,40 +170,167 @@ export function getDefaultLiveRatesSnapshot(): LiveRatesSnapshot {
     number
   >;
   return {
-    snapshotId: 'SNAP-BASE-2026-12',
+    snapshotId: 'SNAP-BASE-2026-12-04',
     version: 1,
-    effectiveFromIso: '2026-12-01T00:00:00.000Z',
+    effectiveFromIso: '2026-12-04T08:15:20.000Z',
     updatedBy: 'Betterway Mortgages LLC',
-    source: 'Updated_Bank_Rates Sheet + CBUAE EIBOR Fixing',
+    source: 'Official CBUAE EIBOR (04 Dec 2026) + 14-Bank Master Rate Matrix',
     eibor: {
       asOfDate: EIBOR_SNAPSHOT.asOfDate,
+      valueDate: EIBOR_SNAPSHOT.valueDate,
       baseRatePct: EIBOR_SNAPSHOT.baseRatePct,
-      ...EIBOR_SNAPSHOT.latest,
+      overnight: EIBOR_SNAPSHOT.latest.overnight,
+      oneWeek: EIBOR_SNAPSHOT.latest.oneWeek,
+      oneMonth: EIBOR_SNAPSHOT.latest.oneMonth,
+      threeMonth: EIBOR_SNAPSHOT.latest.threeMonth,
+      sixMonth: EIBOR_SNAPSHOT.latest.sixMonth,
+      oneYear: EIBOR_SNAPSHOT.latest.oneYear,
+      source: 'Central Bank of the UAE (centralbank.ae)',
     },
     fxPerAed: fxMap,
     bankOverrides: [],
-    note: 'Baseline institutional snapshot. New syncs append a new version without modifying existing deals or historical records.',
+    note: 'Baseline institutional snapshot. Every live sync appends a new immutable version without modifying existing deals or historical proposals.',
   };
 }
 
-/** Merges the 12 core Proposal Banks with any newer immutable owner snapshot overrides (read-only view for new quotes). */
-export function resolveLiveBankMatrix(overrides: BankRateOverride[] = []) {
+/**
+ * Merges the 12 core Proposal Banks with any newer immutable snapshot overrides across ALL conditions
+ * (fixed rates, follow-on margins, EIBOR tenor, fees, insurances, settlement rules) and computes
+ * each profile's exact live follow-on rate using today's synced EIBOR benchmark.
+ */
+export function resolveLiveBankMatrix(
+  overrides: BankRateOverride[] = [],
+  eibor?: Partial<LiveEiborTenors>,
+): ResolvedLiveBank[] {
+  const activeEibor = eibor ?? getDefaultLiveRatesSnapshot().eibor;
+
   return PROPOSAL_BANKS.map((bank) => {
-    const bankOvs = overrides.filter((o) => o.bankCode === bank.code);
-    const profiles = { ...bank.profiles };
+    const bankOvs = overrides.filter((o) => o.bankCode.toUpperCase() === bank.code.toUpperCase());
     let valuationFeeAed = bank.valuationFeeAed;
+    let valuationText = bank.valuationText;
+    let lifeInsurancePaPct = bank.lifeInsurancePaPct;
+    let lifeInsuranceText = bank.lifeInsuranceText;
+    let propertyInsurancePaPct = bank.propertyInsurancePaPct;
+    let propertyInsuranceText = bank.propertyInsuranceText;
+    let propertyInsuranceFreeMonths = bank.propertyInsuranceFreeMonths;
+    let partialPaymentText = bank.partialPaymentText;
+    let earlySettlementText = bank.earlySettlementText;
+    let locationsText = bank.locationsText;
+    let lastCircularRef: string | null = null;
+    let lastEffectiveDate: string | null = null;
+
+    const rawProfiles: Record<LoanProfile, (BankProfileTerms & {
+      floorRatePct?: number | null;
+      minSalaryAed?: number | null;
+      maxLtvPct?: number | null;
+      effectiveDate?: string | null;
+      circularRef?: string | null;
+    }) | null> = {
+      STL: bank.profiles.STL ? { ...bank.profiles.STL } : null,
+      NSTL: bank.profiles.NSTL ? { ...bank.profiles.NSTL } : null,
+      SE_FULL: bank.profiles.SE_FULL ? { ...bank.profiles.SE_FULL } : null,
+      SE_LOW: bank.profiles.SE_LOW ? { ...bank.profiles.SE_LOW } : null,
+      NR: bank.profiles.NR ? { ...bank.profiles.NR } : null,
+    };
 
     for (const ov of bankOvs) {
-      if (typeof ov.valuationFeeAed === 'number' && ov.valuationFeeAed >= 0) {
+      if (typeof ov.valuationFeeAed === 'number' && Number.isFinite(ov.valuationFeeAed) && ov.valuationFeeAed >= 0) {
         valuationFeeAed = ov.valuationFeeAed;
       }
-      const existing = profiles[ov.profile];
+      if (ov.valuationText?.trim()) valuationText = ov.valuationText.trim();
+      if (typeof ov.lifeInsurancePaPct === 'number' && Number.isFinite(ov.lifeInsurancePaPct) && ov.lifeInsurancePaPct >= 0) {
+        lifeInsurancePaPct = ov.lifeInsurancePaPct;
+      }
+      if (ov.lifeInsuranceText?.trim()) lifeInsuranceText = ov.lifeInsuranceText.trim();
+      if (typeof ov.propertyInsurancePaPct === 'number' && Number.isFinite(ov.propertyInsurancePaPct) && ov.propertyInsurancePaPct >= 0) {
+        propertyInsurancePaPct = ov.propertyInsurancePaPct;
+      }
+      if (ov.propertyInsuranceText?.trim()) propertyInsuranceText = ov.propertyInsuranceText.trim();
+      if (typeof ov.propertyInsuranceFreeMonths === 'number' && Number.isFinite(ov.propertyInsuranceFreeMonths)) {
+        propertyInsuranceFreeMonths = Math.max(0, Math.round(ov.propertyInsuranceFreeMonths));
+      }
+      if (ov.partialPaymentText?.trim()) partialPaymentText = ov.partialPaymentText.trim();
+      if (ov.earlySettlementText?.trim()) earlySettlementText = ov.earlySettlementText.trim();
+      if (ov.locationsText?.trim()) locationsText = ov.locationsText.trim();
+      if (ov.circularRef?.trim()) lastCircularRef = ov.circularRef.trim();
+      if (ov.effectiveDate?.trim()) lastEffectiveDate = ov.effectiveDate.trim();
+
+      const existing = rawProfiles[ov.profile];
       if (existing) {
-        profiles[ov.profile] = {
+        const nextFixed =
+          typeof ov.fixedRatePct === 'number' && Number.isFinite(ov.fixedRatePct) && ov.fixedRatePct > 0
+            ? ov.fixedRatePct
+            : existing.fixedRatePct;
+        const nextMonths =
+          typeof ov.fixedMonths === 'number' && Number.isFinite(ov.fixedMonths) && ov.fixedMonths >= 0
+            ? ov.fixedMonths
+            : existing.fixedMonths;
+        const nextMargin =
+          typeof ov.followOnMarginPct === 'number' && Number.isFinite(ov.followOnMarginPct)
+            ? ov.followOnMarginPct
+            : existing.followOnMarginPct;
+        const nextEiborMonths =
+          typeof ov.followOnEiborMonths === 'number' && [1, 3, 6, 12].includes(ov.followOnEiborMonths)
+            ? ov.followOnEiborMonths
+            : existing.followOnEiborMonths;
+        const nextProcPct =
+          typeof ov.processingFeePct === 'number' && Number.isFinite(ov.processingFeePct) && ov.processingFeePct >= 0
+            ? ov.processingFeePct
+            : existing.processingFeePct;
+        const nextProcMin =
+          typeof ov.processingFeeMinAed === 'number' && Number.isFinite(ov.processingFeeMinAed) && ov.processingFeeMinAed >= 0
+            ? ov.processingFeeMinAed
+            : existing.processingFeeMinAed;
+
+        rawProfiles[ov.profile] = {
           ...existing,
-          fixedRatePct: ov.fixedRatePct,
-          fixedMonths: ov.fixedMonths ?? existing.fixedMonths,
-          rateTermsText: ov.note ? `${ov.fixedRatePct}% (${ov.note})\n${existing.rateTermsText}` : existing.rateTermsText,
+          fixedRatePct: nextFixed,
+          fixedMonths: nextMonths,
+          followOnMarginPct: nextMargin,
+          followOnEiborMonths: nextEiborMonths,
+          floorRatePct:
+            typeof ov.floorRatePct === 'number' && Number.isFinite(ov.floorRatePct)
+              ? ov.floorRatePct
+              : existing.floorRatePct ?? null,
+          processingFeePct: nextProcPct,
+          processingFeeMinAed: nextProcMin,
+          processingText: ov.processingText?.trim() || existing.processingText,
+          followOnText: ov.followOnText?.trim() || existing.followOnText,
+          rateTermsText: ov.rateTermsText?.trim()
+            ? ov.rateTermsText.trim()
+            : ov.note?.trim()
+              ? `${nextFixed ?? ''}% (${ov.note.trim()})\n${existing.rateTermsText}`
+              : existing.rateTermsText,
+          minSalaryAed:
+            typeof ov.minSalaryAed === 'number' && Number.isFinite(ov.minSalaryAed)
+              ? ov.minSalaryAed
+              : existing.minSalaryAed ?? null,
+          maxLtvPct:
+            typeof ov.maxLtvPct === 'number' && Number.isFinite(ov.maxLtvPct)
+              ? ov.maxLtvPct
+              : existing.maxLtvPct ?? null,
+          effectiveDate: ov.effectiveDate?.trim() || existing.effectiveDate || null,
+          circularRef: ov.circularRef?.trim() || existing.circularRef || null,
+        };
+      }
+    }
+
+    const enrichedProfiles = {} as Record<LoanProfile, LiveBankProfileTerms | null>;
+    for (const p of ['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR'] as const) {
+      const term = rawProfiles[p];
+      if (!term) {
+        enrichedProfiles[p] = null;
+      } else {
+        const tenorPct = pickLiveEiborTenorPct(term.followOnEiborMonths, activeEibor);
+        enrichedProfiles[p] = {
+          ...term,
+          liveEiborTenorPct: tenorPct,
+          liveFollowOnRatePct: computeLiveFollowOnRate(
+            term.followOnMarginPct,
+            term.followOnEiborMonths,
+            activeEibor,
+            term.floorRatePct,
+          ),
         };
       }
     }
@@ -108,8 +338,109 @@ export function resolveLiveBankMatrix(overrides: BankRateOverride[] = []) {
     return {
       ...bank,
       valuationFeeAed,
-      profiles,
+      valuationText,
+      lifeInsurancePaPct,
+      lifeInsuranceText,
+      propertyInsurancePaPct,
+      propertyInsuranceText,
+      propertyInsuranceFreeMonths,
+      partialPaymentText,
+      earlySettlementText,
+      locationsText,
+      profiles: enrichedProfiles,
       hasLiveOverride: bankOvs.length > 0,
+      lastCircularRef,
+      lastEffectiveDate,
     };
   });
+}
+
+/** Merges new overrides into an existing override list (deduplicating by bankCode + profile while preserving untouched fields). */
+export function mergeBankRateOverrides(
+  existing: BankRateOverride[],
+  incoming: BankRateOverride[],
+): BankRateOverride[] {
+  const map = new Map<string, BankRateOverride>();
+  for (const ov of existing) {
+    map.set(`${ov.bankCode.toUpperCase()}::${ov.profile}`, { ...ov, bankCode: ov.bankCode.toUpperCase() });
+  }
+  for (const ov of incoming) {
+    const key = `${ov.bankCode.toUpperCase()}::${ov.profile}`;
+    const prev = map.get(key);
+    const cleaned: BankRateOverride = { ...(prev ?? { bankCode: ov.bankCode.toUpperCase(), profile: ov.profile }) };
+    for (const [k, v] of Object.entries(ov)) {
+      if (v !== undefined && v !== null && v !== '') {
+        (cleaned as unknown as Record<string, unknown>)[k] = v;
+      }
+    }
+    cleaned.bankCode = ov.bankCode.toUpperCase();
+    cleaned.profile = ov.profile;
+    map.set(key, cleaned);
+  }
+  return Array.from(map.values());
+}
+
+/** Produces a clean human-readable side-by-side diff list for Owner/Ops verification before publishing. */
+export function diffBankRateOverrides(
+  currentBanks: ResolvedLiveBank[],
+  incoming: BankRateOverride[],
+): BankRateDiffItem[] {
+  const byCode = new Map(currentBanks.map((b) => [b.code.toUpperCase(), b]));
+  const diffs: BankRateDiffItem[] = [];
+
+  for (const ov of incoming) {
+    const bank = byCode.get(ov.bankCode.toUpperCase());
+    if (!bank) continue;
+    const prof = bank.profiles[ov.profile];
+    if (!prof) continue;
+
+    const pushIfChanged = (field: string, oldVal: string, newVal: string) => {
+      if (oldVal.trim() !== newVal.trim()) {
+        diffs.push({
+          bankCode: bank.code,
+          bankName: bank.name,
+          profile: ov.profile,
+          field,
+          oldValue: oldVal,
+          newValue: newVal,
+        });
+      }
+    };
+
+    if (typeof ov.fixedRatePct === 'number' && Number.isFinite(ov.fixedRatePct)) {
+      pushIfChanged('Fixed Rate %', prof.fixedRatePct != null ? `${prof.fixedRatePct}%` : '—', `${ov.fixedRatePct}%`);
+    }
+    if (typeof ov.fixedMonths === 'number' && Number.isFinite(ov.fixedMonths)) {
+      pushIfChanged('Fixed Months', prof.fixedMonths != null ? `${prof.fixedMonths}m` : '—', `${ov.fixedMonths}m`);
+    }
+    if (typeof ov.followOnMarginPct === 'number' && Number.isFinite(ov.followOnMarginPct)) {
+      pushIfChanged(
+        'Follow-On Margin %',
+        prof.followOnMarginPct != null ? `${prof.followOnMarginPct}%` : '—',
+        `${ov.followOnMarginPct}%`,
+      );
+    }
+    if (typeof ov.followOnEiborMonths === 'number' && [1, 3, 6, 12].includes(ov.followOnEiborMonths)) {
+      pushIfChanged('EIBOR Tenor', `${prof.followOnEiborMonths}M`, `${ov.followOnEiborMonths}M`);
+    }
+    if (typeof ov.processingFeePct === 'number' && Number.isFinite(ov.processingFeePct)) {
+      pushIfChanged('Processing Fee %', `${prof.processingFeePct}%`, `${ov.processingFeePct}%`);
+    }
+    if (typeof ov.valuationFeeAed === 'number' && Number.isFinite(ov.valuationFeeAed)) {
+      pushIfChanged('Valuation Fee', `AED ${bank.valuationFeeAed.toLocaleString()}`, `AED ${ov.valuationFeeAed.toLocaleString()}`);
+    }
+    if (typeof ov.lifeInsurancePaPct === 'number' && Number.isFinite(ov.lifeInsurancePaPct)) {
+      pushIfChanged('Life Insurance % p.a.', `${bank.lifeInsurancePaPct}%`, `${ov.lifeInsurancePaPct}%`);
+    }
+    if (typeof ov.propertyInsurancePaPct === 'number' && Number.isFinite(ov.propertyInsurancePaPct)) {
+      pushIfChanged('Property Insurance % p.a.', `${bank.propertyInsurancePaPct}%`, `${ov.propertyInsurancePaPct}%`);
+    }
+    if (ov.earlySettlementText?.trim()) {
+      pushIfChanged('Early Settlement', bank.earlySettlementText, ov.earlySettlementText.trim());
+    }
+    if (ov.partialPaymentText?.trim()) {
+      pushIfChanged('Partial Payment', bank.partialPaymentText, ov.partialPaymentText.trim());
+    }
+  }
+  return diffs;
 }

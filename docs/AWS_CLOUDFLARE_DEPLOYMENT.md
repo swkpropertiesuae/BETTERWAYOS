@@ -158,6 +158,10 @@ Betterway OS runs a daily Excel master backup at **00:00 Dubai GST (`20:00 UTC`)
 Configure this in **AWS EventBridge Scheduler** (1-minute setup):
 1. Create an **EventBridge API Destination** targeting `https://os.betterwaymortgages.com/api/v1/utilities/daily-backup` (`GET`) with Connection Authorization type **API Key** (`Authorization` = `Bearer <CRON_SECRET>`).
 2. Create an **EventBridge Rule / Schedule**: `cron(0 20 * * ? *)` (every day at 20:00 UTC / 00:00 Dubai GST).
+3. Create a second **EventBridge Rule / Schedule** for **Live CBUAE EIBOR + FX + Master Google Sheet Sync**:
+   - Target: `GET https://os.betterwaymortgages.com/api/v1/rates/cron-sync` (`Authorization` = `Bearer <CRON_SECRET>` or `Bearer <BW_RATES_INGEST_SECRET>`)
+   - Schedule: `cron(30 7 ? * MON-FRI *)` (**11:30 AM Dubai GST Mon–Fri**, immediately after CBUAE publishes the 11:00 AM daily EIBOR fixing).
+   - Optional licensed feed env vars: `BW_EIBOR_API_URL`, `BW_EIBOR_API_KEY`, `BW_TRADING_ECONOMICS_KEY`, `BW_BANK_RATES_SHEET_CSV_URL`, `BW_RATES_INGEST_SECRET`.
 
 ---
 

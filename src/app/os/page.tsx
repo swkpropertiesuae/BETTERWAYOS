@@ -115,7 +115,14 @@ export default function OsApplicationsLauncherPage() {
   const [q, setQ] = useState('');
   const [activeCat, setActiveCat] = useState<string>('all');
   const { data: overview } = useInstantApi<{
-    kpis?: { todayEnquiriesCount: number; checkedInCount: number; totalStaffCount: number; pendingApprovalsCount: number };
+    kpis?: {
+      todayEnquiriesCount: number;
+      checkedInCount: number;
+      totalStaffCount: number;
+      pendingApprovalsCount: number;
+      eibor3m?: number;
+      eiborAsOfDate?: string;
+    };
   }>('/api/v1/dashboard/overview');
   const k = overview?.kpis;
   const roleGuide = useMemo(() => getRoleHomeGuide(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
@@ -342,10 +349,10 @@ export default function OsApplicationsLauncherPage() {
                 ? [
                     {
                       label: '3M EIBOR Live',
-                      value: `${EIBOR_SNAPSHOT.latest.threeMonth.toFixed(3)}%`,
-                      sub: 'CBUAE Benchmark',
+                      value: `${Number(k?.eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth).toFixed(4)}%`,
+                      sub: 'CBUAE Daily Fixing',
                       tone: 'gold',
-                      href: '/os/mortgage-desk',
+                      href: '/os/mortgage-desk?tab=rates',
                     },
                     {
                       label: 'Today Enquiries',

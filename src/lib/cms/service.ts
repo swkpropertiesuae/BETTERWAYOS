@@ -76,18 +76,57 @@ export async function triggerWebsiteRevalidate(tag = 'betterway-cms'): Promise<{
 
 export async function getPublicCmsPayload() {
   const db = await getSupabaseAdmin();
-  const [offersRes, bannersRes, ratesRes, teamRes] = await Promise.all([
+  const [offersRes, bannersRes, ratesRes, teamRes, liveSnapRow] = await Promise.all([
     db.from('website_offers').select('*').eq('published', true).order('sort_order', { ascending: true }),
     db.from('website_banners').select('*').eq('active', true).order('updated_at', { ascending: false }),
     db.from('website_bank_rates').select('*').eq('published', true).order('rate_pct', { ascending: true }),
     db.from('website_team_sync').select('*').eq('published', true).order('sort_order', { ascending: true }),
+    db.from('app_settings').select('value').eq('key', 'live_market_rates_history_v1').maybeSingle(),
   ]);
+
+  const liveHistory = Array.isArray(liveSnapRow.data?.value) ? liveSnapRow.data.value : [];
+  const latestSnap = liveHistory[0] as {
+    version?: number;
+    effectiveFromIso?: string;
+    source?: string;
+    eibor?: {
+      asOfDate?: string;
+      valueDate?: string;
+      baseRatePct?: number;
+      overnight?: number;
+      oneWeek?: number;
+      oneMonth?: number;
+      threeMonth?: number;
+      sixMonth?: number;
+      oneYear?: number;
+    };
+  } | undefined;
+
+  const liveEibor = latestSnap?.eibor
+    ? {
+        ...EIBOR_SNAPSHOT,
+        asOfDate: latestSnap.eibor.asOfDate || EIBOR_SNAPSHOT.asOfDate,
+        valueDate: latestSnap.eibor.valueDate || EIBOR_SNAPSHOT.valueDate,
+        baseRatePct: latestSnap.eibor.baseRatePct ?? EIBOR_SNAPSHOT.baseRatePct,
+        latest: {
+          ...EIBOR_SNAPSHOT.latest,
+          overnight: latestSnap.eibor.overnight ?? EIBOR_SNAPSHOT.latest.overnight,
+          oneWeek: latestSnap.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek,
+          oneMonth: latestSnap.eibor.oneMonth ?? EIBOR_SNAPSHOT.latest.oneMonth,
+          threeMonth: latestSnap.eibor.threeMonth ?? EIBOR_SNAPSHOT.latest.threeMonth,
+          sixMonth: latestSnap.eibor.sixMonth ?? EIBOR_SNAPSHOT.latest.sixMonth,
+          oneYear: latestSnap.eibor.oneYear ?? EIBOR_SNAPSHOT.latest.oneYear,
+        },
+        snapshotVersion: latestSnap.version ?? 1,
+        syncedSource: latestSnap.source || EIBOR_SNAPSHOT.source,
+      }
+    : EIBOR_SNAPSHOT;
 
   return sanitizeDeep({
     brand: 'Betterway Mortgages LLC',
-    office: 'Al Nasr Plaza, Plot 319-310, Oud Metha Road, Dubai, UAE',
+    office: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building, Umm Hurair 2, Dubai, UAE',
     syncedAt: new Date().toISOString(),
-    eibor: EIBOR_SNAPSHOT,
+    eibor: liveEibor,
     offers: (offersRes.data ?? []).map((o) => ({
       id: o.id,
       slug: o.slug,

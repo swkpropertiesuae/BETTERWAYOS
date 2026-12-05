@@ -124,16 +124,24 @@ export function maxLtvPct(input: {
   return input.propertyValueAed <= 5_000_000 ? 80 : 70;
 }
 
-export function eiborPct(months: number): number {
-  const l = EIBOR_SNAPSHOT.latest;
+export function eiborPct(
+  months: number,
+  liveEibor?: { oneMonth?: number; threeMonth?: number; sixMonth?: number; oneYear?: number },
+): number {
+  const l = {
+    oneMonth: liveEibor?.oneMonth ?? EIBOR_SNAPSHOT.latest.oneMonth,
+    threeMonth: liveEibor?.threeMonth ?? EIBOR_SNAPSHOT.latest.threeMonth,
+    sixMonth: liveEibor?.sixMonth ?? EIBOR_SNAPSHOT.latest.sixMonth,
+    oneYear: liveEibor?.oneYear ?? EIBOR_SNAPSHOT.latest.oneYear,
+  };
   if (months <= 1) return l.oneMonth;
   if (months <= 3) return l.threeMonth;
   if (months <= 6) return l.sixMonth;
   return l.oneYear;
 }
 
-export function findBank(code: string): ProposalBank | undefined {
-  return PROPOSAL_BANKS.find((b) => b.code === code);
+export function findBank(code: string, banks: ProposalBank[] = PROPOSAL_BANKS): ProposalBank | undefined {
+  return banks.find((b) => b.code === code);
 }
 
 /** Excel PMT for a positive principal (returns the positive payment). */
@@ -219,8 +227,17 @@ export interface BankOptionInput {
   valuationFeeAed: number;
 }
 
-/** Fresh option for a bank, filled from the rates matrix (or custom defaults for CUSTOM*). */
-export function bankOptionDefaults(bankCode: string, profile: LoanProfile, financePct: number, tenureMonths: number): BankOptionInput {
+/** Fresh option for a bank, filled from the live rates matrix (or custom defaults for CUSTOM*). */
+export function bankOptionDefaults(
+  bankCode: string,
+  profile: LoanProfile,
+  financePct: number,
+  tenureMonths: number,
+  liveOverrides?: {
+    eibor?: { oneMonth?: number; threeMonth?: number; sixMonth?: number; oneYear?: number };
+    banks?: ProposalBank[];
+  },
+): BankOptionInput {
   if (isCustomBankCode(bankCode)) {
     return {
       bankCode,
@@ -230,7 +247,7 @@ export function bankOptionDefaults(bankCode: string, profile: LoanProfile, finan
       tenureMonths,
       fixedRatePct: 3.99,
       fixedMonths: 36,
-      followOnRatePct: Math.round((1.5 + eiborPct(3)) * 100) / 100,
+      followOnRatePct: Math.round((1.5 + eiborPct(3, liveOverrides?.eibor)) * 100) / 100,
       lifeInsurancePaPct: 0.16,
       propertyInsurancePaPct: 0.04,
       processingFeePct: 0.5,
@@ -241,11 +258,11 @@ export function bankOptionDefaults(bankCode: string, profile: LoanProfile, finan
       valuationFeeAed: 3_150,
     };
   }
-  const bank = findBank(bankCode);
+  const bank = findBank(bankCode, liveOverrides?.banks);
   const terms = bank?.profiles[profile] ?? null;
   const followOn =
     terms && terms.followOnMarginPct != null
-      ? Math.round((terms.followOnMarginPct + eiborPct(terms.followOnEiborMonths)) * 100) / 100
+      ? Math.round((terms.followOnMarginPct + eiborPct(terms.followOnEiborMonths, liveOverrides?.eibor)) * 100) / 100
       : null;
   return {
     bankCode: bank ? bankCode : '',

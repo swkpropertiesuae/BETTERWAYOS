@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed } from '@/components/os/UiKit';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
+import { useLiveRates } from '@/lib/rates/use-live-rates';
 import {
   bankOptionDefaults,
   calculateProposal,
@@ -85,6 +86,8 @@ function Row({ label, hint, cells, strong }: { label: string; hint?: string; cel
 
 export function ProposalStudioTab() {
   const { user, toast } = useOs();
+  const { snapshot: liveSnap, banks: liveBanks } = useLiveRates();
+  const liveCtx = useMemo(() => ({ eibor: liveSnap.eibor, banks: liveBanks }), [liveSnap.eibor, liveBanks]);
   const advisor = user?.name || 'Betterway Mortgages';
   const today = new Date().toLocaleDateString('en-GB');
 
@@ -144,7 +147,7 @@ export function ProposalStudioTab() {
   const firstValid = results.findIndex(Boolean);
   const shownSchedule = results[scheduleIdx] ?? results[firstValid] ?? null;
 
-  const bankChoices = PROPOSAL_BANKS.filter((b) => mortgageType === 'Conventional' || b.islamic);
+  const bankChoices = liveBanks.filter((b) => mortgageType === 'Conventional' || b.islamic);
 
   const updateOption = (i: number, patch: Partial<BankOptionInput>) =>
     setOptions((prev) => prev.map((o, idx) => (idx === i ? { ...o, ...patch } : o)));
@@ -153,7 +156,7 @@ export function ProposalStudioTab() {
     setOptions((prev) =>
       prev.map((o, idx) => {
         if (idx !== i) return o;
-        const fresh = bankOptionDefaults(bankCode, profile, Math.min(o.financePct || ltvCap, ltvCap), o.tenureMonths || 300);
+        const fresh = bankOptionDefaults(bankCode, profile, Math.min(o.financePct || ltvCap, ltvCap), o.tenureMonths || 300, liveCtx);
         if (isCustomBankCode(bankCode) && o.customBankName) {
           fresh.customBankName = o.customBankName;
         }
@@ -177,7 +180,7 @@ export function ProposalStudioTab() {
       prev.map((o) =>
         o.bankCode
           ? {
-              ...bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths),
+              ...bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths, liveCtx),
               ...(isCustomBankCode(o.bankCode) && o.customBankName ? { customBankName: o.customBankName } : {}),
             }
           : o,
@@ -204,7 +207,7 @@ export function ProposalStudioTab() {
       prev.map((o) =>
         o.bankCode
           ? {
-              ...bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths),
+              ...bankOptionDefaults(o.bankCode, profile, Math.min(o.financePct || nextLtv, nextLtv), o.tenureMonths, liveCtx),
               ...(isCustomBankCode(o.bankCode) && o.customBankName ? { customBankName: o.customBankName } : {}),
             }
           : o,
@@ -392,7 +395,7 @@ export function ProposalStudioTab() {
         <div>
           <h2 className="font-display text-lg font-bold">3-bank UAE mortgage proposal</h2>
           <p className="text-xs text-[var(--bw-muted)]">
-            Rates and fees from the {PROPOSAL_RATES_SOURCE}. Follow-on rates use EIBOR of {EIBOR_SNAPSHOT.asOfDate}. Every figure can be edited, hidden, or bank-masked before sending.
+            Live Snapshot v{liveSnap.version} ({PROPOSAL_RATES_SOURCE}) · Follow-on rates use live 3M EIBOR {liveSnap.eibor.threeMonth.toFixed(4)}% ({liveSnap.eibor.asOfDate}). Every figure can be edited, hidden, or bank-masked before sending.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

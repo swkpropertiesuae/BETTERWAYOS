@@ -12,6 +12,7 @@ const PUBLIC_EXACT = new Set([
   '/api/v1/auth/qr-session',
   '/api/v1/attendance/hikvision',
   '/api/v1/utilities/daily-backup',
+  '/api/v1/rates/cron-sync',
   '/manifest.webmanifest',
   '/favicon.ico',
   '/favicon.svg',

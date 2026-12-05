@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -252,7 +252,7 @@ export function AllMortgageCalculatorsSuite() {
     tenureYears: 25,
   });
 
-  // 9. EIBOR Rate Shock
+  // 9. EIBOR Rate Shock (auto-synced with live CBUAE 3M EIBOR)
   const [shockIn, setShockIn] = useState({
     loanAed: 2_800_000,
     tenureYears: 25,
@@ -260,6 +260,22 @@ export function AllMortgageCalculatorsSuite() {
     eibor3mPct: EIBOR_SNAPSHOT.latest.threeMonth,
     bankMarginPct: 1.5,
   });
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/rates/live', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const live3m = Number(d?.snapshot?.eibor?.threeMonth);
+        if (active && Number.isFinite(live3m) && live3m > 0) {
+          setShockIn((prev) => ({ ...prev, eibor3mPct: live3m }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 10. CC Limit Optimizer
   const [ccStressRate, setCcStressRate] = useState(5.99);

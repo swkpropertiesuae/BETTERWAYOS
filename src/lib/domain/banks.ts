@@ -221,17 +221,18 @@ export const UAE_BANKS: UaeBank[] = [
 
 export const EIBOR_SNAPSHOT = {
   source: 'https://centralbank.ae/en/forex-eibor/eibor-rates/',
-  // Fixing of 30 Nov 2026 (value date 04 Dec 2026), read from centralbank.ae on 30 Nov 2026.
-  asOfDate: '2026-11-30',
-  valueDate: '2026-12-04',
+  // Official CBUAE fixing of Friday 04 Dec 2026 (value date 08 Dec 2026), published 12:15 PM GST on centralbank.ae.
+  asOfDate: '2026-12-04',
+  valueDate: '2026-12-08',
   /** CBUAE base rate (Overnight Deposit Facility), 3.90% since 17 Sep 2026; held 28 Oct and 19 Nov 2026. */
   baseRatePct: 3.9,
   latest: {
-    overnight: 3.725,
-    oneMonth: 4.27352,
-    threeMonth: 4.41238,
-    sixMonth: 4.6915,
-    oneYear: 4.79247,
+    overnight: 3.7545,
+    oneWeek: 3.9949,
+    oneMonth: 4.31614,
+    threeMonth: 4.49215,
+    sixMonth: 4.73946,
+    oneYear: 4.7616,
   },
   history: [
     { date: '2026-08-07', overnight: 3.581, oneMonth: 3.779, threeMonth: 3.873, sixMonth: 4.005, oneYear: 4.259 },
@@ -245,7 +246,9 @@ export const EIBOR_SNAPSHOT = {
     { date: '2026-11-06', overnight: 3.665, oneMonth: 4.143, threeMonth: 4.207, sixMonth: 4.687, oneYear: 4.804 },
     { date: '2026-11-13', overnight: 3.620, oneMonth: 4.165, threeMonth: 4.402, sixMonth: 4.508, oneYear: 4.799 },
     { date: '2026-11-20', overnight: 3.743, oneMonth: 4.203, threeMonth: 4.320, sixMonth: 4.572, oneYear: 4.709 },
-    { date: '2026-11-30', overnight: 3.725, oneMonth: 4.274, threeMonth: 4.412, sixMonth: 4.692, oneYear: 4.792 },
+    { date: '2026-11-30', overnight: 3.725, oneMonth: 4.27352, threeMonth: 4.41238, sixMonth: 4.6915, oneYear: 4.79247 },
+    { date: '2026-12-01', overnight: 3.71305, oneMonth: 4.26881, threeMonth: 4.43819, sixMonth: 4.70531, oneYear: 4.71658 },
+    { date: '2026-12-04', overnight: 3.7545, oneMonth: 4.31614, threeMonth: 4.49215, sixMonth: 4.73946, oneYear: 4.7616 },
   ],
 };
 
