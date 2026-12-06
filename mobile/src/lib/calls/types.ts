@@ -15,19 +15,25 @@ export interface CallRecord {
   group?: {
     channel: string;
     title: string;
-    invitees: { id: string; name: string }[];
+    invitees: { id: string; name: string; invitedAt?: string }[];
     joined: string[];
     declined: string[];
   };
 }
 
-/** Someone else in the call, as the signalling room sees them. `streamUrl` is set once media flows. */
+/** Someone else connected to the call. `streamUrl` is set while their camera is on. */
 export interface CallPeer {
   peerId: string;
   userId: string;
   name: string;
   streamUrl: string | null;
   connected: boolean;
+}
+
+/** Where and how this member joins the call's LiveKit room (from GET /calls?id). */
+export interface LiveKitJoin {
+  url: string;
+  token: string;
 }
 
 export interface IceServer {

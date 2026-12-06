@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
@@ -8,8 +8,9 @@ import { VideoView } from '@/components/rtc-view';
 import { Avatar, tap, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { callsSupported, createCallMedia, ringtone } from '@/lib/calls/media';
-import { isTerminalCall, type CallMedia, type CallPeer, type CallRecord, type IceServer, type MediaState } from '@/lib/calls/types';
+import { callsSupported, createCallMedia } from '@/lib/calls/media';
+import { endNativeCall, ensureNativeCall, hasNativeCall, nativeConnected, nativeFailed, setNativeMuteHandler } from '@/lib/calls/native-ring';
+import { isTerminalCall, type CallMedia, type CallPeer, type CallRecord, type LiveKitJoin, type MediaState } from '@/lib/calls/types';
 import { useLive } from '@/lib/live';
 import { useApi } from '@/lib/use-api';
 import { Brand } from '@/lib/theme';
@@ -17,15 +18,17 @@ import { Brand } from '@/lib/theme';
 const RING_MS = 45_000;
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const ENDED_LABEL: Record<string, string> = { declined: 'Declined', missed: 'No answer', cancelled: 'Call cancelled', ended: 'Call ended' };
+// In-app ring for phones the system ring did not reach (no VoIP token yet): vibrate until answered.
+const ringtone = { start: () => Vibration.vibrate([0, 800, 600], true), stop: () => Vibration.cancel() };
 
-/** Full-screen voice/video call (1:1 or desk group): incoming ring, outgoing ring, and the connected call. */
+/** Full-screen voice/video call (1:1, desk or ad-hoc group): incoming ring, outgoing ring, and the connected call. */
 export default function CallScreen() {
   const insets = useSafeAreaInsets();
   const { id, answer } = useLocalSearchParams<{ id: string; answer?: string }>();
   const { user } = useAuth();
-  const { data, error, reload } = useApi<{ call: CallRecord; iceServers: IceServer[] }>(`/calls?id=${encodeURIComponent(id)}`, { pollMs: 2_500 });
+  const { data, error, reload } = useApi<{ call: CallRecord; livekit: LiveKitJoin | null }>(`/calls?id=${encodeURIComponent(id)}`, { pollMs: 2_500 });
   const call = data?.call ?? null;
-  const ice = data?.iceServers;
+  const livekit = data?.livekit;
   const [media, setMedia] = useState<MediaState>('idle');
   const [localUrl, setLocalUrl] = useState<string | null>(null);
   const [peers, setPeers] = useState<CallPeer[]>([]);
@@ -47,6 +50,7 @@ export default function CallScreen() {
 
   const act = useCallback(
     async (action: 'accept' | 'decline' | 'end' | 'timeout') => {
+      if (action !== 'accept') void endNativeCall(id, false);
       await api('/calls', { body: { action, callId: id } }).catch(() => {});
       // Declining a group call only takes you out; the call goes on for the others.
       if (action === 'decline' && group) {
@@ -77,19 +81,36 @@ export default function CallScreen() {
 
   const startMedia = useCallback(
     async (c: CallRecord) => {
-      if (engine.current || !user || !ice) return;
-      const m = createCallMedia(c, ice, user.id, { onState: setMedia, onLocalStream: setLocalUrl, onPeers: setPeers });
+      if (engine.current || !user || livekit === undefined) return;
+      if (!livekit) {
+        if (closing.current) return;
+        closing.current = true;
+        Alert.alert('Calls are not set up', 'The call server is not configured yet. Ask your admin to finish the LiveKit setup.');
+        void act('end');
+        router.back();
+        return;
+      }
+      const m = createCallMedia(c, livekit, user.id, {
+        onState: (s) => {
+          setMedia(s);
+          if (s === 'connected') void nativeConnected(c.id);
+        },
+        onLocalStream: setLocalUrl,
+        onPeers: setPeers,
+      });
       engine.current = m;
       try {
+        await ensureNativeCall(c.id, c.group ? c.group.title : c.callerId === user.id ? c.calleeName : c.callerName, c.video);
         await m.start();
       } catch (err) {
         warn();
+        void nativeFailed(c.id);
         Alert.alert(c.video ? 'Camera or microphone blocked' : 'Microphone blocked', 'Allow access in Settings to make calls.');
         void act('end');
         throw err;
       }
     },
-    [ice, user, act],
+    [livekit, user, act],
   );
 
   // React to the call's lifecycle.
@@ -98,6 +119,7 @@ export default function CallScreen() {
     const terminal = isTerminalCall(call.status);
     if (terminal) {
       ringtone.stop();
+      void endNativeCall(call.id, true);
       void engine.current?.stop();
       engine.current = null;
       if (!closing.current) {
@@ -109,7 +131,7 @@ export default function CallScreen() {
     if (incoming && !rang.current) {
       rang.current = true;
       if (answer === '1') void act('accept'); // tapped Answer on the notification
-      else if (call.status === 'ringing') ringtone.start();
+      else if (call.status === 'ringing' && !hasNativeCall(call.id)) ringtone.start(); // the system is already ringing otherwise
     }
     if (!incoming) ringtone.stop();
     // The caller connects right away so audio starts the moment the other side answers.
@@ -130,10 +152,22 @@ export default function CallScreen() {
         void engine.current.stop();
         engine.current = null;
       }
-      if (!closing.current) void api('/calls', { body: { action: 'end', callId: id } }).catch(() => {});
+      if (!closing.current) {
+        void endNativeCall(id, false);
+        void api('/calls', { body: { action: 'end', callId: id } }).catch(() => {});
+      }
     },
     [id],
   );
+
+  // The mute button on the system call screen (lock screen, CallKit) reaches the microphone.
+  useEffect(() => {
+    setNativeMuteHandler((m) => {
+      engine.current?.setMuted(m);
+      setMuted(m);
+    });
+    return () => setNativeMuteHandler(null);
+  }, []);
 
   const toggle = (what: 'mute' | 'video' | 'speaker' | 'flip') => {
     tap();
@@ -166,16 +200,22 @@ export default function CallScreen() {
 
   const live = peers.filter((p) => p.streamUrl);
   const showVideo = !!call?.video && inCall && live.length > 0;
-  const tile = live.length > 1 ? styles.tileHalf : styles.tileFull;
+  // 1 full screen, up to 4 in a 2×2, then 2 or 3 columns; beyond 12 the first 12 are shown.
+  const shown = live.slice(0, 12);
+  const cols = shown.length <= 1 ? 1 : shown.length <= 6 ? 2 : 3;
+  const rows = Math.ceil(shown.length / cols) || 1;
+  const tile = { width: `${100 / cols}%` as const, height: `${100 / rows}%` as const, borderWidth: shown.length > 1 ? 1 : 0, borderColor: '#0a0d0c' };
+  // People already in the call can't be added again; someone who declined or left can be rung again.
+  const members = !call ? [] : group ? group.joined : [call.callerId, call.calleeId];
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 28 }]}>
       {showVideo ? (
         <View style={styles.grid}>
-          {live.map((p) => (
+          {shown.map((p) => (
             <View key={p.peerId} style={tile}>
               <VideoView streamURL={p.streamUrl!} style={StyleSheet.absoluteFill} zOrder={0} />
-              {live.length > 1 ? <Txt style={styles.tileName}>{p.name}</Txt> : null}
+              {shown.length > 1 ? <Txt style={styles.tileName}>{p.name}</Txt> : null}
             </View>
           ))}
         </View>
@@ -223,6 +263,13 @@ export default function CallScreen() {
             ) : (
               <RoundButton icon="speaker" label="Speaker" active={speaker} onPress={() => toggle('speaker')} />
             )}
+            {inCall && callsSupported ? (
+              <RoundButton
+                icon="personAdd"
+                label="Add"
+                onPress={() => router.push({ pathname: '/call-people', params: { callId: id, video: call?.video ? '1' : '0', exclude: members.join(',') } })}
+              />
+            ) : null}
           </View>
           <RoundButton icon="hangup" label={group ? 'Leave' : 'End call'} color="#E5484D" onPress={() => void act('end')} big />
         </View>
@@ -264,13 +311,11 @@ const styles = StyleSheet.create({
   name: { color: '#fff', marginTop: 8 },
   status: { color: 'rgba(255,255,255,0.72)', fontSize: 16 },
   grid: { ...StyleSheet.absoluteFill, flexDirection: 'row', flexWrap: 'wrap' },
-  tileFull: { width: '100%', height: '100%' },
-  tileHalf: { width: '50%', height: '50%', borderWidth: 1, borderColor: '#0a0d0c' },
   tileName: { position: 'absolute', left: 8, bottom: 8, color: '#fff', fontSize: 12, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 6, borderRadius: 6 },
   people: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, marginTop: 18, maxWidth: 320 },
   pip: { position: 'absolute', right: 16, width: 108, height: 160, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222', zIndex: 2 },
   pipLarge: { width: 132, height: 196 },
   answerRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', paddingHorizontal: 32 },
   controls: { alignItems: 'center', gap: 28 },
-  controlRow: { flexDirection: 'row', gap: 28 },
+  controlRow: { flexDirection: 'row', gap: 22 },
 });

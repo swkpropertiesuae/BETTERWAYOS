@@ -1,4 +1,4 @@
-/** Voice/video calls between staff (1:1 and desk group calls), signalled over the in-house WebRTC meeting rooms. */
+/** Voice/video calls between staff (1:1, desk and ad-hoc group calls); media runs through self-hosted LiveKit. */
 export type CallStatus = 'ringing' | 'accepted' | 'declined' | 'missed' | 'cancelled' | 'ended';
 export type CallAction = 'accept' | 'decline' | 'cancel' | 'end' | 'timeout';
 
@@ -19,16 +19,18 @@ export interface CallRecord {
 }
 
 export interface GroupCall {
+  /** Desk channel the call belongs to; '' for an ad-hoc call (people picked by hand or added mid-call). */
   channel: string;
   title: string;
-  invitees: Array<{ id: string; name: string }>;
+  /** `invitedAt` is set for people added after the start, so their ring window starts then. */
+  invitees: Array<{ id: string; name: string; invitedAt?: string }>;
   /** Who is in the call now (the starter joins straight away). */
   joined: string[];
   declined: string[];
 }
 
-/** Mesh WebRTC sends every stream to every peer, so phones cope with about this many. */
-export const GROUP_CALL_MAX = 8;
+/** People in one call, starter included. The SFU forwards streams, so this is a UI/bandwidth cap, not a mesh limit. */
+export const GROUP_CALL_MAX = 32;
 
 /** How long a call rings before it counts as missed (WhatsApp rings for about 45 s). */
 export const RING_TIMEOUT_MS = 45_000;
@@ -48,7 +50,44 @@ export function isPendingFor(call: CallRecord, userId: string, now = Date.now())
   const g = call.group;
   if (!g || isTerminal(effectiveStatus(call, now))) return false;
   if (!g.invitees.some((i) => i.id === userId) || g.joined.includes(userId) || g.declined.includes(userId)) return false;
-  return now - Date.parse(call.createdAt) <= RING_TIMEOUT_MS;
+  const invitedAt = g.invitees.find((i) => i.id === userId)?.invitedAt ?? call.createdAt;
+  return now - Date.parse(invitedAt) <= RING_TIMEOUT_MS;
+}
+
+/** "Warda, Shabib & Omar" style title for an ad-hoc call. */
+export function adhocTitle(names: string[]): string {
+  const first = names.map((n) => n.split(' ')[0]);
+  return first.length <= 3 ? first.join(', ').replace(/, ([^,]*)$/, ' & $1') : `${first.slice(0, 2).join(', ')} & ${first.length - 2} others`;
+}
+
+/**
+ * Adds people to a running call. A 1:1 call becomes an ad-hoc group call (both people stay in);
+ * only someone in the call can add, and the total stays within GROUP_CALL_MAX.
+ */
+export function inviteToCall(call: CallRecord, inviterId: string, people: Array<{ id: string; name: string }>, now = Date.now()): { call: CallRecord; added: string[] } | { error: string } {
+  const cur = effectiveStatus(call, now);
+  if (isTerminal(cur)) return { error: 'This call has ended.' };
+  const stamp = new Date(now).toISOString();
+  const g: GroupCall = call.group ?? {
+    channel: '',
+    title: '',
+    invitees: [{ id: call.calleeId, name: call.calleeName }],
+    joined: cur === 'accepted' ? [call.callerId, call.calleeId] : [call.callerId],
+    declined: [],
+  };
+  if (!g.joined.includes(inviterId)) return { error: 'Join the call before adding people.' };
+  const fresh = people.filter((p) => p.id !== call.callerId && !g.invitees.some((i) => i.id === p.id));
+  // Someone who declined or left earlier can be rung again.
+  const again = people.filter((p) => g.invitees.some((i) => i.id === p.id) && !g.joined.includes(p.id));
+  if (1 + g.invitees.length + fresh.length > GROUP_CALL_MAX) return { error: `A call can have up to ${GROUP_CALL_MAX} people.` };
+  const invitees = [
+    ...g.invitees.map((i) => (again.some((a) => a.id === i.id) ? { ...i, invitedAt: stamp } : i)),
+    ...fresh.map((p) => ({ id: p.id, name: p.name, invitedAt: stamp })),
+  ];
+  const added = [...fresh, ...again].map((p) => p.id);
+  const declined = g.declined.filter((d) => !added.includes(d));
+  const title = g.channel ? g.title : adhocTitle([call.callerName, ...invitees.map((i) => i.name)]);
+  return { call: { ...call, calleeId: '', calleeName: title, group: { ...g, title, invitees, declined } }, added };
 }
 
 export function isCallMember(call: CallRecord, userId: string): boolean {

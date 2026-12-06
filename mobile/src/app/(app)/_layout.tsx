@@ -27,6 +27,7 @@ export default function AppLayout() {
       <Stack.Screen name="advance" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
       <Stack.Screen name="check-in" options={{ presentation: 'fullScreenModal', headerShown: false }} />
       <Stack.Screen name="call/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
+      <Stack.Screen name="call-people" options={{ presentation: 'modal', title: 'New call' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="digital-card" options={{ title: 'Digital NFC Card' }} />
       <Stack.Screen name="calculator" options={{ title: 'Quick quote' }} />

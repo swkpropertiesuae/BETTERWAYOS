@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { Alert, Platform, RefreshControl, ScrollView, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Avatar, Card, Divider, ErrorBanner, IconBubble, ListRow, ScreenHeader, SectionHeader, Txt } from '@/components/ui';
@@ -67,7 +67,17 @@ export default function Inbox() {
       <View style={{ paddingHorizontal: space.xl, paddingBottom: 120 }}>
         {summary.error ? <ErrorBanner message={summary.error.message} onRetry={summary.reload} /> : null}
 
-        <SectionHeader title={user?.isOwner ? 'Team' : 'People'} />
+        <SectionHeader
+          title={user?.isOwner ? 'Team' : 'People'}
+          action={Platform.OS === 'web' ? undefined : 'New call'}
+          onAction={() =>
+            Alert.alert('New call', 'Pick one person or several for a group call.', [
+              { text: 'Voice call', onPress: () => router.push({ pathname: '/call-people', params: { video: '0' } }) },
+              { text: 'Video call', onPress: () => router.push({ pathname: '/call-people', params: { video: '1' } }) },
+              { text: 'Cancel', style: 'cancel' },
+            ])
+          }
+        />
         <Card padded={false}>
           {people.map((p, i) => (
             <View key={p.userId}>

@@ -5,6 +5,8 @@ import { broadcastLive } from '@/lib/live/broadcast';
 import { DEFAULT_MEETING_CONNECTORS, generateRoomCode, type IceServerEntry, type MeetingConnectorConfig, type MeetingRoom } from '@/lib/meetings/types';
 import { deleteSetting, readSetting, writeSetting } from '@/lib/office/store';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { sendCallEndedPush } from '@/lib/notifications/voip-push';
+import { livekitCloseRoom } from './livekit';
 import { callLogText, effectiveStatus, isBusyFor, isTerminal, type CallRecord } from './logic';
 
 const callKey = (id: string) => `call:${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
@@ -31,7 +33,7 @@ export async function getChannelCall(channel: string): Promise<CallRecord | null
   return call && !isTerminal(effectiveStatus(call)) ? call : null;
 }
 
-/** Starts a desk group call: the starter is in straight away, every invitee who is free gets rung. */
+/** Starts a group call (desk, or ad-hoc when `channel` is ''): the starter is in straight away, every free invitee gets rung. */
 export async function createGroupCall(
   starter: { id: string; name: string },
   channel: string,
@@ -77,10 +79,19 @@ export async function createGroupCall(
     await Promise.all(invitees.map(async (i) => ((isBusyFor(await getActiveCall(i.id), i.id)) ? null : i.id)))
   ).filter((x): x is string => !!x);
   await Promise.all([
-    writeSetting(channelKey(channel), id, starter.id),
+    ...(channel ? [writeSetting(channelKey(channel), id, starter.id)] : []),
     ...[starter.id, ...free].map((uid) => writeSetting(activeKey(uid), id, starter.id)),
   ]);
   return { call, rung: free };
+}
+
+/** The people in `ids` not tied up by another call, so only they get rung. */
+export async function freeUsers(ids: string[], callId: string): Promise<string[]> {
+  const res = await Promise.all(ids.map(async (uid) => {
+    const active = await getActiveCall(uid);
+    return active && active.id !== callId && isBusyFor(active, uid) ? null : uid;
+  }));
+  return res.filter((x): x is string => !!x);
 }
 
 /** Marks a member as in this call, so 1:1 calls to them get "busy". */
@@ -146,6 +157,14 @@ export async function finishCall(call: CallRecord, actorId: string): Promise<voi
   const room = await readSetting<MeetingRoom | null>(roomKey(call.roomId), null).catch(() => null);
   if (room && room.status !== 'ended') await writeSetting(roomKey(call.roomId), { ...room, status: 'ended', activeParticipants: [], updatedAt: done.endedAt }, actorId);
   await deleteSetting(signalKey(call.roomId)).catch(() => undefined);
+  await livekitCloseRoom(call.roomId);
+  // Phones still ringing with the app killed (Android) stop now instead of at their own timeout.
+  const stillRinging = call.group ? call.group.invitees.map((i) => i.id).filter((uid) => !call.group!.joined.includes(uid)) : call.answeredAt ? [] : [call.calleeId];
+  await sendCallEndedPush(stillRinging, call.id, done.status === 'missed' ? 'unanswered' : 'remoteEnded').catch(() => undefined);
+  if (call.group && !call.group.channel) {
+    await broadcastLive(members, 'call', { callId: call.id, status: done.status }); // ad-hoc: no chat to leave a line in
+    return;
+  }
 
   // Leave a call line in the chat, from the caller's side, like a messenger's call bubble.
   const chatChannel = call.group ? call.group.channel : dmChannelFor(call.callerId, call.calleeId);

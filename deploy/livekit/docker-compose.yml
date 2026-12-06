@@ -1,0 +1,19 @@
+# Self-hosted LiveKit for Betterway calls. Run on a Linux server with a public IP:
+#   ./setup.sh calls.yourdomain.com turn.yourdomain.com   (once)
+#   docker compose up -d
+services:
+  caddy:
+    image: livekit/caddyl4
+    command: run --config /etc/caddy.yaml --adapter yaml
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./caddy.yaml:/etc/caddy.yaml
+      - ./caddy_data:/data
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --config /etc/livekit.yaml
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLogText, effectiveStatus, isBusy, isBusyFor, isPendingFor, nextGroupCall, nextStatus, RING_TIMEOUT_MS, type CallRecord } from '@/lib/calls/logic';
+import { adhocTitle, callLogText, effectiveStatus, GROUP_CALL_MAX, inviteToCall, isBusy, isBusyFor, isPendingFor, nextGroupCall, nextStatus, RING_TIMEOUT_MS, type CallRecord } from '@/lib/calls/logic';
 
 const t0 = Date.parse('2026-12-06T10:00:00Z');
 const base: CallRecord = {
@@ -78,10 +78,33 @@ describe('group calls', () => {
   });
 
   it('caps the call and counts busy members', () => {
-    const full = { ...group, group: { ...group.group!, joined: ['a', '1', '2', '3', '4', '5', '6', '7'] } };
+    const full = { ...group, group: { ...group.group!, joined: ['a', ...Array.from({ length: GROUP_CALL_MAX - 1 }, (_, i) => String(i))] } };
     expect(nextGroupCall(full, 'accept', 'b', t0)).toHaveProperty('error');
     expect(isBusyFor(group, 'a', t0)).toBe(true);
     expect(isBusyFor(step(group, 'decline', 'b'), 'b', t0)).toBe(false);
     expect(callLogText({ ...group, status: 'missed' })).toBe('📞 Missed group voice call');
+  });
+});
+
+describe('adding people to a call', () => {
+  it('turns an answered 1:1 call into an ad-hoc group call with both people still in', () => {
+    const live: CallRecord = { ...base, status: 'accepted', answeredAt: new Date(t0).toISOString() };
+    const res = inviteToCall(live, 'b', [{ id: 'c', name: 'Lina Haddad' }], t0 + 1000);
+    if ('error' in res) throw new Error(res.error);
+    expect(res.added).toEqual(['c']);
+    expect(res.call.group?.channel).toBe('');
+    expect(res.call.group?.joined).toEqual(['a', 'b']);
+    expect(res.call.group?.title).toBe('Sara, Omar & Lina');
+    // The late invitee's ring window starts when they were added, not when the call started.
+    expect(isPendingFor(res.call, 'c', t0 + RING_TIMEOUT_MS + 500)).toBe(true);
+  });
+
+  it('only people in the call can add, and ended calls refuse', () => {
+    expect(inviteToCall(base, 'b', [{ id: 'c', name: 'C' }], t0)).toHaveProperty('error'); // callee has not answered
+    expect(inviteToCall({ ...base, status: 'ended' }, 'a', [{ id: 'c', name: 'C' }], t0)).toHaveProperty('error');
+  });
+
+  it('shortens long titles', () => {
+    expect(adhocTitle(['Sara Khan', 'Omar Ali', 'Lina H', 'Ziad M', 'Noor A'])).toBe('Sara, Omar & 3 others');
   });
 });

@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { api } from './api';
+import { nativeRingReady } from './calls/native-ring';
 import type { CallRecord } from './calls/types';
 import { onLive, useLiveConnected } from './live';
 
@@ -18,8 +19,9 @@ export function openIncomingCall(callId: string, answer = false) {
 
 async function checkRinging() {
   const res = await api<{ call: CallRecord | null }>('/calls').catch(() => null);
-  const call = res?.call;
-  if (call && call.status === 'ringing') openIncomingCall(call.id);
+  // The server only returns a call that is ringing for me (incl. being added to a running group call).
+  // With the system ring set up, the phone's own call screen handles it instead.
+  if (res?.call && !nativeRingReady()) openIncomingCall(res.call.id);
 }
 
 /**
@@ -36,7 +38,7 @@ export function useIncomingCalls(enabled: boolean, meId: string | undefined) {
     });
     const sub = Notifications.addNotificationReceivedListener((n) => {
       const d = n.request.content.data;
-      if (d?.type === 'call' && typeof d.callId === 'string') openIncomingCall(d.callId);
+      if (d?.type === 'call' && typeof d.callId === 'string' && !nativeRingReady()) openIncomingCall(d.callId);
     });
     const app = AppState.addEventListener('change', (s) => s === 'active' && void checkRinging());
     const poll = live ? null : setInterval(() => AppState.currentState === 'active' && void checkRinging(), 5_000);

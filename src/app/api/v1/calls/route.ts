@@ -3,7 +3,9 @@ import { requireSession } from '@/lib/auth/session';
 import { CHAT_CHANNEL_LABELS, canAccessChannel, chatRecipients, normalizeChannel } from '@/lib/chat/access';
 import {
   effectiveStatus,
+  adhocTitle,
   GROUP_CALL_MAX,
+  inviteToCall,
   isBusyFor,
   isCallMember,
   isPendingFor,
@@ -13,19 +15,31 @@ import {
   type CallAction,
   type CallRecord,
 } from '@/lib/calls/logic';
-import { claimMember, createCall, createGroupCall, finishCall, getActiveCall, getCall, getChannelCall, iceServers, releaseMember, saveCall } from '@/lib/calls/store';
+import { livekitConfigured, livekitJoin, livekitParticipantCount } from '@/lib/calls/livekit';
+import { claimMember, createCall, createGroupCall, finishCall, freeUsers, getActiveCall, getCall, getChannelCall, iceServers, releaseMember, saveCall } from '@/lib/calls/store';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { readSetting } from '@/lib/office/store';
 import { dispatchExpoPushToUsers } from '@/lib/notifications/push-dispatch';
+import { sendIncomingCallPush } from '@/lib/notifications/voip-push';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
-/** How long a live group call can sit with nobody's app heartbeating before it is closed. */
+/** How long a live call can sit with nobody connected before it is closed. */
 const GROUP_IDLE_MS = 30_000;
 
 async function ring(call: CallRecord, to: string[], title: string, body: string) {
   if (!to.length) return;
   await broadcastLive(to, 'call', { callId: call.id, status: 'ringing' });
-  await dispatchExpoPushToUsers(to, {
+  // Native ring first (CallKit / Android call screen, works with the app killed); a phone without a
+  // VoIP token (older app, simulator, Firebase not set up) gets the high-priority notification instead.
+  const fallback = await sendIncomingCallPush(to, {
+    serverCallId: call.id,
+    hasVideo: call.video,
+    startedAt: call.createdAt,
+    caller: { id: call.callerId, displayName: call.group ? `${call.callerName} · ${call.group.title}` : call.callerName },
+    metadata: { group: call.group ? '1' : '0' },
+  }).catch(() => to);
+  if (!fallback.length) return;
+  await dispatchExpoPushToUsers(fallback, {
     title,
     body,
     channelId: 'messages',
@@ -39,9 +53,11 @@ async function ring(call: CallRecord, to: string[], title: string, body: string)
   });
 }
 
-/** Group call whose members all vanished (apps killed): nobody is heartbeating in its room. */
+/** A live call whose members all vanished (apps killed, phones off): nobody is connected to its room. */
 async function isAbandoned(call: CallRecord): Promise<boolean> {
-  if (!call.group || effectiveStatus(call) !== 'accepted') return false;
+  if (effectiveStatus(call) !== 'accepted' || Date.now() - Date.parse(call.answeredAt ?? call.createdAt) < GROUP_IDLE_MS) return false;
+  if (livekitConfigured()) return (await livekitParticipantCount(call.roomId)) === 0;
+  if (!call.group) return false;
   const room = await readSetting<{ activeParticipants?: Array<{ lastSeenAt: string }> } | null>(`office:meetings:${call.roomId}`, null).catch(() => null);
   const now = Date.now();
   const alive = (room?.activeParticipants ?? []).some((p) => now - Date.parse(p.lastSeenAt) < GROUP_IDLE_MS);
@@ -68,7 +84,8 @@ export async function GET(req: Request) {
   if (status !== call.status) after(() => finishCall({ ...call, status }, me)); // rang out or emptied with nobody left to say so
   const ringingForMe = call.group ? isPendingFor(call, me) : status === 'ringing' && call.calleeId === me;
   if (!id && !ringingForMe) return NextResponse.json({ call: null });
-  return NextResponse.json({ call: { ...call, status }, iceServers: await iceServers() }, { headers: { 'Cache-Control': 'no-store' } });
+  const livekit = isTerminal(status) ? null : await livekitJoin(call.roomId, auth.user);
+  return NextResponse.json({ call: { ...call, status }, iceServers: await iceServers(), livekit }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(req: Request) {
@@ -76,8 +93,42 @@ export async function POST(req: Request) {
   if ('error' in auth) return auth.error;
   const me = { id: auth.user.id, name: auth.user.name };
   try {
-    const body = (await req.json()) as { action?: string; calleeId?: string; channel?: string; video?: boolean; callId?: string };
+    const body = (await req.json()) as { action?: string; calleeId?: string; channel?: string; video?: boolean; callId?: string; userIds?: string[] };
     const db = await getSupabaseAdmin();
+    const pickUsers = async (ids: unknown) => {
+      const want = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((x) => x && x !== me.id))].slice(0, GROUP_CALL_MAX);
+      if (!want.length) return [];
+      const { data } = await db.from('users').select('id,name,active').in('id', want);
+      return ((data ?? []) as Array<{ id: string; name: string; active?: boolean }>).filter((u) => u.active !== false).map((u) => ({ id: u.id, name: u.name }));
+    };
+
+    if (body.action === 'start' && Array.isArray(body.userIds) && body.userIds.length > 1) {
+      // Ad-hoc group call with people picked by hand.
+      if (isBusyFor(await getActiveCall(me.id), me.id)) return NextResponse.json({ error: 'You are already in a call.' }, { status: 409 });
+      const invitees = await pickUsers(body.userIds);
+      if (invitees.length < 2) return NextResponse.json({ error: 'Pick at least two people for a group call.' }, { status: 400 });
+      if (invitees.length + 1 > GROUP_CALL_MAX) return NextResponse.json({ error: `A call can have up to ${GROUP_CALL_MAX} people.` }, { status: 400 });
+      const video = body.video === true;
+      const title = adhocTitle([me.name, ...invitees.map((i) => i.name)]);
+      const { call, rung } = await createGroupCall(me, '', title, invitees, video);
+      after(() => ring(call, rung, me.name, video ? 'Incoming group video call' : 'Incoming group voice call'));
+      return NextResponse.json({ call }, { status: 201 });
+    }
+
+    if (body.action === 'invite') {
+      // Add people to a call in progress (turns a 1:1 call into a group call).
+      const call = await getCall(String(body.callId || ''));
+      if (!call || !isCallMember(call, me.id)) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
+      const people = await pickUsers(body.userIds);
+      if (!people.length) return NextResponse.json({ error: 'Choose someone to add.' }, { status: 400 });
+      const res = inviteToCall(call, me.id, people);
+      if ('error' in res) return NextResponse.json({ error: res.error }, { status: 409 });
+      await saveCall(res.call, me.id);
+      const free = await freeUsers(res.added, call.id);
+      await Promise.all(free.map((uid) => claimMember(res.call, uid)));
+      after(() => ring(res.call, free, `${me.name} · ${res.call.group!.title}`, res.call.video ? 'Incoming group video call' : 'Incoming group voice call'));
+      return NextResponse.json({ call: res.call, rung: free });
+    }
 
     if (body.action === 'start' && body.channel) {
       // Desk group call: everyone who can read the desk is invited.

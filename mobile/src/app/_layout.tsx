@@ -11,6 +11,8 @@ import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CALL_ANSWER, CALL_DECLINE, CHAT_READ, CHAT_REPLY, isActiveThread } from '@/lib/chat-notify'; // also registers the chat reply task
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
+import '@/lib/calls/globals'; // LiveKit WebRTC globals + system call UI listeners, before anything rings
+import { takePendingAnswer, unregisterVoipToken, useVoipTokenSync } from '@/lib/calls/native-ring';
 import { openIncomingCall, useIncomingCalls } from '@/lib/incoming-calls';
 import { startLive, stopLive } from '@/lib/live';
 import {
@@ -55,6 +57,7 @@ function Gate() {
   useEffect(() => {
     if (status !== 'signedIn') {
       void unregisterDevicePushToken();
+      void unregisterVoipToken();
       stopLive();
       return;
     }
@@ -80,6 +83,12 @@ function Gate() {
 
   // Handle taps & interactive notification action buttons (Open Case Desk, Review Approval, Scan QR, Mark Read)
   useIncomingCalls(status === 'signedIn' && !locked, user?.id);
+  useVoipTokenSync(status === 'signedIn');
+  useEffect(() => {
+    if (status !== 'signedIn' || locked) return;
+    const answered = takePendingAnswer();
+    if (answered) openIncomingCall(answered, true);
+  }, [status, locked]);
   const lastResponse = useLastNotificationResponse();
   const handledResponse = useRef<string | null>(null);
   useEffect(() => {

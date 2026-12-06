@@ -1,9 +1,9 @@
-import type { CallMedia, CallMediaHandlers, CallRecord, IceServer } from './types';
+import type { CallMedia, CallMediaHandlers, CallRecord, LiveKitJoin } from './types';
 
 /** Web preview: calls run in the phone app only. */
 export const callsSupported = false;
 
-export function createCallMedia(_call: CallRecord, _ice: IceServer[], _meId: string, h: CallMediaHandlers): CallMedia {
+export function createCallMedia(_call: CallRecord, _lk: LiveKitJoin, _meId: string, h: CallMediaHandlers): CallMedia {
   return {
     start: async () => h.onState('failed'),
     setMuted: () => {},
@@ -13,5 +13,3 @@ export function createCallMedia(_call: CallRecord, _ice: IceServer[], _meId: str
     stop: async () => {},
   };
 }
-
-export const ringtone = { start: () => {}, stop: () => {} };

@@ -23,7 +23,9 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Remind you to check in when you arrive at the Betterway office and to submit your daily close when you leave.",
         "NSMicrophoneUsageDescription": "Record voice messages and talk on Betterway calls.",
         "UIBackgroundModes": [
-          "audio"
+          "audio",
+          "voip",
+          "remote-notification"
         ]
       }
     },
@@ -49,7 +51,13 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.WAKE_LOCK",
-        "android.permission.BLUETOOTH_CONNECT"
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.MANAGE_OWN_CALLS",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_PHONE_CALL",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+        "android.permission.FOREGROUND_SERVICE_CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
@@ -100,7 +108,8 @@
         {
           "android": {
             "enableMinifyInReleaseBuilds": true,
-            "enableShrinkResourcesInReleaseBuilds": true
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "minSdkVersion": 26
           }
         }
       ],
@@ -124,6 +133,26 @@
         {
           "cameraPermission": "Turn on your camera for Betterway video calls.",
           "microphonePermission": "Record voice messages and talk on Betterway calls."
+        }
+      ],
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      [
+        "expo-callkit-telecom",
+        {
+          "iconTemplateIos": "./assets/adaptive-monochrome.png",
+          "notificationIconAndroid": "./assets/adaptive-monochrome.png",
+          "incomingCallTimeout": 45,
+          "outgoingCallTimeout": 60,
+          "includesCallsInRecents": true,
+          "supportsVideo": true,
+          "microphonePermission": "Talk on Betterway calls."
         }
       ]
     ],
