@@ -22,7 +22,7 @@ import { getActiveApiBaseUrl } from '@/lib/config';
 import { Brand, fontFor, radius, space, useTheme, type Theme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 
-type Variant = 'display' | 'title' | 'h2' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'numeral';
+type Variant = 'display' | 'title' | 'h2' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'field' | 'numeral';
 
 const TYPE: Record<Variant, TextStyle> = {
   display: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.9 },
@@ -32,6 +32,8 @@ const TYPE: Record<Variant, TextStyle> = {
   bodyStrong: { fontSize: 15, fontWeight: '600', lineHeight: 21 },
   caption: { fontSize: 13, lineHeight: 18 },
   label: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  /** Form field / group label. */
+  field: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
   numeral: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
 };
 
@@ -354,9 +356,7 @@ export function Field({ label, error, ...props }: TextInputProps & { label: stri
   const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      <Txt variant="caption" tone="text" style={{ fontWeight: '600' }}>
-        {label}
-      </Txt>
+      <Txt variant="field">{label}</Txt>
       <TextInput
         placeholderTextColor={t.textFaint}
         {...props}

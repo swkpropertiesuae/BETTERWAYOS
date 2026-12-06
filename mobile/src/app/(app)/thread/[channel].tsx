@@ -81,8 +81,8 @@ export default function Thread() {
               <View
                 style={[
                   styles.bubble,
-                  mine ? { backgroundColor: t.primary, borderBottomRightRadius: 6 } : { backgroundColor: t.surface, borderColor: t.border, borderWidth: StyleSheet.hairlineWidth, borderBottomLeftRadius: 6 },
-                  alert && { backgroundColor: `${t.danger}22`, borderColor: t.danger },
+                  mine ? { backgroundColor: t.primary, borderBottomRightRadius: 6 } : { backgroundColor: t.surfaceAlt, borderBottomLeftRadius: 6 },
+                  alert && { backgroundColor: `${t.danger}22`, borderColor: t.danger, borderWidth: StyleSheet.hairlineWidth },
                 ]}>
                 <Txt style={{ color: mine && !alert ? t.primaryText : t.text }}>{m.body}</Txt>
                 <Txt variant="caption" style={{ fontSize: 11, marginTop: 2, alignSelf: 'flex-end', color: mine && !alert ? `${t.primaryText}aa` : t.textFaint }}>

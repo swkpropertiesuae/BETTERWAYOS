@@ -104,7 +104,7 @@ export default function CommissionScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
       <Card style={{ gap: 4 }}>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           {x.status}
         </Txt>
         <Txt variant="title">{aed(f.gross)}</Txt>
@@ -190,7 +190,7 @@ export default function CommissionScreen() {
       ))}
       {admin && x.createdBy ? (
         <Card style={{ gap: space.sm }}>
-          <Txt variant="label" tone="muted">
+          <Txt variant="field">
             Record a payment
           </Txt>
           <Row style={{ gap: space.md }}>

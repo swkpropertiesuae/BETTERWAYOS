@@ -10,7 +10,7 @@ export default function AppLayout() {
       screenOptions={{
         headerTintColor: t.primary,
         headerStyle: { backgroundColor: t.bg },
-        headerTitleStyle: { color: t.text, fontFamily: fontFor(700) },
+        headerTitleStyle: { color: t.text, fontFamily: fontFor(800), fontSize: 18 },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: t.bg },

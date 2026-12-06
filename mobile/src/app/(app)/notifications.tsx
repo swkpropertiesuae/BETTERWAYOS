@@ -11,7 +11,7 @@ import {
   registerDeviceForPushNotifications,
   sendInstantTestNotification,
 } from '@/lib/notifications-engine';
-import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { Brand, fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { NotificationItem } from '@/lib/types';
 
@@ -66,7 +66,7 @@ export default function NotificationsScreen() {
       ListHeaderComponent={
         <View style={{ gap: space.md, marginBottom: space.sm }}>
           {/* Native Push & Sound Status Banner */}
-          <Card style={{ backgroundColor: Brand.navy, borderColor: 'rgba(215,177,88,0.35)' }}>
+          <Card style={{ backgroundColor: t.hero, borderColor: t.hero }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Txt variant="label" style={{ color: Brand.goldGleam }}>
@@ -116,14 +116,17 @@ export default function NotificationsScreen() {
                 <Pressable
                   key={id}
                   onPress={() => setFilter(id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  hitSlop={4}
                   style={[
                     styles.pill,
                     {
-                      backgroundColor: active ? t.primary : t.surface,
-                      borderColor: active ? t.primary : t.border,
+                      backgroundColor: active ? t.primary : t.surfaceAlt,
+                      borderColor: active ? t.primary : t.surfaceAlt,
                     },
                   ]}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#fff' : t.textMuted }}>{label}</Text>
+                  <Text style={{ fontSize: 14, fontFamily: fontFor(600), color: active ? t.primaryText : t.text }}>{label}</Text>
                 </Pressable>
               );
             })}
@@ -174,8 +177,8 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   pill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
     borderRadius: radius.pill,
     borderWidth: 1,
   },

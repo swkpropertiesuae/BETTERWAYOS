@@ -5,7 +5,7 @@ import { Button, Card, Divider, Field, Row, Segmented, Txt } from '@/components/
 import { COMPANY } from '@/lib/config';
 import { aed } from '@/lib/format';
 import { dbrPct, dubaiCashToClose, maxLtvPct, monthlyPayment, type Residency } from '@/lib/mortgage';
-import { Brand, radius, space, useTheme } from '@/lib/theme';
+import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
 const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0;
@@ -125,7 +125,7 @@ export default function Calculator() {
                     paddingVertical: 6,
                     borderRadius: radius.pill,
                     borderWidth: 1,
-                    borderColor: rate === String(b.rate) ? Brand.emerald : t.border,
+                    borderColor: rate === String(b.rate) ? t.primary : t.border,
                     backgroundColor: rate === String(b.rate) ? t.surfaceAlt : t.surface,
                   }}
                 >
