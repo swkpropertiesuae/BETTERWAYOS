@@ -4,6 +4,7 @@
  * its items are the sidebar links and the numbered workflow steps above each page.
  */
 import {
+  Handshake,
   BadgeCheck,
   BellRing,
   Banknote,
@@ -315,7 +316,10 @@ export const NAV: NavSection[] = [
   {
     key: 'website',
     label: 'Website & Social',
-    items: [{ label: 'Website studio', to: '/os/website-studio', icon: Globe, access: 'website', desc: 'Offers, bank rates and updates on betterwaymortgages.com' }],
+    items: [
+      { label: 'Website studio', to: '/os/website-studio', icon: Globe, access: 'website', desc: 'Offers, bank rates and updates on betterwaymortgages.com' },
+      { label: 'Partner agents', to: '/os/partners', icon: Handshake, access: 'admin', desc: 'Approve agents who apply online and record their payouts' },
+    ],
   },
   {
     key: 'team',

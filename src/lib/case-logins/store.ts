@@ -872,6 +872,28 @@ export async function listCaseLoginsForUser(user: SessionUser): Promise<CaseLogi
   return all.filter((r) => canUserViewCaseLogin(user, r));
 }
 
+/**
+ * The minimum a referring partner may see about each case they introduced: reference, client first name, stage and dates.
+ * No documents, income, bank, loan or rate details leave this function.
+ */
+export async function listPartnerReferralCases(partnerCode: string): Promise<
+  Array<{ refId: string; sourceLeadId?: string; clientFirstName: string; pipelineStage: StageCode; createdAt: string; updatedAt: string }>
+> {
+  const code = String(partnerCode || '').trim().toUpperCase();
+  if (!code) return [];
+  const all = await readAllCaseLoginsRaw();
+  return all
+    .filter((r) => (r.partnerRef || '').toUpperCase() === code)
+    .map((r) => ({
+      refId: r.refId,
+      sourceLeadId: r.sourceLeadId,
+      clientFirstName: String(r.mainApplicant?.fullName || '').trim().split(/\s+/)[0] || 'Client',
+      pipelineStage: r.pipelineStage,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+    }));
+}
+
 export async function listAllCaseLoginsSummaryForBoard(): Promise<
   Array<{
     id: string;
@@ -1045,6 +1067,8 @@ export async function createCaseLogin(
     updatedAt: nowIso,
     sourceLeadId: input.sourceLeadId ? clampString(input.sourceLeadId, 80) : undefined,
     leadChannel: clampString(input.leadChannel, 60) || 'Direct Advisory',
+    partnerRef: clampString(input.partnerRef ?? '', 20).toUpperCase().replace(/[^A-Z0-9-]/g, '') || undefined,
+    onlineConsent: input.onlineConsent,
     lifecycleStage: 'CLIENT_CASE_LOGIN',
     pipelineStage: stage,
     stageHistory: [
@@ -2622,6 +2646,8 @@ export async function uploadDocumentFromClientPortal(
     fileSizeBytes?: number;
     mimeType?: string;
     notes?: string;
+    /** Set only by the server after the file itself was stored (portal/documents/file). */
+    storagePath?: string;
   },
 ): Promise<ClientSafeCaseLogin> {
   const targetId = payload.targetCaseLoginId ? String(payload.targetCaseLoginId) : session.caseLoginId;
@@ -2665,6 +2691,7 @@ export async function uploadDocumentFromClientPortal(
     targetDoc.mimeType = clampString(payload.mimeType, 100) || 'application/pdf';
     targetDoc.uploadedAt = nowIso;
     targetDoc.uploadedBy = 'client';
+    targetDoc.storagePath = payload.storagePath || undefined;
     if (payload.notes) targetDoc.notes = clampString(payload.notes, 400);
 
     const docStats = summarizeDocuments(docs);
