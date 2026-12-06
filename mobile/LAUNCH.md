@@ -1,6 +1,6 @@
 # Launching Betterway on the App Store and Google Play
 
-The app talks to `https://betterwayos.vercel.app` (fallbacks in `app.json` → `extra`). Calls run on your own
+The app talks to `https://os.betterwaymortgages.com`, falling back to the Vercel URLs if it is unreachable (`app.json` → `extra`). Point that domain at the Vercel project (Vercel → Domains) before release. Calls run on your own
 LiveKit server and ring like a normal phone call (CallKit on iPhone, the system call screen on Android).
 
 Do these in order. Steps 1–3 are one-time.
