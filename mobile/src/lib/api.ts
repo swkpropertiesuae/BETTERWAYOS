@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import {
   getActiveApiBaseUrl,
   getApiBaseUrlCandidates,
+  isTrustedApiBaseUrl,
   normalizeApiBaseUrl,
   setActiveApiBaseUrl,
 } from './config';
@@ -36,7 +37,8 @@ export async function hydratePreferredServerUrl(): Promise<string> {
   try {
     const saved = await secure.get(K_API_BASE_URL);
     const clean = normalizeApiBaseUrl(saved);
-    if (clean) return setActiveApiBaseUrl(clean);
+    if (clean && isTrustedApiBaseUrl(clean)) return setActiveApiBaseUrl(clean);
+    if (saved) await secure.del(K_API_BASE_URL); // drop a stale or untrusted saved server
   } catch {
     /* ignore storage errors */
   }
@@ -47,6 +49,9 @@ export async function setPreferredServerUrl(rawUrl: string): Promise<string> {
   const clean = normalizeApiBaseUrl(rawUrl);
   if (!clean) {
     throw new ApiError('Enter a valid https:// server address.', 400);
+  }
+  if (!isTrustedApiBaseUrl(clean)) {
+    throw new ApiError('This server is not an approved Betterway server.', 403);
   }
   setActiveApiBaseUrl(clean);
   await secure.set(K_API_BASE_URL, clean).catch(() => {});
@@ -74,7 +79,8 @@ async function fetchWithTimeout(
 }
 
 export async function pingServerUrl(rawUrl?: string): Promise<{ ok: boolean; url: string; latencyMs: number; detail: string }> {
-  const target = normalizeApiBaseUrl(rawUrl) ?? getActiveApiBaseUrl();
+  const parsed = normalizeApiBaseUrl(rawUrl);
+  const target = parsed && isTrustedApiBaseUrl(parsed) ? parsed : getActiveApiBaseUrl();
   const started = Date.now();
   try {
     const res = await fetchWithTimeout(

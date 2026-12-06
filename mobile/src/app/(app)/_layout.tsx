@@ -10,7 +10,7 @@ export default function AppLayout() {
       screenOptions={{
         headerTintColor: t.primary,
         headerStyle: { backgroundColor: t.bg },
-        headerTitleStyle: { color: t.text, fontFamily: fontFor(700) },
+        headerTitleStyle: { color: t.text, fontFamily: fontFor(800), fontSize: 18 },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: t.bg },
@@ -26,6 +26,8 @@ export default function AppLayout() {
       <Stack.Screen name="bio-setup" options={{ ...sheet, sheetAllowedDetents: [0.5] }} />
       <Stack.Screen name="advance" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
       <Stack.Screen name="check-in" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+      <Stack.Screen name="call/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false, animation: 'fade' }} />
+      <Stack.Screen name="call-people" options={{ presentation: 'modal', title: 'New call' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="digital-card" options={{ title: 'Digital NFC Card' }} />
       <Stack.Screen name="calculator" options={{ title: 'Quick quote' }} />

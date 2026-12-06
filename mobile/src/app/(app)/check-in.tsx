@@ -13,6 +13,9 @@ import { useAuth } from '@/lib/auth';
 import { useOfficeDistance } from '@/lib/geofence';
 import { Brand, radius, space } from '@/lib/theme';
 
+// Full-screen camera surface: always ink, like the lock screen, regardless of theme.
+const INK = '#0a0d0c';
+
 type State =
   | { kind: 'scan' }
   | { kind: 'busy' }
@@ -71,7 +74,7 @@ export default function CheckIn() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: Brand.navy }}>
+    <View style={{ flex: 1, backgroundColor: INK }}>
       {mode === 'scan_reception' &&
       permission?.granted &&
       state.kind === 'scan' &&
@@ -110,7 +113,7 @@ export default function CheckIn() {
               key={id}
               onPress={() => setMode(id)}
               style={[styles.modeBtn, active && { backgroundColor: Brand.gold }]}>
-              <Text style={[styles.modeBtnText, { color: active ? Brand.navy : '#E5E7EB' }]}>{label}</Text>
+              <Text style={[styles.modeBtnText, { color: active ? INK : '#E5E7EB' }]}>{label}</Text>
             </Pressable>
           );
         })}
@@ -149,7 +152,7 @@ export default function CheckIn() {
               {badgeQr ? (
                 <Image source={{ uri: badgeQr }} style={{ width: 210, height: 210 }} contentFit="contain" />
               ) : (
-                <Txt variant="caption" style={{ color: Brand.navy }}>
+                <Txt variant="caption" style={{ color: INK }}>
                   Loading signed badge…
                 </Txt>
               )}

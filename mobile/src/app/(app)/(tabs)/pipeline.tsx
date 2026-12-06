@@ -5,6 +5,7 @@ import { FlatList, RefreshControl, ScrollView, TextInput, View } from 'react-nat
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Row, ScreenHeader, Segmented, Skeleton, Txt } from '@/components/ui';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { STAGES, stageOf } from '@/lib/stages';
+import { Icon } from '@/components/icon';
 import { fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { Lead, MortgageCase } from '@/lib/types';
@@ -69,13 +70,15 @@ export default function Pipeline() {
             { value: 'leads', label: 'Leads' },
           ]}
         />
-        <Row style={{ backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, height: 44 }}>
+        <Row style={{ backgroundColor: t.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: space.lg, height: 50 }}>
+          <Icon name="search" size={18} color={t.text} />
           <TextInput
             value={q}
             onChangeText={setQ}
             placeholder={view === 'cases' ? 'Search client, case, community' : 'Search name, reference, source'}
             placeholderTextColor={t.textFaint}
-            style={{ flex: 1, color: t.text, fontSize: 15, fontFamily: fontFor(400) }}
+            accessibilityLabel="Search pipeline"
+            style={{ flex: 1, height: 50, color: t.text, fontSize: 16, fontFamily: fontFor(500) }}
             clearButtonMode="while-editing"
             autoCorrect={false}
           />

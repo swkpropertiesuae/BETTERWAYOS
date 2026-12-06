@@ -124,7 +124,7 @@ export default function NewTask() {
       />
 
       <View style={{ gap: space.sm }}>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Priority
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -141,7 +141,7 @@ export default function NewTask() {
       </View>
 
       <View style={{ gap: space.sm }}>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Due
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -153,7 +153,7 @@ export default function NewTask() {
 
       {canAssign && team.length ? (
         <View style={{ gap: space.sm }}>
-          <Txt variant="label" tone="muted">
+          <Txt variant="field">
             Assign to
           </Txt>
           <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -182,7 +182,7 @@ export default function NewTask() {
       {/* All-Format File Attachments (PDF, Images, Office, Audio, Video, ZIP, etc.) */}
       <View style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Txt variant="label" tone="muted">
+          <Txt variant="field">
             Attachments (all formats · up to 25 MB)
           </Txt>
           {files.length > 0 ? (

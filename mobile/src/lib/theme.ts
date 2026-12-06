@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { useOwnerConfig } from './owner-config';
+import { DEFAULT_OWNER_UI_CONFIG, useOwnerConfig } from './owner-config';
 
 // Unified Corbel MortgageUAE — lighter Betterway logo emerald teal & champagne gold palette.
 export const Brand = {
@@ -15,50 +15,54 @@ export const Brand = {
   goldDeep: '#8a681c',
 };
 
+// Monochrome, high-contrast surfaces (ink buttons, flat grey fills, bold type) with
+// Betterway emerald and gold kept as the brand accents.
 const light = {
   scheme: 'light' as 'light' | 'dark',
-  bg: '#edf5f2',
+  bg: '#ffffff',
   surface: '#ffffff',
-  surfaceAlt: '#f3f9f7',
-  border: '#dce9e4',
-  text: '#10261f',
-  textMuted: '#56736a',
-  textFaint: '#829c94',
-  primary: Brand.teal,
+  surfaceAlt: '#f2f4f3',
+  border: '#e7eae9',
+  text: '#0a0d0c',
+  textMuted: '#545f5b',
+  textFaint: '#8a938f',
+  primary: '#0a0d0c',
   primaryText: '#ffffff',
-  accent: '#b0842c',
+  brand: Brand.teal,
+  accent: '#a87b22',
   gold: Brand.gold,
-  success: '#1b9474',
+  success: '#13865f',
   warning: '#a4640e',
-  danger: '#b83227',
+  danger: '#c1322a',
   info: '#226b80',
-  hero: Brand.navy,
-  heroText: '#f4fbf8',
-  heroMuted: '#cbe2d9',
-  cardRadius: 22,
+  hero: '#0a0d0c',
+  heroText: '#ffffff',
+  heroMuted: '#b8c2be',
+  cardRadius: 14,
 };
 
 const dark: typeof light = {
   scheme: 'dark',
-  bg: '#0b1512',
-  surface: '#14241f',
-  surfaceAlt: '#101d19',
-  border: '#213730',
-  text: '#eaf5f1',
-  textMuted: '#8ea9a0',
-  textFaint: '#627c73',
-  primary: '#34a889',
-  primaryText: '#ffffff',
+  bg: '#000000',
+  surface: '#121413',
+  surfaceAlt: '#1e2120',
+  border: '#2a2e2c',
+  text: '#ffffff',
+  textMuted: '#a3ada9',
+  textFaint: '#6f7975',
+  primary: '#ffffff',
+  primaryText: '#000000',
+  brand: '#3fc79e',
   accent: Brand.goldGleam,
   gold: Brand.goldGleam,
-  success: '#8adbc4',
+  success: '#5fd3ab',
   warning: '#f0b254',
-  danger: '#f27874',
+  danger: '#ff6b62',
   info: '#85c5d4',
-  hero: '#123e32',
-  heroText: '#f4fbf8',
-  heroMuted: '#a9c7bd',
-  cardRadius: 22,
+  hero: '#121413',
+  heroText: '#ffffff',
+  heroMuted: '#a3ada9',
+  cardRadius: 14,
 };
 
 export type Theme = typeof light;
@@ -73,18 +77,21 @@ export function useTheme(): Theme {
 
   return useMemo(() => {
     const base = scheme === 'dark' ? dark : light;
+    // Owner branding from the web OS still applies; untouched defaults keep the new look.
+    const ownerHero = config.heroBgColor && config.heroBgColor !== DEFAULT_OWNER_UI_CONFIG.heroBgColor;
+    const ownerRadius = config.cardRadiusPx && config.cardRadiusPx !== DEFAULT_OWNER_UI_CONFIG.cardRadiusPx;
     return {
       ...base,
-      primary: scheme === 'dark' ? base.primary : config.highlightColor || base.primary,
-      hero: scheme === 'dark' ? base.hero : config.heroBgColor || base.hero,
+      brand: scheme === 'dark' ? base.brand : config.highlightColor || base.brand,
+      hero: scheme !== 'dark' && ownerHero ? config.heroBgColor : base.hero,
       gold: config.goldColor || base.gold,
-      cardRadius: config.cardRadiusPx || base.cardRadius,
+      cardRadius: ownerRadius ? config.cardRadiusPx : base.cardRadius,
     };
   }, [scheme, config]);
 }
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
-export const radius = { sm: 10, md: 14, lg: 20, xl: 24, pill: 999 } as const;
+export const radius = { sm: 8, md: 10, lg: 14, xl: 18, pill: 999 } as const;
 
 /** Plus Jakarta Sans, the web OS font, one family per weight (React Native needs a family name per weight). */
 export const FONT_FILES = {

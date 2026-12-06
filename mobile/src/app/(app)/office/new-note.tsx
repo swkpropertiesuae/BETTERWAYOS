@@ -101,7 +101,7 @@ export default function NewNote() {
           </Row>
         </>
       ) : null}
-      <Txt variant="label" tone="muted">
+      <Txt variant="field">
         Who sees it
       </Txt>
       <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -109,7 +109,7 @@ export default function NewNote() {
           <Chip key={a.id} label={a.name} selected={audience === a.id} onPress={() => setAudience(a.id)} />
         ))}
       </Row>
-      <Txt variant="label" tone="muted">
+      <Txt variant="field">
         Colour
       </Txt>
       <Row style={{ gap: space.sm }}>

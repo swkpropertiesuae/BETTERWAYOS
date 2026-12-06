@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, TextInput, View } from 'react-native';
+import { FlatList, Platform, TextInput, View } from 'react-native';
 
 import { Badge, Card, EmptyState, ErrorBanner, Row, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { Icon } from '@/components/icon';
 import { fontFor, radius, space, useTheme } from '@/lib/theme';
 
 interface Hit {
@@ -51,6 +52,8 @@ export default function Search() {
       contentContainerStyle={{ padding: space.xl, gap: space.sm }}
       ListHeaderComponent={
         <View style={{ gap: space.md, marginBottom: space.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, height: 54, borderRadius: radius.pill, backgroundColor: t.surfaceAlt, paddingHorizontal: space.lg }}>
+          <Icon name="search" size={20} color={t.text} />
           <TextInput
             autoFocus
             value={q}
@@ -59,8 +62,10 @@ export default function Search() {
             placeholderTextColor={t.textFaint}
             autoCorrect={false}
             clearButtonMode="while-editing"
-            style={{ height: 48, borderRadius: radius.md, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, color: t.text, paddingHorizontal: space.lg, fontSize: 16, fontFamily: fontFor(400) }}
+            accessibilityLabel="Search"
+            style={[{ flex: 1, height: 54, color: t.text, fontSize: 17, fontFamily: fontFor(600) }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           />
+          </View>
           {error ? <ErrorBanner message={error} /> : null}
         </View>
       }

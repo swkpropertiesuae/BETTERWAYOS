@@ -218,6 +218,23 @@ export interface ChatMessage {
   message_kind: 'TEXT' | 'CHECKIN_CARD' | 'ALERT' | 'SOS';
   body: string;
   created_at: string;
+  metadata?: ChatMetadata | null;
+}
+
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  scope?: string;
+  entityId?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  downloadUrl?: string | null;
+}
+
+export interface ChatMetadata {
+  replyTo?: { id: string; senderName: string; excerpt: string };
+  attachments?: ChatAttachment[];
+  reactions?: Record<string, string[]>;
 }
 
 export interface ChannelSummary {
@@ -227,4 +244,8 @@ export interface ChannelSummary {
   message_kind: string;
   created_at: string;
   count: number;
+  sender_id?: string;
+  /** Messages from others since this user last read the chat. */
+  unread?: number;
+  muted?: boolean;
 }

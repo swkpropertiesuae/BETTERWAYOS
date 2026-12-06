@@ -1,0 +1,62 @@
+# Launching Betterway on the App Store and Google Play
+
+The app talks to `https://betterwayos.vercel.app` (fallbacks in `app.json` → `extra`). Calls run on your own
+LiveKit server and ring like a normal phone call (CallKit on iPhone, the system call screen on Android).
+
+Do these in order. Steps 1–3 are one-time.
+
+## 1. Call server (LiveKit, self-hosted)
+
+Needs a Linux server with a public IP (2 vCPU / 4 GB handles a few dozen people in calls) and Docker.
+
+1. Point two DNS A records at the server, for example `calls.betterwaymortgages.com` and `turn.betterwaymortgages.com`.
+2. Open ports: `80/tcp`, `443/tcp`, `7881/tcp`, `3478/udp`, `50000-60000/udp`.
+3. Copy `deploy/livekit` to the server and run:
+   ```bash
+   ./setup.sh calls.betterwaymortgages.com turn.betterwaymortgages.com
+   docker compose up -d
+   ```
+4. Put the three printed values (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) in Vercel → Project →
+   Settings → Environment Variables (Production), then redeploy.
+
+Without these, the app says "Calls are not set up" instead of connecting.
+
+## 2. Native ring (VoIP push)
+
+**iPhone (Apple Developer account):**
+1. Certificates, Identifiers & Profiles → Keys → create a key with **Apple Push Notifications service (APNs)**. Download the `.p8`.
+2. In Vercel, add: `APNS_KEY_P8` (the whole .p8 file contents), `APNS_KEY_ID`, `APNS_TEAM_ID`,
+   `APNS_BUNDLE_ID=com.betterwaymortgages.os`. Add `APNS_SANDBOX=1` only while testing internal/dev builds signed for development.
+
+**Android (Firebase):**
+1. Firebase console → add an Android app with package `com.betterwaymortgages.os` → download `google-services.json`.
+2. Upload it to EAS as a **file** environment variable named `GOOGLE_SERVICES_JSON` (`eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment production`).
+3. Firebase → Project settings → Service accounts → generate a private key. Put the whole JSON in Vercel as `FCM_SERVICE_ACCOUNT_JSON`.
+4. Upload the same service-account key to EAS for Expo push: `eas credentials` → Android → FCM V1.
+
+Phones without the native ring (older app version, or the keys above missing) still get the high-priority call notification.
+
+## 3. Store accounts
+
+- Apple: App Store Connect app with bundle id `com.betterwaymortgages.os`. App Review: mention that VoIP push is used
+  only to ring incoming Betterway staff calls (CallKit), and give a reviewer login.
+- Google Play: app with package `com.betterwaymortgages.os`. In the Play Console declaration for
+  `USE_FULL_SCREEN_INTENT`, choose "calling" (the app shows incoming calls).
+
+## 4. Build and submit
+
+```bash
+cd mobile
+npx eas-cli@latest login
+npx eas-cli@latest build --platform all --profile production
+npx eas-cli@latest submit --platform all --profile production
+```
+
+`--profile preview` gives an installable Android APK and an internal iOS build for testing first.
+
+## Test before you submit (two real phones)
+
+- 1:1 voice and video call, app open, app in background, app fully closed, phone locked.
+- Decline from the lock screen; caller hangs up while it rings (the ring must stop).
+- Group call from a desk, a "New call" with 3+ people, and "Add" during a 1:1 call.
+- One phone on mobile data and one on office Wi-Fi (checks the TURN relay).

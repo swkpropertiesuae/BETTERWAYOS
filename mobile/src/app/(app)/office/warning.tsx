@@ -96,7 +96,7 @@ export default function WarningScreen() {
   if (owner && editing) {
     return (
       <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Employee
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -109,7 +109,7 @@ export default function WarningScreen() {
             />
           ))}
         </Row>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Level
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -117,7 +117,7 @@ export default function WarningScreen() {
             <Chip key={l} label={l} selected={x.level === l} onPress={() => set('level', l)} />
           ))}
         </Row>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Category
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>

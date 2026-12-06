@@ -146,10 +146,20 @@ export interface PushDispatchPayload {
   title: string;
   body: string;
   channelId?: NotificationChannelId;
-  categoryId?: 'bw_case_action' | 'bw_approval_action' | 'bw_attendance_action';
+  categoryId?: 'bw_case_action' | 'bw_approval_action' | 'bw_attendance_action' | 'bw_chat_message' | 'bw_incoming_call';
   url?: string;
   severity?: 'info' | 'warning' | 'critical';
   badge?: number;
+  /** Per-recipient badge (e.g. each user's own unread count); wins over `badge`. */
+  badgeByUser?: Record<string, number>;
+  /** Android notification channel to post on when it differs from the preference key. */
+  androidChannelId?: string;
+  /** Extra string data delivered to the app with the notification. */
+  data?: Record<string, string>;
+  /** Deliver immediately and wake the device (chat, calls). */
+  priority?: 'high' | 'default';
+  /** Seconds before the push service drops an undelivered notification (a call that rang out). */
+  ttl?: number;
 }
 
 /**
@@ -177,6 +187,7 @@ export async function dispatchExpoPushToUsers(
       skipped += 1;
       continue;
     }
+    const badge = payload.badgeByUser?.[uid] ?? payload.badge;
     for (const dev of state.devices) {
       if (!isValidExpoPushToken(dev.token)) continue;
       messages.push({
@@ -184,11 +195,13 @@ export async function dispatchExpoPushToUsers(
         title: payload.title.slice(0, 120),
         body: payload.body.slice(0, 240),
         sound: state.prefs.soundEnabled ? 'default' : null,
-        priority: payload.severity === 'critical' || channelId === 'urgent-alerts' ? 'high' : 'default',
-        channelId,
+        priority: payload.priority ?? (payload.severity === 'critical' || channelId === 'urgent-alerts' ? 'high' : 'default'),
+        ...(payload.ttl ? { ttl: payload.ttl } : {}),
+        channelId: payload.androidChannelId ?? channelId,
         categoryId: payload.categoryId ?? 'bw_case_action',
-        ...(state.prefs.badgeEnabled && typeof payload.badge === 'number' ? { badge: payload.badge } : {}),
+        ...(state.prefs.badgeEnabled && typeof badge === 'number' ? { badge } : {}),
         data: {
+          ...(payload.data ?? {}),
           url: payload.url || '/notifications',
           channelId,
           severity: payload.severity || 'info',
@@ -199,19 +212,25 @@ export async function dispatchExpoPushToUsers(
 
   if (messages.length === 0) return { sent: 0, skipped };
 
-  try {
-    const res = await fetch('https://exp.host/--/api/v2/push/send', {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Accept-Encoding': 'gzip, deflate',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(messages),
-    });
-    if (!res.ok) return { sent: 0, skipped: skipped + messages.length };
-    return { sent: messages.length, skipped };
-  } catch {
-    return { sent: 0, skipped: skipped + messages.length };
+  // Expo accepts at most 100 messages per request.
+  let sent = 0;
+  for (let i = 0; i < messages.length; i += 100) {
+    const batch = messages.slice(i, i + 100);
+    try {
+      const res = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Accept-Encoding': 'gzip, deflate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(batch),
+      });
+      if (res.ok) sent += batch.length;
+      else skipped += batch.length;
+    } catch {
+      skipped += batch.length;
+    }
   }
+  return { sent, skipped };
 }

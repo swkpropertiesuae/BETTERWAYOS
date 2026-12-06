@@ -63,7 +63,7 @@ export default function NewLead() {
       <Field label="Client name" value={name} onChangeText={setName} autoFocus textContentType="name" maxLength={160} />
       <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+971 5x xxx xxxx" textContentType="telephoneNumber" maxLength={40} />
       <View style={{ gap: space.sm }}>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Source
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -73,7 +73,7 @@ export default function NewLead() {
         </Row>
       </View>
       <View style={{ gap: space.sm }}>
-        <Txt variant="label" tone="muted">
+        <Txt variant="field">
           Employment
         </Txt>
         <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>

@@ -1,7 +1,12 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import type { SessionUser } from '@/lib/domain/types';
+import { canAccessChannel, dmPeer, totalUnread, unreadByChannel } from '@/lib/chat/access';
+import { notifyNewChatMessage } from '@/lib/chat/notify';
+import { ackDelivered } from '@/lib/chat/receipts';
+import { getChannelCall } from '@/lib/calls/store';
+import { broadcastLive } from '@/lib/live/broadcast';
+import { getChatState, getTyping, markChannelRead, setTyping } from '@/lib/chat/state';
 import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
 import { normalizeAttachmentUrl } from '@/lib/workspace/attachments-types';
 import { listScopeAttachments } from '@/lib/workspace/task-followups-server';
@@ -9,34 +14,6 @@ import { listScopeAttachments } from '@/lib/workspace/task-followups-server';
 // Users may only post TEXT or ALERT directly; CHECKIN_CARD and SOS are system-dispatched via attendance/GPS routes.
 const USER_ALLOWED_KINDS = new Set(['TEXT', 'ALERT']);
 const FORBIDDEN_EMOJI_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-
-function normalizeChannel(raw: string): string {
-  return String(raw || '').trim().toLowerCase();
-}
-
-function canAccessChannel(channel: string, user: SessionUser): { ok: true } | { ok: false; reason: string } {
-  const norm = normalizeChannel(channel);
-  if (!norm || norm.length > 80) {
-    return { ok: false, reason: 'Invalid channel name.' };
-  }
-  if (norm === 'owners-private' || norm.startsWith('owners-private:')) {
-    return user.isOwner ? { ok: true } : { ok: false, reason: 'Owners-only private channel' };
-  }
-  if (norm.startsWith('dm:')) {
-    const parts = channel.trim().split(':');
-    const uid = user.id.trim().toLowerCase();
-    const isExactParticipant =
-      parts.length === 3 &&
-      parts[0].toLowerCase() === 'dm' &&
-      parts[1].trim().length > 0 &&
-      parts[2].trim().length > 0 &&
-      (parts[1].trim().toLowerCase() === uid || parts[2].trim().toLowerCase() === uid);
-    return isExactParticipant
-      ? { ok: true }
-      : { ok: false, reason: 'Direct message thread restricted to exact participants' };
-  }
-  return { ok: true };
-}
 
 function sanitizeChatMetadata(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
@@ -116,14 +93,26 @@ export async function GET(req: Request) {
   if (summary) {
     const { data } = await db
       .from('chat_messages')
-      .select('id,channel,sender_name,body,message_kind,created_at')
+      .select('id,channel,sender_id,sender_name,body,message_kind,created_at')
       .order('created_at', { ascending: false })
-      .limit(250);
+      .limit(500);
 
     const latestByChannel: Record<
       string,
-      { id: string; sender_name: string; body: string; message_kind: string; created_at: string; count: number }
+      {
+        id: string;
+        sender_id: string;
+        sender_name: string;
+        body: string;
+        message_kind: string;
+        created_at: string;
+        count: number;
+        unread: number;
+        muted: boolean;
+      }
     > = {};
+    const state = await getChatState(auth.user.id);
+    const unread = unreadByChannel(data ?? [], auth.user, state);
 
     for (const row of data ?? []) {
       const ch = String(row.channel || 'general');
@@ -131,18 +120,33 @@ export async function GET(req: Request) {
       if (!latestByChannel[ch]) {
         latestByChannel[ch] = {
           id: row.id,
+          sender_id: row.sender_id,
           sender_name: row.sender_name,
           body: row.body,
           message_kind: row.message_kind,
           created_at: row.created_at,
           count: 1,
+          unread: unread[ch] ?? 0,
+          muted: state.muted.includes(ch),
         };
       } else {
         latestByChannel[ch].count += 1;
       }
     }
 
-    return NextResponse.json({ channels: latestByChannel });
+    // Fetching the chat list means this device now holds the newest messages: tell DM senders.
+    const latestIncoming: Record<string, string> = {};
+    for (const row of data ?? []) {
+      const ch = String(row.channel || 'general');
+      if (row.sender_id !== auth.user.id && !latestIncoming[ch]) latestIncoming[ch] = row.created_at;
+    }
+    after(() => ackDelivered(auth.user.id, latestIncoming));
+
+    return NextResponse.json({
+      channels: latestByChannel,
+      totalUnread: totalUnread(unread, state.muted),
+      muted: state.muted,
+    });
   }
 
   const channel = (url.searchParams.get('channel') || 'attendance-checkin').trim();
@@ -158,7 +162,25 @@ export async function GET(req: Request) {
     .order('created_at', { ascending: false })
     .limit(120);
 
-  return NextResponse.json({ channel, messages: (data ?? []).reverse() });
+  // Read receipts: in a direct message, the peer's read marker shows which of my messages they have seen.
+  const peer = dmPeer(channel, auth.user.id);
+  const [mine, peerState, typing, groupCall] = await Promise.all([
+    getChatState(auth.user.id),
+    peer ? getChatState(peer) : null,
+    getTyping(channel, auth.user.id),
+    peer ? null : getChannelCall(channel),
+  ]);
+  return NextResponse.json({
+    channel,
+    messages: (data ?? []).reverse(),
+    readAt: mine.read[channel] ?? null,
+    peerReadAt: peerState?.read[channel] ?? null,
+    peerDeliveredAt: peerState?.delivered?.[channel] ?? null,
+    muted: mine.muted.includes(channel),
+    typing,
+    // A desk call in progress, for the "Join" bar.
+    activeCall: groupCall ? { id: groupCall.id, video: groupCall.video, joined: groupCall.group?.joined ?? [] } : null,
+  });
 }
 
 export async function POST(req: Request) {
@@ -253,6 +275,10 @@ export async function POST(req: Request) {
       .single();
 
     if (error) throw new Error(error.message);
+    // Sending implies the sender has read the thread up to their own message.
+    await markChannelRead(auth.user.id, channel, data.created_at).catch(() => undefined);
+    await setTyping(channel, auth.user.id, auth.user.name, false).catch(() => undefined);
+    after(() => notifyNewChatMessage(data));
     return NextResponse.json({ ok: true, message: data }, { status: 201 });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Message send failed' }, { status: 400 });

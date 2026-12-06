@@ -13,6 +13,19 @@ const ICONS = {
   me: ['person.crop.circle.fill', 'person'],
   bank: ['building.columns.fill', 'account_balance'],
   bell: ['bell.fill', 'notifications'],
+  bellOff: ['bell.slash.fill', 'notifications_off'],
+  reply: ['arrowshape.turn.up.left.fill', 'reply'],
+  copy: ['doc.on.doc', 'content_copy'],
+  mic: ['mic.fill', 'mic'],
+  play: ['play.fill', 'play_arrow'],
+  pause: ['pause.fill', 'pause'],
+  trash: ['trash.fill', 'delete'],
+  video: ['video.fill', 'videocam'],
+  videoOff: ['video.slash.fill', 'videocam_off'],
+  micOff: ['mic.slash.fill', 'mic_off'],
+  speaker: ['speaker.wave.2.fill', 'volume_up'],
+  flip: ['arrow.triangle.2.circlepath.camera.fill', 'flip_camera_ios'],
+  hangup: ['phone.down.fill', 'call_end'],
   chevron: ['chevron.right', 'chevron_right'],
   plus: ['plus', 'add'],
   check: ['checkmark', 'check'],
@@ -43,6 +56,8 @@ const ICONS = {
   paperclip: ['paperclip', 'attach_file'],
   eye: ['eye.fill', 'visibility'],
   eyeOff: ['eye.slash.fill', 'visibility_off'],
+  search: ['magnifyingglass', 'search'],
+  card: ['person.text.rectangle.fill', 'badge'],
 } satisfies Record<string, [SFSymbol, AndroidSymbol]>;
 
 export type IconName = keyof typeof ICONS;
