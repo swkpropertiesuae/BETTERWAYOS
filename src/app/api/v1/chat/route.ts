@@ -3,7 +3,7 @@ import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { canAccessChannel, dmPeer, totalUnread, unreadByChannel } from '@/lib/chat/access';
 import { notifyNewChatMessage } from '@/lib/chat/notify';
-import { getChatState, markChannelRead } from '@/lib/chat/state';
+import { getChatState, getTyping, markChannelRead, setTyping } from '@/lib/chat/state';
 import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
 import { normalizeAttachmentUrl } from '@/lib/workspace/attachments-types';
 import { listScopeAttachments } from '@/lib/workspace/task-followups-server';
@@ -153,13 +153,18 @@ export async function GET(req: Request) {
 
   // Read receipts: in a direct message, the peer's read marker shows which of my messages they have seen.
   const peer = dmPeer(channel, auth.user.id);
-  const [mine, peerState] = await Promise.all([getChatState(auth.user.id), peer ? getChatState(peer) : null]);
+  const [mine, peerState, typing] = await Promise.all([
+    getChatState(auth.user.id),
+    peer ? getChatState(peer) : null,
+    getTyping(channel, auth.user.id),
+  ]);
   return NextResponse.json({
     channel,
     messages: (data ?? []).reverse(),
     readAt: mine.read[channel] ?? null,
     peerReadAt: peerState?.read[channel] ?? null,
     muted: mine.muted.includes(channel),
+    typing,
   });
 }
 
@@ -257,6 +262,7 @@ export async function POST(req: Request) {
     if (error) throw new Error(error.message);
     // Sending implies the sender has read the thread up to their own message.
     await markChannelRead(auth.user.id, channel, data.created_at).catch(() => undefined);
+    await setTyping(channel, auth.user.id, auth.user.name, false).catch(() => undefined);
     after(() => notifyNewChatMessage(data));
     return NextResponse.json({ ok: true, message: data }, { status: 201 });
   } catch (err: unknown) {

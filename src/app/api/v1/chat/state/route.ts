@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { canAccessChannel } from '@/lib/chat/access';
-import { markChannelRead, setChannelMuted } from '@/lib/chat/state';
+import { markChannelRead, setChannelMuted, setTyping } from '@/lib/chat/state';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
-/** Marks a chat read up to its newest message and/or mutes it for the signed-in user. */
+/** Marks a chat read, mutes it, or reports that the signed-in user is typing in it. */
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   try {
-    const body = (await req.json()) as { channel?: string; read?: boolean; muted?: boolean };
+    const body = (await req.json()) as { channel?: string; read?: boolean; muted?: boolean; typing?: boolean };
     const channel = String(body.channel || '').trim();
     const access = canAccessChannel(channel, auth.user);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+
+    if (typeof body.typing === 'boolean') await setTyping(channel, auth.user.id, auth.user.name, body.typing);
 
     let state = null;
     if (body.read) {

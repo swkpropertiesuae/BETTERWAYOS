@@ -51,3 +51,30 @@ export function setChannelMuted(userId: string, channel: string, muted: boolean)
 }
 
 export { EMPTY_CHAT_STATE };
+
+/** Typing pings older than this are ignored, so a closed app never leaves "typing…" stuck on. */
+export const TYPING_TTL_MS = 6_000;
+type TypingMap = Record<string, { name: string; at: number }>;
+const typingKey = (channel: string) => `chat_typing:${channel}`;
+
+/** Records (or clears) that a user is typing in a channel. Last write wins; a lost ping only drops one beat. */
+export async function setTyping(channel: string, userId: string, name: string, typing: boolean): Promise<void> {
+  const now = Date.now();
+  const cur = await readSetting<TypingMap>(typingKey(channel), {}).catch(() => ({}) as TypingMap);
+  const next: TypingMap = {};
+  for (const [uid, v] of Object.entries(cur ?? {})) {
+    if (uid !== userId && v && now - v.at < TYPING_TTL_MS) next[uid] = v;
+  }
+  if (typing) next[userId] = { name: name.slice(0, 100), at: now };
+  await writeSetting(typingKey(channel), next, userId);
+}
+
+/** First names of everyone else currently typing in a channel. */
+export async function getTyping(channel: string, exceptUserId: string): Promise<string[]> {
+  const cur = await readSetting<TypingMap>(typingKey(channel), {}).catch(() => ({}) as TypingMap);
+  const now = Date.now();
+  return Object.entries(cur ?? {})
+    .filter(([uid, v]) => uid !== exceptUserId && v && now - v.at < TYPING_TTL_MS)
+    .map(([, v]) => String(v.name || '').split(' ')[0])
+    .filter(Boolean);
+}
