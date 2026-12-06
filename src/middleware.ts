@@ -23,6 +23,7 @@ const PUBLIC_EXACT = new Set([
 const PUBLIC_PREFIXES = [
   '/card/',
   '/api/v1/portal/',
+  '/api/v1/partner-portal/',
   '/api/v1/intake/',
   '/api/v1/live-chat/',
   '/api/v1/public/',
