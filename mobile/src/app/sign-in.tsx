@@ -20,9 +20,9 @@ import { pingServerUrl, setPreferredServerUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   COMPANY,
-  CUSTOM_DOMAIN_API_URL,
   getActiveApiBaseUrl,
   LIVE_API_BASE_URL,
+  VERCEL_API_URL,
   subscribeApiBaseUrl,
 } from '@/lib/config';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -430,8 +430,8 @@ export default function SignIn() {
                 </Txt>
                 <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                   {[
-                    { label: 'Live Cloud (Default)', url: LIVE_API_BASE_URL },
-                    { label: 'os.betterwaymortgages.com', url: CUSTOM_DOMAIN_API_URL },
+                    { label: 'os.betterwaymortgages.com (Default)', url: LIVE_API_BASE_URL },
+                    { label: 'Vercel backup', url: VERCEL_API_URL },
                   ].map((opt) => {
                     const active = serverUrl === opt.url;
                     return (
@@ -456,7 +456,7 @@ export default function SignIn() {
                   <Icon name="globe" size={15} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { fontSize: 13, color: t.text }]}
-                    placeholder="https://betterwayos.vercel.app"
+                    placeholder="https://os.betterwaymortgages.com"
                     placeholderTextColor={t.textFaint}
                     autoCapitalize="none"
                     autoCorrect={false}
