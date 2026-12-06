@@ -105,8 +105,10 @@ export function sanitizeCaseLoginForClient(record: CaseLoginRecord): ClientSafeC
     propertyDetails: record.propertyDetails,
     mainApplicant: record.mainApplicant,
     coBorrower: record.coBorrower,
-    documents: record.documents,
+    // Storage keys stay server-side; the client only sees each slot's status and file name.
+    documents: record.documents.map(({ storagePath: _storagePath, ...doc }) => doc),
     notes: record.notes,
+    bankApplications: (record.bankLogins ?? []).map((b) => ({ bankName: b.bankName, status: b.status, appliedAt: b.appliedAt })),
     portalActivated: record.clientPortal.activated,
     portalActivatedAt: record.clientPortal.activatedAt,
     isolationPolicy: 'STRICT_SINGLE_APPLICATION_BY_REF_ID',

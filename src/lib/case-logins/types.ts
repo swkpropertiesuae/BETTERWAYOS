@@ -67,6 +67,8 @@ export interface CaseLoginDocument {
   uploadedAt?: string;
   uploadedBy?: 'staff' | 'client';
   notes?: string;
+  /** Private storage object key (Supabase bucket `client-vault`). Never sent to the client portal. */
+  storagePath?: string;
 }
 
 export interface CaseLoginStageEvent {
@@ -357,6 +359,10 @@ export interface CaseLoginRecord {
   updatedAt: string;
   sourceLeadId?: string;
   leadChannel: string;
+  /** Approved partner (agent) code that referred this client, e.g. BWP-7K3Q. */
+  partnerRef?: string;
+  /** Consents captured when the client applied online (who, what and when). */
+  onlineConsent?: OnlineApplicationConsent;
   lifecycleStage: 'CLIENT_CASE_LOGIN';
   pipelineStage: StageCode;
   stageHistory: CaseLoginStageEvent[];
@@ -397,13 +403,33 @@ export interface ClientSafeCaseLogin {
   coBorrower?: CoBorrowerProfile | null;
   documents: CaseLoginDocument[];
   notes: CaseLoginNote[];
+  bankApplications: ClientBankApplicationView[];
   portalActivated: boolean;
   portalActivatedAt?: string;
   isolationPolicy: 'STRICT_SINGLE_APPLICATION_BY_REF_ID';
 }
 
+export interface OnlineApplicationConsent {
+  creditCheck: boolean;
+  shareWithBanks: boolean;
+  privacyNotice: boolean;
+  acceptedAt: string;
+  ip?: string;
+  userAgent?: string;
+  sourcePage?: string;
+}
+
+/** What the client portal may show about each bank application: the bank and its status, never the rate or terms. */
+export interface ClientBankApplicationView {
+  bankName: string;
+  status: BankLoginStatus;
+  appliedAt: string;
+}
+
 export interface CreateCaseLoginInput {
   sourceLeadId?: string;
+  partnerRef?: string;
+  onlineConsent?: OnlineApplicationConsent;
   /** Optional permanent Lead Ref # (e.g. BW-REF-2026-1002) carried verbatim into the Case Login & Bank Login Mail. */
   preferredRefId?: string;
   leadChannel?: string;

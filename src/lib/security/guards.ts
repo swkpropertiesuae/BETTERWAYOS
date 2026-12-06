@@ -330,7 +330,25 @@ export function isValidUaeIban(iban: string): boolean {
  * - Self-hosted (Docker behind one reverse proxy): the right-most `x-forwarded-for` hop is the one the proxy appended.
  * This value feeds rate limits and the office Wi-Fi IP lock, so it must never come from a client-forgeable header.
  */
+/**
+ * The visitor IP forwarded by the public website when it relays a portal request to the OS. Trusted only when the
+ * website signed it (HMAC of "ip|timestamp" with BW_INTAKE_HMAC_SECRET) in the last 5 minutes; otherwise ignored.
+ */
+export function websiteRelayedClientIp(req: Request): string | null {
+  const secret = process.env.BW_INTAKE_HMAC_SECRET?.trim();
+  const ip = req.headers.get('x-betterway-client-ip')?.trim();
+  const ts = req.headers.get('x-betterway-relay-ts')?.trim();
+  const sig = req.headers.get('x-betterway-relay-sig')?.trim();
+  if (!secret || !ip || !ts || !sig || ip.length > 64 || !/^[0-9a-fA-F:.]+$/.test(ip)) return null;
+  const age = Math.abs(Date.now() - Number(ts));
+  if (!Number.isFinite(age) || age > 5 * 60_000) return null;
+  const expected = crypto.createHmac('sha256', secret).update(`${ip}|${ts}`).digest('hex');
+  return timingSafeStringEqual(sig, expected) ? ip : null;
+}
+
 export function extractTrustedClientIp(req: Request): string {
+  const relayed = websiteRelayedClientIp(req);
+  if (relayed) return relayed;
   if (process.env.VERCEL) {
     const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
     if (vercelIp) return vercelIp;

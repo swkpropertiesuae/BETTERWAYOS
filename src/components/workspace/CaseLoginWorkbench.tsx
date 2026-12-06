@@ -2630,6 +2630,19 @@ export function CaseLoginWorkbench({
                                 </div>
                                 <div className="text-[10.5px] text-[var(--bw-muted)]">
                                   {doc.category} {doc.fileName ? `· File: ${doc.fileName} (${doc.uploadedBy || 'staff'})` : '· Awaiting upload'}
+                                  {doc.storagePath && (
+                                    <>
+                                      {' · '}
+                                      <a
+                                        href={`/api/v1/case-logins/${encodeURIComponent(selected.id)}/documents/${encodeURIComponent(doc.id)}/file`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="font-bold text-[var(--bw-primary)] underline"
+                                      >
+                                        Open file
+                                      </a>
+                                    </>
+                                  )}
                                 </div>
                               </div>
                               <div className="flex items-center gap-1.5">
