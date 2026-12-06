@@ -9,7 +9,7 @@ import { Avatar, tap, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { callsSupported, createCallMedia, ringtone } from '@/lib/calls/media';
-import { isTerminalCall, type CallMedia, type CallRecord, type IceServer, type MediaState } from '@/lib/calls/types';
+import { isTerminalCall, type CallMedia, type CallPeer, type CallRecord, type IceServer, type MediaState } from '@/lib/calls/types';
 import { useLive } from '@/lib/live';
 import { useApi } from '@/lib/use-api';
 import { Brand } from '@/lib/theme';
@@ -18,7 +18,7 @@ const RING_MS = 45_000;
 const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 const ENDED_LABEL: Record<string, string> = { declined: 'Declined', missed: 'No answer', cancelled: 'Call cancelled', ended: 'Call ended' };
 
-/** Full-screen voice/video call: incoming ring, outgoing ring, and the connected call. */
+/** Full-screen voice/video call (1:1 or desk group): incoming ring, outgoing ring, and the connected call. */
 export default function CallScreen() {
   const insets = useSafeAreaInsets();
   const { id, answer } = useLocalSearchParams<{ id: string; answer?: string }>();
@@ -28,7 +28,7 @@ export default function CallScreen() {
   const ice = data?.iceServers;
   const [media, setMedia] = useState<MediaState>('idle');
   const [localUrl, setLocalUrl] = useState<string | null>(null);
-  const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
+  const [peers, setPeers] = useState<CallPeer[]>([]);
   const [muted, setMuted] = useState(false);
   const [videoOff, setVideoOff] = useState(false);
   const [speakerOverride, setSpeaker] = useState<boolean | null>(null);
@@ -39,14 +39,25 @@ export default function CallScreen() {
   const rang = useRef(false); // status polls re-run effects; ring and auto-answer only once
 
   const isCaller = !!call && call.callerId === user?.id;
-  const peerName = call ? (isCaller ? call.calleeName : call.callerName) : '';
+  const group = call?.group;
+  const inCall = !!call && (group ? group.joined.includes(user?.id ?? '') : isCaller || call.status === 'accepted');
+  // A group invitee who has not joined (or declined) can still join while the call runs.
+  const incoming = !!call && !isTerminalCall(call.status) && (group ? !inCall && !group.declined.includes(user?.id ?? '') : call.status === 'ringing' && !isCaller);
+  const peerName = !call ? '' : group ? group.title : isCaller ? call.calleeName : call.callerName;
 
   const act = useCallback(
     async (action: 'accept' | 'decline' | 'end' | 'timeout') => {
       await api('/calls', { body: { action, callId: id } }).catch(() => {});
+      // Declining a group call only takes you out; the call goes on for the others.
+      if (action === 'decline' && group) {
+        closing.current = true;
+        ringtone.stop();
+        if (router.canGoBack()) router.back();
+        return;
+      }
       reload();
     },
-    [id, reload],
+    [id, reload, group],
   );
 
   // Status: live ping when connected to Realtime, plus the poll above as the safety net.
@@ -67,7 +78,7 @@ export default function CallScreen() {
   const startMedia = useCallback(
     async (c: CallRecord) => {
       if (engine.current || !user || !ice) return;
-      const m = createCallMedia(c, ice, user.id, { onState: setMedia, onLocalStream: setLocalUrl, onRemoteStream: setRemoteUrl });
+      const m = createCallMedia(c, ice, user.id, { onState: setMedia, onLocalStream: setLocalUrl, onPeers: setPeers });
       engine.current = m;
       try {
         await m.start();
@@ -95,15 +106,15 @@ export default function CallScreen() {
       }
       return;
     }
-    if (call.status === 'ringing' && !isCaller && !rang.current) {
+    if (incoming && !rang.current) {
       rang.current = true;
       if (answer === '1') void act('accept'); // tapped Answer on the notification
-      else ringtone.start();
+      else if (call.status === 'ringing') ringtone.start();
     }
-    if (call.status === 'accepted') ringtone.stop();
-    // Caller connects right away so audio starts the moment the other side answers.
-    if (isCaller || call.status === 'accepted') void startMedia(call).catch(() => {});
-  }, [call, user, isCaller, answer, act, startMedia]);
+    if (!incoming) ringtone.stop();
+    // The caller connects right away so audio starts the moment the other side answers.
+    if (inCall) void startMedia(call).catch(() => {});
+  }, [call, user, incoming, inCall, answer, act, startMedia]);
 
   // Caller gives up after the ring window.
   const ringingFor = call ? now - Date.parse(call.createdAt) : 0;
@@ -144,19 +155,31 @@ export default function CallScreen() {
     if (!call) return 'Connecting…';
     if (isTerminalCall(call.status)) return ENDED_LABEL[call.status] ?? 'Call ended';
     if (!callsSupported) return 'Calls work in the Betterway phone app';
-    if (call.status === 'ringing') return isCaller ? 'Ringing…' : call.video ? 'Incoming video call' : 'Incoming voice call';
+    const kind = `${group ? 'group ' : ''}${call.video ? 'video' : 'voice'} call`;
+    if (incoming) return call.status === 'ringing' ? `${call.callerName} · Incoming ${kind}` : `${kind[0].toUpperCase()}${kind.slice(1)} in progress`;
+    if (call.status === 'ringing') return 'Ringing…';
     if (media === 'connected' && call.answeredAt) return fmt((now - Date.parse(call.answeredAt)) / 1000);
     if (media === 'reconnecting') return 'Reconnecting…';
     if (media === 'failed') return 'Could not connect';
     return 'Connecting…';
   })();
 
-  const incoming = call?.status === 'ringing' && !isCaller;
-  const showVideo = !!call?.video && call.status === 'accepted' && !!remoteUrl;
+  const live = peers.filter((p) => p.streamUrl);
+  const showVideo = !!call?.video && inCall && live.length > 0;
+  const tile = live.length > 1 ? styles.tileHalf : styles.tileFull;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 28 }]}>
-      {showVideo ? <VideoView streamURL={remoteUrl!} style={StyleSheet.absoluteFill} zOrder={0} /> : null}
+      {showVideo ? (
+        <View style={styles.grid}>
+          {live.map((p) => (
+            <View key={p.peerId} style={tile}>
+              <VideoView streamURL={p.streamUrl!} style={StyleSheet.absoluteFill} zOrder={0} />
+              {live.length > 1 ? <Txt style={styles.tileName}>{p.name}</Txt> : null}
+            </View>
+          ))}
+        </View>
+      ) : null}
       {call?.video && localUrl && !videoOff ? (
         <View style={[styles.pip, { top: insets.top + 16 }, !showVideo && styles.pipLarge]}>
           <VideoView streamURL={localUrl} style={StyleSheet.absoluteFill} mirror zOrder={1} />
@@ -169,12 +192,24 @@ export default function CallScreen() {
           {peerName}
         </Txt>
         <Txt style={styles.status}>{status}</Txt>
+        {group && inCall && !showVideo ? (
+          <View style={styles.people}>
+            {peers.map((p) => (
+              <View key={p.peerId} style={{ alignItems: 'center', gap: 4, opacity: p.connected ? 1 : 0.5 }}>
+                <Avatar name={p.name} size={52} />
+                <Txt variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }} numberOfLines={1}>
+                  {p.name.split(' ')[0]}
+                </Txt>
+              </View>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       {incoming ? (
         <View style={styles.answerRow}>
           <RoundButton icon="hangup" label="Decline" color="#E5484D" onPress={() => void act('decline')} big />
-          <RoundButton icon={call?.video ? 'video' : 'call'} label="Answer" color={Brand.emerald} onPress={() => void act('accept')} big />
+          <RoundButton icon={call?.video ? 'video' : 'call'} label={call?.status === 'ringing' ? 'Answer' : 'Join'} color={Brand.emerald} onPress={() => void act('accept')} big />
         </View>
       ) : (
         <View style={styles.controls}>
@@ -189,7 +224,7 @@ export default function CallScreen() {
               <RoundButton icon="speaker" label="Speaker" active={speaker} onPress={() => toggle('speaker')} />
             )}
           </View>
-          <RoundButton icon="hangup" label="End call" color="#E5484D" onPress={() => void act('end')} big />
+          <RoundButton icon="hangup" label={group ? 'Leave' : 'End call'} color="#E5484D" onPress={() => void act('end')} big />
         </View>
       )}
     </View>
@@ -228,6 +263,11 @@ const styles = StyleSheet.create({
   head: { alignItems: 'center', gap: 10, paddingHorizontal: 24 },
   name: { color: '#fff', marginTop: 8 },
   status: { color: 'rgba(255,255,255,0.72)', fontSize: 16 },
+  grid: { ...StyleSheet.absoluteFill, flexDirection: 'row', flexWrap: 'wrap' },
+  tileFull: { width: '100%', height: '100%' },
+  tileHalf: { width: '50%', height: '50%', borderWidth: 1, borderColor: '#0a0d0c' },
+  tileName: { position: 'absolute', left: 8, bottom: 8, color: '#fff', fontSize: 12, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 6, borderRadius: 6 },
+  people: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, marginTop: 18, maxWidth: 320 },
   pip: { position: 'absolute', right: 16, width: 108, height: 160, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222', zIndex: 2 },
   pipLarge: { width: 132, height: 196 },
   answerRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', paddingHorizontal: 32 },

@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { canAccessChannel, dmPeer, totalUnread, unreadByChannel } from '@/lib/chat/access';
 import { notifyNewChatMessage } from '@/lib/chat/notify';
 import { ackDelivered } from '@/lib/chat/receipts';
+import { getChannelCall } from '@/lib/calls/store';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { getChatState, getTyping, markChannelRead, setTyping } from '@/lib/chat/state';
 import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
@@ -163,10 +164,11 @@ export async function GET(req: Request) {
 
   // Read receipts: in a direct message, the peer's read marker shows which of my messages they have seen.
   const peer = dmPeer(channel, auth.user.id);
-  const [mine, peerState, typing] = await Promise.all([
+  const [mine, peerState, typing, groupCall] = await Promise.all([
     getChatState(auth.user.id),
     peer ? getChatState(peer) : null,
     getTyping(channel, auth.user.id),
+    peer ? null : getChannelCall(channel),
   ]);
   return NextResponse.json({
     channel,
@@ -176,6 +178,8 @@ export async function GET(req: Request) {
     peerDeliveredAt: peerState?.delivered?.[channel] ?? null,
     muted: mine.muted.includes(channel),
     typing,
+    // A desk call in progress, for the "Join" bar.
+    activeCall: groupCall ? { id: groupCall.id, video: groupCall.video, joined: groupCall.group?.joined ?? [] } : null,
   });
 }
 

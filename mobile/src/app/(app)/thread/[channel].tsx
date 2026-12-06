@@ -15,7 +15,7 @@ import { useAuth } from '@/lib/auth';
 import { setActiveThread } from '@/lib/chat-notify';
 import { useLive, useLiveConnected } from '@/lib/live';
 import { downloadAndShare } from '@/lib/files';
-import { fontFor, radius, space, useTheme } from '@/lib/theme';
+import { Brand, fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { ChatAttachment, ChatMessage } from '@/lib/types';
 
@@ -26,6 +26,8 @@ interface ThreadResponse {
   peerDeliveredAt?: string | null;
   muted?: boolean;
   typing?: string[];
+  /** Desk group call running right now (desk channels only). */
+  activeCall?: { id: string; video: boolean; joined: string[] } | null;
 }
 
 const REACTIONS = ['👍', '❤️', '😂', '🙏', '✅'];
@@ -82,12 +84,14 @@ export default function Thread() {
   const isDm = channel.startsWith('dm:');
   const peerId = isDm ? channel.split(':').slice(1).find((p) => p !== user?.id) ?? null : null;
   const [calling, setCalling] = useState(false);
+  const activeCall = isDm ? null : data?.activeCall ?? null;
+  const inActiveCall = !!activeCall && activeCall.joined.includes(user?.id ?? '');
   const startCall = async (video: boolean) => {
-    if (!peerId || calling) return;
+    if (calling) return;
     tap();
     setCalling(true);
     try {
-      const res = await api<{ call: { id: string } }>('/calls', { body: { action: 'start', calleeId: peerId, video } });
+      const res = await api<{ call: { id: string } }>('/calls', { body: { action: 'start', video, ...(peerId ? { calleeId: peerId } : { channel }) } });
       router.push({ pathname: '/call/[id]', params: { id: res.call.id } });
     } catch (err) {
       warn();
@@ -375,12 +379,12 @@ export default function Thread() {
           title: title ?? 'Chat',
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
-              {peerId ? (
+              {peerId || !isDm ? (
                 <>
-                  <Pressable onPress={() => startCall(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Video call">
+                  <Pressable onPress={() => startCall(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel={isDm ? 'Video call' : 'Group video call'}>
                     <Icon name="video" size={22} color={t.text} />
                   </Pressable>
-                  <Pressable onPress={() => startCall(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Voice call">
+                  <Pressable onPress={() => startCall(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel={isDm ? 'Voice call' : 'Group voice call'}>
                     <Icon name="call" size={20} color={t.text} />
                   </Pressable>
                 </>
@@ -392,6 +396,18 @@ export default function Thread() {
           ),
         }}
       />
+      {activeCall ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/call/[id]', params: { id: activeCall.id, ...(inActiveCall ? {} : { answer: '1' }) } })}
+          accessibilityRole="button"
+          style={[styles.callBar, { backgroundColor: Brand.emerald }]}>
+          <Icon name={activeCall.video ? 'video' : 'call'} size={16} color="#fff" />
+          <Txt style={{ color: '#fff', fontWeight: '600', flex: 1 }}>
+            {activeCall.video ? 'Group video call' : 'Group voice call'} · {activeCall.joined.length} in call
+          </Txt>
+          <Txt style={{ color: '#fff', fontWeight: '700' }}>{inActiveCall ? 'Return' : 'Join'}</Txt>
+        </Pressable>
+      ) : null}
       {error ? (
         <View style={{ padding: space.lg }}>
           <ErrorBanner message={error.message} onRetry={reload} />
@@ -425,7 +441,7 @@ export default function Thread() {
             const missed = /Missed|Declined/.test(m.body);
             return (
               <Pressable
-                onPress={() => peerId && startCall(video)}
+                onPress={() => (peerId || !isDm) && startCall(video)}
                 accessibilityRole="button"
                 accessibilityLabel={`${m.body.replace(/^\S+\s/, '')}, ${timeOf(m.created_at)}. Tap to call back.`}
                 style={[styles.callLog, { backgroundColor: t.surfaceAlt }]}>
@@ -750,6 +766,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     fontSize: 16,
   },
+  callBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
   callLog: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, marginVertical: space.sm },
   typing: { alignSelf: 'flex-start', marginTop: space.sm },
   recBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

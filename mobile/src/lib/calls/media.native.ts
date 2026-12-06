@@ -2,18 +2,26 @@ import InCallManager from 'react-native-incall-manager';
 import { mediaDevices, MediaStream, RTCIceCandidate, RTCPeerConnection, RTCSessionDescription } from 'react-native-webrtc';
 
 import { api } from '../api';
-import type { CallMedia, CallMediaHandlers, CallRecord, IceServer } from './types';
+import type { CallMedia, CallMediaHandlers, CallPeer, CallRecord, IceServer } from './types';
 
 export const callsSupported = true;
 
 interface Participant {
   peerId: string;
   userId: string;
+  name: string;
 }
 interface Signal {
   fromPeerId: string;
   type: 'offer' | 'answer' | 'ice';
   payload: unknown;
+}
+interface Link {
+  pc: RTCPeerConnection;
+  pendingIce: unknown[];
+  offeredAt: number;
+  connected: boolean;
+  streamUrl: string | null;
 }
 
 /** Ringtone for an incoming call shown in the app (the system notification rings when it is closed). */
@@ -23,22 +31,30 @@ export const ringtone = {
 };
 
 /**
- * One side of a 1:1 call over the in-house meeting signalling (/api/v1/meetings/<room>/signal),
- * using the same rules as the web meetings page, so phone and web can call each other:
- * the lower peerId sends the offer. Offers/answers are sent once ICE gathering finishes, so a
- * lost trickle message cannot break the call.
+ * One member's side of a call over the in-house meeting signalling (/api/v1/meetings/<room>/signal).
+ * 1:1 and group calls are the same mesh: one connection per other person, and for each pair the lower
+ * peerId sends the offer (the rule the web meetings page uses, so phones and web can share a call).
+ * Offers/answers go out once ICE gathering finishes, so one lost trickle message cannot break a link.
  */
 export function createCallMedia(call: CallRecord, iceServers: IceServer[], meId: string, h: CallMediaHandlers): CallMedia {
   const room = encodeURIComponent(call.roomId);
   const peerId = `m_${meId.replace(/[^\w-]/g, '').slice(0, 30)}_${Math.random().toString(36).slice(2, 8)}`;
-  let pc: RTCPeerConnection | null = null;
-  let remotePeer: string | null = null;
+  const links = new Map<string, Link>();
+  let participants: Participant[] = [];
   let local: MediaStream | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = false;
-  let connected = false;
-  let pendingIce: unknown[] = [];
-  let offeredAt = 0;
+  let everConnected = false;
+
+  const report = () => {
+    const peers: CallPeer[] = participants
+      .filter((p) => p.peerId !== peerId && p.userId !== meId)
+      .map((p) => ({ ...p, streamUrl: links.get(p.peerId)?.streamUrl ?? null, connected: !!links.get(p.peerId)?.connected }));
+    h.onPeers(peers);
+    const anyUp = peers.some((p) => p.connected);
+    if (anyUp) h.onState('connected');
+    else if (everConnected) h.onState('reconnecting');
+  };
 
   const signal = (toPeerId: string, type: Signal['type'], payload: unknown) =>
     api(`/meetings/${room}/signal`, { body: { action: 'signal', peerId, toPeerId, type, payload } });
@@ -52,88 +68,102 @@ export function createCallMedia(call: CallRecord, iceServers: IceServer[], meId:
       };
       const check = () => p.iceGatheringState === 'complete' && done();
       p.addEventListener('icegatheringstatechange', check);
-      setTimeout(done, 2_500); // send what we have; TURN/STUN candidates usually arrive well before
+      setTimeout(done, 2_500); // send what we have; STUN/TURN candidates usually arrive well before
     });
 
-  const resetPeer = () => {
-    pc?.close();
-    pc = null;
-    remotePeer = null;
-    pendingIce = [];
-    h.onRemoteStream(null);
+  const drop = (remote: string) => {
+    links.get(remote)?.pc.close();
+    links.delete(remote);
   };
 
-  const ensurePeer = (to: string) => {
-    if (pc && remotePeer === to) return pc;
-    resetPeer();
-    remotePeer = to;
-    const p = new RTCPeerConnection({ iceServers });
-    local?.getTracks().forEach((t) => p.addTrack(t, local!));
-    p.addEventListener('track', (ev) => {
+  const link = (remote: string): Link => {
+    const existing = links.get(remote);
+    if (existing) return existing;
+    const pc = new RTCPeerConnection({ iceServers });
+    local?.getTracks().forEach((t) => pc.addTrack(t, local!));
+    const l: Link = { pc, pendingIce: [], offeredAt: 0, connected: false, streamUrl: null };
+    pc.addEventListener('track', (ev) => {
       const stream = ev.streams?.[0];
-      if (stream) h.onRemoteStream(stream.toURL());
-    });
-    p.addEventListener('connectionstatechange', () => {
-      const s = p.connectionState;
-      if (s === 'connected') {
-        connected = true;
-        InCallManager.stopRingback();
-        h.onState('connected');
-      } else if (s === 'disconnected') {
-        h.onState('reconnecting');
-      } else if (s === 'failed') {
-        h.onState(connected ? 'reconnecting' : 'failed');
-        if (pc === p) resetPeer(); // the next tick renegotiates if the other side is still here
+      if (stream) {
+        l.streamUrl = stream.toURL();
+        report();
       }
     });
-    pc = p;
-    return p;
+    pc.addEventListener('connectionstatechange', () => {
+      const s = pc.connectionState;
+      l.connected = s === 'connected';
+      if (l.connected && !everConnected) {
+        everConnected = true;
+        InCallManager.stopRingback();
+      }
+      if (s === 'failed' && links.get(remote) === l) drop(remote); // the next tick renegotiates if they are still here
+      report();
+    });
+    links.set(remote, l);
+    return l;
   };
 
-  const sendDescription = async (p: RTCPeerConnection, to: string, type: 'offer' | 'answer') => {
-    await gathered(p);
-    if (p.localDescription) await signal(to, type, { type: p.localDescription.type, sdp: p.localDescription.sdp });
+  const sendDescription = async (pc: RTCPeerConnection, to: string, type: 'offer' | 'answer') => {
+    await gathered(pc);
+    if (pc.localDescription) await signal(to, type, { type: pc.localDescription.type, sdp: pc.localDescription.sdp });
+  };
+
+  const applyIce = async (l: Link) => {
+    for (const c of l.pendingIce.splice(0)) await l.pc.addIceCandidate(new RTCIceCandidate(c as object)).catch(() => {});
   };
 
   const tick = async () => {
     if (stopped) return;
     try {
       await api(`/meetings/${room}/signal`, { body: { action: 'heartbeat', peerId, videoOff: !call.video } });
-      const res = await api<{ room: { activeParticipants: Participant[]; status: string }; signals: Signal[] }>(
+      const res = await api<{ room: { activeParticipants: Participant[] }; signals: Signal[] }>(
         `/meetings/${room}/signal?peerId=${encodeURIComponent(peerId)}`,
       );
-      const other = res.room.activeParticipants.find((p) => p.userId !== meId);
-      if (!other && remotePeer) resetPeer();
-      // No answer within 8 s (a lost signal): start over with a fresh offer.
-      if (pc && !connected && pc.signalingState === 'have-local-offer' && Date.now() - offeredAt > 8_000) resetPeer();
-      if (other && other.peerId !== remotePeer && peerId < other.peerId) {
-        const p = ensurePeer(other.peerId);
-        offeredAt = Date.now();
-        await p.setLocalDescription(await p.createOffer({}));
-        await sendDescription(p, other.peerId, 'offer');
+      participants = res.room.activeParticipants;
+      const present = new Set(participants.map((p) => p.peerId));
+      for (const remote of [...links.keys()]) if (!present.has(remote)) drop(remote); // they left
+
+      for (const p of participants) {
+        if (p.peerId === peerId || p.userId === meId || peerId > p.peerId) continue;
+        const existing = links.get(p.peerId);
+        // No answer within 8 s (a lost signal): start that link over with a fresh offer.
+        if (existing && !existing.connected && existing.pc.signalingState === 'have-local-offer' && Date.now() - existing.offeredAt > 8_000) drop(p.peerId);
+        if (links.has(p.peerId)) continue;
+        const l = link(p.peerId);
+        l.offeredAt = Date.now();
+        await l.pc.setLocalDescription(await l.pc.createOffer({}));
+        await sendDescription(l.pc, p.peerId, 'offer');
       }
+
       for (const s of res.signals) {
         if (s.type === 'offer') {
-          // Every offer comes from a brand-new connection on the other side, so answer on a fresh one too.
-          if (!connected) resetPeer();
-          const p = ensurePeer(s.fromPeerId);
-          await p.setRemoteDescription(new RTCSessionDescription(s.payload as { type: string; sdp: string }));
-          for (const c of pendingIce.splice(0)) await p.addIceCandidate(new RTCIceCandidate(c as object)).catch(() => {});
-          await p.setLocalDescription(await p.createAnswer());
-          await sendDescription(p, s.fromPeerId, 'answer');
-        } else if (s.type === 'answer' && pc && remotePeer === s.fromPeerId && pc.signalingState === 'have-local-offer') {
-          await pc.setRemoteDescription(new RTCSessionDescription(s.payload as { type: string; sdp: string }));
-          for (const c of pendingIce.splice(0)) await pc.addIceCandidate(new RTCIceCandidate(c as object)).catch(() => {});
+          // Every offer comes from a brand-new connection on their side, so answer on a fresh one too.
+          if (!links.get(s.fromPeerId)?.connected) drop(s.fromPeerId);
+          const l = link(s.fromPeerId);
+          await l.pc.setRemoteDescription(new RTCSessionDescription(s.payload as { type: string; sdp: string }));
+          await applyIce(l);
+          await l.pc.setLocalDescription(await l.pc.createAnswer());
+          await sendDescription(l.pc, s.fromPeerId, 'answer');
+        } else if (s.type === 'answer') {
+          const l = links.get(s.fromPeerId);
+          if (l && l.pc.signalingState === 'have-local-offer') {
+            await l.pc.setRemoteDescription(new RTCSessionDescription(s.payload as { type: string; sdp: string }));
+            await applyIce(l);
+          }
         } else if (s.type === 'ice') {
           // The web client trickles candidates; hold them until the remote description is set.
-          if (pc?.remoteDescription) await pc.addIceCandidate(new RTCIceCandidate(s.payload as object)).catch(() => {});
-          else pendingIce.push(s.payload);
+          const l = links.get(s.fromPeerId);
+          if (l?.pc.remoteDescription) await l.pc.addIceCandidate(new RTCIceCandidate(s.payload as object)).catch(() => {});
+          else if (l) l.pendingIce.push(s.payload);
         }
       }
+      report();
     } catch {
       /* transient network hiccup: the next tick retries */
     }
-    if (!stopped) timer = setTimeout(tick, connected ? 4_000 : 1_000);
+    // Fast while anyone is still connecting, slow once every link is up.
+    const settled = everConnected && [...links.values()].every((l) => l.connected);
+    if (!stopped) timer = setTimeout(tick, settled ? 3_000 : 1_000);
   };
 
   return {
@@ -163,7 +193,8 @@ export function createCallMedia(call: CallRecord, iceServers: IceServer[], meId:
       if (stopped) return;
       stopped = true;
       if (timer) clearTimeout(timer);
-      resetPeer();
+      for (const remote of [...links.keys()]) drop(remote);
+      h.onPeers([]);
       local?.getTracks().forEach((t) => t.stop());
       local?.release?.();
       local = null;

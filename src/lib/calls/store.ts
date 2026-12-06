@@ -5,10 +5,11 @@ import { broadcastLive } from '@/lib/live/broadcast';
 import { DEFAULT_MEETING_CONNECTORS, generateRoomCode, type IceServerEntry, type MeetingConnectorConfig, type MeetingRoom } from '@/lib/meetings/types';
 import { deleteSetting, readSetting, writeSetting } from '@/lib/office/store';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { callLogText, effectiveStatus, isTerminal, type CallRecord } from './logic';
+import { callLogText, effectiveStatus, isBusyFor, isTerminal, type CallRecord } from './logic';
 
 const callKey = (id: string) => `call:${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
 const activeKey = (uid: string) => `call_active:${uid}`;
+const channelKey = (channel: string) => `call_channel:${channel}`;
 // Same keys as /api/v1/meetings, so a call is also a joinable in-house meeting room on the web.
 const roomKey = (id: string) => `office:meetings:${id}`;
 const signalKey = (id: string) => `office:meeting_signals:${id}`;
@@ -21,6 +22,75 @@ export async function getCall(id: string): Promise<CallRecord | null> {
 export async function getActiveCall(userId: string): Promise<CallRecord | null> {
   const id = await readSetting<string | null>(activeKey(userId), null).catch(() => null);
   return id ? getCall(id) : null;
+}
+
+/** The group call running on a desk channel, if any (so the call button joins instead of starting another). */
+export async function getChannelCall(channel: string): Promise<CallRecord | null> {
+  const id = await readSetting<string | null>(channelKey(channel), null).catch(() => null);
+  const call = id ? await getCall(id) : null;
+  return call && !isTerminal(effectiveStatus(call)) ? call : null;
+}
+
+/** Starts a desk group call: the starter is in straight away, every invitee who is free gets rung. */
+export async function createGroupCall(
+  starter: { id: string; name: string },
+  channel: string,
+  title: string,
+  invitees: Array<{ id: string; name: string }>,
+  video: boolean,
+): Promise<{ call: CallRecord; rung: string[] }> {
+  const now = new Date().toISOString();
+  const id = `call_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+  const roomId = `meet_${id}`;
+  const members = [starter.id, ...invitees.map((i) => i.id)];
+  const room: MeetingRoom = {
+    id: roomId,
+    code: generateRoomCode(),
+    title: `${video ? 'Video' : 'Voice'} group call: ${title}`,
+    kind: 'direct', // invited members only, so owners-private calls stay private
+    provider: 'inhouse',
+    hostId: starter.id,
+    hostName: starter.name,
+    status: 'live',
+    invitedUserIds: members,
+    activeParticipants: [],
+    chat: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  const call: CallRecord = {
+    id,
+    roomId,
+    video,
+    callerId: starter.id,
+    callerName: starter.name,
+    calleeId: '',
+    calleeName: title,
+    status: 'ringing',
+    createdAt: now,
+    group: { channel, title, invitees, joined: [starter.id], declined: [] },
+  };
+  await writeSetting(roomKey(roomId), room, starter.id);
+  await writeSetting(callKey(id), call, starter.id);
+  // Only ring people who are free; someone on another call just sees the call line afterwards.
+  const free = (
+    await Promise.all(invitees.map(async (i) => ((isBusyFor(await getActiveCall(i.id), i.id)) ? null : i.id)))
+  ).filter((x): x is string => !!x);
+  await Promise.all([
+    writeSetting(channelKey(channel), id, starter.id),
+    ...[starter.id, ...free].map((uid) => writeSetting(activeKey(uid), id, starter.id)),
+  ]);
+  return { call, rung: free };
+}
+
+/** Marks a member as in this call, so 1:1 calls to them get "busy". */
+export async function claimMember(call: CallRecord, userId: string): Promise<void> {
+  await writeSetting(activeKey(userId), call.id, userId);
+}
+
+/** Frees one member of a group call (they declined or left) so new calls reach them. */
+export async function releaseMember(call: CallRecord, userId: string): Promise<void> {
+  if ((await readSetting<string | null>(activeKey(userId), null).catch(() => null)) === call.id) await deleteSetting(activeKey(userId)).catch(() => undefined);
 }
 
 export async function iceServers(): Promise<IceServerEntry[]> {
@@ -57,7 +127,8 @@ export async function createCall(caller: { id: string; name: string }, callee: {
 
 export async function saveCall(call: CallRecord, actorId: string): Promise<void> {
   await writeSetting(callKey(call.id), call, actorId);
-  await broadcastLive([call.callerId, call.calleeId], 'call', { callId: call.id, status: call.status });
+  const members = call.group ? [call.callerId, ...call.group.invitees.map((i) => i.id)] : [call.callerId, call.calleeId];
+  await broadcastLive(members, 'call', { callId: call.id, status: call.status });
 }
 
 /** Closes a finished call: frees both users, closes the room, and leaves a call line in the DM. */
@@ -67,21 +138,22 @@ export async function finishCall(call: CallRecord, actorId: string): Promise<voi
   if (!isTerminal(status)) return;
   const done: CallRecord = { ...call, status, endedAt: call.endedAt ?? new Date().toISOString() };
   await saveCall(done, actorId);
-  await Promise.all(
-    [call.callerId, call.calleeId].map(async (uid) => {
-      if ((await readSetting<string | null>(activeKey(uid), null).catch(() => null)) === call.id) await deleteSetting(activeKey(uid)).catch(() => undefined);
-    }),
-  );
+  const members = call.group ? [call.callerId, ...call.group.invitees.map((i) => i.id)] : [call.callerId, call.calleeId];
+  await Promise.all(members.map((uid) => releaseMember(call, uid)));
+  if (call.group && (await readSetting<string | null>(channelKey(call.group.channel), null).catch(() => null)) === call.id) {
+    await deleteSetting(channelKey(call.group.channel)).catch(() => undefined);
+  }
   const room = await readSetting<MeetingRoom | null>(roomKey(call.roomId), null).catch(() => null);
   if (room && room.status !== 'ended') await writeSetting(roomKey(call.roomId), { ...room, status: 'ended', activeParticipants: [], updatedAt: done.endedAt }, actorId);
   await deleteSetting(signalKey(call.roomId)).catch(() => undefined);
 
-  // Leave a call line in the DM, from the caller's side, like a messenger's call bubble.
+  // Leave a call line in the chat, from the caller's side, like a messenger's call bubble.
+  const chatChannel = call.group ? call.group.channel : dmChannelFor(call.callerId, call.calleeId);
   const db = await getSupabaseAdmin();
   const { data } = await db
     .from('chat_messages')
     .insert({
-      channel: dmChannelFor(call.callerId, call.calleeId),
+      channel: chatChannel,
       sender_id: call.callerId,
       sender_name: call.callerName,
       sender_role: 'CALL',
@@ -92,6 +164,7 @@ export async function finishCall(call: CallRecord, actorId: string): Promise<voi
     })
     .select('*')
     .single();
-  if (data && done.status !== 'ended') await notifyNewChatMessage(data);
-  else await broadcastLive([call.callerId, call.calleeId], 'chat', { channel: dmChannelFor(call.callerId, call.calleeId) });
+  // A missed 1:1 call pushes like WhatsApp; group call lines just appear (members already got the ring).
+  if (data && done.status !== 'ended' && !call.group) await notifyNewChatMessage(data);
+  else await broadcastLive(members, 'chat', { channel: chatChannel });
 }

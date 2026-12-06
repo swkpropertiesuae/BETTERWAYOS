@@ -12,6 +12,22 @@ export interface CallRecord {
   createdAt: string;
   answeredAt?: string;
   endedAt?: string;
+  group?: {
+    channel: string;
+    title: string;
+    invitees: { id: string; name: string }[];
+    joined: string[];
+    declined: string[];
+  };
+}
+
+/** Someone else in the call, as the signalling room sees them. `streamUrl` is set once media flows. */
+export interface CallPeer {
+  peerId: string;
+  userId: string;
+  name: string;
+  streamUrl: string | null;
+  connected: boolean;
 }
 
 export interface IceServer {
@@ -25,7 +41,7 @@ export type MediaState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 
 export interface CallMediaHandlers {
   onState: (s: MediaState) => void;
   onLocalStream: (streamUrl: string | null) => void;
-  onRemoteStream: (streamUrl: string | null) => void;
+  onPeers: (peers: CallPeer[]) => void;
 }
 
 export interface CallMedia {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callLogText, effectiveStatus, isBusy, nextStatus, RING_TIMEOUT_MS, type CallRecord } from '@/lib/calls/logic';
+import { callLogText, effectiveStatus, isBusy, isBusyFor, isPendingFor, nextGroupCall, nextStatus, RING_TIMEOUT_MS, type CallRecord } from '@/lib/calls/logic';
 
 const t0 = Date.parse('2026-12-06T10:00:00Z');
 const base: CallRecord = {
@@ -35,5 +35,53 @@ describe('call state machine', () => {
     expect(
       callLogText({ ...base, status: 'ended', answeredAt: new Date(t0).toISOString(), endedAt: new Date(t0 + 151_000).toISOString() }),
     ).toBe('📞 Voice call · 2:31');
+  });
+});
+
+describe('group calls', () => {
+  const group: CallRecord = {
+    ...base,
+    calleeId: '',
+    calleeName: 'General desk',
+    group: { channel: 'general', title: 'General desk', invitees: [{ id: 'b', name: 'Omar' }, { id: 'c', name: 'Lina' }], joined: ['a'], declined: [] },
+  };
+  const step = (c: CallRecord, action: Parameters<typeof nextGroupCall>[1], who: string, at = t0) => {
+    const r = nextGroupCall(c, action, who, at);
+    if ('error' in r) throw new Error(r.error);
+    return r.call;
+  };
+
+  it('rings each invitee until they join or decline; outsiders are refused', () => {
+    expect(isPendingFor(group, 'b', t0)).toBe(true);
+    const c1 = step(group, 'accept', 'b');
+    expect(c1.status).toBe('accepted');
+    expect(isPendingFor(c1, 'b', t0)).toBe(false);
+    expect(isPendingFor(c1, 'c', t0)).toBe(true);
+    expect(isPendingFor(c1, 'c', t0 + RING_TIMEOUT_MS + 1)).toBe(false);
+    expect(nextGroupCall(group, 'accept', 'x', t0)).toHaveProperty('error');
+  });
+
+  it('hanging up leaves; the call ends with the last person out', () => {
+    let c = step(group, 'accept', 'b');
+    c = step(c, 'end', 'a');
+    expect(c.status).toBe('accepted');
+    expect(c.group!.joined).toEqual(['b']);
+    c = step(c, 'end', 'b');
+    expect(c.status).toBe('ended');
+  });
+
+  it('is declined when everyone declines, missed when nobody joins in time', () => {
+    const c = step(step(group, 'decline', 'b'), 'decline', 'c');
+    expect(c.status).toBe('declined');
+    expect(step(group, 'timeout', 'a').status).toBe('missed');
+    expect(step(group, 'end', 'a').status).toBe('cancelled');
+  });
+
+  it('caps the call and counts busy members', () => {
+    const full = { ...group, group: { ...group.group!, joined: ['a', '1', '2', '3', '4', '5', '6', '7'] } };
+    expect(nextGroupCall(full, 'accept', 'b', t0)).toHaveProperty('error');
+    expect(isBusyFor(group, 'a', t0)).toBe(true);
+    expect(isBusyFor(step(group, 'decline', 'b'), 'b', t0)).toBe(false);
+    expect(callLogText({ ...group, status: 'missed' })).toBe('📞 Missed group voice call');
   });
 });

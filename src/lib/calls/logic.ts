@@ -1,4 +1,4 @@
-/** 1:1 voice/video calls between staff, signalled over the in-house WebRTC meeting rooms. */
+/** Voice/video calls between staff (1:1 and desk group calls), signalled over the in-house WebRTC meeting rooms. */
 export type CallStatus = 'ringing' | 'accepted' | 'declined' | 'missed' | 'cancelled' | 'ended';
 export type CallAction = 'accept' | 'decline' | 'cancel' | 'end' | 'timeout';
 
@@ -14,7 +14,21 @@ export interface CallRecord {
   createdAt: string;
   answeredAt?: string;
   endedAt?: string;
+  /** Present for group calls; `callerId` is whoever started it, `calleeId` is empty. */
+  group?: GroupCall;
 }
+
+export interface GroupCall {
+  channel: string;
+  title: string;
+  invitees: Array<{ id: string; name: string }>;
+  /** Who is in the call now (the starter joins straight away). */
+  joined: string[];
+  declined: string[];
+}
+
+/** Mesh WebRTC sends every stream to every peer, so phones cope with about this many. */
+export const GROUP_CALL_MAX = 8;
 
 /** How long a call rings before it counts as missed (WhatsApp rings for about 45 s). */
 export const RING_TIMEOUT_MS = 45_000;
@@ -27,6 +41,62 @@ export const isTerminal = (s: CallStatus) => s !== 'ringing' && s !== 'accepted'
 export function effectiveStatus(call: CallRecord, now = Date.now()): CallStatus {
   if (call.status === 'ringing' && now - Date.parse(call.createdAt) > RING_TIMEOUT_MS) return 'missed';
   return call.status;
+}
+
+/** A group call is still ringing for this member: invited, not yet in or declined, inside the ring window. */
+export function isPendingFor(call: CallRecord, userId: string, now = Date.now()): boolean {
+  const g = call.group;
+  if (!g || isTerminal(effectiveStatus(call, now))) return false;
+  if (!g.invitees.some((i) => i.id === userId) || g.joined.includes(userId) || g.declined.includes(userId)) return false;
+  return now - Date.parse(call.createdAt) <= RING_TIMEOUT_MS;
+}
+
+export function isCallMember(call: CallRecord, userId: string): boolean {
+  return call.callerId === userId || call.calleeId === userId || !!call.group?.invitees.some((i) => i.id === userId);
+}
+
+/** Whether `userId` is tied up by this call (in it, or still being rung), so new calls get "busy". */
+export function isBusyFor(call: CallRecord | null, userId: string, now = Date.now()): boolean {
+  if (!call) return false;
+  if (!call.group) return isBusy(call, now);
+  if (isTerminal(effectiveStatus(call, now))) return false;
+  const fresh = now - Date.parse(call.answeredAt ?? call.createdAt) < STALE_ACCEPTED_MS;
+  return (call.group.joined.includes(userId) && fresh) || isPendingFor(call, userId, now);
+}
+
+/**
+ * Applies a member's action to a group call. Hanging up only takes you out; the call ends when the
+ * last person leaves, or rings out / is declined by everyone before anyone else joins.
+ */
+export function nextGroupCall(call: CallRecord, action: CallAction, userId: string, now = Date.now()): { call: CallRecord } | { error: string } {
+  const g = call.group!;
+  if (!isCallMember(call, userId)) return { error: 'Not a member of this call.' };
+  const cur = effectiveStatus(call, now);
+  if (isTerminal(cur)) return { call: { ...call, status: cur } };
+  const stamp = new Date(now).toISOString();
+  const others = (joined: string[]) => joined.filter((id) => id !== call.callerId).length;
+
+  if (action === 'accept') {
+    if (g.joined.includes(userId)) return { call };
+    if (g.joined.length >= GROUP_CALL_MAX) return { error: `This call is full (${GROUP_CALL_MAX} people).` };
+    const joined = [...g.joined, userId];
+    return {
+      call: { ...call, status: 'accepted', answeredAt: call.answeredAt ?? stamp, group: { ...g, joined, declined: g.declined.filter((d) => d !== userId) } },
+    };
+  }
+  if (action === 'decline') {
+    const declined = Array.from(new Set([...g.declined, userId]));
+    const everyoneDeclined = g.invitees.every((i) => declined.includes(i.id));
+    const status: CallStatus = everyoneDeclined && !others(g.joined) && cur === 'ringing' ? 'declined' : cur;
+    return { call: { ...call, status, group: { ...g, declined } } };
+  }
+  if (action === 'timeout') {
+    return { call: { ...call, status: others(g.joined) || cur === 'accepted' ? cur : 'missed' } };
+  }
+  // cancel / end: leave.
+  const joined = g.joined.filter((id) => id !== userId);
+  const status: CallStatus = joined.length ? cur : call.answeredAt ? 'ended' : 'cancelled';
+  return { call: { ...call, status, group: { ...g, joined } } };
 }
 
 export function isBusy(call: CallRecord | null, now = Date.now()): boolean {
@@ -70,7 +140,7 @@ export function fmtCallDuration(sec: number): string {
 /** The line left in the DM after a call, like WhatsApp's call bubbles. */
 export function callLogText(call: CallRecord): string {
   const icon = call.video ? '🎥' : '📞';
-  const kind = call.video ? 'video call' : 'voice call';
+  const kind = `${call.group ? 'group ' : ''}${call.video ? 'video call' : 'voice call'}`;
   if (call.status === 'ended' && call.answeredAt) {
     const sec = (Date.parse(call.endedAt ?? new Date().toISOString()) - Date.parse(call.answeredAt)) / 1000;
     return `${icon} ${kind[0].toUpperCase()}${kind.slice(1)} · ${fmtCallDuration(sec)}`;
