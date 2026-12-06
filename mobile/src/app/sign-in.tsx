@@ -132,7 +132,7 @@ export default function SignIn() {
   const isDark = t.scheme === 'dark';
 
   return (
-    <View style={{ flex: 1, backgroundColor: isDark ? '#0c1714' : '#f5faf8' }}>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={[
@@ -156,12 +156,12 @@ export default function SignIn() {
               style={[
                 styles.livePill,
                 {
-                  backgroundColor: isDark ? 'rgba(27,148,116,0.22)' : '#e6f4ef',
-                  borderColor: isDark ? 'rgba(82,184,154,0.3)' : 'rgba(27,148,116,0.2)',
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.surfaceAlt,
                 },
               ]}>
-              <View style={styles.liveDot} />
-              <Text style={[styles.livePillText, { color: isDark ? '#8ae0c4' : '#136e56' }]}>
+              <View style={[styles.liveDot, { backgroundColor: t.brand }]} />
+              <Text style={[styles.livePillText, { color: t.text }]}>
                 MortgageUAE
               </Text>
             </View>
@@ -169,10 +169,10 @@ export default function SignIn() {
 
           {/* Clean Light Editorial Headline */}
           <View style={{ marginTop: space.lg }}>
-            <Txt variant="label" style={{ color: '#1b9474' }}>
+            <Txt variant="label" style={{ color: t.brand }}>
               Dubai Mortgage Advisory
             </Txt>
-            <Txt variant="display" style={{ marginTop: 6, lineHeight: 35, color: isDark ? '#eef7f4' : '#0f2921' }}>
+            <Txt variant="display" style={{ marginTop: 6, color: t.text }}>
               UAE mortgage desk,{'\n'}engineered for clarity.
             </Txt>
             <Txt variant="caption" tone="muted" style={{ marginTop: 6 }}>
@@ -180,25 +180,23 @@ export default function SignIn() {
             </Txt>
           </View>
 
-          {/* Glossy Crystal-Glass Auth Card */}
+          {/* Auth card */}
           <View
             style={[
               styles.card,
               {
-                backgroundColor: isDark ? 'rgba(20,34,29,0.94)' : 'rgba(255,255,255,0.94)',
-                borderColor: isDark ? 'rgba(130,204,180,0.2)' : 'rgba(255,255,255,0.98)',
+                backgroundColor: t.surface,
+                borderColor: t.border,
               },
             ]}>
-            {/* Glossy top accent ribbon */}
-            <View style={styles.glossBar} />
 
             {/* Pill Mode Switcher */}
             <View
               style={[
                 styles.switcher,
                 {
-                  backgroundColor: isDark ? '#101d19' : '#edf5f2',
-                  borderColor: isDark ? 'rgba(130,204,180,0.16)' : 'rgba(27,148,116,0.16)',
+                  backgroundColor: t.surfaceAlt,
+                  borderColor: t.surfaceAlt,
                 },
               ]}>
               {(
@@ -222,7 +220,7 @@ export default function SignIn() {
                     <Text
                       style={[
                         styles.switchText,
-                        { color: active ? '#ffffff' : t.textMuted },
+                        { color: active ? t.primaryText : t.textMuted },
                       ]}>
                       {tab.label}
                     </Text>
@@ -240,7 +238,7 @@ export default function SignIn() {
                   </Txt>
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }]}>
                   <Icon name="mail" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -256,7 +254,7 @@ export default function SignIn() {
                   />
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }]}>
                   <Icon name="lock" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -335,7 +333,7 @@ export default function SignIn() {
                   </Txt>
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }]}>
                   <Icon name="me" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -346,7 +344,7 @@ export default function SignIn() {
                   />
                 </View>
 
-                <View style={[styles.inputWrap, { backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }]}>
                   <Icon name="mail" size={17} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { color: t.text }]}
@@ -405,7 +403,7 @@ export default function SignIn() {
                 paddingHorizontal: 12,
                 paddingVertical: 6,
                 borderRadius: radius.pill,
-                backgroundColor: isDark ? 'rgba(20,34,29,0.72)' : 'rgba(255,255,255,0.8)',
+                backgroundColor: t.surfaceAlt,
                 borderWidth: 1,
                 borderColor: t.border,
               }}>
@@ -422,7 +420,7 @@ export default function SignIn() {
                   marginTop: space.sm,
                   padding: space.md,
                   borderRadius: radius.lg,
-                  backgroundColor: isDark ? 'rgba(20,34,29,0.92)' : 'rgba(255,255,255,0.96)',
+                  backgroundColor: t.surface,
                   borderWidth: 1,
                   borderColor: t.border,
                   gap: space.sm,
@@ -454,7 +452,7 @@ export default function SignIn() {
                     );
                   })}
                 </Row>
-                <View style={[styles.inputWrap, { height: 42, backgroundColor: isDark ? '#12201b' : '#ffffff', borderColor: t.border }]}>
+                <View style={[styles.inputWrap, { height: 42, backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }]}>
                   <Icon name="globe" size={15} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { fontSize: 13, color: t.text }]}
@@ -518,23 +516,10 @@ const styles = StyleSheet.create({
   livePillText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
   card: {
     marginTop: space.lg,
-    borderRadius: 28,
+    borderRadius: 20,
     padding: space.xl,
-    borderWidth: 1.5,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-    shadowColor: '#165a48',
-    shadowOpacity: 0.14,
-    shadowRadius: 26,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 5,
-  },
-  glossBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: '#1b9474',
   },
   switcher: {
     flexDirection: 'row',
@@ -554,10 +539,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    height: 50,
-    borderRadius: radius.pill,
+    height: 54,
+    borderRadius: radius.md,
     paddingHorizontal: space.lg,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   input: { flex: 1, fontSize: 15, height: '100%' },
   rememberRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 2 },

@@ -43,6 +43,8 @@ const ICONS = {
   paperclip: ['paperclip', 'attach_file'],
   eye: ['eye.fill', 'visibility'],
   eyeOff: ['eye.slash.fill', 'visibility_off'],
+  search: ['magnifyingglass', 'search'],
+  card: ['person.text.rectangle.fill', 'badge'],
 } satisfies Record<string, [SFSymbol, AndroidSymbol]>;
 
 export type IconName = keyof typeof ICONS;

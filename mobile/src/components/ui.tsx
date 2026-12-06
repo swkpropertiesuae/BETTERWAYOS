@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import {
   ActivityIndicator,
@@ -25,9 +25,9 @@ import { Icon, type IconName } from './icon';
 type Variant = 'display' | 'title' | 'h2' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'numeral';
 
 const TYPE: Record<Variant, TextStyle> = {
-  display: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6 },
-  title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.3 },
-  h2: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+  display: { fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.9 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '800', letterSpacing: -0.5 },
+  h2: { fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -0.3 },
   body: { fontSize: 15, lineHeight: 21 },
   bodyStrong: { fontSize: 15, fontWeight: '600', lineHeight: 21 },
   caption: { fontSize: 13, lineHeight: 18 },
@@ -46,7 +46,7 @@ export function Txt({
     text: t.text,
     muted: t.textMuted,
     faint: t.textFaint,
-    primary: t.primary,
+    primary: t.brand,
     accent: t.accent,
     danger: t.danger,
     success: t.success,
@@ -105,10 +105,10 @@ export function Button({
   const t = useTheme();
   const base = {
     primary: { bg: t.primary, fg: t.primaryText, border: t.primary },
-    secondary: { bg: t.surfaceAlt, fg: t.text, border: t.border },
+    secondary: { bg: t.surfaceAlt, fg: t.text, border: t.surfaceAlt },
     ghost: { bg: 'transparent', fg: t.primary, border: 'transparent' },
     danger: { bg: t.danger, fg: '#fff', border: t.danger },
-    gold: { bg: Brand.gold, fg: Brand.navy, border: Brand.gold },
+    gold: { bg: t.gold, fg: '#0a0d0c', border: t.gold },
   }[kind];
   const palette = color ? { ...base, fg: color } : base;
   const off = disabled || loading;
@@ -153,7 +153,7 @@ export function Chip({ label, selected, onPress, count, color }: { label: string
       }}
       style={[
         styles.chip,
-        { borderColor: selected ? (color ?? t.primary) : t.border, backgroundColor: selected ? (color ?? t.primary) : t.surface },
+        { borderColor: selected ? (color ?? t.primary) : t.surfaceAlt, backgroundColor: selected ? (color ?? t.primary) : t.surfaceAlt },
       ]}>
       <Text style={[styles.chipText, { color: selected ? (color ? '#fff' : t.primaryText) : t.text }]}>{label}</Text>
       {count !== undefined ? (
@@ -220,7 +220,7 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
     <View style={[styles.header, { paddingTop: insets.top + space.md }]}>
       <View style={{ flex: 1 }}>
         {subtitle ? (
-          <Txt variant="label" tone="faint" style={{ marginBottom: 4 }}>
+          <Txt variant="caption" tone="muted" style={{ marginBottom: 2, fontWeight: '600' }}>
             {subtitle}
           </Txt>
         ) : null}
@@ -250,8 +250,8 @@ export function KpiTile({ label, value, hint, icon, tone, onPress }: { label: st
   const t = useTheme();
   const c = tone ?? t.primary;
   return (
-    <Card onPress={onPress} style={{ flex: 1, minWidth: '46%' }}>
-      <View style={[styles.kpiIcon, { backgroundColor: `${c}1a` }]}>
+    <Card onPress={onPress} style={{ flex: 1, minWidth: '46%', backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }}>
+      <View style={[styles.kpiIcon, { backgroundColor: t.surface }]}>
         <Icon name={icon} size={16} color={c} />
       </View>
       <Txt variant="numeral" style={{ marginTop: space.md }} numberOfLines={1} adjustsFontSizeToFit>
@@ -351,17 +351,26 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 
 export function Field({ label, error, ...props }: TextInputProps & { label: string; error?: string }) {
   const t = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      <Txt variant="label" tone="muted">
+      <Txt variant="caption" tone="text" style={{ fontWeight: '600' }}>
         {label}
       </Txt>
       <TextInput
         placeholderTextColor={t.textFaint}
         {...props}
+        onFocus={(e) => {
+          setFocused(true);
+          props.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          props.onBlur?.(e);
+        }}
         style={[
           styles.input,
-          { backgroundColor: t.surface, borderColor: error ? t.danger : t.border, color: t.text },
+          { backgroundColor: focused ? t.surface : t.surfaceAlt, borderColor: error ? t.danger : focused ? t.primary : t.surfaceAlt, color: t.text },
           props.multiline && { minHeight: 96, textAlignVertical: 'top', paddingTop: 12 },
           props.style,
         ]}
@@ -452,15 +461,10 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#0d1a11',
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 1,
   },
   button: {
-    minHeight: 50,
-    borderRadius: radius.pill,
+    minHeight: 54,
+    borderRadius: radius.md,
     paddingHorizontal: space.xl,
     flexDirection: 'row',
     alignItems: 'center',
@@ -468,20 +472,20 @@ const styles = StyleSheet.create({
     gap: space.sm,
     borderWidth: 1,
   },
-  buttonSmall: { minHeight: 38, paddingHorizontal: space.md, borderRadius: radius.pill },
-  buttonText: { fontSize: 15, fontWeight: '700' },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill, borderWidth: 1 },
+  buttonSmall: { minHeight: 40, paddingHorizontal: space.lg, borderRadius: radius.pill },
+  buttonText: { fontSize: 16, fontFamily: fontFor(600) },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 36, borderRadius: radius.pill, borderWidth: 1 },
   chipText: { fontSize: 14, fontWeight: '600' },
   chipCount: { fontSize: 13, fontWeight: '700' },
   badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
   badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.25 },
   header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.xxl, marginBottom: space.md },
-  kpiIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.xxl + 4, marginBottom: space.md },
+  kpiIcon: { width: 34, height: 34, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   listRow: { paddingVertical: space.md, paddingHorizontal: space.lg, minHeight: 56 },
   segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4 },
   segment: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 36, borderRadius: radius.pill },
-  input: { minHeight: 50, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 15 },
+  input: { minHeight: 54, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 16 },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: 48, paddingHorizontal: space.xl },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   errorBanner: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, marginBottom: space.md },
@@ -489,7 +493,7 @@ const styles = StyleSheet.create({
 
 export function IconBubble({ name, color, size = 36 }: { name: IconName; color: string; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}1f`, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: `${color}17`, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={name} size={size * 0.47} color={color} />
     </View>
   );

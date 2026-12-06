@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -47,6 +46,31 @@ export default function Home() {
     );
 
   const unread = data?.criticalAlerts.filter((n) => !n.is_read).length ?? 0;
+  const checkedIn = !!data?.teamTaskSummary.find((m) => m.userId === user?.id)?.checkedInToday;
+  const pending = data?.kpis.pendingApprovalsCount ?? 0;
+  const suggestions: Suggestion[] = owner
+    ? [
+        { icon: 'approvals', label: 'Approvals', badge: pending, onPress: () => router.navigate('/approvals') },
+        { icon: 'pipeline', label: 'Pipeline', onPress: () => router.navigate('/pipeline') },
+        { icon: 'team', label: 'Team', onPress: () => router.navigate('/team') },
+        { icon: 'calculator', label: 'Calculator', onPress: () => router.push('/calculator') },
+        { icon: 'personAdd', label: 'Enquiry', onPress: () => router.push('/new-lead') },
+        { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task') },
+        { icon: 'card', label: 'My card', onPress: () => router.push('/digital-card') },
+        { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
+      ]
+    : [
+        checkedIn
+          ? { icon: 'clock', label: 'Close day', onPress: () => router.push('/day-close') }
+          : { icon: 'qr', label: 'Check in', onPress: () => router.push('/check-in') },
+        { icon: 'personAdd', label: 'Enquiry', onPress: () => router.push('/new-lead') },
+        { icon: 'plus', label: 'Task', onPress: () => router.push('/new-task') },
+        { icon: 'pin', label: 'Field duty', onPress: () => router.push('/field-duty') },
+        { icon: 'calculator', label: 'Calculator', onPress: () => router.push('/calculator') },
+        { icon: 'doc', label: 'Letters', onPress: () => router.push('/letters') },
+        { icon: 'card', label: 'My card', onPress: () => router.push('/digital-card') },
+        { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
+      ];
 
   return (
     <ScrollView
@@ -58,14 +82,13 @@ export default function Home() {
         title={firstName(user?.name) || 'Betterway'}
         right={
           <Row style={{ gap: space.md }}>
-            <Pressable onPress={() => router.push('/digital-card')} hitSlop={10} accessibilityLabel="My Digital NFC Card">
-              <Icon name="qr" size={21} color={t.text} />
-            </Pressable>
-            <Pressable onPress={() => router.push('/utilities')} hitSlop={10} accessibilityLabel="Utilities">
-              <Icon name="bolt" size={22} color={t.text} />
-            </Pressable>
-            <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel={`Notifications, ${unread} unread`}>
-              <Icon name="bell" size={22} color={t.text} />
+            <Pressable
+              onPress={() => router.push('/notifications')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`Notifications, ${unread} unread`}
+              style={[styles.roundBtn, { backgroundColor: t.surfaceAlt }]}>
+              <Icon name="bell" size={20} color={t.text} />
               {unread > 0 ? <View style={[styles.dot, { backgroundColor: t.danger, borderColor: t.bg }]} /> : null}
             </Pressable>
             <Pressable onPress={() => router.push('/profile')} accessibilityLabel="Profile">
@@ -76,6 +99,8 @@ export default function Home() {
       />
       <View style={{ paddingHorizontal: space.xl, paddingBottom: 120 }}>
         {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        <SearchBar />
+        <Suggestions items={suggestions} />
         {loading && !data ? (
           <View style={{ gap: space.md }}>
             <Skeleton height={170} />
@@ -84,8 +109,10 @@ export default function Home() {
           </View>
         ) : data ? (
           <>
-            <OfficeDesk />
             {owner ? <OwnerHome data={data} onTask={updateTask} /> : <StaffHome data={data} onTask={updateTask} />}
+            <View style={{ marginTop: space.lg }}>
+              <OfficeDesk />
+            </View>
           </>
         ) : null}
       </View>
@@ -96,8 +123,9 @@ export default function Home() {
 function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: string; caption: string; chips: [string, string][] }) {
   const t = useTheme();
   return (
-    <LinearGradient colors={[t.hero, '#176e57', t.primary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+    <View style={[styles.hero, { backgroundColor: t.hero, borderRadius: t.cardRadius + 4 }]}>
       <Image source={require('@/../assets/brand/mark.png')} style={styles.heroMark} contentFit="contain" />
+      <View style={[styles.heroBar, { backgroundColor: t.brand }]} />
       <Txt variant="label" style={{ color: Brand.goldGleam }}>
         {eyebrow}
       </Txt>
@@ -117,7 +145,7 @@ function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: stri
           </View>
         ))}
       </Row>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -257,7 +285,11 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
           ['3M EIBOR', `${Number(data.kpis.eibor3m).toFixed(2)}%`],
         ]}
       />
-      {todays.length ? <ProgressBar value={done / todays.length} color={t.success} /> : null}
+      {todays.length ? (
+        <View style={{ marginTop: space.md }}>
+          <ProgressBar value={done / todays.length} color={t.brand} />
+        </View>
+      ) : null}
 
       <Card style={{ marginTop: space.lg }}>
         <Row>
@@ -271,13 +303,6 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
           <Button small title={me?.checkedInToday ? 'Close day' : 'Check in'} kind={me?.checkedInToday ? 'secondary' : 'primary'} onPress={() => router.push(me?.checkedInToday ? '/day-close' : '/check-in')} />
         </Row>
       </Card>
-
-      <View style={[styles.grid, { marginTop: space.lg }]}>
-        <QuickAction icon="personAdd" label="New enquiry" onPress={() => router.push('/new-lead')} />
-        <QuickAction icon="plus" label="Add task" onPress={() => router.push('/new-task')} />
-        <QuickAction icon="pin" label="Field duty" onPress={() => router.push('/field-duty')} />
-        <QuickAction icon="bolt" label="All utilities" onPress={() => router.push('/utilities')} />
-      </View>
 
       <MyTasks data={data} onTask={onTask} />
 
@@ -363,26 +388,84 @@ function Alerts({ data }: { data: DashboardOverview }) {
   );
 }
 
-function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+type Suggestion = { icon: IconName; label: string; badge?: number; onPress: () => void };
+
+/** Full-width search entry, the first thing on the home screen. */
+function SearchBar() {
   const t = useTheme();
   return (
-    <Card onPress={onPress} style={{ flex: 1, minWidth: '46%' }}>
-      <Row>
-        <Icon name={icon} size={18} color={t.primary} />
-        <Txt variant="bodyStrong">{label}</Txt>
-      </Row>
-    </Card>
+    <Pressable
+      onPress={() => router.push('/search')}
+      accessibilityRole="search"
+      accessibilityLabel="Search clients, cases and people"
+      style={({ pressed }) => [styles.search, { backgroundColor: t.surfaceAlt, opacity: pressed ? 0.85 : 1 }]}>
+      <Icon name="search" size={20} color={t.text} />
+      <Txt style={{ flex: 1, fontSize: 17, fontWeight: '600' }} numberOfLines={1}>
+        Search clients, cases
+      </Txt>
+      <Pressable
+        onPress={() => router.push('/utilities')}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Utilities"
+        style={[styles.searchChip, { backgroundColor: t.surface }]}>
+        <Icon name="bolt" size={14} color={t.text} />
+        <Txt variant="caption" style={{ fontWeight: '700' }}>
+          Tools
+        </Txt>
+      </Pressable>
+    </Pressable>
+  );
+}
+
+/** Grid of square shortcut tiles: the most-used actions one tap away. */
+function Suggestions({ items }: { items: Suggestion[] }) {
+  const t = useTheme();
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <SectionHeader title="Suggestions" />
+      <View style={styles.tiles}>
+        {items.map((it) => (
+          <Pressable
+            key={it.label}
+            onPress={it.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={it.badge ? `${it.label}, ${it.badge} waiting` : it.label}
+            style={({ pressed }) => [styles.tileWrap, pressed && { transform: [{ scale: 0.96 }] }]}>
+            <View style={[styles.tile, { backgroundColor: t.surfaceAlt, borderRadius: t.cardRadius }]}>
+              <Icon name={it.icon} size={26} color={t.text} />
+              {it.badge ? (
+                <View style={[styles.tileBadge, { backgroundColor: t.brand }]}>
+                  <Txt style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Txt>
+                </View>
+              ) : null}
+            </View>
+            <Txt variant="caption" style={{ fontWeight: '600', marginTop: 6, textAlign: 'center' }} numberOfLines={1}>
+              {it.label}
+            </Txt>
+          </Pressable>
+        ))}
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: radius.xl, padding: space.xl, overflow: 'hidden' },
-  heroMark: { position: 'absolute', right: -18, top: -10, width: 150, height: 165, opacity: 0.13 },
+  hero: { padding: space.xl, overflow: 'hidden' },
+  heroMark: { position: 'absolute', right: -18, top: -10, width: 150, height: 165, opacity: 0.08 },
+  heroBar: { width: 28, height: 4, borderRadius: 2, marginBottom: space.md },
+  roundBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.md, height: 58, borderRadius: radius.pill, paddingLeft: space.xl, paddingRight: 8 },
+  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 42, paddingHorizontal: 14, borderRadius: radius.pill },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, justifyContent: 'space-between' },
+  tileWrap: { width: '23%', alignItems: 'center' },
+  tile: { width: '100%', aspectRatio: 1.1, alignItems: 'center', justifyContent: 'center' },
+  tileBadge: { position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   heroValue: { color: '#fff', fontSize: 38, lineHeight: 46, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
   heroChip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
   funnelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 7 },
-  dot: { position: 'absolute', top: -2, right: -2, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  dot: { position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
 });
 
 /** Home board, notes & alarms and invoices (same records as the web OS). Keeps phone alarms in sync. */

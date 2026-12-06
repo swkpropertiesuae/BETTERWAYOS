@@ -16,7 +16,7 @@ export function LockScreen() {
   }, []);
 
   return (
-    <LinearGradient colors={['#124c3d', '#165a48', '#1b9474']} style={StyleSheet.absoluteFill}>
+    <LinearGradient colors={['#0a0d0c', '#0a0d0c', '#0f3f32']} style={StyleSheet.absoluteFill}>
       <View style={styles.wrap} accessibilityViewIsModal importantForAccessibility="yes">
         <Image source={require('@/../assets/brand/mark.png')} style={{ width: 84, height: 92 }} contentFit="contain" />
         <Txt variant="title" tone="heroText" style={{ marginTop: space.xl }}>
@@ -25,7 +25,7 @@ export function LockScreen() {
         <Txt tone="heroMuted" style={{ marginTop: space.xs }}>
           Betterway is locked to keep client data private.
         </Txt>
-        <Button title={`Unlock with ${biometricLabel ?? 'passcode'}`} icon="faceid" kind="primary" onPress={() => void unlock()} style={{ marginTop: space.xxl, alignSelf: 'stretch' }} />
+        <Button title={`Unlock with ${biometricLabel ?? 'passcode'}`} icon="faceid" kind="gold" onPress={() => void unlock()} style={{ marginTop: space.xxl, alignSelf: 'stretch' }} />
         <Button title="Sign out" kind="ghost" color="#b9d4c3" onPress={() => void signOut()} style={{ marginTop: space.sm }} />
       </View>
     </LinearGradient>
@@ -44,7 +44,7 @@ export function PrivacyCover() {
   }, []);
   if (!hidden) return null;
   return (
-    <LinearGradient colors={['#124c3d', '#165a48', '#1b9474']} style={[StyleSheet.absoluteFill, styles.wrap]} pointerEvents="none">
+    <LinearGradient colors={['#0a0d0c', '#0a0d0c', '#0f3f32']} style={[StyleSheet.absoluteFill, styles.wrap]} pointerEvents="none">
       <Image source={require('@/../assets/brand/mark.png')} style={{ width: 72, height: 80 }} contentFit="contain" />
     </LinearGradient>
   );
