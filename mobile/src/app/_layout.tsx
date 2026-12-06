@@ -9,6 +9,7 @@ import { AppState, Platform } from 'react-native';
 import { LockScreen, PrivacyCover } from '@/components/lock-screen';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { CHAT_READ, CHAT_REPLY, isActiveThread } from '@/lib/chat-notify'; // also registers the chat reply task
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
 import {
   mapWebHrefToNativeRoute,
@@ -25,12 +26,16 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-    }),
+    handleNotification: async (n) => {
+      // No banner or sound for messages in the chat already on screen.
+      const inOpenChat = isActiveThread(n.request.content.data?.channel);
+      return {
+        shouldShowBanner: !inOpenChat,
+        shouldShowList: !inOpenChat,
+        shouldPlaySound: !inOpenChat,
+        shouldSetBadge: true,
+      };
+    },
   });
 }
 
@@ -74,6 +79,7 @@ function Gate() {
   useEffect(() => {
     if (!lastResponse || status !== 'signedIn' || locked) return;
     const actionId = lastResponse.actionIdentifier;
+    if (actionId === CHAT_REPLY || actionId === CHAT_READ) return; // handled in chat-notify without opening the app
     if (actionId === 'MARK_READ') {
       void api('/notifications', { body: {} }).catch(() => {});
       if (Platform.OS !== 'web') void Notifications.setBadgeCountAsync(0).catch(() => {});

@@ -5,6 +5,7 @@ import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notificat
 import { Platform } from 'react-native';
 
 import { api } from './api';
+import { CHAT_CATEGORY, CHAT_READ, CHAT_REPLY } from './chat-notify';
 import type { NotificationItem } from './types';
 
 export type NativeChannelId =
@@ -12,6 +13,7 @@ export type NativeChannelId =
   | 'approvals'
   | 'case-handoffs'
   | 'messages'
+  | 'chat'
   | 'attendance';
 
 export const NOTIFICATION_CHANNELS: readonly {
@@ -55,6 +57,15 @@ export const NOTIFICATION_CHANNELS: readonly {
     vibrationPattern: [0, 120],
   },
   {
+    // Android channel importance is fixed once created, so heads-up chat needs its own channel.
+    id: 'chat',
+    name: 'Messages',
+    description: 'Inside chat messages, shown as heads-up banners with Reply',
+    importance: AndroidImportance.HIGH,
+    lightColor: '#179373',
+    vibrationPattern: [0, 140, 80, 140],
+  },
+  {
     id: 'attendance',
     name: 'Office Check-In & Daily Close',
     description: 'Betterway_Mortgage Wi-Fi geofence arrivals and EOD report reminders',
@@ -80,7 +91,7 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null): string
   if (clean.startsWith('/os/digital-cards') || clean.startsWith('/digital-card')) return '/digital-card';
   if (clean.startsWith('/os/calculator') || clean.startsWith('/calculator')) return '/calculator';
   if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks')) return '/tasks';
-  if (clean.startsWith('/case/')) return clean;
+  if (clean.startsWith('/case/') || clean.startsWith('/thread/')) return clean;
   return '/notifications';
 }
 
@@ -122,6 +133,19 @@ export async function setupNativeNotificationChannelsAndCategories(): Promise<vo
         identifier: 'OPEN_APPROVALS',
         buttonTitle: 'Review Now',
         options: { opensAppToForeground: true },
+      },
+    ]).catch(() => {}),
+    Notifications.setNotificationCategoryAsync(CHAT_CATEGORY, [
+      {
+        identifier: CHAT_REPLY,
+        buttonTitle: 'Reply',
+        textInput: { placeholder: 'Message', submitButtonTitle: 'Send' },
+        options: { opensAppToForeground: false, isAuthenticationRequired: true },
+      },
+      {
+        identifier: CHAT_READ,
+        buttonTitle: 'Mark as read',
+        options: { opensAppToForeground: false },
       },
     ]).catch(() => {}),
     Notifications.setNotificationCategoryAsync('bw_attendance_action', [
@@ -220,10 +244,14 @@ export async function unregisterDevicePushToken(): Promise<void> {
 export async function syncLiveNotificationsAndBadge(): Promise<number> {
   if (Platform.OS === 'web') return 0;
   try {
-    const res = await api<{ notifications: NotificationItem[] }>('/notifications');
+    const [res, chat] = await Promise.all([
+      api<{ notifications: NotificationItem[] }>('/notifications'),
+      api<{ totalUnread?: number }>('/chat?summary=1').catch(() => ({ totalUnread: 0 })),
+    ]);
     const items = res.notifications ?? [];
     const unread = items.filter((n) => !n.is_read);
-    await Notifications.setBadgeCountAsync(unread.length).catch(() => {});
+    // App icon badge = unread alerts + unread chat messages (muted chats excluded server-side).
+    await Notifications.setBadgeCountAsync(unread.length + (chat.totalUnread ?? 0)).catch(() => {});
 
     if (!initialSyncDone) {
       for (const n of items) seenNotificationIds.add(n.id);

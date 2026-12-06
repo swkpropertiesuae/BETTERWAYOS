@@ -1,18 +1,19 @@
 import { router } from 'expo-router';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { Avatar, Card, Divider, ErrorBanner, IconBubble, ListRow, ScreenHeader, SectionHeader, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { CHANNELS, dmChannel } from '@/lib/channels';
 import { timeAgo } from '@/lib/format';
-import { Brand, space, useTheme } from '@/lib/theme';
+import { Brand, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { ChannelSummary, DashboardOverview } from '@/lib/types';
 
 export default function Inbox() {
   const t = useTheme();
   const { user } = useAuth();
-  const summary = useApi<{ channels: Record<string, ChannelSummary> }>('/chat?summary=1', { pollMs: 15_000 });
+  const summary = useApi<{ channels: Record<string, ChannelSummary> }>('/chat?summary=1', { pollMs: 5_000 });
   const team = useApi<DashboardOverview>('/dashboard/overview').data?.teamTaskSummary ?? [];
   const latest = summary.data?.channels ?? {};
   const owners = /shabib|warda/i;
@@ -29,7 +30,29 @@ export default function Inbox() {
       return (b.last?.created_at ?? '').localeCompare(a.last?.created_at ?? '');
     });
 
-  const channels = CHANNELS.filter((c) => !c.ownerOnly || user?.isOwner);
+  // Desks with fresh messages float up, like a messenger's chat list.
+  const channels = CHANNELS.filter((c) => !c.ownerOnly || user?.isOwner).sort((a, b) =>
+    (latest[b.id]?.created_at ?? '').localeCompare(latest[a.id]?.created_at ?? ''),
+  );
+  const preview = (last: ChannelSummary) => `${last.sender_id === user?.id ? 'You' : last.sender_name.split(' ')[0]}: ${last.body || '📎 Attachment'}`;
+  const meta = (last?: ChannelSummary) =>
+    last ? (
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <Txt variant="caption" style={{ color: last.unread && !last.muted ? t.brand : t.textFaint, fontWeight: last.unread ? '700' : '400' }}>
+          {timeAgo(last.created_at)}
+        </Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {last.muted ? <Icon name="bellOff" size={12} color={t.textFaint} /> : null}
+          {last.unread ? (
+            <View
+              accessibilityLabel={`${last.unread} unread`}
+              style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: last.muted ? t.textFaint : t.brand }}>
+              <Txt variant="caption" style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{last.unread > 99 ? '99+' : last.unread}</Txt>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    ) : null;
 
   return (
     <ScrollView
@@ -47,8 +70,9 @@ export default function Inbox() {
               <ListRow
                 left={<Avatar name={p.name} initials={p.initials} url={p.avatarUrl} size={40} online={p.checkedInToday} />}
                 title={p.name}
-                subtitle={p.last ? `${p.last.sender_name.split(' ')[0]}: ${p.last.body}` : p.designation}
-                right={p.last ? <Txt variant="caption" tone="faint">{timeAgo(p.last.created_at)}</Txt> : null}
+                subtitle={p.last ? preview(p.last) : p.designation}
+                emphasis={!!p.last?.unread}
+                right={meta(p.last)}
                 onPress={() => router.push({ pathname: '/thread/[channel]', params: { channel: p.channel, title: p.name } })}
               />
             </View>
@@ -65,8 +89,9 @@ export default function Inbox() {
                 <ListRow
                   left={<IconBubble name={c.id === 'urgent-alerts' ? 'warning' : c.ownerOnly ? 'lock' : 'chat'} color={c.id === 'urgent-alerts' ? t.danger : c.ownerOnly ? Brand.gold : t.primary} />}
                   title={c.label}
-                  subtitle={last ? `${last.sender_name.split(' ')[0]}: ${last.body}` : 'No messages yet'}
-                  right={last ? <Txt variant="caption" tone="faint">{timeAgo(last.created_at)}</Txt> : null}
+                  subtitle={last ? preview(last) : 'No messages yet'}
+                  emphasis={!!last?.unread}
+                  right={meta(last)}
                   onPress={() => router.push({ pathname: '/thread/[channel]', params: { channel: c.id, title: c.label } })}
                 />
               </View>

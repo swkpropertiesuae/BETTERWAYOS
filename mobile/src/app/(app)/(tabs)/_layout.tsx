@@ -19,6 +19,7 @@ export default function TabsLayout() {
   const showInbox = !isNavHidden(['app:inside', '/os/inside']);
   const { data } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
+  const chatUnread = useApi<{ totalUnread?: number }>('/chat?summary=1', { pollMs: 15_000 }).data?.totalUnread ?? 0;
   const myOpen = data?.myTasks.filter((x) => x.status !== 'Done' && x.due_date <= data.todayDubai).length ?? 0;
 
   const icon = (name: IconName) => {
@@ -57,6 +58,7 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="inbox" hidden={!showInbox}>
         <NativeTabs.Trigger.Label>Inbox</NativeTabs.Trigger.Label>
         {icon('inbox')}
+        {chatUnread > 0 ? <NativeTabs.Trigger.Badge>{chatUnread > 99 ? '99+' : String(chatUnread)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="me" hidden={supervisor}>
         <NativeTabs.Trigger.Label>Me</NativeTabs.Trigger.Label>

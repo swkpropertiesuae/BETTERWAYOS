@@ -1,16 +1,39 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { EmptyState, ErrorBanner, tap, Txt } from '@/components/ui';
-import { api } from '@/lib/api';
+import { EmptyState, ErrorBanner, success, tap, Txt, warn } from '@/components/ui';
+import { api, uploadAttachments, type PickedMobileFile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { setActiveThread } from '@/lib/chat-notify';
+import { downloadAndShare } from '@/lib/files';
 import { fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import type { ChatMessage } from '@/lib/types';
+import type { ChatAttachment, ChatMessage } from '@/lib/types';
+
+type Outgoing = ChatMessage & { _status?: 'sending' | 'failed' };
+interface ThreadResponse {
+  messages: ChatMessage[];
+  peerReadAt?: string | null;
+  muted?: boolean;
+}
+
+const REACTIONS = ['👍', '❤️', '😂', '🙏', '✅'];
+const dayKey = (iso: string) => new Date(iso).toDateString();
+function dayLabel(iso: string) {
+  const d = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86_400_000);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export default function Thread() {
   const t = useTheme();
@@ -19,42 +42,170 @@ export default function Thread() {
   const { channel, title } = useLocalSearchParams<{ channel: string; title?: string }>();
   const { user } = useAuth();
   const path = `/chat?channel=${encodeURIComponent(channel)}`;
-  const { data, error, reload, mutate } = useApi<{ messages: ChatMessage[] }>(path, { pollMs: 4_000 });
+  const { data, error, reload, mutate } = useApi<ThreadResponse>(path, { pollMs: 3_000 });
   const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const messages = [...(data?.messages ?? [])].reverse();
+  const [pending, setPending] = useState<Outgoing[]>([]);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [menuFor, setMenuFor] = useState<ChatMessage | null>(null);
+  // Local override until the next poll confirms the server's value.
+  const [mutedOverride, setMutedOverride] = useState<boolean | null>(null);
+  const muted = mutedOverride ?? data?.muted ?? false;
+  const [uploading, setUploading] = useState(false);
+  const isDm = channel.startsWith('dm:');
 
-  const send = async () => {
-    const body = text.trim();
-    if (!body || !user) return;
-    tap();
-    setSending(true);
-    const optimistic: ChatMessage = {
-      id: `local-${Date.now()}`,
-      channel,
-      sender_id: user.id,
-      sender_name: user.name,
-      sender_role: user.role,
-      message_kind: 'TEXT',
-      body,
-      created_at: new Date().toISOString(),
-    };
-    mutate((prev) => ({ messages: [...(prev?.messages ?? []), optimistic] }));
-    setText('');
+  const server = data?.messages ?? [];
+  const messages: Outgoing[] = [...server, ...pending].reverse();
+
+  // While this chat is on screen: no banners for it, and everything in it counts as read.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      setActiveThread(channel);
+      return () => {
+        focused.current = false;
+        setActiveThread(null);
+      };
+    }, [channel]),
+  );
+  const newestIncoming = server.filter((m) => m.sender_id !== user?.id).at(-1)?.id;
+  useEffect(() => {
+    if (focused.current && newestIncoming) void api('/chat/state', { body: { channel, read: true } }).catch(() => {});
+  }, [channel, newestIncoming]);
+
+  const deliver = async (msg: Outgoing, attachments?: ChatAttachment[]) => {
+    setPending((prev) => [...prev.filter((p) => p.id !== msg.id), { ...msg, _status: 'sending' }]);
     try {
-      await api('/chat', { body: { channel, body } });
-      reload();
+      const res = await api<{ message?: ChatMessage }>('/chat', {
+        body: {
+          channel,
+          body: msg.body,
+          metadata: {
+            ...(msg.metadata?.replyTo ? { replyTo: msg.metadata.replyTo } : {}),
+            ...(attachments?.length ? { attachments } : {}),
+          },
+        },
+      });
+      // Swap the pending bubble for the stored message in one render, so it never flickers or doubles.
+      const stored = res.message;
+      if (stored) mutate((prev) => prev && (prev.messages.some((x) => x.id === stored.id) ? prev : { ...prev, messages: [...prev.messages, stored] }));
+      setPending((prev) => prev.filter((p) => p.id !== msg.id));
     } catch {
-      mutate((prev) => prev && { messages: prev.messages.filter((m) => m.id !== optimistic.id) });
-      setText(body);
-    } finally {
-      setSending(false);
+      warn();
+      setPending((prev) => prev.map((p) => (p.id === msg.id ? { ...p, _status: 'failed' } : p)));
     }
+  };
+
+  const outgoing = (body: string, extra?: Partial<ChatMessage>): Outgoing | null =>
+    user
+      ? {
+          id: `local-${Date.now()}`,
+          channel,
+          sender_id: user.id,
+          sender_name: user.name,
+          sender_role: user.role,
+          message_kind: 'TEXT',
+          body,
+          created_at: new Date().toISOString(),
+          ...extra,
+        }
+      : null;
+
+  const send = () => {
+    const body = text.trim();
+    const msg = body ? outgoing(body, replyTo ? { metadata: { replyTo: { id: replyTo.id, senderName: replyTo.sender_name, excerpt: replyTo.body.slice(0, 240) } } } : undefined) : null;
+    if (!msg) return;
+    tap();
+    setText('');
+    setReplyTo(null);
+    void deliver(msg);
+  };
+
+  const attach = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({ type: '*/*', multiple: true, copyToCacheDirectory: true });
+      if (res.canceled || !res.assets?.length) return;
+      const files: PickedMobileFile[] = res.assets.slice(0, 5).map((a) => ({ uri: a.uri, name: a.name || 'attachment', mimeType: a.mimeType, size: a.size, file: a.file }));
+      setUploading(true);
+      // The server only accepts chat files whose entityId starts with the sanitized channel name.
+      const entityId = `${channel.toLowerCase().replace(/[^a-z0-9._-]/g, '_')}-${Date.now()}`;
+      const uploaded = await uploadAttachments('inside-chat', entityId, files);
+      const msg = outgoing(text.trim() || files.map((f) => f.name).join(', '));
+      if (!msg) return;
+      setText('');
+      await deliver(msg, uploaded.map((u) => ({ id: u.id, name: u.name, scope: 'inside-chat', entityId })));
+    } catch (err) {
+      warn();
+      Alert.alert('Could not attach file', (err as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const toggleMute = async () => {
+    const next = !muted;
+    setMutedOverride(next);
+    tap();
+    try {
+      await api('/chat/state', { body: { channel, muted: next } });
+      mutate((prev) => prev && { ...prev, muted: next });
+    } catch {
+      warn();
+    }
+    setMutedOverride(null);
+  };
+
+  const react = async (m: ChatMessage, emoji: string) => {
+    setMenuFor(null);
+    tap();
+    const mine = user?.id ?? '';
+    // Optimistic toggle, same rule as the server: tap again to remove.
+    mutate((prev) =>
+      prev && {
+        ...prev,
+        messages: prev.messages.map((x) => {
+          if (x.id !== m.id) return x;
+          const r = { ...(x.metadata?.reactions ?? {}) };
+          const users = r[emoji]?.includes(mine) ? r[emoji].filter((u) => u !== mine) : [...(r[emoji] ?? []), mine];
+          if (users.length) r[emoji] = users;
+          else delete r[emoji];
+          return { ...x, metadata: { ...x.metadata, reactions: r } };
+        }),
+      },
+    );
+    await api('/chat', { method: 'PATCH', body: { messageId: m.id, emoji } }).catch(() => reload());
+  };
+
+  const openAttachment = (a: ChatAttachment) => {
+    const url = a.downloadUrl || '';
+    if (/^https?:\/\//.test(url)) void Linking.openURL(url);
+    else if (url) void downloadAndShare(url.replace(/^\/api\/v1/, ''), a.name, a.mimeType || 'application/octet-stream').catch((e) => Alert.alert('Could not open file', (e as Error).message));
+  };
+
+  const status = (m: Outgoing) => {
+    if (m._status === 'sending') return <Icon name="clock" size={11} color={`${t.primaryText}aa`} />;
+    if (m._status === 'failed') return <Icon name="warning" size={12} color={t.danger} />;
+    const read = isDm && data?.peerReadAt && data.peerReadAt >= m.created_at;
+    return (
+      <View style={{ flexDirection: 'row' }} accessibilityLabel={read ? 'Read' : 'Sent'}>
+        <Icon name="check" size={11} color={read ? t.brand : `${t.primaryText}aa`} />
+        {read ? <View style={{ marginLeft: -6 }}><Icon name="check" size={11} color={t.brand} /></View> : null}
+      </View>
+    );
   };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
-      <Stack.Screen options={{ title: title ?? 'Chat' }} />
+      <Stack.Screen
+        options={{
+          title: title ?? 'Chat',
+          headerRight: () => (
+            <Pressable onPress={toggleMute} hitSlop={10} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute notifications' : 'Mute notifications'}>
+              <Icon name={muted ? 'bellOff' : 'bell'} size={20} color={muted ? t.textFaint : t.text} />
+            </Pressable>
+          ),
+        }}
+      />
       {error ? (
         <View style={{ padding: space.lg }}>
           <ErrorBanner message={error.message} onRetry={reload} />
@@ -64,55 +215,147 @@ export default function Thread() {
         inverted
         data={messages}
         keyExtractor={(m) => m.id}
-        contentContainerStyle={{ padding: space.lg, gap: space.sm }}
+        contentContainerStyle={{ padding: space.lg, gap: 3 }}
         ListEmptyComponent={data ? <View style={{ transform: [{ scaleY: -1 }] }}><EmptyState icon="chat" title="Start the conversation" /></View> : undefined}
         renderItem={({ item: m, index }) => {
           const mine = m.sender_id === user?.id;
-          const prev = messages[index + 1];
-          const showName = !mine && prev?.sender_id !== m.sender_id;
+          const older = messages[index + 1];
+          const newer = messages[index - 1];
+          const newDay = !older || dayKey(older.created_at) !== dayKey(m.created_at);
+          const firstOfRun = newDay || older?.sender_id !== m.sender_id;
+          const lastOfRun = !newer || newer.sender_id !== m.sender_id || dayKey(newer.created_at) !== dayKey(m.created_at);
           const alert = m.message_kind === 'SOS' || m.message_kind === 'ALERT';
+          const fg = mine && !alert ? t.primaryText : t.text;
+          const reactions = Object.entries(m.metadata?.reactions ?? {}).filter(([, u]) => u.length);
           return (
-            <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
-              {showName ? (
-                <Txt variant="caption" tone="faint" style={{ marginLeft: 6, marginBottom: 2 }}>
-                  {m.sender_name}
-                </Txt>
+            <View style={{ marginTop: firstOfRun ? space.sm : 0 }}>
+              {newDay ? (
+                <View style={[styles.day, { backgroundColor: t.surfaceAlt }]}>
+                  <Txt variant="caption" tone="muted" style={{ fontWeight: '600' }}>{dayLabel(m.created_at)}</Txt>
+                </View>
               ) : null}
-              <View
-                style={[
-                  styles.bubble,
-                  mine ? { backgroundColor: t.primary, borderBottomRightRadius: 6 } : { backgroundColor: t.surfaceAlt, borderBottomLeftRadius: 6 },
-                  alert && { backgroundColor: `${t.danger}22`, borderColor: t.danger, borderWidth: StyleSheet.hairlineWidth },
-                ]}>
-                <Txt style={{ color: mine && !alert ? t.primaryText : t.text }}>{m.body}</Txt>
-                <Txt variant="caption" style={{ fontSize: 11, marginTop: 2, alignSelf: 'flex-end', color: mine && !alert ? `${t.primaryText}aa` : t.textFaint }}>
-                  {new Date(m.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
-                </Txt>
+              <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                {firstOfRun && !mine && !isDm ? (
+                  <Txt variant="caption" tone="faint" style={{ marginLeft: 6, marginBottom: 2 }}>{m.sender_name}</Txt>
+                ) : null}
+                <Pressable
+                  onLongPress={() => !m.id.startsWith('local-') && setMenuFor(m)}
+                  onPress={() => m._status === 'failed' && deliver(m, m.metadata?.attachments)}
+                  delayLongPress={250}
+                  accessibilityHint={m._status === 'failed' ? 'Not sent. Tap to retry.' : 'Long press for reply, copy and reactions'}
+                  style={[
+                    styles.bubble,
+                    mine ? { backgroundColor: t.primary } : { backgroundColor: t.surfaceAlt },
+                    lastOfRun && (mine ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 }),
+                    alert && { backgroundColor: `${t.danger}22`, borderColor: t.danger, borderWidth: StyleSheet.hairlineWidth },
+                  ]}>
+                  {m.metadata?.replyTo ? (
+                    <View style={[styles.quote, { borderLeftColor: t.brand, backgroundColor: mine && !alert ? `${t.primaryText}1f` : `${t.text}0d` }]}>
+                      <Txt variant="caption" style={{ color: t.brand, fontWeight: '700' }} numberOfLines={1}>{m.metadata.replyTo.senderName}</Txt>
+                      <Txt variant="caption" style={{ color: fg }} numberOfLines={2}>{m.metadata.replyTo.excerpt}</Txt>
+                    </View>
+                  ) : null}
+                  {(m.metadata?.attachments ?? []).map((a) => (
+                    <Pressable key={a.id} onPress={() => openAttachment(a)} accessibilityRole="link" style={styles.file}>
+                      <Icon name="doc" size={16} color={fg} />
+                      <Txt variant="caption" style={{ color: fg, fontWeight: '600', flexShrink: 1 }} numberOfLines={1}>{a.name}</Txt>
+                    </Pressable>
+                  ))}
+                  <Txt style={{ color: fg }} selectable>{m.body}</Txt>
+                  <View style={styles.meta}>
+                    <Txt variant="caption" style={{ fontSize: 11, color: mine && !alert ? `${t.primaryText}aa` : t.textFaint }}>{timeOf(m.created_at)}</Txt>
+                    {mine ? status(m) : null}
+                  </View>
+                </Pressable>
+                {m._status === 'failed' ? <Txt variant="caption" tone="danger" style={{ marginTop: 2 }}>Not sent · tap to retry</Txt> : null}
+                {reactions.length ? (
+                  <View style={[styles.reactions, { backgroundColor: t.surface, borderColor: t.border }]}>
+                    {reactions.map(([e, u]) => (
+                      <Pressable key={e} onPress={() => react(m, e)} hitSlop={4}>
+                        <Txt variant="caption" style={{ fontWeight: u.includes(user?.id ?? '') ? '800' : '500' }}>{e}{u.length > 1 ? ` ${u.length}` : ''}</Txt>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
               </View>
             </View>
           );
         }}
       />
+      {replyTo ? (
+        <View style={[styles.replyBar, { backgroundColor: t.surface, borderTopColor: t.border }]}>
+          <View style={[styles.quote, { flex: 1, borderLeftColor: t.brand, backgroundColor: t.surfaceAlt }]}>
+            <Txt variant="caption" style={{ color: t.brand, fontWeight: '700' }}>Replying to {replyTo.sender_name}</Txt>
+            <Txt variant="caption" tone="muted" numberOfLines={1}>{replyTo.body}</Txt>
+          </View>
+          <Pressable onPress={() => setReplyTo(null)} hitSlop={10} accessibilityLabel="Cancel reply">
+            <Icon name="close" size={16} color={t.textMuted} />
+          </Pressable>
+        </View>
+      ) : null}
       <View style={[styles.composer, { borderTopColor: t.border, backgroundColor: t.surface, paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+        <Pressable onPress={attach} disabled={uploading} hitSlop={8} accessibilityLabel="Attach a file" style={{ paddingBottom: 9 }}>
+          <Icon name="paperclip" size={22} color={uploading ? t.textFaint : t.textMuted} />
+        </Pressable>
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Message"
+          placeholder={uploading ? 'Uploading…' : 'Message'}
           placeholderTextColor={t.textFaint}
           multiline
           maxLength={4000}
           style={[styles.input, { backgroundColor: t.surfaceAlt, color: t.text, fontFamily: fontFor(400) }]}
         />
-        <Pressable onPress={send} disabled={!text.trim() || sending} accessibilityLabel="Send message" hitSlop={8}>
+        <Pressable onPress={send} disabled={!text.trim()} accessibilityLabel="Send message" hitSlop={8}>
           <Icon name="send" size={32} color={text.trim() ? t.primary : t.textFaint} />
         </Pressable>
       </View>
+
+      <Modal visible={!!menuFor} transparent animationType="fade" onRequestClose={() => setMenuFor(null)}>
+        <Pressable style={styles.scrim} onPress={() => setMenuFor(null)} accessibilityLabel="Close menu">
+          <View style={[styles.menu, { backgroundColor: t.surface }]}>
+            <View style={styles.emojiRow}>
+              {REACTIONS.map((e) => (
+                <Pressable key={e} onPress={() => menuFor && react(menuFor, e)} accessibilityLabel={`React ${e}`} style={[styles.emoji, { backgroundColor: t.surfaceAlt }]}>
+                  <Txt style={{ fontSize: 22 }}>{e}</Txt>
+                </Pressable>
+              ))}
+            </View>
+            {[
+              { icon: 'reply' as const, label: 'Reply', run: () => setReplyTo(menuFor) },
+              {
+                icon: 'copy' as const,
+                label: 'Copy',
+                run: () => {
+                  if (menuFor) void Clipboard.setStringAsync(menuFor.body).then(() => success());
+                },
+              },
+            ].map((a) => (
+              <Pressable key={a.label} onPress={() => { a.run(); setMenuFor(null); }} style={[styles.menuRow, { borderTopColor: t.border }]} accessibilityRole="button">
+                <Icon name={a.icon} size={18} color={t.text} />
+                <Txt variant="bodyStrong">{a.label}</Txt>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  bubble: { maxWidth: '82%', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 18 },
+  bubble: { maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, gap: 4 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' },
+  day: { alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.pill, marginVertical: space.sm },
+  quote: { borderLeftWidth: 3, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
+  file: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  reactions: { flexDirection: 'row', gap: 6, marginTop: -4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth },
+  replyBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm, borderTopWidth: StyleSheet.hairlineWidth },
   input: { flex: 1, minHeight: 40, maxHeight: 120, borderRadius: radius.lg, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: 16 },
+  scrim: { flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: space.xl },
+  menu: { borderRadius: radius.xl, overflow: 'hidden' },
+  emojiRow: { flexDirection: 'row', justifyContent: 'space-around', padding: space.md },
+  emoji: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderTopWidth: StyleSheet.hairlineWidth },
 });

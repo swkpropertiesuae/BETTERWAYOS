@@ -282,9 +282,12 @@ export function ListRow({
   right,
   onPress,
   chevron = !!onPress,
+  emphasis = false,
 }: {
   title: string;
   subtitle?: string;
+  /** Unread look: darker, heavier subtitle. */
+  emphasis?: boolean;
   left?: ReactNode;
   right?: ReactNode;
   onPress?: () => void;
@@ -299,7 +302,7 @@ export function ListRow({
           {title}
         </Txt>
         {subtitle ? (
-          <Txt variant="caption" tone="muted" numberOfLines={2}>
+          <Txt variant="caption" tone={emphasis ? 'text' : 'muted'} numberOfLines={2} style={emphasis ? { fontWeight: '600' } : undefined}>
             {subtitle}
           </Txt>
         ) : null}

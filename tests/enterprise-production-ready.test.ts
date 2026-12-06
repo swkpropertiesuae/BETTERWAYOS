@@ -171,7 +171,7 @@ describe('Enterprise Commercial Production Readiness (Items 1–8)', () => {
     expect(mobileEngine).toContain('setNotificationChannelAsync');
     expect(mobileEngine).toContain('setNotificationCategoryAsync');
     expect(mobileEngine).toContain('setBadgeCountAsync');
-    expect(mobileRoot).toContain('shouldPlaySound: true');
+    expect(mobileRoot).toContain('shouldPlaySound: !inOpenChat'); // silent only for the chat already on screen
     expect(mobileRoot).toContain('shouldSetBadge: true');
     expect(fs.existsSync(path.join(ROOT, 'mobile/src/app/(app)/digital-card.tsx'))).toBe(true);
   });
