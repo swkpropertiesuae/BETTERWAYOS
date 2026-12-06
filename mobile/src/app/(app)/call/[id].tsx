@@ -1,0 +1,236 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon, type IconName } from '@/components/icon';
+import { VideoView } from '@/components/rtc-view';
+import { Avatar, tap, Txt, warn } from '@/components/ui';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { callsSupported, createCallMedia, ringtone } from '@/lib/calls/media';
+import { isTerminalCall, type CallMedia, type CallRecord, type IceServer, type MediaState } from '@/lib/calls/types';
+import { useLive } from '@/lib/live';
+import { useApi } from '@/lib/use-api';
+import { Brand } from '@/lib/theme';
+
+const RING_MS = 45_000;
+const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const ENDED_LABEL: Record<string, string> = { declined: 'Declined', missed: 'No answer', cancelled: 'Call cancelled', ended: 'Call ended' };
+
+/** Full-screen voice/video call: incoming ring, outgoing ring, and the connected call. */
+export default function CallScreen() {
+  const insets = useSafeAreaInsets();
+  const { id, answer } = useLocalSearchParams<{ id: string; answer?: string }>();
+  const { user } = useAuth();
+  const { data, error, reload } = useApi<{ call: CallRecord; iceServers: IceServer[] }>(`/calls?id=${encodeURIComponent(id)}`, { pollMs: 2_500 });
+  const call = data?.call ?? null;
+  const ice = data?.iceServers;
+  const [media, setMedia] = useState<MediaState>('idle');
+  const [localUrl, setLocalUrl] = useState<string | null>(null);
+  const [remoteUrl, setRemoteUrl] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [videoOff, setVideoOff] = useState(false);
+  const [speakerOverride, setSpeaker] = useState<boolean | null>(null);
+  const speaker = speakerOverride ?? !!call?.video; // video calls start on the loudspeaker
+  const [now, setNow] = useState(() => Date.now());
+  const engine = useRef<CallMedia | null>(null);
+  const closing = useRef(false);
+  const rang = useRef(false); // status polls re-run effects; ring and auto-answer only once
+
+  const isCaller = !!call && call.callerId === user?.id;
+  const peerName = call ? (isCaller ? call.calleeName : call.callerName) : '';
+
+  const act = useCallback(
+    async (action: 'accept' | 'decline' | 'end' | 'timeout') => {
+      await api('/calls', { body: { action, callId: id } }).catch(() => {});
+      reload();
+    },
+    [id, reload],
+  );
+
+  // Status: live ping when connected to Realtime, plus the poll above as the safety net.
+  useEffect(() => {
+    const clock = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(clock);
+  }, []);
+  useLive((e) => {
+    if (e.event === 'call' && e.callId === id) reload();
+  });
+  useEffect(() => {
+    if (error && !data) {
+      Alert.alert('Call unavailable', error.message);
+      router.back();
+    }
+  }, [error, data]);
+
+  const startMedia = useCallback(
+    async (c: CallRecord) => {
+      if (engine.current || !user || !ice) return;
+      const m = createCallMedia(c, ice, user.id, { onState: setMedia, onLocalStream: setLocalUrl, onRemoteStream: setRemoteUrl });
+      engine.current = m;
+      try {
+        await m.start();
+      } catch (err) {
+        warn();
+        Alert.alert(c.video ? 'Camera or microphone blocked' : 'Microphone blocked', 'Allow access in Settings to make calls.');
+        void act('end');
+        throw err;
+      }
+    },
+    [ice, user, act],
+  );
+
+  // React to the call's lifecycle.
+  useEffect(() => {
+    if (!call || !user) return;
+    const terminal = isTerminalCall(call.status);
+    if (terminal) {
+      ringtone.stop();
+      void engine.current?.stop();
+      engine.current = null;
+      if (!closing.current) {
+        closing.current = true;
+        setTimeout(() => router.canGoBack() && router.back(), 1_400);
+      }
+      return;
+    }
+    if (call.status === 'ringing' && !isCaller && !rang.current) {
+      rang.current = true;
+      if (answer === '1') void act('accept'); // tapped Answer on the notification
+      else ringtone.start();
+    }
+    if (call.status === 'accepted') ringtone.stop();
+    // Caller connects right away so audio starts the moment the other side answers.
+    if (isCaller || call.status === 'accepted') void startMedia(call).catch(() => {});
+  }, [call, user, isCaller, answer, act, startMedia]);
+
+  // Caller gives up after the ring window.
+  const ringingFor = call ? now - Date.parse(call.createdAt) : 0;
+  useEffect(() => {
+    if (call?.status === 'ringing' && isCaller && ringingFor > RING_MS) void act('timeout');
+  }, [call?.status, isCaller, ringingFor, act]);
+
+  // Leaving the screen any other way hangs up.
+  useEffect(
+    () => () => {
+      ringtone.stop();
+      if (engine.current) {
+        void engine.current.stop();
+        engine.current = null;
+      }
+      if (!closing.current) void api('/calls', { body: { action: 'end', callId: id } }).catch(() => {});
+    },
+    [id],
+  );
+
+  const toggle = (what: 'mute' | 'video' | 'speaker' | 'flip') => {
+    tap();
+    if (what === 'mute') {
+      engine.current?.setMuted(!muted);
+      setMuted(!muted);
+    } else if (what === 'video') {
+      engine.current?.setVideoOff(!videoOff);
+      setVideoOff(!videoOff);
+    } else if (what === 'speaker') {
+      engine.current?.setSpeaker(!speaker);
+      setSpeaker(!speaker);
+    } else {
+      engine.current?.flipCamera();
+    }
+  };
+
+  const status = (() => {
+    if (!call) return 'Connecting…';
+    if (isTerminalCall(call.status)) return ENDED_LABEL[call.status] ?? 'Call ended';
+    if (!callsSupported) return 'Calls work in the Betterway phone app';
+    if (call.status === 'ringing') return isCaller ? 'Ringing…' : call.video ? 'Incoming video call' : 'Incoming voice call';
+    if (media === 'connected' && call.answeredAt) return fmt((now - Date.parse(call.answeredAt)) / 1000);
+    if (media === 'reconnecting') return 'Reconnecting…';
+    if (media === 'failed') return 'Could not connect';
+    return 'Connecting…';
+  })();
+
+  const incoming = call?.status === 'ringing' && !isCaller;
+  const showVideo = !!call?.video && call.status === 'accepted' && !!remoteUrl;
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 28 }]}>
+      {showVideo ? <VideoView streamURL={remoteUrl!} style={StyleSheet.absoluteFill} zOrder={0} /> : null}
+      {call?.video && localUrl && !videoOff ? (
+        <View style={[styles.pip, { top: insets.top + 16 }, !showVideo && styles.pipLarge]}>
+          <VideoView streamURL={localUrl} style={StyleSheet.absoluteFill} mirror zOrder={1} />
+        </View>
+      ) : null}
+
+      <View style={styles.head} accessibilityLiveRegion="polite">
+        {showVideo ? null : <Avatar name={peerName} size={112} />}
+        <Txt variant="title" style={styles.name} numberOfLines={1}>
+          {peerName}
+        </Txt>
+        <Txt style={styles.status}>{status}</Txt>
+      </View>
+
+      {incoming ? (
+        <View style={styles.answerRow}>
+          <RoundButton icon="hangup" label="Decline" color="#E5484D" onPress={() => void act('decline')} big />
+          <RoundButton icon={call?.video ? 'video' : 'call'} label="Answer" color={Brand.emerald} onPress={() => void act('accept')} big />
+        </View>
+      ) : (
+        <View style={styles.controls}>
+          <View style={styles.controlRow}>
+            <RoundButton icon={muted ? 'micOff' : 'mic'} label={muted ? 'Unmute' : 'Mute'} active={muted} onPress={() => toggle('mute')} />
+            {call?.video ? (
+              <>
+                <RoundButton icon={videoOff ? 'videoOff' : 'video'} label={videoOff ? 'Camera on' : 'Camera off'} active={videoOff} onPress={() => toggle('video')} />
+                <RoundButton icon="flip" label="Flip" onPress={() => toggle('flip')} />
+              </>
+            ) : (
+              <RoundButton icon="speaker" label="Speaker" active={speaker} onPress={() => toggle('speaker')} />
+            )}
+          </View>
+          <RoundButton icon="hangup" label="End call" color="#E5484D" onPress={() => void act('end')} big />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function RoundButton({ icon, label, onPress, color, active, big }: { icon: IconName; label: string; onPress: () => void; color?: string; active?: boolean; big?: boolean }) {
+  const size = big ? 72 : 60;
+  return (
+    <View style={{ alignItems: 'center', gap: 8 }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: !!active }}
+        style={({ pressed }) => ({
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: color ?? (active ? '#fff' : 'rgba(255,255,255,0.16)'),
+          opacity: pressed ? 0.75 : 1,
+        })}>
+        <Icon name={icon} size={big ? 30 : 24} color={color ? '#fff' : active ? '#0a0d0c' : '#fff'} />
+      </Pressable>
+      <Txt variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#0a0d0c', justifyContent: 'space-between', alignItems: 'center' },
+  head: { alignItems: 'center', gap: 10, paddingHorizontal: 24 },
+  name: { color: '#fff', marginTop: 8 },
+  status: { color: 'rgba(255,255,255,0.72)', fontSize: 16 },
+  pip: { position: 'absolute', right: 16, width: 108, height: 160, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222', zIndex: 2 },
+  pipLarge: { width: 132, height: 196 },
+  answerRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', paddingHorizontal: 32 },
+  controls: { alignItems: 'center', gap: 28 },
+  controlRow: { flexDirection: 'row', gap: 28 },
+});

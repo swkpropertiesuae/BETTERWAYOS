@@ -1,7 +1,7 @@
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
-import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -13,6 +13,7 @@ import { fmtDuration, isVoiceNote, VoiceNote } from '@/components/voice-note';
 import { api, uploadAttachments, type PickedMobileFile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { setActiveThread } from '@/lib/chat-notify';
+import { useLive, useLiveConnected } from '@/lib/live';
 import { downloadAndShare } from '@/lib/files';
 import { fontFor, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -22,6 +23,7 @@ type Outgoing = ChatMessage & { _status?: 'sending' | 'failed' };
 interface ThreadResponse {
   messages: ChatMessage[];
   peerReadAt?: string | null;
+  peerDeliveredAt?: string | null;
   muted?: boolean;
   typing?: string[];
 }
@@ -61,8 +63,13 @@ export default function Thread() {
   }>();
   const { user } = useAuth();
   const path = `/chat?channel=${encodeURIComponent(channel)}`;
+  const live = useLiveConnected();
+  // Live pings refresh instantly; the poll is only a safety net while live is up.
   const { data, error, reload, mutate } = useApi<ThreadResponse>(path, {
-    pollMs: 3_000,
+    pollMs: live ? 15_000 : 3_000,
+  });
+  useLive((e) => {
+    if (e.channel === channel && e.event !== 'call') reload();
   });
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Outgoing[]>([]);
@@ -73,6 +80,22 @@ export default function Thread() {
   const muted = mutedOverride ?? data?.muted ?? false;
   const [uploading, setUploading] = useState(false);
   const isDm = channel.startsWith('dm:');
+  const peerId = isDm ? channel.split(':').slice(1).find((p) => p !== user?.id) ?? null : null;
+  const [calling, setCalling] = useState(false);
+  const startCall = async (video: boolean) => {
+    if (!peerId || calling) return;
+    tap();
+    setCalling(true);
+    try {
+      const res = await api<{ call: { id: string } }>('/calls', { body: { action: 'start', calleeId: peerId, video } });
+      router.push({ pathname: '/call/[id]', params: { id: res.call.id } });
+    } catch (err) {
+      warn();
+      Alert.alert('Could not call', (err as Error).message);
+    } finally {
+      setCalling(false);
+    }
+  };
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const rec = useAudioRecorderState(recorder, 250);
   const [recording, setRecording] = useState(false);
@@ -329,13 +352,16 @@ export default function Thread() {
   const status = (m: Outgoing) => {
     if (m._status === 'sending') return <Icon name="clock" size={11} color={`${t.primaryText}aa`} />;
     if (m._status === 'failed') return <Icon name="warning" size={12} color={t.danger} />;
-    const read = isDm && data?.peerReadAt && data.peerReadAt >= m.created_at;
+    // WhatsApp ticks: one grey = sent, two grey = reached their phone, two green = read.
+    const read = isDm && !!data?.peerReadAt && data.peerReadAt >= m.created_at;
+    const delivered = read || (isDm && !!data?.peerDeliveredAt && data.peerDeliveredAt >= m.created_at);
+    const color = read ? t.brand : `${t.primaryText}aa`;
     return (
-      <View style={{ flexDirection: 'row' }} accessibilityLabel={read ? 'Read' : 'Sent'}>
-        <Icon name="check" size={11} color={read ? t.brand : `${t.primaryText}aa`} />
-        {read ? (
+      <View style={{ flexDirection: 'row' }} accessibilityLabel={read ? 'Read' : delivered ? 'Delivered' : 'Sent'}>
+        <Icon name="check" size={11} color={color} />
+        {delivered ? (
           <View style={{ marginLeft: -6 }}>
-            <Icon name="check" size={11} color={t.brand} />
+            <Icon name="check" size={11} color={color} />
           </View>
         ) : null}
       </View>
@@ -348,9 +374,21 @@ export default function Thread() {
         options={{
           title: title ?? 'Chat',
           headerRight: () => (
-            <Pressable onPress={toggleMute} hitSlop={10} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute notifications' : 'Mute notifications'}>
-              <Icon name={muted ? 'bellOff' : 'bell'} size={20} color={muted ? t.textFaint : t.text} />
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+              {peerId ? (
+                <>
+                  <Pressable onPress={() => startCall(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Video call">
+                    <Icon name="video" size={22} color={t.text} />
+                  </Pressable>
+                  <Pressable onPress={() => startCall(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Voice call">
+                    <Icon name="call" size={20} color={t.text} />
+                  </Pressable>
+                </>
+              ) : null}
+              <Pressable onPress={toggleMute} hitSlop={10} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute notifications' : 'Mute notifications'}>
+                <Icon name={muted ? 'bellOff' : 'bell'} size={20} color={muted ? t.textFaint : t.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -381,6 +419,26 @@ export default function Thread() {
           ) : undefined
         }
         renderItem={({ item: m, index }) => {
+          if (m.sender_role === 'CALL') {
+            // Call log line, centred like WhatsApp; tap to call back the same way.
+            const video = m.body.startsWith('🎥');
+            const missed = /Missed|Declined/.test(m.body);
+            return (
+              <Pressable
+                onPress={() => peerId && startCall(video)}
+                accessibilityRole="button"
+                accessibilityLabel={`${m.body.replace(/^\S+\s/, '')}, ${timeOf(m.created_at)}. Tap to call back.`}
+                style={[styles.callLog, { backgroundColor: t.surfaceAlt }]}>
+                <Icon name={video ? 'video' : 'call'} size={14} color={missed ? t.danger : t.textMuted} />
+                <Txt variant="caption" style={{ color: missed ? t.danger : t.text, fontWeight: '600' }}>
+                  {m.body.replace(/^\S+\s/, '')}
+                </Txt>
+                <Txt variant="caption" tone="faint">
+                  {timeOf(m.created_at)}
+                </Txt>
+              </Pressable>
+            );
+          }
           const mine = m.sender_id === user?.id;
           const older = messages[index + 1];
           const newer = messages[index - 1];
@@ -692,6 +750,7 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     fontSize: 16,
   },
+  callLog: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, marginVertical: space.sm },
   typing: { alignSelf: 'flex-start', marginTop: space.sm },
   recBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   recDot: { width: 10, height: 10, borderRadius: 5 },

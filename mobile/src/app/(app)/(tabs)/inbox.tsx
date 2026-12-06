@@ -5,6 +5,7 @@ import { Icon } from '@/components/icon';
 import { Avatar, Card, Divider, ErrorBanner, IconBubble, ListRow, ScreenHeader, SectionHeader, Txt } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { CHANNELS, dmChannel } from '@/lib/channels';
+import { useLive, useLiveConnected } from '@/lib/live';
 import { timeAgo } from '@/lib/format';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -13,7 +14,11 @@ import type { ChannelSummary, DashboardOverview } from '@/lib/types';
 export default function Inbox() {
   const t = useTheme();
   const { user } = useAuth();
-  const summary = useApi<{ channels: Record<string, ChannelSummary> }>('/chat?summary=1', { pollMs: 5_000 });
+  const live = useLiveConnected();
+  const summary = useApi<{ channels: Record<string, ChannelSummary> }>('/chat?summary=1', { pollMs: live ? 30_000 : 5_000 });
+  useLive((e) => {
+    if (e.event === 'chat') summary.reload();
+  });
   const team = useApi<DashboardOverview>('/dashboard/overview').data?.teamTaskSummary ?? [];
   const latest = summary.data?.channels ?? {};
   const owners = /shabib|warda/i;

@@ -5,7 +5,7 @@ import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notificat
 import { Platform } from 'react-native';
 
 import { api } from './api';
-import { CHAT_CATEGORY, CHAT_READ, CHAT_REPLY } from './chat-notify';
+import { CALL_ANSWER, CALL_CATEGORY, CALL_DECLINE, CHAT_CATEGORY, CHAT_READ, CHAT_REPLY } from './chat-notify';
 import type { NotificationItem } from './types';
 
 export type NativeChannelId =
@@ -14,6 +14,7 @@ export type NativeChannelId =
   | 'case-handoffs'
   | 'messages'
   | 'chat'
+  | 'calls'
   | 'attendance';
 
 export const NOTIFICATION_CHANNELS: readonly {
@@ -66,6 +67,14 @@ export const NOTIFICATION_CHANNELS: readonly {
     vibrationPattern: [0, 140, 80, 140],
   },
   {
+    id: 'calls',
+    name: 'Calls',
+    description: 'Incoming Betterway voice and video calls',
+    importance: AndroidImportance.MAX,
+    lightColor: '#179373',
+    vibrationPattern: [0, 800, 600, 800, 600, 800],
+  },
+  {
     id: 'attendance',
     name: 'Office Check-In & Daily Close',
     description: 'Betterway_Mortgage Wi-Fi geofence arrivals and EOD report reminders',
@@ -91,7 +100,7 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null): string
   if (clean.startsWith('/os/digital-cards') || clean.startsWith('/digital-card')) return '/digital-card';
   if (clean.startsWith('/os/calculator') || clean.startsWith('/calculator')) return '/calculator';
   if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks')) return '/tasks';
-  if (clean.startsWith('/case/') || clean.startsWith('/thread/')) return clean;
+  if (clean.startsWith('/case/') || clean.startsWith('/thread/') || clean.startsWith('/call/')) return clean;
   return '/notifications';
 }
 
@@ -147,6 +156,10 @@ export async function setupNativeNotificationChannelsAndCategories(): Promise<vo
         buttonTitle: 'Mark as read',
         options: { opensAppToForeground: false },
       },
+    ]).catch(() => {}),
+    Notifications.setNotificationCategoryAsync(CALL_CATEGORY, [
+      { identifier: CALL_DECLINE, buttonTitle: 'Decline', options: { opensAppToForeground: false, isDestructive: true } },
+      { identifier: CALL_ANSWER, buttonTitle: 'Answer', options: { opensAppToForeground: true } },
     ]).catch(() => {}),
     Notifications.setNotificationCategoryAsync('bw_attendance_action', [
       {

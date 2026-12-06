@@ -18,10 +18,13 @@
       },
       "infoPlist": {
         "NSFaceIDUsageDescription": "Use Face ID to unlock Betterway and confirm owner approvals.",
-        "NSCameraUsageDescription": "Scan the reception QR code to check in at the office.",
+        "NSCameraUsageDescription": "Scan the reception QR code to check in, and turn on your camera for video calls.",
         "NSLocationWhenInUseUsageDescription": "Confirm you are at the office when you check in.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Remind you to check in when you arrive at the Betterway office and to submit your daily close when you leave.",
-        "NSMicrophoneUsageDescription": "Record voice messages in Betterway Inside chat."
+        "NSMicrophoneUsageDescription": "Record voice messages and talk on Betterway calls.",
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "android": {
@@ -43,7 +46,10 @@
         "android.permission.USE_FINGERPRINT",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.WAKE_LOCK",
+        "android.permission.BLUETOOTH_CONNECT"
       ],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
@@ -110,7 +116,14 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Record voice messages in Betterway Inside chat."
+          "microphonePermission": "Record voice messages and talk on Betterway calls."
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Turn on your camera for Betterway video calls.",
+          "microphonePermission": "Record voice messages and talk on Betterway calls."
         }
       ]
     ],

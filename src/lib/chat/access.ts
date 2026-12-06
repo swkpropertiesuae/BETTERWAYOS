@@ -43,6 +43,12 @@ export function canAccessChannel(
   return { ok: true };
 }
 
+/** The DM channel id for two users; ids are sorted so both sides get the same thread. */
+export function dmChannelFor(a: string, b: string): string {
+  const [x, y] = [a, b].sort();
+  return `dm:${x}:${y}`;
+}
+
 /** The other participant of a `dm:a:b` channel, or null for group channels. */
 export function dmPeer(channel: string, meId: string): string | null {
   const parts = channel.trim().split(':');
@@ -69,6 +75,8 @@ export interface ChatReadState {
   /** channel -> ISO timestamp of the newest message the user has seen. */
   read: Record<string, string>;
   muted: string[];
+  /** channel -> ISO timestamp of the newest message that reached one of the user's devices. */
+  delivered?: Record<string, string>;
 }
 
 export const EMPTY_CHAT_STATE: ChatReadState = { read: {}, muted: [] };

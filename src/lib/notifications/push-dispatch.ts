@@ -146,7 +146,7 @@ export interface PushDispatchPayload {
   title: string;
   body: string;
   channelId?: NotificationChannelId;
-  categoryId?: 'bw_case_action' | 'bw_approval_action' | 'bw_attendance_action' | 'bw_chat_message';
+  categoryId?: 'bw_case_action' | 'bw_approval_action' | 'bw_attendance_action' | 'bw_chat_message' | 'bw_incoming_call';
   url?: string;
   severity?: 'info' | 'warning' | 'critical';
   badge?: number;
@@ -156,6 +156,10 @@ export interface PushDispatchPayload {
   androidChannelId?: string;
   /** Extra string data delivered to the app with the notification. */
   data?: Record<string, string>;
+  /** Deliver immediately and wake the device (chat, calls). */
+  priority?: 'high' | 'default';
+  /** Seconds before the push service drops an undelivered notification (a call that rang out). */
+  ttl?: number;
 }
 
 /**
@@ -191,7 +195,8 @@ export async function dispatchExpoPushToUsers(
         title: payload.title.slice(0, 120),
         body: payload.body.slice(0, 240),
         sound: state.prefs.soundEnabled ? 'default' : null,
-        priority: payload.severity === 'critical' || channelId === 'urgent-alerts' ? 'high' : 'default',
+        priority: payload.priority ?? (payload.severity === 'critical' || channelId === 'urgent-alerts' ? 'high' : 'default'),
+        ...(payload.ttl ? { ttl: payload.ttl } : {}),
         channelId: payload.androidChannelId ?? channelId,
         categoryId: payload.categoryId ?? 'bw_case_action',
         ...(state.prefs.badgeEnabled && typeof badge === 'number' ? { badge } : {}),

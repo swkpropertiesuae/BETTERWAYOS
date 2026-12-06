@@ -4,6 +4,7 @@ import { iconPair, type IconName } from '@/components/icon';
 import { isSupervisor, useAuth } from '@/lib/auth';
 import { useOwnerConfig } from '@/lib/owner-config';
 import { useTheme } from '@/lib/theme';
+import { useLive } from '@/lib/live';
 import { useApi } from '@/lib/use-api';
 import type { DashboardOverview } from '@/lib/types';
 
@@ -19,7 +20,11 @@ export default function TabsLayout() {
   const showInbox = !isNavHidden(['app:inside', '/os/inside']);
   const { data } = useApi<DashboardOverview>('/dashboard/overview', { pollMs: 60_000 });
   const pending = data?.kpis.pendingApprovalsCount ?? 0;
-  const chatUnread = useApi<{ totalUnread?: number }>('/chat?summary=1', { pollMs: 15_000 }).data?.totalUnread ?? 0;
+  const chatSummary = useApi<{ totalUnread?: number }>('/chat?summary=1', { pollMs: 15_000 });
+  const chatUnread = chatSummary.data?.totalUnread ?? 0;
+  useLive((e) => {
+    if (e.event === 'chat') chatSummary.reload();
+  });
   const myOpen = data?.myTasks.filter((x) => x.status !== 'Done' && x.due_date <= data.todayDubai).length ?? 0;
 
   const icon = (name: IconName) => {

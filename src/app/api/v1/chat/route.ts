@@ -3,6 +3,8 @@ import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { canAccessChannel, dmPeer, totalUnread, unreadByChannel } from '@/lib/chat/access';
 import { notifyNewChatMessage } from '@/lib/chat/notify';
+import { ackDelivered } from '@/lib/chat/receipts';
+import { broadcastLive } from '@/lib/live/broadcast';
 import { getChatState, getTyping, markChannelRead, setTyping } from '@/lib/chat/state';
 import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
 import { normalizeAttachmentUrl } from '@/lib/workspace/attachments-types';
@@ -131,6 +133,14 @@ export async function GET(req: Request) {
       }
     }
 
+    // Fetching the chat list means this device now holds the newest messages: tell DM senders.
+    const latestIncoming: Record<string, string> = {};
+    for (const row of data ?? []) {
+      const ch = String(row.channel || 'general');
+      if (row.sender_id !== auth.user.id && !latestIncoming[ch]) latestIncoming[ch] = row.created_at;
+    }
+    after(() => ackDelivered(auth.user.id, latestIncoming));
+
     return NextResponse.json({
       channels: latestByChannel,
       totalUnread: totalUnread(unread, state.muted),
@@ -163,6 +173,7 @@ export async function GET(req: Request) {
     messages: (data ?? []).reverse(),
     readAt: mine.read[channel] ?? null,
     peerReadAt: peerState?.read[channel] ?? null,
+    peerDeliveredAt: peerState?.delivered?.[channel] ?? null,
     muted: mine.muted.includes(channel),
     typing,
   });

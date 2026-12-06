@@ -3,14 +3,16 @@ import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { LockScreen, PrivacyCover } from '@/components/lock-screen';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { CHAT_READ, CHAT_REPLY, isActiveThread } from '@/lib/chat-notify'; // also registers the chat reply task
+import { CALL_ANSWER, CALL_DECLINE, CHAT_READ, CHAT_REPLY, isActiveThread } from '@/lib/chat-notify'; // also registers the chat reply task
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
+import { openIncomingCall, useIncomingCalls } from '@/lib/incoming-calls';
+import { startLive, stopLive } from '@/lib/live';
 import {
   mapWebHrefToNativeRoute,
   registerDeviceForPushNotifications,
@@ -27,8 +29,8 @@ const useLastNotificationResponse = Platform.OS === 'web' ? () => null : Notific
 if (Platform.OS !== 'web') {
   Notifications.setNotificationHandler({
     handleNotification: async (n) => {
-      // No banner or sound for messages in the chat already on screen.
-      const inOpenChat = isActiveThread(n.request.content.data?.channel);
+      // No banner or sound for messages in the chat already on screen, or for a call (the call screen rings).
+      const inOpenChat = isActiveThread(n.request.content.data?.channel) || n.request.content.data?.type === 'call';
       return {
         shouldShowBanner: !inOpenChat,
         shouldShowList: !inOpenChat,
@@ -40,7 +42,7 @@ if (Platform.OS !== 'web') {
 }
 
 function Gate() {
-  const { status, locked } = useAuth();
+  const { status, locked, user } = useAuth();
   const t = useTheme();
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const fontsReady = fontsLoaded || Boolean(fontError);
@@ -53,9 +55,11 @@ function Gate() {
   useEffect(() => {
     if (status !== 'signedIn') {
       void unregisterDevicePushToken();
+      stopLive();
       return;
     }
     void registerDeviceForPushNotifications();
+    void startLive();
     void syncLiveNotificationsAndBadge();
 
     const timer = setInterval(() => {
@@ -75,11 +79,21 @@ function Gate() {
   }, [status]);
 
   // Handle taps & interactive notification action buttons (Open Case Desk, Review Approval, Scan QR, Mark Read)
+  useIncomingCalls(status === 'signedIn' && !locked, user?.id);
   const lastResponse = useLastNotificationResponse();
+  const handledResponse = useRef<string | null>(null);
   useEffect(() => {
     if (!lastResponse || status !== 'signedIn' || locked) return;
     const actionId = lastResponse.actionIdentifier;
-    if (actionId === CHAT_REPLY || actionId === CHAT_READ) return; // handled in chat-notify without opening the app
+    const responseKey = `${lastResponse.notification.request.identifier}:${actionId}`;
+    if (handledResponse.current === responseKey) return; // unlocking re-runs this effect
+    handledResponse.current = responseKey;
+    if (actionId === CHAT_REPLY || actionId === CHAT_READ || actionId === CALL_DECLINE) return; // handled in chat-notify without opening the app
+    const callId = lastResponse.notification.request.content.data?.callId;
+    if (lastResponse.notification.request.content.data?.type === 'call' && typeof callId === 'string') {
+      openIncomingCall(callId, actionId === CALL_ANSWER);
+      return;
+    }
     if (actionId === 'MARK_READ') {
       void api('/notifications', { body: {} }).catch(() => {});
       if (Platform.OS !== 'web') void Notifications.setBadgeCountAsync(0).catch(() => {});

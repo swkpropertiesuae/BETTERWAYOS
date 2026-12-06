@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { broadcastLive } from '@/lib/live/broadcast';
 import { dispatchExpoPushToUsers } from '@/lib/notifications/push-dispatch';
 import { chatRecipients, pushTitleAndBody, totalUnread, unreadByChannel } from './access';
 import { getChatState } from './state';
@@ -23,6 +24,8 @@ export async function notifyNewChatMessage(msg: NewChatMessage): Promise<void> {
     const db = await getSupabaseAdmin();
     const { data: users } = await db.from('users').select('id,role').eq('active', true);
     const recipients = chatRecipients(msg.channel, msg.sender_id, (users ?? []) as Array<{ id: string; role: string }>);
+    // Instant refresh for everyone with the app open (muted or not), including the sender's other devices.
+    await broadcastLive([...recipients, msg.sender_id], 'chat', { channel: msg.channel });
     if (!recipients.length) return;
 
     const { data: recent } = await db
@@ -56,6 +59,7 @@ export async function notifyNewChatMessage(msg: NewChatMessage): Promise<void> {
       channelId: urgent ? 'urgent-alerts' : 'messages',
       androidChannelId: urgent ? 'urgent-alerts' : 'chat',
       categoryId: 'bw_chat_message',
+      priority: 'high',
       severity: urgent ? 'critical' : 'info',
       url: `/thread/${encodeURIComponent(msg.channel)}`,
       badgeByUser,

@@ -1,0 +1,50 @@
+import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+
+import { api } from './api';
+import type { CallRecord } from './calls/types';
+import { onLive, useLiveConnected } from './live';
+
+const shown = new Set<string>();
+
+/** Opens the full-screen ringing view once per call. */
+export function openIncomingCall(callId: string, answer = false) {
+  if (shown.has(callId) && !answer) return;
+  shown.add(callId);
+  router.push({ pathname: '/call/[id]', params: answer ? { id: callId, answer: '1' } : { id: callId } });
+}
+
+async function checkRinging() {
+  const res = await api<{ call: CallRecord | null }>('/calls').catch(() => null);
+  const call = res?.call;
+  if (call && call.status === 'ringing') openIncomingCall(call.id);
+}
+
+/**
+ * While the app is open, an incoming call takes over the screen (WhatsApp-style) instead of a banner.
+ * Triggers: the live ping, the push arriving in the foreground, and a poll when live is down.
+ */
+export function useIncomingCalls(enabled: boolean, meId: string | undefined) {
+  const live = useLiveConnected();
+  useEffect(() => {
+    if (!enabled || Platform.OS === 'web') return;
+    void checkRinging();
+    const offLive = onLive((e) => {
+      if (e.event === 'call' && e.status === 'ringing') void checkRinging();
+    });
+    const sub = Notifications.addNotificationReceivedListener((n) => {
+      const d = n.request.content.data;
+      if (d?.type === 'call' && typeof d.callId === 'string') openIncomingCall(d.callId);
+    });
+    const app = AppState.addEventListener('change', (s) => s === 'active' && void checkRinging());
+    const poll = live ? null : setInterval(() => AppState.currentState === 'active' && void checkRinging(), 5_000);
+    return () => {
+      offLive();
+      sub.remove();
+      app.remove();
+      if (poll) clearInterval(poll);
+    };
+  }, [enabled, meId, live]);
+}

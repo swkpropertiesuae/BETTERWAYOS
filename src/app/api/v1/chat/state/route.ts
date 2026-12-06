@@ -1,33 +1,53 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { canAccessChannel } from '@/lib/chat/access';
+import { canAccessChannel, chatRecipients, dmPeer } from '@/lib/chat/access';
+import { ackDelivered } from '@/lib/chat/receipts';
 import { markChannelRead, setChannelMuted, setTyping } from '@/lib/chat/state';
+import { broadcastLive } from '@/lib/live/broadcast';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 
-/** Marks a chat read, mutes it, or reports that the signed-in user is typing in it. */
+/** Marks a chat read or delivered, mutes it, or reports that the signed-in user is typing in it. */
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   try {
-    const body = (await req.json()) as { channel?: string; read?: boolean; muted?: boolean; typing?: boolean };
+    const body = (await req.json()) as { channel?: string; read?: boolean; delivered?: boolean; muted?: boolean; typing?: boolean };
     const channel = String(body.channel || '').trim();
     const access = canAccessChannel(channel, auth.user);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+    const db = await getSupabaseAdmin();
 
-    if (typeof body.typing === 'boolean') await setTyping(channel, auth.user.id, auth.user.name, body.typing);
+    if (typeof body.typing === 'boolean') {
+      await setTyping(channel, auth.user.id, auth.user.name, body.typing);
+      after(async () => {
+        const peer = dmPeer(channel, auth.user.id);
+        const targets = peer
+          ? [peer]
+          : chatRecipients(channel, auth.user.id, ((await db.from('users').select('id,role').eq('active', true)).data ?? []) as Array<{ id: string; role: string }>);
+        await broadcastLive(targets, 'typing', { channel });
+      });
+    }
 
     let state = null;
-    if (body.read) {
-      const db = await getSupabaseAdmin();
+    if (body.read || body.delivered) {
+      // Mark up to the newest stored message from someone else, never to a client-supplied time.
       const { data } = await db
         .from('chat_messages')
         .select('created_at')
         .eq('channel', channel)
+        .neq('sender_id', auth.user.id)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
-      // Mark up to the newest stored message, never to a client-supplied time.
-      if (data?.created_at) state = await markChannelRead(auth.user.id, channel, data.created_at);
+      if (data?.created_at) {
+        if (body.read) {
+          state = await markChannelRead(auth.user.id, channel, data.created_at);
+          const peer = dmPeer(channel, auth.user.id);
+          if (peer) after(() => broadcastLive([peer], 'receipt', { channel }));
+        } else {
+          after(() => ackDelivered(auth.user.id, { [channel]: data.created_at }));
+        }
+      }
     }
     if (typeof body.muted === 'boolean') state = await setChannelMuted(auth.user.id, channel, body.muted);
     return NextResponse.json({ ok: true, muted: state?.muted.includes(channel) ?? undefined });

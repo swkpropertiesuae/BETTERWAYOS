@@ -10,6 +10,7 @@ export async function getChatState(userId: string): Promise<ChatReadState> {
   return {
     read: saved.read && typeof saved.read === 'object' ? saved.read : {},
     muted: Array.isArray(saved.muted) ? saved.muted.filter((c) => typeof c === 'string') : [],
+    delivered: saved.delivered && typeof saved.delivered === 'object' ? saved.delivered : {},
   };
 }
 
@@ -41,6 +42,24 @@ export function markChannelRead(userId: string, channel: string, at: string): Pr
     }
     return { ...s, read };
   });
+}
+
+/**
+ * Moves delivery markers forward for the given channels; returns the channels that changed
+ * (so callers only notify senders when a tick actually turns grey-double).
+ */
+export async function markChannelsDelivered(userId: string, latest: Record<string, string>): Promise<string[]> {
+  const cur = await getChatState(userId);
+  const changed = Object.entries(latest).filter(([ch, at]) => at && !((cur.delivered?.[ch] ?? '') >= at) && !((cur.read[ch] ?? '') >= at));
+  if (!changed.length) return [];
+  await update(userId, (s) => {
+    const delivered = { ...(s.delivered ?? {}) };
+    for (const [ch, at] of changed) if (!((delivered[ch] ?? '') >= at)) delivered[ch] = at;
+    const keys = Object.keys(delivered);
+    if (keys.length > 200) keys.sort((a, b) => delivered[a].localeCompare(delivered[b])).slice(0, keys.length - 200).forEach((k) => delete delivered[k]);
+    return { ...s, delivered };
+  });
+  return changed.map(([ch]) => ch);
 }
 
 export function setChannelMuted(userId: string, channel: string, muted: boolean): Promise<ChatReadState> {
