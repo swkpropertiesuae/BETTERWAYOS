@@ -201,7 +201,8 @@ export async function submitWebsiteApplication(
     leadId = undefined;
   }
 
-  const consentLine = `Consents given online at ${app.onlineConsent.acceptedAt}: AECB credit check, sharing with partner banks, privacy notice${app.onlineConsent.ip ? ` (IP ${app.onlineConsent.ip})` : ''}.`;
+  // Time and IP stay in record.onlineConsent for audit; the note is also shown to the client, so it stays plain.
+  const consentLine = 'Consents recorded: AECB credit check, sharing with partner banks, privacy notice.';
   const { record, clientPortalProvisioned } = await createCaseLogin(WEBSITE_APPLICATION_ACTOR, {
     sourceLeadId: leadId,
     leadChannel: app.partnerRef ? 'Partner Referral (Online)' : 'Website Application',
@@ -212,7 +213,7 @@ export async function submitWebsiteApplication(
     mainApplicant: main as ApplicantProfile,
     hasCoBorrower: Boolean(app.coBorrower),
     coBorrower: app.coBorrower as CoBorrowerProfile | null,
-    initialNote: `Application submitted online by ${main.fullName}. ${consentLine} The client has set their own portal password and can upload documents now.`,
+    initialNote: `Thank you, ${main.fullName!.split(/\s+/)[0]}. Your application is in. ${consentLine} Upload your documents below; your advisor will call you within one working day.`,
     teamManagerUpdateNote: `New online application${app.partnerRef ? ` referred by partner ${app.partnerRef}` : ''}. Assign an advisor and review eligibility.`,
   });
 
