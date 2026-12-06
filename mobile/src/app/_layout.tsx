@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { LockScreen } from '@/components/lock-screen';
+import { LockScreen, PrivacyCover } from '@/components/lock-screen';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import '@/lib/geofence'; // registers the background geofence task before the OS can fire it
@@ -114,6 +114,7 @@ function Gate() {
         </Stack.Protected>
       </Stack>
       {status === 'signedIn' && locked ? <LockScreen /> : null}
+      {status === 'signedIn' && Platform.OS !== 'web' ? <PrivacyCover /> : null}
     </ThemeProvider>
   );
 }

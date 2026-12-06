@@ -1,21 +1,16 @@
 import Constants from 'expo-constants';
 
+import { isTrustedApiOrigin, parseApiOrigin } from './server-trust';
+
 export const LIVE_API_BASE_URL = 'https://betterwayos.vercel.app';
 export const CUSTOM_DOMAIN_API_URL = 'https://os.betterwaymortgages.com';
 export const SECONDARY_VERCEL_API_URL = 'https://betterway-mortgages-os.vercel.app';
 
+const DEV = typeof __DEV__ !== 'undefined' && __DEV__;
+
+/** `https://host` for a valid origin; plain http only for local hosts in dev builds. */
 export function normalizeApiBaseUrl(raw: string | null | undefined): string | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed) return null;
-  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const u = new URL(withProto);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
-    return `${u.protocol}//${u.host}`;
-  } catch {
-    return null;
-  }
+  return parseApiOrigin(raw, DEV);
 }
 
 const expoExtra = Constants.expoConfig?.extra as
@@ -28,6 +23,19 @@ export const API_BASE_URL: string =
   normalizeApiBaseUrl(expoExtra?.apiBaseUrl) ||
   LIVE_API_BASE_URL;
 
+// Hosts baked in by whoever built the app are trusted alongside the hardcoded allowlist.
+const BUILD_HOSTS: string[] = [
+  process.env.EXPO_PUBLIC_API_URL,
+  expoExtra?.apiBaseUrl,
+  ...(Array.isArray(expoExtra?.fallbackApiBaseUrls) ? expoExtra.fallbackApiBaseUrls : []),
+]
+  .map((u) => normalizeApiBaseUrl(u))
+  .filter((u): u is string => Boolean(u))
+  .map((u) => new URL(u).host);
+
+/** Only trusted hosts ever receive the bearer token or credentials. */
+export const isTrustedApiBaseUrl = (url: string | null): boolean => isTrustedApiOrigin(url, BUILD_HOSTS, DEV);
+
 export const API_BASE_URL_CANDIDATES: string[] = Array.from(
   new Set(
     [
@@ -38,7 +46,7 @@ export const API_BASE_URL_CANDIDATES: string[] = Array.from(
       SECONDARY_VERCEL_API_URL,
     ]
       .map((u) => normalizeApiBaseUrl(u))
-      .filter((u): u is string => Boolean(u)),
+      .filter((u): u is string => isTrustedApiBaseUrl(u)),
   ),
 );
 
@@ -51,7 +59,7 @@ export function getActiveApiBaseUrl(): string {
 
 export function setActiveApiBaseUrl(url: string): string {
   const clean = normalizeApiBaseUrl(url);
-  if (!clean) return activeApiBaseUrl;
+  if (!clean || !isTrustedApiBaseUrl(clean)) return activeApiBaseUrl;
   if (clean !== activeApiBaseUrl) {
     activeApiBaseUrl = clean;
     for (const fn of baseUrlListeners) fn(clean);

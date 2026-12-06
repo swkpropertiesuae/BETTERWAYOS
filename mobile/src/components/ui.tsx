@@ -1,7 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import {
   ActivityIndicator,
   Pressable,
@@ -68,6 +69,7 @@ export function Card({ children, onPress, style, padded = true }: { children: Re
   if (!onPress) return <View style={base}>{children}</View>;
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={() => {
         tap();
         onPress();
@@ -141,6 +143,10 @@ export function Chip({ label, selected, onPress, count, color }: { label: string
   const t = useTheme();
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={count !== undefined ? `${label}, ${count}` : label}
+      hitSlop={6}
       onPress={() => {
         tap();
         onPress?.();
@@ -321,12 +327,15 @@ export function Divider({ inset = 0 }: { inset?: number }) {
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const t = useTheme();
   return (
-    <View style={[styles.segmented, { backgroundColor: t.surfaceAlt }]}>
+    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: t.surfaceAlt }]}>
       {options.map((o) => {
         const active = o.value === value;
         return (
           <Pressable
             key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            hitSlop={{ top: 4, bottom: 4 }}
             onPress={() => {
               tap();
               onChange(o.value);
@@ -389,7 +398,12 @@ export function EmptyState({ icon, title, body, action }: { icon: IconName; titl
 export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onRetry} style={[styles.errorBanner, { backgroundColor: `${t.danger}14`, borderColor: `${t.danger}40` }]}>
+    <Pressable
+      onPress={onRetry}
+      disabled={!onRetry}
+      accessibilityRole={onRetry ? 'button' : 'alert'}
+      accessibilityLiveRegion="polite"
+      style={[styles.errorBanner, { backgroundColor: `${t.danger}14`, borderColor: `${t.danger}40` }]}>
       <Icon name="warning" size={16} color={t.danger} />
       <Txt variant="caption" style={{ flex: 1, color: t.danger }}>
         {message}
@@ -401,13 +415,28 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
 
 export function Skeleton({ height = 72, style }: { height?: number; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
-  return <View style={[{ height, borderRadius: radius.lg, backgroundColor: t.surfaceAlt, opacity: 0.7 }, style]} />;
+  const pulse = useSharedValue(0.5);
+  useEffect(() => {
+    // reanimated honours the OS reduce-motion setting by default
+    pulse.value = withRepeat(withTiming(1, { duration: 850 }), -1, true);
+  }, [pulse]);
+  const animated = useAnimatedStyle(() => ({ opacity: pulse.value }));
+  return (
+    <Animated.View
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading"
+      style={[{ height, borderRadius: radius.lg, backgroundColor: t.surfaceAlt }, animated, style]}
+    />
+  );
 }
 
 export function ProgressBar({ value, color }: { value: number; color?: string }) {
   const t = useTheme();
   return (
-    <View style={{ height: 6, borderRadius: 3, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(Math.max(0, Math.min(1, value)) * 100) }}
+      style={{ height: 6, borderRadius: 3, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
       <View style={{ width: `${Math.max(0, Math.min(100, value * 100))}%`, height: 6, borderRadius: 3, backgroundColor: color ?? t.primary }} />
     </View>
   );
