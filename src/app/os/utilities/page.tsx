@@ -305,7 +305,7 @@ export default function UtilitiesPage() {
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Automatic Schedule</div>
                 <div className="font-display text-2xl font-extrabold text-[var(--bw-gold-soft)] mt-0.5">00:00 GST</div>
-                <div className="text-[11px] text-slate-300">Vercel Cron + GitHub Actions 90d</div>
+                <div className="text-[11px] text-slate-300">GitHub Actions 90d</div>
               </div>
               <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Saved Snapshots</div>

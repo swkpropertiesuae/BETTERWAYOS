@@ -13,7 +13,6 @@ data/
 .env.*.local
 infra/aws/certs/
 .superpowers/
-.vercel/
 *.tsbuildinfo
 
 backups/

@@ -1,7 +1,7 @@
 /**
  * Betterway Mortgages LLC — Oud Metha Office Hikvision Door Fingerprint LAN Relay
  * Polls the Al Nasr Plaza Hikvision Access Control Terminal via standard ISAPI AcsEvent
- * and forwards HMAC-SHA256 signed check-in events to Betterway OS on Vercel.
+ * and forwards HMAC-SHA256 signed check-in events to Betterway OS (os.betterwaymortgages.ae).
  *
  * Run on any always-on Windows PC on the Oud Metha office LAN:
  *   node tools/hikvision-relay/index.mjs

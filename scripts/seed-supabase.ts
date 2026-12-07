@@ -203,7 +203,7 @@ const COA_SEED: Array<{ code: string; name: string; account_type: 'Asset' | 'Lia
   { code: '5210', name: 'DEWA, Du/Etisalat Fiber Wi-Fi & Office Utilities', account_type: 'Expense', sub_type: 'Facilities', vat_code: 'STD-5' },
   { code: '5300', name: 'Digital Marketing — Google, Meta, Bayut & SEO', account_type: 'Expense', sub_type: 'Marketing', vat_code: 'STD-5' },
   { code: '5310', name: 'Events, Sponsorships & Client Hospitality', account_type: 'Expense', sub_type: 'Marketing', vat_code: 'STD-5' },
-  { code: '5400', name: 'Cloud Infrastructure — Vercel, Supabase, AI & SaaS', account_type: 'Expense', sub_type: 'IT & Cloud', vat_code: 'REV-5' },
+  { code: '5400', name: 'Cloud Infrastructure — AWS, Cloudflare, Supabase, AI & SaaS', account_type: 'Expense', sub_type: 'IT & Cloud', vat_code: 'REV-5' },
   { code: '5500', name: 'DED Trade License, CBUAE & Legal Compliance Fees', account_type: 'Expense', sub_type: 'Regulatory', vat_code: 'OOS-0' },
   { code: '5510', name: 'External Audit, FTA Tax & Professional Fees', account_type: 'Expense', sub_type: 'Professional', vat_code: 'STD-5' },
   { code: '5600', name: 'Bank Charges, WPS Processing & Exchange Variance', account_type: 'Expense', sub_type: 'Banking', vat_code: 'STD-5' },

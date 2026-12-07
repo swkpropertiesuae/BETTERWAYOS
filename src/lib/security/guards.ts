@@ -325,9 +325,8 @@ export function isValidUaeIban(iban: string): boolean {
 
 /**
  * Extracts the client IP from headers that a trusted edge actually controls.
- * - On Vercel (`VERCEL` env set) the platform overwrites `x-vercel-forwarded-for` / `x-real-ip`.
  * - `cf-connecting-ip` is honoured only when `BW_TRUST_CLOUDFLARE=true` (otherwise any client could forge it).
- * - Self-hosted (Docker behind one reverse proxy): the right-most `x-forwarded-for` hop is the one the proxy appended.
+ * - AWS (Amplify / ECS behind one proxy): the right-most `x-forwarded-for` hop is the one the proxy appended.
  * This value feeds rate limits and the office Wi-Fi IP lock, so it must never come from a client-forgeable header.
  */
 /**
@@ -349,12 +348,6 @@ export function websiteRelayedClientIp(req: Request): string | null {
 export function extractTrustedClientIp(req: Request): string {
   const relayed = websiteRelayedClientIp(req);
   if (relayed) return relayed;
-  if (process.env.VERCEL) {
-    const vercelIp = req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
-    if (vercelIp) return vercelIp;
-    const realIp = req.headers.get('x-real-ip')?.trim();
-    if (realIp) return realIp;
-  }
   if (process.env.BW_TRUST_CLOUDFLARE === 'true') {
     const cfIp = req.headers.get('cf-connecting-ip')?.trim();
     if (cfIp) return cfIp;

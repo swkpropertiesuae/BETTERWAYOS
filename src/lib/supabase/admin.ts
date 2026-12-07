@@ -5,7 +5,7 @@ let cachedSessionExpiry = 0;
 
 /**
  * Server-only Supabase database & private storage client.
- * - Production Vercel: uses SUPABASE_SERVICE_ROLE_KEY directly.
+ * - Production (AWS): uses SUPABASE_SERVICE_ROLE_KEY directly.
  * - Local/Staging fallback: authenticates once as the locked backend service user
  *   (`raw_app_meta_data.bw_service = true`), which passes strict RLS while keeping
  *   anonymous callers 100% locked out of all private tables and storage buckets.

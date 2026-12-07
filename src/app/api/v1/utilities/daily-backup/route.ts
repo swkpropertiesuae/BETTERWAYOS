@@ -20,7 +20,7 @@ async function runDailyBackupJob(actorId: string | null, actorRole: string, acto
     fs.writeFileSync(jsonPath, JSON.stringify(result.snapshotJson, null, 2), 'utf8');
     localSavedPath = `backups/daily/${result.filename}`;
   } catch {
-    // Serverless read-only filesystem on Vercel — cloud storage & audit log still succeed
+    // Read-only serverless filesystem on AWS — cloud storage & audit log still succeed
   }
 
   let cloudStoragePath: string | null = null;
@@ -73,8 +73,7 @@ async function runDailyBackupJob(actorId: string | null, actorRole: string, acto
 }
 
 export async function GET(req: Request) {
-  // Support automated Vercel Cron execution strictly via cryptographically matched CRON_SECRET Bearer token.
-  // Never trust spoofable x-vercel-cron header alone.
+  // Support scheduled (GitHub Actions) execution strictly via cryptographically matched CRON_SECRET Bearer token.
   const cronSecret = process.env.CRON_SECRET?.trim();
   const bearer = req.headers.get('authorization')?.trim() || '';
   if (cronSecret && bearer && timingSafeStringEqual(bearer, `Bearer ${cronSecret}`)) {
@@ -115,7 +114,7 @@ export async function GET(req: Request) {
   }
 
   return NextResponse.json({
-    schedule: 'Daily at 00:00 Asia/Dubai (GST) via Vercel Cron + GitHub Actions',
+    schedule: 'Daily at 00:00 Asia/Dubai (GST) via GitHub Actions',
     downloadUrl: '/api/v1/utilities/master-backup-excel',
     history: logs ?? [],
     localFiles: localFiles.slice(0, 14),
