@@ -444,13 +444,13 @@ export function UaeFinancialAndOpsTools({ onToast }: { onToast: (msg: string, ki
   const [waMsg, setWaMsg] = useState(
     'Hello! Sharing your Betterway Mortgages Client Portal link to track your UAE mortgage milestones & upload documents securely.',
   );
-  const [qrInput, setQrInput] = useState('https://os.betterwaymortgages.com/portal');
+  const [qrInput, setQrInput] = useState('https://os.betterwaymortgages.ae/portal');
   const [qrPngUrl, setQrPngUrl] = useState('');
   const waLink = useMemo(() => buildWhatsAppLink(waPhone, waMsg), [waPhone, waMsg]);
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(qrInput || 'https://betterwaymortgages.com', {
+    QRCode.toDataURL(qrInput || 'https://betterwaymortgages.ae', {
       width: 240,
       margin: 2,
       color: { dark: '#053529', light: '#ffffff' },

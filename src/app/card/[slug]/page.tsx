@@ -155,7 +155,7 @@ export default async function PublicStaffNfcCardPage({
             rel="noreferrer"
             className="text-[#C7A96B] no-underline"
           >
-            betterwaymortgages.com
+            betterwaymortgages.ae
           </a>
         </footer>
       </main>

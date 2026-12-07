@@ -1,4 +1,4 @@
-// Planning estimates using CBUAE statutory rules (mirrors betterwaymortgages.com calculators).
+// Planning estimates using CBUAE statutory rules (mirrors betterwaymortgages.ae calculators).
 
 /** Monthly instalment for a fully amortising loan. */
 export function monthlyPayment(principal: number, annualRatePct: number, years: number): number {

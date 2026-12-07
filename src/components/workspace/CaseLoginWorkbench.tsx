@@ -1305,7 +1305,7 @@ export function CaseLoginWorkbench({
   };
 
   const copyPortalInvite = (refId: string, tempPassword: string | undefined, mainName: string, coName?: string | null) => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://betterwaymortgages.com';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://betterwaymortgages.ae';
     const greeting = coName ? `Dear ${mainName} & ${coName},` : `Dear ${mainName},`;
     const docsPhrase = coName ? 'Main Applicant & Co-Borrower documents' : 'your mortgage documents';
     const text = [

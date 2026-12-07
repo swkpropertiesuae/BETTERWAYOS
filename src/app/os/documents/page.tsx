@@ -74,7 +74,7 @@ const INITIAL_LETTERHEAD: LetterheadState = {
   syncFooterAddress: true,
   phone: DEFAULT_LETTERHEAD_PRESETS[0].phone,
   email: 'advisory@betterwaymortgages.com',
-  web: 'betterwaymortgages.com',
+  web: 'betterwaymortgages.ae',
   licence: 'DET Licence #1193921 · DUL CC5804',
   trn: '',
   signatoryName: 'Warda Kapadia',

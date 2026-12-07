@@ -12,7 +12,7 @@ services:
       args:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
-        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.com}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.ae}
         NEXT_PUBLIC_DEMO_MODE: "false"
     container_name: betterway-mortgages-os
     restart: unless-stopped
@@ -25,9 +25,9 @@ services:
       PORT: 3001
       HOSTNAME: 0.0.0.0
       BW_TRUST_CLOUDFLARE: "true"
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.com}
-      BW_WEBSITE_URL: ${BW_WEBSITE_URL:-https://betterwaymortgages.com}
-      BW_ALLOWED_ORIGINS: ${BW_ALLOWED_ORIGINS:-https://os.betterwaymortgages.com,https://betterwaymortgages.com}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.ae}
+      BW_WEBSITE_URL: ${BW_WEBSITE_URL:-https://betterwaymortgages.ae}
+      BW_ALLOWED_ORIGINS: ${BW_ALLOWED_ORIGINS:-https://os.betterwaymortgages.ae,https://betterwaymortgages.ae}
     read_only: true
     tmpfs:
       - /tmp

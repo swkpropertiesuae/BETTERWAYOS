@@ -13,7 +13,7 @@ Connects the office's Hikvision biometric door terminal to Betterway OS attendan
    $env:HIKVISION_HOST="http://192.168.1.64"
    $env:HIKVISION_USER="admin"
    $env:HIKVISION_PASS="<device-password>"
-   $env:BW_OS_HIKVISION_URL="https://os.betterwaymortgages.com/api/v1/attendance/hikvision"
+   $env:BW_OS_HIKVISION_URL="https://os.betterwaymortgages.ae/api/v1/attendance/hikvision"
    $env:BW_HIKVISION_HMAC_SECRET="<same value as BW_HIKVISION_HMAC_SECRET on the OS>"
    node tools/hikvision-relay/index.mjs
    ```

@@ -594,7 +594,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     key: 'platform.website_social_studio',
     moduleId: 'platform_ui',
     label: 'Manage Public Website Rates, Offers & Social Studio',
-    description: 'Publish mortgage rates, banners, and campaigns on betterwaymortgages.com',
+    description: 'Publish mortgage rates, banners, and campaigns on betterwaymortgages.ae',
     sensitivity: 'ELEVATED',
   },
   {

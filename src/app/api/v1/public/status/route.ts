@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (!status) {
     return NextResponse.json({ error: 'Case reference not found' }, { status: 404 });
   }
-  const allowOrigin = process.env.BW_WEBSITE_URL?.trim() || 'https://betterwaymortgages.com';
+  const allowOrigin = process.env.BW_WEBSITE_URL?.trim() || 'https://betterwaymortgages.ae';
   return NextResponse.json(status, {
     headers: { 'Access-Control-Allow-Origin': allowOrigin, Vary: 'Origin', 'Cache-Control': 'no-store' },
   });

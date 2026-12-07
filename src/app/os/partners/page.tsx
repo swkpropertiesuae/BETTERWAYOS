@@ -15,7 +15,7 @@ const STATUS_TONE: Record<PartnerPublic['status'], 'gold' | 'emerald' | 'red' | 
 
 const FILTERS: Array<PartnerPublic['status'] | 'all'> = ['pending', 'approved', 'suspended', 'rejected', 'all'];
 
-/** Partner agents who apply on betterwaymortgages.com/partners/register: approve them and record their payouts. */
+/** Partner agents who apply on betterwaymortgages.ae/partners/register: approve them and record their payouts. */
 export default function PartnersPage() {
   const { toast } = useOs();
   const [partners, setPartners] = useState<PartnerPublic[]>([]);
@@ -83,7 +83,7 @@ export default function PartnersPage() {
         eyebrow="Website & partners"
         title="Partner agents"
         accent={pendingCount ? `${pendingCount} waiting` : undefined}
-        subtitle="Agents apply on betterwaymortgages.com/partners/register. Approve them here; once approved they sign in to see their referred clients' stage and their payouts. They never see documents, income, banks or rates."
+        subtitle="Agents apply on betterwaymortgages.ae/partners/register. Approve them here; once approved they sign in to see their referred clients' stage and their payouts. They never see documents, income, banks or rates."
         actions={
           <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--bw-line)] px-3 py-2 text-[12px] font-bold">
             <RefreshCw size={14} /> Refresh

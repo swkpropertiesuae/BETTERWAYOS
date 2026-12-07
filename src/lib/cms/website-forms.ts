@@ -101,7 +101,7 @@ const CHAT_PREFIX = 'website:live_chat:';
 const CONFIG_KEY = 'website:sync_config';
 
 export const DEFAULT_WEBSITE_SYNC_CONFIG: WebsiteSyncConfig = {
-  websiteUrl: (process.env.BW_WEBSITE_URL || 'https://betterwaymortgages.com').trim().replace(/\/$/, ''),
+  websiteUrl: (process.env.BW_WEBSITE_URL || 'https://betterwaymortgages.ae').trim().replace(/\/$/, ''),
   repoUrl: 'https://github.com/swkpropertiesuae/BETTERWAYMORTGAGES',
   autoSyncEnabled: true,
   syncIntervalSec: 300,

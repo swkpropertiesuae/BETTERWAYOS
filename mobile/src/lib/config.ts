@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { isTrustedApiOrigin, parseApiOrigin } from './server-trust';
 
 // Production domain first; the Vercel URLs stay as automatic failovers.
-export const LIVE_API_BASE_URL = 'https://os.betterwaymortgages.com';
+export const LIVE_API_BASE_URL = 'https://os.betterwaymortgages.ae';
 export const CUSTOM_DOMAIN_API_URL = LIVE_API_BASE_URL;
 export const VERCEL_API_URL = 'https://betterwayos.vercel.app';
 export const SECONDARY_VERCEL_API_URL = 'https://betterway-mortgages-os.vercel.app';
@@ -80,11 +80,11 @@ export function getApiBaseUrlCandidates(): string[] {
   return Array.from(new Set([activeApiBaseUrl, ...API_BASE_URL_CANDIDATES]));
 }
 
-// Public company details, mirrored from betterwaymortgages.com (src/data/site.ts).
+// Public company details, mirrored from betterwaymortgages.ae (src/data/site.ts).
 export const COMPANY = {
   name: 'Betterway Mortgages',
   legalName: 'Betterway Mortgage Broker L.L.C',
-  website: 'https://betterwaymortgages.com',
+  website: 'https://betterwaymortgages.ae',
   phone: '+971 55 155 4680',
   phoneHref: 'tel:+971551554680',
   whatsapp: '971551554680',

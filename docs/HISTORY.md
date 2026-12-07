@@ -5,6 +5,9 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **OS address is now `os.betterwaymortgages.ae`.** Template defaults, Dockerfile, workflows, the mobile app's default
+  server and every website, LiveKit and SIP hostname moved to `.ae`. Email addresses and the Google Workspace domain
+  stay on `.com`; the mobile app still trusts `os.betterwaymortgages.com` for older installs.
 - **Documents brought up to date.** README, security policy, deployment guide, baseline record, mobile and door-relay
   documents describe the OS as it runs now. Superseded planning documents and competitor reports were removed. A test
   keeps staff names, personal paths and account handles out of documents.

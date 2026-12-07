@@ -72,7 +72,7 @@ function escXml(s: string): string {
 }
 
 export function getPublicCardBaseUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.com').replace(/\/+$/, '');
+  return (process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.ae').replace(/\/+$/, '');
 }
 
 export function getStaffPublicCardUrl(staff: Pick<StaffProfileSeed, 'slug'>): string {
@@ -171,7 +171,7 @@ export function generateNfcCardFrontSvg(staff: StaffProfileSeed, finish: LuxuryC
   <text x="72" y="556" font-family="'Helvetica Neue', Arial, sans-serif" font-size="15" fill="${p.muted}" letter-spacing="0.4">${escXml(staff.email)}</text>
   <text x="72" y="592" font-family="'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="${p.muted}" fill-opacity="0.82">Office 603, Umm Hurair 2 · Dubai, UAE</text>
 
-  <text x="978" y="524" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" fill="${p.muted}" letter-spacing="1.4">betterwaymortgages.com</text>
+  <text x="978" y="524" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" fill="${p.muted}" letter-spacing="1.4">betterwaymortgages.ae</text>
   <text x="978" y="556" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="${p.accent}" letter-spacing="1.8">DET #${BETTERWAY_WEBSITE_CORP_DATA.detLicence} · ${escXml(staff.empCode)}</text>
   <text x="978" y="592" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="11" fill="${p.muted}" letter-spacing="1.2">TAP NFC · SCAN REVERSE</text>
 </svg>`;
@@ -234,7 +234,7 @@ export function generateCorporateEmailSignatureHtml(staff: StaffProfileSeed): st
     <td style="padding-left:18px;vertical-align:top;font-size:12px;line-height:1.65;color:#2D333D;">
       <div><strong>M:</strong> <a href="tel:${escXml(staff.phone.replace(/[^\d+]/g, ''))}" style="color:#14171D;text-decoration:none;">${escXml(phone)}</a></div>
       <div><strong>E:</strong> <a href="mailto:${escXml(staff.email)}" style="color:#14171D;text-decoration:none;">${escXml(staff.email)}</a></div>
-      <div><strong>W:</strong> <a href="${BETTERWAY_WEBSITE_CORP_DATA.websiteUrl}" style="color:#14171D;text-decoration:none;">betterwaymortgages.com</a> &nbsp;|&nbsp; <a href="${escXml(cardUrl)}" style="color:#8C703B;text-decoration:none;font-weight:600;">Digital Card</a></div>
+      <div><strong>W:</strong> <a href="${BETTERWAY_WEBSITE_CORP_DATA.websiteUrl}" style="color:#14171D;text-decoration:none;">betterwaymortgages.ae</a> &nbsp;|&nbsp; <a href="${escXml(cardUrl)}" style="color:#8C703B;text-decoration:none;font-weight:600;">Digital Card</a></div>
       <div style="font-size:10.5px;color:#6B7280;margin-top:4px;">Office 603, Umm Hurair 2, Dubai, UAE · DET #${BETTERWAY_WEBSITE_CORP_DATA.detLicence}</div>
     </td>
   </tr>
@@ -292,6 +292,6 @@ export function generateLinkedInBannerSvg(staff: StaffProfileSeed, finish: Luxur
   <line x1="1260" y1="208" x2="1500" y2="208" stroke="${p.accent}" stroke-opacity="0.5" stroke-width="1.5"/>
   <text x="1500" y="254" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="24" font-weight="600" fill="${p.ink}">${escXml(staff.name)} · ${escXml(staff.designation)}</text>
   <text x="1500" y="294" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="14" fill="${p.muted}" letter-spacing="1.2">24 UAE Banking Partners · CBUAE Aligned · DET #${BETTERWAY_WEBSITE_CORP_DATA.detLicence}</text>
-  <text x="1500" y="330" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" fill="${p.accent}" letter-spacing="1.5">betterwaymortgages.com</text>
+  <text x="1500" y="330" text-anchor="end" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" fill="${p.accent}" letter-spacing="1.5">betterwaymortgages.ae</text>
 </svg>`;
 }

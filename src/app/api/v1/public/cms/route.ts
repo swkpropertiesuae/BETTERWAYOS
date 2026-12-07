@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     const payload = await getPublicCmsPayload();
-    const allowOrigin = process.env.BW_WEBSITE_URL?.trim() || 'https://betterwaymortgages.com';
+    const allowOrigin = process.env.BW_WEBSITE_URL?.trim() || 'https://betterwaymortgages.ae';
     return NextResponse.json(payload, {
       headers: {
         'Access-Control-Allow-Origin': allowOrigin,

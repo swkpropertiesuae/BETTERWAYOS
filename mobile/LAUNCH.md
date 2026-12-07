@@ -1,6 +1,6 @@
 # Launching Betterway on the App Store and Google Play
 
-The app talks to `https://os.betterwaymortgages.com` (`app.json` → `extra.apiBaseUrl`), with the older addresses in `fallbackApiBaseUrls` as a backup. Make sure that domain serves the live OS (see `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`) before release. Calls run on your own
+The app talks to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl`), with the older addresses in `fallbackApiBaseUrls` as a backup. Make sure that domain serves the live OS (see `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`) before release. Calls run on your own
 LiveKit server and ring like a normal phone call (CallKit on iPhone, the system call screen on Android).
 
 Do these in order. Steps 1–3 are one-time.
@@ -9,11 +9,11 @@ Do these in order. Steps 1–3 are one-time.
 
 Needs a Linux server with a public IP (2 vCPU / 4 GB handles a few dozen people in calls) and Docker.
 
-1. Point two DNS A records at the server, for example `calls.betterwaymortgages.com` and `turn.betterwaymortgages.com`.
+1. Point two DNS A records at the server, for example `calls.betterwaymortgages.ae` and `turn.betterwaymortgages.ae`.
 2. Open ports: `80/tcp`, `443/tcp`, `7881/tcp`, `3478/udp`, `50000-60000/udp`.
 3. Copy `deploy/livekit` to the server and run:
    ```bash
-   ./setup.sh calls.betterwaymortgages.com turn.betterwaymortgages.com
+   ./setup.sh calls.betterwaymortgages.ae turn.betterwaymortgages.ae
    docker compose up -d
    ```
 4. Put the three printed values (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) in the OS's runtime secret

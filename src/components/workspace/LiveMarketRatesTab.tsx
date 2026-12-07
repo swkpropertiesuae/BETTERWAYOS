@@ -524,7 +524,7 @@ export function LiveMarketRatesTab() {
               <StatusPill label={`Fixing ${snapshot.eibor.asOfDate}`} tone="gold" />
             </div>
             <p className="text-xs text-[var(--bw-muted)] mt-1 max-w-3xl leading-relaxed">
-              Daily automated weekday sync runs at <strong>11:30 AM Dubai GST (Mon–Fri)</strong> after CBUAE publishes EIBOR. Every bank&apos;s variable follow-on rate (<code>Margin + Live 1M/3M/6M EIBOR</code>) recalculates automatically across Calculators, Proposals, Marquee, Mobile App, and <code>betterwaymortgages.com</code> — while old/submitted cases stay frozen at their original quoted snapshot forever.
+              Daily automated weekday sync runs at <strong>11:30 AM Dubai GST (Mon–Fri)</strong> after CBUAE publishes EIBOR. Every bank&apos;s variable follow-on rate (<code>Margin + Live 1M/3M/6M EIBOR</code>) recalculates automatically across Calculators, Proposals, Marquee, Mobile App, and <code>betterwaymortgages.ae</code> — while old/submitted cases stay frozen at their original quoted snapshot forever.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

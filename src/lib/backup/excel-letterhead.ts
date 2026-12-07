@@ -151,7 +151,7 @@ export function applyExcelCorporateHeader(
     cTitle.alignment = { vertical: 'middle', horizontal: 'right', wrapText: true };
 
     const cAddr = ws.getCell(3, rightStart);
-    cAddr.value = 'Al Nasr Plaza, Oud Metha · Dubai, UAE · advisory@betterwaymortgages.com · betterwaymortgages.com';
+    cAddr.value = 'Al Nasr Plaza, Oud Metha · Dubai, UAE · advisory@betterwaymortgages.com · betterwaymortgages.ae';
     cAddr.font = { name: 'Calibri', size: 9.5, color: { argb: BRAND_MUTED } };
     cAddr.alignment = { vertical: 'middle', horizontal: 'right' };
 
@@ -222,7 +222,7 @@ export function appendExcelCorporateFooter(ws: ExcelJS.Worksheet, opts: ExcelLet
   f2.height = 17;
   ws.mergeCells(f2.number, 1, f2.number, cols);
   const c2 = f2.getCell(1);
-  c2.value = `Generated ${getDubaiTimestamp()} GST · Ref: ${opts.referenceCode || `BW-${new Date().getFullYear()}`} · Al Nasr Plaza, Oud Metha, Dubai, United Arab Emirates · betterwaymortgages.com`;
+  c2.value = `Generated ${getDubaiTimestamp()} GST · Ref: ${opts.referenceCode || `BW-${new Date().getFullYear()}`} · Al Nasr Plaza, Oud Metha, Dubai, United Arab Emirates · betterwaymortgages.ae`;
   c2.font = { name: 'Calibri', italic: true, size: 8.5, color: { argb: BRAND_MUTED } };
   c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND_MINT_BG } };
   c2.alignment = { vertical: 'middle', horizontal: 'left' };

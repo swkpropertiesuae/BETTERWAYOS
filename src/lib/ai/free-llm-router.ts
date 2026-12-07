@@ -254,7 +254,7 @@ export async function runFreeServerLlmChain(opts: {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${orKey}`,
-          'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://os.betterwaymortgages.com',
+          'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://os.betterwaymortgages.ae',
           'X-Title': 'Betterway Mortgages OS',
         },
         body: JSON.stringify({

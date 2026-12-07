@@ -430,7 +430,7 @@ export default function SignIn() {
                 </Txt>
                 <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                   {[
-                    { label: 'os.betterwaymortgages.com (Default)', url: LIVE_API_BASE_URL },
+                    { label: 'os.betterwaymortgages.ae (Default)', url: LIVE_API_BASE_URL },
                     { label: 'Vercel backup', url: VERCEL_API_URL },
                   ].map((opt) => {
                     const active = serverUrl === opt.url;
@@ -456,7 +456,7 @@ export default function SignIn() {
                   <Icon name="globe" size={15} color={t.textFaint} />
                   <TextInput
                     style={[styles.input, { fontSize: 13, color: t.text }]}
-                    placeholder="https://os.betterwaymortgages.com"
+                    placeholder="https://os.betterwaymortgages.ae"
                     placeholderTextColor={t.textFaint}
                     autoCapitalize="none"
                     autoCorrect={false}

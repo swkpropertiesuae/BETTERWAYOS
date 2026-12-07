@@ -231,8 +231,8 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
   const companyTagline = b.companyTagline || 'UAE CBUAE-Aligned Mortgage Advisory · AED 0 Broker Fee';
   const address = b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates';
   const footerAddr = b.footerAddress || address;
-  const contact = b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com';
-  const companyWeb = b.companyWeb || 'betterwaymortgages.com';
+  const contact = b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.ae';
+  const companyWeb = b.companyWeb || 'betterwaymortgages.ae';
   const detLicence = b.detLicence || 'DET Licence #1193921 · DUL CC5804';
   const trnLine = b.trn ? ` · TRN ${b.trn}` : '';
   const letterheadStyle = b.letterheadStyle || 'classic-white';
@@ -644,7 +644,7 @@ async function renderBrandedImage(rawPayload: ExportDocumentPayload, format: 'im
     ctx.fillStyle = '#4C615A';
     ctx.font = '400 15px "Segoe UI", Arial, sans-serif';
     ctx.fillText(b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, UAE', width - padX, 84);
-    ctx.fillText(b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.com', width - padX, 108);
+    ctx.fillText(b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.ae', width - padX, 108);
     ctx.fillStyle = brandTeal;
     ctx.font = '700 14px "Segoe UI", Arial, sans-serif';
     ctx.fillText(`Ref: ${refCode} · ${dubaiDate} (GST)`, width - padX, 132);
@@ -816,7 +816,7 @@ export function downloadCsv(filename: string, headers: string[], rows: Array<Arr
   };
   const headerBanner = [
     ['BETTERWAY MORTGAGES LLC — CORPORATE EXPORT', `Generated ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' })} GST`].map(esc).join(','),
-    ['Al Nasr Plaza, Oud Metha, Dubai, UAE · betterwaymortgages.com · CBUAE & PDPL Compliant'].map(esc).join(','),
+    ['Al Nasr Plaza, Oud Metha, Dubai, UAE · betterwaymortgages.ae · CBUAE & PDPL Compliant'].map(esc).join(','),
     '',
   ];
   const csv = [...headerBanner, headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');
