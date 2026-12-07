@@ -5,6 +5,8 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **App download card on the OS home.** A "Get the Betterway app" card under Start Here links to the Google Play
+  listing (`com.betterwaymortgages.os`), with the latest signed APK from the `mobile-latest` release as a backup.
 - **Phone app no longer trusts the old Vercel addresses.** `betterwayos.vercel.app` and
   `betterway-mortgages-os.vercel.app` are outside the company's Vercel project and still run an old build, so the app
   never sends a token or password there and offers no "Vercel backup" server. The Hikvision relay now posts to
