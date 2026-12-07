@@ -702,7 +702,7 @@ export const ROLE_HOME_GUIDE: Record<string, RoleHomeGuide> = {
   },
   IT_MARKETING: {
     roleLabel: 'IT & Marketing',
-    welcomeLine: 'Publish live bank rates & hot offers on betterwaymortgages.com, support staff access, and run office tools.',
+    welcomeLine: 'Publish live bank rates & hot offers on betterwaymortgages.ae, support staff access, and run office tools.',
     primaryCta: { label: 'Website Studio', href: '/os/website-studio' },
     secondaryCta: { label: 'Role & Access Checklist', href: '/os/roles-access' },
     quickActions: [
@@ -970,7 +970,7 @@ export const PAGE_GUIDES: Record<string, PageGuideInfo> = {
   },
   '/os/website-studio': {
     title: 'Website & Social Studio',
-    summary: 'Publish updated UAE bank rates, hot mortgage offers, and review incoming leads from betterwaymortgages.com.',
+    summary: 'Publish updated UAE bank rates, hot mortgage offers, and review incoming leads from betterwaymortgages.ae.',
     whyUsed: 'Keeps the public website synchronized with live rates and captures every online enquiry.',
     whoUsesIt: 'IT & Marketing · Office Admin · Owners',
     visualType: 'comms-field-owner',
@@ -1270,7 +1270,7 @@ export const SECTION_GUIDES: Record<string, GuideEntry> = {
   'cat:social': {
     id: 'cat:social',
     title: '5. Website & Social Media',
-    whatItIs: 'Control panel for betterwaymortgages.com live bank rates, hot offers, and incoming website enquiries.',
+    whatItIs: 'Control panel for betterwaymortgages.ae live bank rates, hot offers, and incoming website enquiries.',
     whyUsed: 'Publishes marketing offers live and feeds website leads straight into Betterway OS.',
     whoUsesIt: 'IT & Marketing · Admin · Owners',
     visualType: 'comms-field-owner',
@@ -1440,7 +1440,7 @@ export const SECTION_GUIDES: Record<string, GuideEntry> = {
   'app:website': {
     id: 'app:website',
     title: 'Website & Social Studio',
-    whatItIs: 'Update live rates, publish hot offers, and view incoming leads from betterwaymortgages.com.',
+    whatItIs: 'Update live rates, publish hot offers, and view incoming leads from betterwaymortgages.ae.',
     whyUsed: 'Keeps public marketing offers fresh and connects website enquiries to the OS.',
     whoUsesIt: 'IT & Marketing · Admin · Owners',
     visualType: 'comms-field-owner',

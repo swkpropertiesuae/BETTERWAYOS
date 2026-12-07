@@ -19,7 +19,7 @@ import {
 const MAX_BODY_BYTES = 64 * 1024;
 
 /**
- * 100% backwards-compatible public website intake endpoint for betterwaymortgages.com (/api/os/leads)
+ * 100% backwards-compatible public website intake endpoint for betterwaymortgages.ae (/api/os/leads)
  * from https://github.com/swkpropertiesuae/BETTERWAYMORTGAGES.
  * Enforces mandatory HMAC-SHA256 verification in production (fail-closed) and per-IP rate limiting.
  * Stores every form submission + attribution permanently and logs the CRM lead automatically.

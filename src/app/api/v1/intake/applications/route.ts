@@ -8,7 +8,7 @@ import { submitWebsiteApplication, type WebsiteApplicationInput } from '@/lib/ca
 const MAX_BODY_BYTES = 32 * 1024;
 
 /**
- * Online mortgage application from betterwaymortgages.com/apply (server-to-server, HMAC signed by the website).
+ * Online mortgage application from betterwaymortgages.ae/apply (server-to-server, HMAC signed by the website).
  * Opens a lead and a Case Login, records the client's consents, activates their portal and signs them in.
  */
 export async function POST(req: Request) {

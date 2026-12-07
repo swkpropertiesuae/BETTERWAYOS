@@ -585,7 +585,7 @@ export default function UtilitiesPage() {
             <h3 className="font-display text-xl font-extrabold text-white">Native Betterway Mobile Apps (Android &amp; iOS)</h3>
             <ul className="space-y-2 text-slate-300 leading-relaxed">
               <li>• <strong className="text-white">Android (APK + Play AAB):</strong> Direct-install APK &amp; Google Play AAB automatically rebuilt and published to <code className="text-[var(--bw-gold-soft)]">mobile-latest</code> after every green-tick merge to <code className="text-white">main</code>.</li>
-              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, custom modules, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">os.betterwaymortgages.com</code> API.</li>
+              <li>• <strong className="text-white">iOS (IPA + Simulator):</strong> Native Expo/React Native iOS build synced with Owner UI theme, custom modules, hidden menus, unified tasks, and live <code className="text-[var(--bw-primary-bright)]">os.betterwaymortgages.ae</code> API.</li>
               <li>• <strong className="text-white">Live In-OS Update Alerts:</strong> Every new published build automatically pushes an in-OS notification banner &amp; bell alert so staff always stay on the latest APK/IPA.</li>
             </ul>
 

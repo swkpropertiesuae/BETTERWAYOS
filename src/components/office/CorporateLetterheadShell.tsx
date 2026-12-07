@@ -47,7 +47,7 @@ export function CorporateLetterheadShell({
   const [showEditBar, setShowEditBar] = useState(false);
 
   const [companyAddress, setCompanyAddress] = useState('Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates');
-  const [companyContact, setCompanyContact] = useState('advisory@betterwaymortgages.com · betterwaymortgages.com');
+  const [companyContact, setCompanyContact] = useState('advisory@betterwaymortgages.com · betterwaymortgages.ae');
   const [watermarkText, setWatermarkText] = useState('BETTERWAY MORTGAGES LLC');
   const [footerNote, setFooterNote] = useState(
     'Betterway Mortgages LLC · UAE Mortgage Advisory · CBUAE & PDPL Compliant · Strictly Confidential',

@@ -43,7 +43,7 @@ function getOrigin(req: Request): string {
   try {
     return new URL(req.url).origin;
   } catch {
-    return 'https://os.betterwaymortgages.com';
+    return 'https://os.betterwaymortgages.ae';
   }
 }
 

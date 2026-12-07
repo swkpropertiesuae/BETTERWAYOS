@@ -1,7 +1,7 @@
 # Production deployment: AWS (me-central-1) + Cloudflare
 
 ```
-Phone app / browser ──► Cloudflare (os.betterwaymortgages.com, proxied, SSL Full (strict))
+Phone app / browser ──► Cloudflare (os.betterwaymortgages.ae, proxied, SSL Full (strict))
                             │  adds X-Betterway-Edge-Secret
                             ▼
                    AWS ALB (HTTPS, accepts Cloudflare IPs only)
@@ -19,11 +19,10 @@ App Runner is not used: AWS closed it to new customers on 30 April 2026, and it 
 
 Do the steps in order. Steps 1–6 are one-time.
 
-## 1. Move the domain's DNS to Cloudflare
+## 1. Domain
 
-1. Cloudflare dashboard → **Add a domain** → `betterwaymortgages.com` → Free plan or above.
-2. Check that Cloudflare imported every existing record (the website, email `MX`, `TXT`). Add any that are missing **before** the next step, or the website and email stop working.
-3. At GoDaddy, replace the nameservers with the two Cloudflare gives you. Wait until Cloudflare shows the domain as **Active**.
+`betterwaymortgages.ae` is already active in Cloudflare (it also serves the website). Nothing to do here.
+Email addresses stay on `betterwaymortgages.com`.
 
 ## 2. Runtime secret (AWS Secrets Manager, region me-central-1)
 
@@ -63,7 +62,7 @@ AWS console, region **Middle East (UAE) me-central-1** → CloudFormation → **
 Tick "I acknowledge that AWS CloudFormation might create IAM resources" and create.
 
 While it says `CREATE_IN_PROGRESS`, open **Certificate Manager** (same region) → the pending certificate
-for `os.betterwaymortgages.com` → copy its CNAME name and value. In Cloudflare → DNS, add that CNAME
+for `os.betterwaymortgages.ae` → copy its CNAME name and value. In Cloudflare → DNS, add that CNAME
 with proxy status **DNS only** (grey cloud). The stack completes a few minutes later.
 
 From the stack's **Outputs** tab, note `DeployRoleArn` and `LoadBalancerDns`.
@@ -85,17 +84,17 @@ Then Actions → **Deploy Betterway OS to AWS (Cloudflare Edge)** → **Run work
 2. Cloudflare → DNS: CNAME `os` → `LoadBalancerDns`, **Proxied** (orange cloud).
 3. Cloudflare → SSL/TLS → Overview: **Full (strict)**. SSL/TLS → Edge Certificates: **Always Use HTTPS** on.
 4. Cloudflare → Rules → **Transform Rules** → Modify Request Header → create rule:
-   - When: Hostname equals `os.betterwaymortgages.com`
+   - When: Hostname equals `os.betterwaymortgages.ae`
    - Set static: `X-Betterway-Edge-Secret` = the `BW_CLOUDFLARE_EDGE_SECRET` value from step 2.
 
 ## 6. Check it
 
 ```bash
-curl -s https://os.betterwaymortgages.com/api/health
+curl -s https://os.betterwaymortgages.ae/api/health
 ```
 
 It should return `"status":"operational"`. Then sign in on the web and in the phone app. The phone app
-already uses `os.betterwaymortgages.com`, so it needs no new build.
+already uses `os.betterwaymortgages.ae`, so it needs no new build.
 
 Requests that skip Cloudflare are refused twice: the load balancer only accepts Cloudflare's IP ranges,
 and the app answers `ORIGIN_LOCKED` without the edge secret.

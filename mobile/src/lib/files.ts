@@ -38,7 +38,7 @@ const DEFAULT_LETTERHEAD: Letterhead = {
   address: 'Al Nasr Plaza, Plot 319-310, Oud Metha Road, Dubai, UAE',
   phone: '+971 55 155 4680',
   email: '',
-  web: 'betterwaymortgages.com',
+  web: 'betterwaymortgages.ae',
   licence: 'DET licence 1193921',
 };
 

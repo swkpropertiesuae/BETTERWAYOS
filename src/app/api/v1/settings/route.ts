@@ -102,8 +102,8 @@ export async function GET() {
     officeWifi: OFFICIAL_OFFICE_WIFI,
     detectedClientIp,
     settings: Object.fromEntries(settingsRows.map((s) => [s.key, s.value])),
-    websiteUrl: process.env.BW_WEBSITE_URL || 'https://betterwaymortgages.com',
-    hikvisionWebhookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.com'}/api/v1/attendance/hikvision`,
+    websiteUrl: process.env.BW_WEBSITE_URL || 'https://betterwaymortgages.ae',
+    hikvisionWebhookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.ae'}/api/v1/attendance/hikvision`,
     canEditSecurity: auth.user.role === 'OWNER' && !auth.user.isDemoAccount,
   });
 }

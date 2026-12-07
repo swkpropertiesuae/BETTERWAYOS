@@ -128,14 +128,14 @@ describe('Home Layout, Card Hover Defaults, Fit-Screen Sidebars & AWS/Cloudflare
 
     const nginx = read('infra/aws/nginx-cloudflare.conf');
     expect(nginx).toContain('real_ip_header CF-Connecting-IP');
-    expect(nginx).toContain('os.betterwaymortgages.com');
+    expect(nginx).toContain('os.betterwaymortgages.ae');
 
     expect(read('infra/aws/docker-compose.aws.yml')).toContain('BW_TRUST_CLOUDFLARE: "true"');
     expect(read('.github/workflows/deploy-aws.yml')).toContain('amazon-ecr-login');
     expect(read('docs/AWS_CLOUDFLARE_DEPLOYMENT.md')).toContain('Full (strict)');
 
     // Live container liveness probe returns 200 without requiring DB round-trip
-    const liveRes = await healthGet(new Request('https://os.betterwaymortgages.com/api/health?mode=live'));
+    const liveRes = await healthGet(new Request('https://os.betterwaymortgages.ae/api/health?mode=live'));
     expect(liveRes.status).toBe(200);
     const liveBody = (await liveRes.json()) as { ok: boolean; mode: string; status: string };
     expect(liveBody.ok).toBe(true);

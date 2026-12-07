@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
-      BASE_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+      BASE_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
     steps:
       - name: Trigger CBUAE / bank rates sync
         if: env.CRON_SECRET != ''

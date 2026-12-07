@@ -1,6 +1,6 @@
 # Website integration
 
-The public website (betterwaymortgages.com) never shows OS screens or calls the OS from the browser. Its server relays
+The public website (betterwaymortgages.ae) never shows OS screens or calls the OS from the browser. Its server relays
 a fixed set of requests here and signs them. This document lists what arrives and how it is checked.
 
 ## Endpoints the website uses
@@ -51,6 +51,6 @@ The partner-portal paths are public in `src/middleware.ts`; each route does its 
 | `BW_SESSION_SECRET` | Long random value; signs staff sessions and, by default, client and partner sessions |
 | `BW_CLIENT_PORTAL_SECRET`, `BW_PARTNER_PORTAL_SECRET` | Optional separate signing secrets |
 | `SUPABASE_SERVICE_ROLE_KEY` | Needed for document storage |
-| `BW_WEBSITE_URL` | `https://betterwaymortgages.com` |
+| `BW_WEBSITE_URL` | `https://betterwaymortgages.ae` |
 
 Tests: `tests/website-applications-partners.test.ts`.

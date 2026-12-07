@@ -62,7 +62,7 @@ export default function WebsiteStudioPage() {
   const [busy, setBusy] = useState(false);
 
   // Website sync settings
-  const [siteUrlDraft, setSiteUrlDraft] = useState('https://betterwaymortgages.com');
+  const [siteUrlDraft, setSiteUrlDraft] = useState('https://betterwaymortgages.ae');
   const [autoSyncDraft, setAutoSyncDraft] = useState(true);
   const [intervalDraft, setIntervalDraft] = useState(300);
   const [chatReplyMap, setChatReplyMap] = useState<Record<string, string>>({});
@@ -168,7 +168,7 @@ export default function WebsiteStudioPage() {
       setNotice(
         `${successMsg}${
           j.revalidate?.triggered
-            ? ' Live cache revalidated on betterwaymortgages.com!'
+            ? ' Live cache revalidated on betterwaymortgages.ae!'
             : ' Saved live in Public CMS feed (/api/v1/public/cms).'
         }`,
       );
@@ -260,7 +260,7 @@ export default function WebsiteStudioPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Live Two-Way Control · betterwaymortgages.com · swkpropertiesuae/BETTERWAYMORTGAGES"
+        eyebrow="Live Two-Way Control · betterwaymortgages.ae · swkpropertiesuae/BETTERWAYMORTGAGES"
         title="Website &"
         accent="Forms / Leads Studio"
         subtitle="Connected directly to swkpropertiesuae/BETTERWAYMORTGAGES — regularly capture and permanently store website forms, leads & live chats while publishing Hot Offers, Banners & 24-Bank Rates."
@@ -285,7 +285,7 @@ export default function WebsiteStudioPage() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => void runSyncAction({ action: 'sync', revalidateCms: true }, 'Synced with betterwaymortgages.com and revalidated live CMS!')}
+              onClick={() => void runSyncAction({ action: 'sync', revalidateCms: true }, 'Synced with betterwaymortgages.ae and revalidated live CMS!')}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bw-primary-hover)] text-white px-3.5 py-2 text-xs font-bold hover:brightness-110 cursor-pointer"
             >
               <RefreshCw size={13} /> Sync Website Now
@@ -299,7 +299,7 @@ export default function WebsiteStudioPage() {
           <ShieldCheck size={16} className="text-[var(--bw-primary-bright)] shrink-0" />
           <span>
             <strong className="text-[var(--bw-gold-bright)]">Two-Way Website Connector Active:</strong>{' '}
-            <code>betterwaymortgages.com</code> posts signed forms to <code>/api/v1/intake/leads</code> and live chats to{' '}
+            <code>betterwaymortgages.ae</code> posts signed forms to <code>/api/v1/intake/leads</code> and live chats to{' '}
             <code>/api/v1/live-chat/messages</code>, stored permanently in Supabase + CRM with Zero-SWK public sanitization.
           </span>
         </div>
@@ -480,7 +480,7 @@ export default function WebsiteStudioPage() {
               <div>
                 <h3 className="m-0 text-sm font-extrabold">Stored Website Forms &amp; Leads Archive ({visibleForms.length})</h3>
                 <p className="m-0 text-[11px] text-[var(--bw-muted)]">
-                  Every submission from betterwaymortgages.com is stored permanently in the database and routed to CRM.
+                  Every submission from betterwaymortgages.ae is stored permanently in the database and routed to CRM.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -576,7 +576,7 @@ export default function WebsiteStudioPage() {
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-[var(--bw-muted)]">
                         No website form submissions yet. Click <b>Test Form Capture</b> above or submit a form on{' '}
-                        <code>betterwaymortgages.com</code> to verify live capture.
+                        <code>betterwaymortgages.ae</code> to verify live capture.
                       </td>
                     </tr>
                   )}
@@ -641,7 +641,7 @@ export default function WebsiteStudioPage() {
               ))}
               {(syncData?.chats.length ?? 0) === 0 && (
                 <div className="md:col-span-2 py-5 text-center text-xs text-[var(--bw-muted)]">
-                  Live chats from <code>betterwaymortgages.com</code> will stream here automatically via <code>/api/v1/live-chat/messages</code>.
+                  Live chats from <code>betterwaymortgages.ae</code> will stream here automatically via <code>/api/v1/live-chat/messages</code>.
                 </div>
               )}
             </div>
@@ -672,7 +672,7 @@ export default function WebsiteStudioPage() {
                     spotlight: true,
                   },
                 },
-                'Published Hot Offer live to betterwaymortgages.com.',
+                'Published Hot Offer live to betterwaymortgages.ae.',
               );
             }}
             className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-3"
@@ -746,7 +746,7 @@ export default function WebsiteStudioPage() {
                   active: true,
                 },
               },
-              'Updated live Top Announcement Banner on betterwaymortgages.com.',
+              'Updated live Top Announcement Banner on betterwaymortgages.ae.',
             );
           }}
           className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-4 max-w-2xl"
@@ -766,7 +766,7 @@ export default function WebsiteStudioPage() {
           <input value={bnrMessage} onChange={(e) => setBnrMessage(e.target.value)} placeholder="Live announcement message..." className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
           <input value={bnrCtaHref} onChange={(e) => setBnrCtaHref(e.target.value)} placeholder="Target path (/hot-offers)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" required />
           <button disabled={busy} className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-5 py-2.5 text-xs font-bold cursor-pointer">
-            Publish Live Banner to betterwaymortgages.com
+            Publish Live Banner to betterwaymortgages.ae
           </button>
         </form>
       )}
@@ -856,7 +856,7 @@ export default function WebsiteStudioPage() {
                     campaign_utm: socUtm,
                     budget_aed: Number(socBudget),
                     caption: socCaption,
-                    target_url: `https://betterwaymortgages.com/hot-offers?utm_source=${encodeURIComponent(socPlatform.toLowerCase())}&utm_campaign=${encodeURIComponent(socUtm)}`,
+                    target_url: `https://betterwaymortgages.ae/hot-offers?utm_source=${encodeURIComponent(socPlatform.toLowerCase())}&utm_campaign=${encodeURIComponent(socUtm)}`,
                   },
                 },
                 'Social campaign & tracked UTM link created.',

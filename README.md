@@ -7,10 +7,10 @@ portal that clients and agents use on the public website.
 | | |
 |---|---|
 | Stack | Next.js 15 (App Router), React 19, TypeScript, Supabase (Postgres, Auth, Storage), Node 22 |
-| Live address | `https://os.betterwaymortgages.com` (behind Cloudflare) |
+| Live address | `https://os.betterwaymortgages.ae` (behind Cloudflare) |
 | Hosting | AWS ECS Fargate in `me-central-1` behind an ALB that accepts Cloudflare only (one CloudFormation stack, `infra/aws/betterway-os-ecs.yaml`); each push to `main` deploys through `deploy-aws.yml`. See [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). Pull requests also get an Amplify preview. |
 | Mobile | Native Android and iOS app in [`mobile/`](mobile/README.md) using the same API |
-| Website | betterwaymortgages.com (separate repository) relays applications, portal and partner requests here; see [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) |
+| Website | betterwaymortgages.ae (separate repository) relays applications, portal and partner requests here; see [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) |
 
 ## Run it
 

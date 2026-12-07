@@ -5,6 +5,7 @@
  */
 export const TRUSTED_API_HOSTS: readonly string[] = [
   'betterwayos.vercel.app',
+  'os.betterwaymortgages.ae',
   'os.betterwaymortgages.com',
   'betterway-mortgages-os.vercel.app',
 ];

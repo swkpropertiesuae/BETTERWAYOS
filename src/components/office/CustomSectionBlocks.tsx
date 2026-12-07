@@ -101,7 +101,7 @@ export function createStarterBlock(kind: CustomBlockKind, title?: string): Custo
           { id: newId('kpi'), label: 'Priority Files', value: '14', subtext: 'VIP & urgent follow-ups', accent: 'gold', progressPct: 62 },
           { id: newId('kpi'), label: 'Pending Decisions', value: '3', subtext: 'Action items', accent: 'navy', progressPct: 40 },
         ],
-        links: [{ id: newId('lnk'), label: 'Betterway Website', url: 'https://betterwaymortgages.com' }],
+        links: [{ id: newId('lnk'), label: 'Betterway Website', url: 'https://betterwaymortgages.ae' }],
       },
       createdAt: now,
       updatedAt: now,

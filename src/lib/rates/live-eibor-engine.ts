@@ -274,7 +274,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
         headers: {
           Accept: 'application/json, text/html;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
-          'User-Agent': 'BetterwayMortgagesOS/3.0 (+https://betterwaymortgages.com)',
+          'User-Agent': 'BetterwayMortgagesOS/3.0 (+https://betterwaymortgages.ae)',
           ...headers,
         },
         cache: 'no-store',
@@ -644,7 +644,7 @@ export async function savePendingRateDrafts(drafts: PendingRateDraft[]): Promise
 /**
  * Mirrors the newly published LiveRatesSnapshot into:
  * 1. `app_settings.eibor_snapshot` (consumed by Settings, Backup, Public CMS)
- * 2. `website_bank_rates` (consumed by public website betterwaymortgages.com)
+ * 2. `website_bank_rates` (consumed by public website betterwaymortgages.ae)
  * 3. Triggers signed website cache revalidation (`triggerWebsiteRevalidate`).
  */
 export async function mirrorRatesToWebsiteAndSettings(snapshot: LiveRatesSnapshot): Promise<void> {

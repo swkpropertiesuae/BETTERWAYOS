@@ -5,7 +5,7 @@ import { getLatestLiveRatesSnapshot } from '@/lib/rates/live-eibor-engine';
 export const dynamic = 'force-dynamic';
 
 /**
- * Public read-only live UAE Mortgage Rates & EIBOR JSON feed for betterwaymortgages.com & mobile clients.
+ * Public read-only live UAE Mortgage Rates & EIBOR JSON feed for betterwaymortgages.ae & mobile clients.
  * Always serves the latest published immutable snapshot without exposing any internal CRM/staff data.
  */
 export async function GET() {

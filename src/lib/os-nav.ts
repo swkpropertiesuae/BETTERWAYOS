@@ -317,7 +317,7 @@ export const NAV: NavSection[] = [
     key: 'website',
     label: 'Website & Social',
     items: [
-      { label: 'Website studio', to: '/os/website-studio', icon: Globe, access: 'website', desc: 'Offers, bank rates and updates on betterwaymortgages.com' },
+      { label: 'Website studio', to: '/os/website-studio', icon: Globe, access: 'website', desc: 'Offers, bank rates and updates on betterwaymortgages.ae' },
       { label: 'Partner agents', to: '/os/partners', icon: Handshake, access: 'admin', desc: 'Approve agents who apply online and record their payouts' },
     ],
   },
@@ -400,7 +400,7 @@ export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: A
   vault: { blurb: 'Client documents and scan tools', icon: FileLock2, tone: 'navy' },
   finance: { blurb: 'Invoices, receipts, commissions, VAT and profit and loss', icon: Wallet, tone: 'oasis' },
   compliance: { blurb: 'KYC, CBUAE and RERA, AML reports, licences and cards', icon: ShieldCheck, tone: 'dune' },
-  website: { blurb: 'Offers, bank rates and updates on betterwaymortgages.com', icon: Globe, tone: 'oasis' },
+  website: { blurb: 'Offers, bank rates and updates on betterwaymortgages.ae', icon: Globe, tone: 'oasis' },
   team: { blurb: 'Staff, check-in, attendance, leave, visas and payroll', icon: Contact, tone: 'ocean' },
   field: { blurb: 'Field visits with location and SOS', icon: MapPin, tone: 'champ' },
   ai_lab: { blurb: 'Underwriting cases the team learns from', icon: BookOpen, tone: 'plum' },

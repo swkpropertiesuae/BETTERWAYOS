@@ -157,7 +157,7 @@
       ]
     ],
     "extra": {
-      "apiBaseUrl": "https://os.betterwaymortgages.com",
+      "apiBaseUrl": "https://os.betterwaymortgages.ae",
       "fallbackApiBaseUrls": [
         "https://betterwayos.vercel.app",
         "https://betterway-mortgages-os.vercel.app"

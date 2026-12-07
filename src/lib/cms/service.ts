@@ -336,7 +336,7 @@ export async function createSocialCampaign(
       title: clampString(sanitizePublicText(input.title), 160),
       platform: clampString(input.platform || 'Instagram', 40),
       campaign_utm: clampString(input.campaign_utm, 120),
-      target_url: sanitizeSafeHref(input.target_url, 'https://betterwaymortgages.com/hot-offers'),
+      target_url: sanitizeSafeHref(input.target_url, 'https://betterwaymortgages.ae/hot-offers'),
       status: clampString(input.status || 'Live', 30),
       budget_aed: parseFiniteNumber(input.budget_aed, { fallback: 0, min: 0, max: 50_000_000 }),
       caption: clampString(sanitizePublicText(input.caption || ''), 2000),

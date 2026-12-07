@@ -447,7 +447,7 @@ async function main() {
     { onConflict: 'key' },
   );
 
-  console.log('6. Seeding Live Website CMS Tables (betterwaymortgages.com two-way sync)...');
+  console.log('6. Seeding Live Website CMS Tables (betterwaymortgages.ae two-way sync)...');
   await db.from('website_offers').upsert(
     [
       {

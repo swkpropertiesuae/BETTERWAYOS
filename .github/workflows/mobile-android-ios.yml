@@ -67,14 +67,14 @@ jobs:
       - name: Install & generate native Android project
         working-directory: mobile
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
         run: |
           npm ci
           npx expo prebuild --platform android --no-install --clean
       - name: Build signed APK + AAB
         working-directory: mobile/android
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -116,14 +116,14 @@ jobs:
       - name: Install & generate native iOS project
         working-directory: mobile
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
         run: |
           npm ci
           npx expo prebuild --platform ios --clean
       - name: Build device app & package IPA
         working-directory: mobile/ios
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
         run: |
           set -eo pipefail
           WS=$(ls -d *.xcworkspace | head -n1); SCHEME="${WS%.xcworkspace}"
@@ -135,7 +135,7 @@ jobs:
       - name: Build Simulator app
         working-directory: mobile/ios
         env:
-          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+          EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
         run: |
           set -eo pipefail
           WS=$(ls -d *.xcworkspace | head -n1); SCHEME="${WS%.xcworkspace}"
@@ -199,7 +199,7 @@ jobs:
           echo "commit_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
       - name: Notify Betterway OS of new mobile build
         env:
-          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+          BW_OS_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
           WEBHOOK_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET || secrets.BW_INTAKE_HMAC_SECRET }}
           REPO: ${{ github.repository }}
           PUBLISHED_AT: ${{ steps.release.outputs.published_at }}

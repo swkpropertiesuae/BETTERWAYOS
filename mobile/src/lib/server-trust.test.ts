@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { isTrustedApiOrigin, parseApiOrigin } from './server-trust.ts';
 
 test('parses and normalises https origins', () => {
-  assert.equal(parseApiOrigin('os.betterwaymortgages.com/'), 'https://os.betterwaymortgages.com');
+  assert.equal(parseApiOrigin('os.betterwaymortgages.ae/'), 'https://os.betterwaymortgages.ae');
   assert.equal(parseApiOrigin(' HTTPS://BetterwayOS.vercel.app/api '), 'https://betterwayos.vercel.app');
 });
 
@@ -22,7 +22,7 @@ test('rejects credentials in the URL and junk', () => {
 });
 
 test('only hardcoded or build-time hosts are trusted in production', () => {
-  assert.equal(isTrustedApiOrigin('https://os.betterwaymortgages.com'), true);
+  assert.equal(isTrustedApiOrigin('https://os.betterwaymortgages.ae'), true);
   assert.equal(isTrustedApiOrigin('https://betterwayos.vercel.app.evil.com'), false);
   assert.equal(isTrustedApiOrigin('https://staging.example.com'), false);
   assert.equal(isTrustedApiOrigin('https://staging.example.com', ['staging.example.com']), true);

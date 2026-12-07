@@ -2,8 +2,8 @@
 # Usage: ./setup.sh calls.yourdomain.com turn.yourdomain.com
 # Writes livekit.yaml + caddy.yaml with fresh API keys and prints the env vars for the Betterway server.
 set -euo pipefail
-CALLS_DOMAIN="${1:?calls domain, e.g. calls.betterwaymortgages.com}"
-TURN_DOMAIN="${2:?turn domain, e.g. turn.betterwaymortgages.com}"
+CALLS_DOMAIN="${1:?calls domain, e.g. calls.betterwaymortgages.ae}"
+TURN_DOMAIN="${2:?turn domain, e.g. turn.betterwaymortgages.ae}"
 cd "$(dirname "$0")"
 if [ -f livekit.yaml ]; then echo "livekit.yaml already exists; delete it to regenerate keys." >&2; exit 1; fi
 API_KEY="API$(openssl rand -hex 6)"

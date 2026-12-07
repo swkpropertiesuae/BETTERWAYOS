@@ -71,7 +71,7 @@ export const BROCHURE_THEME_PRESETS: Record<
 export const DEFAULT_BROCHURE_THEME: BrochureThemeConfig = {
   ...BROCHURE_THEME_PRESETS.navy_gold,
   headerTagline: 'Independent UAE Mortgage Advisory · 24 Conventional & Islamic Partner Banks · Zero Client Broker Fee',
-  footerNote: 'Betterway Mortgages LLC · Al Nasr Plaza, Oud Metha, Dubai, UAE · betterwaymortgages.com',
+  footerNote: 'Betterway Mortgages LLC · Al Nasr Plaza, Oud Metha, Dubai, UAE · betterwaymortgages.ae',
   showPaymentPlan: true,
   showAmenities: true,
   showMortgageStrip: true,

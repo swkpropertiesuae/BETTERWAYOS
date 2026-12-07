@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
 
-    // Office Admin cannot publish directly to betterwaymortgages.com — route through 1-of-2 Owner approval!
+    // Office Admin cannot publish directly to betterwaymortgages.ae — route through 1-of-2 Owner approval!
     if (auth.user.role === 'OFFICE_ADMIN' && body.kind !== 'campaign') {
       if (!['offer', 'banner', 'rate', 'revalidate'].includes(String(body.kind))) {
         return NextResponse.json({ error: 'Unknown website studio action' }, { status: 400 });
