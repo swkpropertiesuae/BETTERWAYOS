@@ -94,6 +94,35 @@ export const PROPOSAL_DOCUMENTS: Record<EmploymentStatus, string[]> = {
 };
 
 /** Loan profile that matches an employment status (used as the default for each bank). */
+/** Short tags for the bank dropdown, e.g. "ENBD · STL". */
+export const LOAN_PROFILE_SHORT: Record<LoanProfile, string> = {
+  STL: 'STL',
+  NSTL: 'NSTL',
+  SE_FULL: 'Self-employed full doc',
+  SE_LOW: 'Self-employed low doc',
+  NR: 'Non-resident',
+};
+
+/** Loan types listed under each bank in the bank dropdown for this client; the current one is always kept. */
+export function bankDropdownProfiles(status: EmploymentStatus, current?: LoanProfile): LoanProfile[] {
+  const base: LoanProfile[] =
+    status === 'Salaried'
+      ? ['STL', 'NSTL']
+      : status.startsWith('Self Employed')
+        ? ['SE_FULL', 'SE_LOW']
+        : status === 'Non-Resident (Self Employed)'
+          ? ['NR', 'SE_FULL', 'SE_LOW']
+          : ['NR', 'STL', 'NSTL'];
+  return current && !base.includes(current) ? [...base, current] : base;
+}
+
+/** Value of one bank-and-loan-type entry in the dropdown, and the reverse. */
+export const bankProfileValue = (bankCode: string, profile: LoanProfile) => `${bankCode}|${profile}`;
+export function parseBankProfileValue(value: string): { bankCode: string; profile: LoanProfile | null } {
+  const [bankCode = '', profile = ''] = value.split('|');
+  return { bankCode, profile: profile in LOAN_PROFILE_LABELS ? (profile as LoanProfile) : null };
+}
+
 export function defaultLoanProfile(status: EmploymentStatus): LoanProfile {
   if (status === 'Self Employed (Full Doc)') return 'SE_FULL';
   if (status === 'Self Employed (Low Doc)') return 'SE_LOW';
