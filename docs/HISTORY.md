@@ -5,6 +5,13 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Same bank, different loan type.** A proposal can compare, for example, RAKBANK · STL with RAKBANK · NSTL; only
+  an exact repeat of bank and loan type is flagged.
+- **Letterhead lines can be hidden one by one.** The document preview has switches for the office address, the
+  email and website, and the licence statement. The choice is remembered in the browser and also applies to the
+  invoice, commission and warning-letter sheets, legal forms, HR print-outs and the proposal Excel.
+- **Housekeeping.** ESLint is set up (`npm run lint`, run in CI); migration `011` records the `service_role`
+  grants new Supabase projects need and pins two function search paths; main builds the phone app once per merge.
 - **Bank and loan type in one dropdown.** In the proposal, each bank lists its loan types (for example
   ENBD · STL and ENBD · NSTL), so one pick switches the same bank between them and loads that type's rates.
 - **Phone app builds Android only.** The mobile workflow skips iOS until the repository variable `BW_BUILD_IOS`

@@ -42,7 +42,7 @@ import {
   type TransactionType,
 } from '@/lib/domain/proposal-sheet';
 import { ArrowRight, Eye, EyeOff, Info, Plus, ShieldCheck, Trash2 } from '@/components/ui/icons';
-import { downloadWordDocument, maskBankNamesInText, openDocumentPreviewStudio, printBrandedDocument, type ExportDocumentPayload } from '@/lib/workspace/exporters';
+import { downloadWordDocument, loadHeaderLinePrefs, maskBankNamesInText, openDocumentPreviewStudio, printBrandedDocument, type ExportDocumentPayload } from '@/lib/workspace/exporters';
 
 const input =
   'w-full h-9 px-2.5 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-sm text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]';
@@ -260,7 +260,7 @@ export function ProposalStudioTab() {
   for (const r of results) for (const l of r?.costLines ?? []) if (!costKeys.some((k) => k.key === l.key)) costKeys.push({ key: l.key, label: l.label });
 
   const cells = (fn: (r: BankOptionResult, i: number) => React.ReactNode) =>
-    results.map((r, i) => (r ? fn(r, i) : <span className="text-[var(--bw-muted)]">—</span>));
+    results.map((r, i) => (r ? fn(r, i) : <span key={i} className="text-[var(--bw-muted)]">—</span>));
 
   const clientLabel = clientName.trim() || 'Client';
   const docs = PROPOSAL_DOCUMENTS[employment];
@@ -293,6 +293,7 @@ export function ProposalStudioTab() {
           hideBankNames: effectiveHide,
           bankAliases: effectiveAliases,
           includeLongTermSummary: showLongTermSummary,
+          ...loadHeaderLinePrefs(),
           ...proposalInput,
         }),
       });

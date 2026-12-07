@@ -1,5 +1,6 @@
 'use client';
 
+import { loadHeaderLinePrefs } from '@/lib/workspace/exporters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -105,7 +106,7 @@ function printRoleMatrixSheet(data: RoleAccessApiResponse) {
   <div class="hdr">
     <div>
       <div class="brand">BETTERWAY MORTGAGES LLC · DUBAI — ROLE &amp; ACCESS PERMISSION CHECKLIST MATRIX</div>
-      <div>Al Nasr Plaza, Oud Metha, Dubai · Generated ${new Date().toISOString().slice(0, 10)} · 7 Corporate Roles × ${PERMISSION_CATALOG.length} Granular Permissions</div>
+      <div>${loadHeaderLinePrefs().showHeaderAddress !== false ? 'Al Nasr Plaza, Oud Metha, Dubai · ' : ''}Generated ${new Date().toISOString().slice(0, 10)} · 7 Corporate Roles × ${PERMISSION_CATALOG.length} Granular Permissions</div>
     </div>
   </div>
   <table>

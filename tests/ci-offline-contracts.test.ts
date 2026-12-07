@@ -72,11 +72,11 @@ describe('CI Offline Contracts: Auth, RBAC, PDPL, Crypto & Repo Integrity', () =
   });
 
   it('hashes and verifies scrypt passwords safely', () => {
-    const stored = hashPassword('Betterway@2026');
+    const stored = hashPassword('Sample-Pass-4821');
     expect(stored).toContain(':');
-    expect(verifyPassword('Betterway@2026', stored)).toBe(true);
+    expect(verifyPassword('Sample-Pass-4821', stored)).toBe(true);
     expect(verifyPassword('WrongPassword!', stored)).toBe(false);
-    expect(verifyPassword('Betterway@2026', 'malformed-hash')).toBe(false);
+    expect(verifyPassword('Sample-Pass-4821', 'malformed-hash')).toBe(false);
   });
 
   it('enforces strict RBAC capabilities, Co-Owner parity, and Privacy Fast Track isolation', () => {

@@ -1,5 +1,7 @@
 'use client';
+/* eslint-disable @next/next/no-html-link-for-pages -- the CSV export link downloads a file, it is not a page */
 
+import { loadHeaderLinePrefs } from '@/lib/workspace/exporters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -116,7 +118,7 @@ function printStaffDossierPdf(s: EnrichedStaffRow) {
   <div class="hdr">
     <div>
       <div class="brand">BETTERWAY MORTGAGES LLC · DUBAI — COMPLETE STAFF HR DOSSIER</div>
-      <div class="sub">Al Nasr Plaza, Oud Metha, Dubai · UAE MOHRE &amp; WPS Compliant Personnel File</div>
+      <div class="sub">${loadHeaderLinePrefs().showHeaderAddress !== false ? 'Al Nasr Plaza, Oud Metha, Dubai · ' : ''}UAE MOHRE &amp; WPS Compliant Personnel File</div>
     </div>
     <div class="badge">
       <div style="font-family:monospace;font-size:14px;font-weight:800;">${escapeHtml(s.empCode)}</div>

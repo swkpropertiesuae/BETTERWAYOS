@@ -29,8 +29,8 @@ function mockSession(email: string) {
 
 describe('Task 3: Auth, Co-Owner Equality, RBAC Isolation, Phone Masking & 1-of-2 / 2-of-2 Approvals', () => {
   it('hashes and verifies passwords with scrypt and signs/verifies session tokens', () => {
-    const h = hashPassword('Betterway@2026');
-    expect(verifyPassword('Betterway@2026', h)).toBe(true);
+    const h = hashPassword('Sample-Pass-4821');
+    expect(verifyPassword('Sample-Pass-4821', h)).toBe(true);
     expect(verifyPassword('WrongPass', h)).toBe(false);
 
     const warda = mockSession('warda@betterwaymortgages.com');

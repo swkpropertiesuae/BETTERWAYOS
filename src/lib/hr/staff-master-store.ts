@@ -1485,7 +1485,7 @@ export async function updateStaffAccessOverrides(
   }
 
   const baseRolePerms = access.rolePermissions[nextRole];
-  let nextOverrides: Partial<Record<PermissionKey, boolean>> = {};
+  const nextOverrides: Partial<Record<PermissionKey, boolean>> = {};
 
   if (!payload.resetToRoleDefault) {
     const incoming = payload.overrides ?? {};
