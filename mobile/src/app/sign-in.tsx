@@ -22,7 +22,6 @@ import {
   COMPANY,
   getActiveApiBaseUrl,
   LIVE_API_BASE_URL,
-  VERCEL_API_URL,
   subscribeApiBaseUrl,
 } from '@/lib/config';
 import { radius, space, useTheme } from '@/lib/theme';
@@ -433,7 +432,6 @@ export default function SignIn() {
                 <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                   {[
                     { label: 'os.betterwaymortgages.ae (Default)', url: LIVE_API_BASE_URL },
-                    { label: 'Vercel backup', url: VERCEL_API_URL },
                   ].map((opt) => {
                     const active = serverUrl === opt.url;
                     return (

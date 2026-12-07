@@ -2,11 +2,9 @@ import Constants from 'expo-constants';
 
 import { isTrustedApiOrigin, parseApiOrigin } from './server-trust';
 
-// Production domain first; the Vercel URLs stay as automatic failovers.
+// The production server. Extra failovers come only from the build (`extra.fallbackApiBaseUrls`).
 export const LIVE_API_BASE_URL = 'https://os.betterwaymortgages.ae';
 export const CUSTOM_DOMAIN_API_URL = LIVE_API_BASE_URL;
-export const VERCEL_API_URL = 'https://betterwayos.vercel.app';
-export const SECONDARY_VERCEL_API_URL = 'https://betterway-mortgages-os.vercel.app';
 
 const DEV = typeof __DEV__ !== 'undefined' && __DEV__;
 
@@ -44,8 +42,6 @@ export const API_BASE_URL_CANDIDATES: string[] = Array.from(
       API_BASE_URL,
       ...(Array.isArray(expoExtra?.fallbackApiBaseUrls) ? expoExtra.fallbackApiBaseUrls : []),
       LIVE_API_BASE_URL,
-      VERCEL_API_URL,
-      SECONDARY_VERCEL_API_URL,
     ]
       .map((u) => normalizeApiBaseUrl(u))
       .filter((u): u is string => isTrustedApiBaseUrl(u)),

@@ -709,7 +709,8 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(appJson.ios.bundleIdentifier).toBe('com.betterwaymortgages.os');
     expect(appJson.android.package).toBe('com.betterwaymortgages.os');
     expect(appJson.extra.apiBaseUrl).toBe('https://os.betterwaymortgages.ae');
-    expect(appJson.extra.fallbackApiBaseUrls).toContain('https://betterwayos.vercel.app');
+    expect(appJson.extra.fallbackApiBaseUrls).not.toContain('https://betterwayos.vercel.app');
+    expect(appJson.extra.fallbackApiBaseUrls).not.toContain('https://betterway-mortgages-os.vercel.app');
     expect(appJson.android.adaptiveIcon.backgroundColor).toBe('#070e1a');
     expect(appJson.android.permissions).toEqual(expect.arrayContaining(['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION', 'android.permission.USE_BIOMETRIC']));
     expect(appJson.ios.infoPlist.NSFaceIDUsageDescription).toBeTruthy();

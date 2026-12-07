@@ -12,7 +12,7 @@ const HIK_HOST = process.env.HIKVISION_HOST || 'http://192.168.1.64';
 const HIK_USER = process.env.HIKVISION_USER || 'admin';
 const HIK_PASS = process.env.HIKVISION_PASS || '';
 const DEVICE_SERIAL = process.env.HIKVISION_SERIAL || 'DS-K1T342MFX-OUDMETHA';
-const OS_WEBHOOK_URL = process.env.BW_OS_HIKVISION_URL || 'https://betterwayos.vercel.app/api/v1/attendance/hikvision';
+const OS_WEBHOOK_URL = process.env.BW_OS_HIKVISION_URL || 'https://os.betterwaymortgages.ae/api/v1/attendance/hikvision';
 const HMAC_SECRET = process.env.BW_HIKVISION_HMAC_SECRET || '';
 const POLL_MS = Number(process.env.HIKVISION_POLL_MS || 15_000);
 

@@ -3,12 +3,13 @@
  * sent to these hosts, so a typo, a phishing "change your server" message or a hostile
  * Wi-Fi portal cannot redirect sign-in to an attacker's server.
  */
-export const TRUSTED_API_HOSTS: readonly string[] = [
-  'betterwayos.vercel.app',
-  'os.betterwaymortgages.ae',
-  'os.betterwaymortgages.com',
-  'betterway-mortgages-os.vercel.app',
-];
+export const TRUSTED_API_HOSTS: readonly string[] = ['os.betterwaymortgages.ae', 'os.betterwaymortgages.com'];
+
+/**
+ * Old *.vercel.app addresses that sit outside the company's Vercel project and still run an old
+ * build. Never trusted, even when a build lists them, so no token or password is ever sent there.
+ */
+export const RETIRED_API_HOSTS: readonly string[] = ['betterwayos.vercel.app', 'betterway-mortgages-os.vercel.app'];
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?$/;
 
@@ -35,6 +36,7 @@ export function parseApiOrigin(raw: string | null | undefined, dev = false): str
 export function isTrustedApiOrigin(origin: string | null, buildHosts: readonly string[] = [], dev = false): boolean {
   if (!origin) return false;
   const host = new URL(origin).host.toLowerCase();
+  if (RETIRED_API_HOSTS.includes(host)) return false;
   if (TRUSTED_API_HOSTS.includes(host) || buildHosts.includes(host)) return true;
   return dev && LOCAL_HOST.test(host);
 }
