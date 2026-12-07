@@ -5,6 +5,9 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Staff can change their own password.** New page **Settings → My password** (`/os/account`) for every role.
+  Owners, the HR Manager and Office Admin can also give a staff member a new temporary password there; only an
+  Owner can reset an Owner. Every change and reset is written to the audit log.
 - **Runs on AWS Amplify.** `package.json` no longer sets `"type": "module"`, so the built `server.js` loads under
   Amplify's Next.js adapter (it crashed at start-up before). Production deploys from `main` to the Amplify app
   `betterwayos` in `eu-north-1`.
