@@ -5,6 +5,7 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **AWS deploy workflow removed.** `deploy-aws.yml` never ran (no AWS keys in GitHub); AWS Amplify deploys `main` to `os.betterwaymortgages.ae`. The ECS stack stays as an optional, manual path. The Vercel project is deleted.
 - **Vercel removed; Cloudflare + AWS only.** `vercel.json` (its crons already run from GitHub Actions) and the `VERCEL` client-IP branch are gone, so `x-vercel-forwarded-for` is never trusted. Docs and comments now point at AWS. `os.betterwaymortgages.ae` is the only OS address.
 - **Android app uses only os.betterwaymortgages.ae.** The server switch on the sign-in screen is gone, and `os.betterwaymortgages.com` and the old Vercel addresses are no longer trusted by the app. A saved server other than `.ae` is dropped on the next start.
 - **App download card on the OS home.** A "Get the Betterway app" card under Start Here links to the Google Play

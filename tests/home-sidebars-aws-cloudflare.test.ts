@@ -131,7 +131,6 @@ describe('Home Layout, Card Hover Defaults, Fit-Screen Sidebars & AWS/Cloudflare
     expect(nginx).toContain('os.betterwaymortgages.ae');
 
     expect(read('infra/aws/docker-compose.aws.yml')).toContain('BW_TRUST_CLOUDFLARE: "true"');
-    expect(read('.github/workflows/deploy-aws.yml')).toContain('amazon-ecr-login');
     expect(read('docs/AWS_CLOUDFLARE_DEPLOYMENT.md')).toContain('Full (strict)');
 
     // Live container liveness probe returns 200 without requiring DB round-trip
