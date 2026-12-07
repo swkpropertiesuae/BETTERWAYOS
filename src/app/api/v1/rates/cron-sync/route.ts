@@ -54,7 +54,7 @@ async function authorizeCronOrIngest(req: Request): Promise<{ ok: true; actor: s
 }
 
 /**
- * Scheduled Weekday Live Sync (Vercel Cron / AWS EventBridge at 07:30 UTC = 11:30 AM Dubai GST Mon–Fri):
+ * Scheduled Weekday Live Sync (GitHub Actions / AWS EventBridge at 07:30 UTC = 11:30 AM Dubai GST Mon–Fri):
  * 1. Fetches live CBUAE EIBOR (LSEG/TradingEconomics/CBUAE)
  * 2. Fetches live AED FX (open.er-api.com)
  * 3. Pulls configured Google Sheets Master Bank Rates CSV if set

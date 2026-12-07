@@ -1,6 +1,6 @@
 # Launching Betterway on the App Store and Google Play
 
-The app talks to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl`), with no other server: the old `*.vercel.app` addresses are retired and never trusted (`mobile/src/lib/server-trust.ts`). Make sure that domain serves the live OS (see `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`) before release. Calls run on your own
+The app talks to `https://os.betterwaymortgages.ae` (`app.json` → `extra.apiBaseUrl`), and no other server: it is the only host built into the app (`mobile/src/lib/server-trust.ts`), and the sign-in screen has no server switch. Make sure that domain serves the live OS (see `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`) before release. Calls run on your own
 LiveKit server and ring like a normal phone call (CallKit on iPhone, the system call screen on Android).
 
 Do these in order. Steps 1–3 are one-time.

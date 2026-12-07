@@ -1,6 +1,6 @@
 name: Betterway OS scheduled jobs
 
-# Replaces the Vercel cron for the AWS deployment. The daily backup has its own workflow (daily-backup.yml).
+# Scheduled jobs for the AWS deployment. The daily backup has its own workflow (daily-backup.yml).
 on:
   schedule:
     - cron: '30 7 * * 1-5' # rates sync, weekdays 11:30 Dubai

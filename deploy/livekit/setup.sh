@@ -13,7 +13,7 @@ sed -e "s/__CALLS_DOMAIN__/$CALLS_DOMAIN/g" -e "s/__TURN_DOMAIN__/$TURN_DOMAIN/g
 chmod 600 livekit.yaml
 cat <<EOF
 
-Done. Set these on the Betterway server (Vercel -> Settings -> Environment Variables), then redeploy:
+Done. Set these on the Betterway server (AWS Amplify -> Hosting -> Environment variables), then redeploy:
 
   LIVEKIT_URL=wss://$CALLS_DOMAIN
   LIVEKIT_API_KEY=$API_KEY

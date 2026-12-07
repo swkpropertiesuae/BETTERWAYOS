@@ -9,7 +9,6 @@ mobile
 docs
 tests
 *.log
-.vercel
 infra
 *.pem
 *.key
