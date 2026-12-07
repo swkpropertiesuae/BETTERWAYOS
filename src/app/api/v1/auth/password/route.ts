@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { requireSession } from '@/lib/auth/session';
+import { attachSessionCookie, requireSession, signSessionForSessionUser } from '@/lib/auth/session';
 import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { passwordProblem } from '@/lib/auth/password-policy';
 import { logAudit } from '@/lib/auth/approvals';
@@ -57,7 +57,10 @@ export async function POST(req: Request) {
     const { error } = await db.from('users').update({ password_hash: hashPassword(newPassword) }).eq('id', user.id);
     if (error) throw error;
     await logAudit(user, 'users', user.id, 'PASSWORD_CHANGED', {}).catch(() => {});
-    return NextResponse.json({ ok: true }, { headers: NO_STORE });
+    // Every other signed-in device is signed out by the new password; this one gets a fresh session.
+    const token = await signSessionForSessionUser(user);
+    const isNative = req.headers.get('x-bw-client') === 'native';
+    return attachSessionCookie(NextResponse.json({ ok: true, ...(isNative ? { token } : {}) }, { headers: NO_STORE }), token);
   } catch {
     return NextResponse.json({ error: 'Could not change the password right now. Please retry.' }, { status: 500, headers: NO_STORE });
   }

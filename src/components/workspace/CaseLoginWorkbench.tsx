@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live/client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { KeyRound } from 'lucide-react';
@@ -880,6 +881,7 @@ export function CaseLoginWorkbench({
       /* ignore */
     }
   }, [onLoginsLoaded]);
+  useLiveRefresh(loadLogins, ['cases']);
 
   useEffect(() => {
     void loadLogins();

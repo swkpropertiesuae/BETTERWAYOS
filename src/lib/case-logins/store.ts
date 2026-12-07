@@ -6,7 +6,8 @@ import type { SessionUser, StageCode } from '@/lib/domain/types';
 import { buildDualApplicantChecklist, PIPELINE_STAGES, STAGE_ORDER_MAP } from '@/lib/domain/workflow';
 import { dummyVerifyPassword, hashPassword, verifyPassword } from '@/lib/auth/password';
 import { clampString, isAllowedUploadFileName, parseFiniteNumber } from '@/lib/security/guards';
-import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
+import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { markLeadCaseLoggedIn } from '@/lib/leads/store';
 import { assertSingleClientAccess, sanitizeCaseLoginForClient, type ClientPortalSession } from './portal-auth';
 import {
@@ -54,24 +55,9 @@ const SETTING_PREFIX = 'case_login:';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const VALID_STAGES = new Set<StageCode>(PIPELINE_STAGES.map((s) => s.code));
 
-const caseMutationLocks = new Map<string, Promise<void>>();
-async function withCaseLoginLock<T>(caseId: string, fn: () => Promise<T>): Promise<T> {
-  const key = caseId.trim() || '__global__';
-  const prev = caseMutationLocks.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const next = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  caseMutationLocks.set(key, prev.then(() => next, () => next));
-  await prev.catch(() => undefined);
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (caseMutationLocks.get(key) === next) {
-      caseMutationLocks.delete(key);
-    }
-  }
+/** One save at a time per case, across every server instance (see withSharedLock). */
+function withCaseLoginLock<T>(caseId: string, fn: () => Promise<T>): Promise<T> {
+  return withSharedLock(`case_login:${caseId.trim() || '__global__'}`, fn);
 }
 
 const BANK_STATUS_TO_STAGE: Partial<Record<BankLoginStatus, StageCode>> = {
@@ -104,9 +90,7 @@ function advancePipelineStageMonotonic(
 
 const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-case-logins-v42.json');
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
+const isSupabaseConfigured = usesSharedDatabase;
 
 /** Current YYYY-MM-DD date in Dubai (Asia/Dubai, UTC+4). */
 export function dubaiDateString(d: Date = new Date()): string {
@@ -788,7 +772,9 @@ async function readAllCaseLoginsRaw(): Promise<CaseLoginRecord[]> {
         .filter((r) => Boolean(r && r.id && r.refId))
         .map(hydrateCorporatePipeline);
       return rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    } catch {
+    } catch (err) {
+      // Never show or save over local stand-in data on the live server: report the database error instead.
+      if (process.env.NODE_ENV === 'production') throw err;
       return readLocalStore();
     }
   }
@@ -800,7 +786,9 @@ async function readCaseLoginByIdRaw(id: string): Promise<CaseLoginRecord | null>
     try {
       const row = await readSetting<CaseLoginRecord | null>(`${SETTING_PREFIX}${id}`, null);
       if (row) return hydrateCorporatePipeline(row);
-    } catch {
+    } catch (err) {
+      // Never show or save over local stand-in data on the live server: report the database error instead.
+      if (process.env.NODE_ENV === 'production') throw err;
       /* fallback */
     }
   }

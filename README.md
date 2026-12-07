@@ -8,7 +8,7 @@ portal that clients and agents use on the public website.
 |---|---|
 | Stack | Next.js 15 (App Router), React 19, TypeScript, Supabase (Postgres, Auth, Storage), Node 22 |
 | Live address | `https://os.betterwaymortgages.ae` (behind Cloudflare) |
-| Hosting | AWS Amplify, connected to this repository: each merge to `main` goes live at `os.betterwaymortgages.ae` (DNS on Cloudflare), and pull requests get an Amplify preview. An optional ECS Fargate stack (`infra/aws/betterway-os-ecs.yaml`) is described in [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). |
+| Hosting | AWS Amplify, connected to this repository: each merge to `main` goes live at `os.betterwaymortgages.ae` (DNS on Cloudflare), and pull requests get an Amplify preview. A Lightsail server ([docs/LIGHTSAIL_DEPLOYMENT.md](docs/LIGHTSAIL_DEPLOYMENT.md)) and an ECS Fargate stack ([docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md)) are ready as alternatives. |
 | Mobile | Native Android and iOS app in [`mobile/`](mobile/README.md) using the same API |
 | Website | betterwaymortgages.ae (separate repository) relays applications, portal and partner requests here; see [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) |
 
@@ -19,7 +19,7 @@ npm ci
 cp .env.example .env.local        # fill in Supabase keys and secrets, or set NEXT_PUBLIC_DEMO_MODE=true to run offline
 npm run dev                       # http://localhost:3001
 npm run typecheck
-npm run test:ci                   # the offline suite CI runs (no database needed)
+npm run test:ci                   # every offline test (no database needed); CI runs this
 npm run build && npm start        # production build on port 3001
 ```
 
@@ -65,6 +65,7 @@ roles are managed in the OS (Team → Staff master list), not in this repository
 | Document | What it covers |
 |---|---|
 | [SECURITY.md](SECURITY.md) | Access model, controls, production checklist |
+| [docs/LIGHTSAIL_DEPLOYMENT.md](docs/LIGHTSAIL_DEPLOYMENT.md) | Moving to one AWS Lightsail server behind Cloudflare, and which region to choose |
 | [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Hosting on AWS ECS Fargate behind Cloudflare, runtime secret, scheduled jobs |
 | [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Applications, client portal, partner portal and leads from the website |
 | [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Locked brand, lifecycle terms and CBUAE formulas |

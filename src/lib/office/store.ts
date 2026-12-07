@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser } from '@/lib/domain/types';
+import { noteDataChange } from '@/lib/live/data-changes';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
   ADMIN_ROLES,
@@ -23,7 +24,8 @@ import {
  * The older one-array-per-collection row (`office:<collection>`) is still read and is moved into per-record
  * rows on the next write to that collection.
  */
-const MAX_RECORDS = 5000;
+const MAX_RECORDS = 20000;
+const SETTINGS_PAGE = 1000;
 const legacyKey = (c: OfficeCollection) => `office:${c}`;
 const recKey = (c: OfficeCollection, id: string) => `office:${c}:${id}`;
 const ID_RE = /^[\w.:-]{1,80}$/;
@@ -103,6 +105,7 @@ export async function deleteSetting(key: string): Promise<void> {
     const db = await getSupabaseAdmin();
     const { error } = await db.from('app_settings').delete().eq('key', key);
     if (error) throw new Error(error.message);
+    noteDataChange('app_settings', key);
   } catch (err) {
     if (isOfflineDevFallbackError(err)) {
       const map = readLocalSettingsMap();
@@ -115,12 +118,32 @@ export async function deleteSetting(key: string): Promise<void> {
 }
 
 /** Every app_settings row whose key starts with `prefix`, as { restOfKey: value }. */
-export async function listSettings<T>(prefix: string, limit = MAX_RECORDS): Promise<Record<string, T>> {
+export async function listSettings<T>(
+  prefix: string,
+  limit = MAX_RECORDS,
+  opts: { newestKeysFirst?: boolean } = {},
+): Promise<Record<string, T>> {
   try {
     const db = await getSupabaseAdmin();
-    const { data, error } = await db.from('app_settings').select('key,value').like('key', `${likeEscape(prefix)}%`).limit(limit);
-    if (error) throw new Error(error.message);
-    return Object.fromEntries((data ?? []).map((r: { key: string; value: unknown }) => [String(r.key).slice(prefix.length), r.value as T]));
+    // Supabase's API returns at most 1000 rows per request (its max-rows setting) whatever `.limit()` asks for,
+    // so read in ordered pages; otherwise lists silently stop at 1000 records.
+    const out: Record<string, T> = {};
+    let fetched = 0;
+    while (fetched < limit) {
+      const size = Math.min(SETTINGS_PAGE, limit - fetched);
+      const { data, error } = await db
+        .from('app_settings')
+        .select('key,value')
+        .like('key', `${likeEscape(prefix)}%`)
+        .order('key', { ascending: !opts.newestKeysFirst })
+        .range(fetched, fetched + size - 1);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as Array<{ key: string; value: unknown }>;
+      for (const r of rows) out[String(r.key).slice(prefix.length)] = r.value as T;
+      fetched += rows.length;
+      if (rows.length < size) break;
+    }
+    return out;
   } catch (err) {
     if (isOfflineDevFallbackError(err)) {
       const map = readLocalSettingsMap();
@@ -130,6 +153,32 @@ export async function listSettings<T>(prefix: string, limit = MAX_RECORDS): Prom
           .slice(0, limit)
           .map(([k, v]) => [k.slice(prefix.length), v as T]),
       );
+    }
+    throw err;
+  }
+}
+
+/** First app_settings row under `prefix` whose JSON `field` equals `value` (one indexed query, no full scan in Node). */
+export async function findSettingByField<T>(prefix: string, field: string, value: string): Promise<T | null> {
+  if (!/^\w{1,60}$/.test(field)) throw new Error('Invalid field name');
+  try {
+    const db = await getSupabaseAdmin();
+    const { data, error } = await db
+      .from('app_settings')
+      .select('value')
+      .like('key', `${likeEscape(prefix)}%`)
+      .eq(`value->>${field}`, value)
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return (data?.value as T | undefined) ?? null;
+  } catch (err) {
+    if (isOfflineDevFallbackError(err)) {
+      const map = readLocalSettingsMap();
+      const hit = Object.entries(map).find(
+        ([k, v]) => k.startsWith(prefix) && v && typeof v === 'object' && String((v as Record<string, unknown>)[field]) === value,
+      );
+      return (hit?.[1] as T | undefined) ?? null;
     }
     throw err;
   }
@@ -414,4 +463,83 @@ export function errorStatus(msg: string): number {
   if (msg.startsWith('CONFLICT')) return 409;
   if (msg.startsWith('BAD_REQUEST')) return 400;
   return 500;
+}
+
+/*
+ * Cross-server lock. The OS can run as several server instances at once (Amplify compute, ECS tasks, a
+ * Lightsail box plus a restart), so an in-memory lock alone does not stop two saves of the same record from
+ * overwriting each other. The lock is a lease row `lock:<name>` in app_settings: inserting it succeeds for one
+ * caller only (primary key). A lease that outlives LOCK_LEASE_MS (crashed holder) is taken over.
+ */
+const LOCK_LEASE_MS = 15_000;
+const LOCK_WAIT_MS = 12_000;
+const localLocks = new Map<string, Promise<unknown>>();
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function acquireLease(name: string, owner: string): Promise<boolean> {
+  const key = `lock:${name}`;
+  let db: Awaited<ReturnType<typeof getSupabaseAdmin>>;
+  try {
+    db = await getSupabaseAdmin();
+  } catch (err) {
+    if (isOfflineDevFallbackError(err)) return false; // offline dev: one process, the local lock is enough
+    throw err;
+  }
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (let attempt = 0; ; attempt++) {
+    const now = Date.now();
+    const { error } = await db
+      .from('app_settings')
+      .insert({ key, value: { owner, exp: now + LOCK_LEASE_MS }, updated_by: 'lock', updated_at: new Date(now).toISOString() });
+    if (!error) return true;
+    if (error.code !== '23505') throw new Error(error.message);
+    const { data } = await db.from('app_settings').select('value,updated_at').eq('key', key).maybeSingle();
+    const exp = Number((data?.value as { exp?: number } | undefined)?.exp ?? 0);
+    if (data && exp < now) {
+      // Stale lease: remove exactly the row we saw, then race for it again.
+      await db.from('app_settings').delete().eq('key', key).eq('updated_at', data.updated_at);
+      continue;
+    }
+    if (Date.now() > deadline) throw new Error('BUSY: This record is being saved by someone else. Try again in a moment.');
+    await sleep(Math.min(400, 40 + attempt * 30) + Math.floor(Math.random() * 40));
+  }
+}
+
+async function releaseLease(name: string, owner: string): Promise<void> {
+  try {
+    const db = await getSupabaseAdmin();
+    await db.from('app_settings').delete().eq('key', `lock:${name}`).eq('value->>owner', owner);
+  } catch {
+    /* the lease expires by itself */
+  }
+}
+
+/** Runs `fn` while holding `name` on this server and across all servers sharing the database. */
+export async function withSharedLock<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const prev = localLocks.get(name) ?? Promise.resolve();
+  const run = prev
+    .catch(() => undefined)
+    .then(async () => {
+      const owner = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      // Without a database there is only this process, and the local chain above already serialises it.
+      // Unit tests use partial database fakes, so they opt in to the lease with BW_TEST_SHARED_LOCK.
+      const useLease =
+        Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) &&
+        (process.env.VITEST !== 'true' || process.env.BW_TEST_SHARED_LOCK === 'true');
+      const held = useLease ? await acquireLease(name, owner) : false;
+      try {
+        return await fn();
+      } finally {
+        if (held) await releaseLease(name, owner);
+      }
+    });
+  localLocks.set(name, run);
+  try {
+    return await run;
+  } finally {
+    if (localLocks.get(name) === run) localLocks.delete(name);
+  }
 }

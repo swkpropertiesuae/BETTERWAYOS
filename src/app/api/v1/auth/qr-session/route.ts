@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { attachSessionCookie, getCurrentSessionUser, signSessionToken } from '@/lib/auth/session';
+import { attachSessionCookie, getCurrentSessionUser, signSessionForSessionUser } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
 import { logAudit } from '@/lib/auth/approvals';
 import { readSetting, writeSetting } from '@/lib/office/store';
@@ -107,7 +107,7 @@ export async function GET(req: Request) {
         dateDubai: todayDubaiIso(),
       }).catch(() => {});
 
-      const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
+      const token = await signSessionForSessionUser(sessionUser);
       const res = NextResponse.json({
         ok: true,
         status: 'confirmed' as QrChallengeStatus,

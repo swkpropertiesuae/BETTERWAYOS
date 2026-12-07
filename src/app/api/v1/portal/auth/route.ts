@@ -1,11 +1,6 @@
 import { NextResponse } from 'next/server';
-import {
-  checkLoginLockout,
-  checkRateLimit,
-  clearLoginFailures,
-  extractTrustedClientIp,
-  recordLoginFailure,
-} from '@/lib/security/guards';
+import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
+import { checkLoginLockoutShared, clearLoginFailuresShared, recordLoginFailureShared } from '@/lib/security/login-lockout-shared';
 import {
   activateClientPortalAccount,
   caseLoginErrorStatus,
@@ -45,7 +40,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'BAD_REQUEST: Reference ID is required.' }, { status: 400 });
     }
     const refKey = `portal:${cleanRef}`;
-    const lock = checkLoginLockout(refKey);
+    const lock = await checkLoginLockoutShared(refKey);
     if (lock.locked) {
       return NextResponse.json(
         { error: `Account temporarily locked after failed attempts. Retry in ${lock.retryAfterSec}s.` },
@@ -60,7 +55,7 @@ export async function POST(req: Request) {
           tempPassword: String(body.tempPassword || ''),
           newPassword: String(body.newPassword || ''),
         });
-        clearLoginFailures(refKey);
+        await clearLoginFailuresShared(refKey);
         const token = signClientPortalToken({ caseLoginId: record.id, refId: record.refId });
         return attachClientPortalCookie(
           NextResponse.json({ ok: true, application: clientView }),
@@ -68,7 +63,7 @@ export async function POST(req: Request) {
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Signup failed';
-        if (msg.startsWith('UNAUTHORIZED')) recordLoginFailure(refKey);
+        if (msg.startsWith('UNAUTHORIZED')) await recordLoginFailureShared(refKey);
         return NextResponse.json({ error: msg }, { status: caseLoginErrorStatus(msg) });
       }
     }
@@ -79,7 +74,7 @@ export async function POST(req: Request) {
         refId: String(body.refId || ''),
         password: String(body.password || ''),
       });
-      clearLoginFailures(refKey);
+      await clearLoginFailuresShared(refKey);
       const token = signClientPortalToken({ caseLoginId: record.id, refId: record.refId });
       return attachClientPortalCookie(
         NextResponse.json({ ok: true, application: clientView }),
@@ -87,7 +82,7 @@ export async function POST(req: Request) {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
-      if (msg.startsWith('UNAUTHORIZED')) recordLoginFailure(refKey);
+      if (msg.startsWith('UNAUTHORIZED')) await recordLoginFailureShared(refKey);
       return NextResponse.json({ error: msg }, { status: caseLoginErrorStatus(msg) });
     }
   } catch {

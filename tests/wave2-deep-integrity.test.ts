@@ -80,6 +80,15 @@ vi.mock('@/lib/supabase/admin', () => ({
           if (col === 'key') likePrefix = pat.replace(/%$/, '');
           return builder;
         },
+        order: () => builder,
+        range: async (from: number, to: number) => {
+          const data: Array<{ key: string; value: unknown }> = [];
+          for (const [k, v] of settingsStore.entries()) {
+            if (likePrefix === null || k.startsWith(likePrefix)) data.push({ key: k, value: v });
+          }
+          data.sort((a, b) => a.key.localeCompare(b.key));
+          return { data: data.slice(from, to + 1), error: null };
+        },
         limit: async () => {
           const data: Array<{ key: string; value: unknown }> = [];
           for (const [k, v] of settingsStore.entries()) {

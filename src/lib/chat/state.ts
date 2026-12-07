@@ -1,8 +1,7 @@
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { EMPTY_CHAT_STATE, type ChatReadState } from './access';
 
 const KEY = (uid: string) => `chat_state:${uid}`;
-const locks = new Map<string, Promise<unknown>>();
 
 export async function getChatState(userId: string): Promise<ChatReadState> {
   const saved = await readSetting<ChatReadState | null>(KEY(userId), null).catch(() => null);
@@ -15,18 +14,11 @@ export async function getChatState(userId: string): Promise<ChatReadState> {
 }
 
 async function update(userId: string, fn: (s: ChatReadState) => ChatReadState): Promise<ChatReadState> {
-  const prev = locks.get(userId) ?? Promise.resolve();
-  const next = prev.catch(() => undefined).then(async () => {
+  return withSharedLock(KEY(userId), async () => {
     const state = fn(await getChatState(userId));
     await writeSetting(KEY(userId), state, userId);
     return state;
   });
-  locks.set(userId, next);
-  try {
-    return await next;
-  } finally {
-    if (locks.get(userId) === next) locks.delete(userId);
-  }
 }
 
 /** Moves the user's read marker forward (never backwards) for a channel. */

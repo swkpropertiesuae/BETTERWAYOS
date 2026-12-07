@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live/client';
 import { useUrlTab } from '@/lib/use-url-tab';
 import { ExtraChips, ExtraFormFields, useCustomRecords } from '@/components/office/CustomColumns';
 import { FormCustomiser } from '@/components/office/FormCustomiser';
@@ -167,6 +168,7 @@ export default function CrmPage() {
       setFollowUpTasks(t.tasks ?? []);
     }
   }, [dateFilter, canAccessPipeline]);
+  useLiveRefresh(load, ['leads', 'cases']);
 
   useEffect(() => {
     void load();

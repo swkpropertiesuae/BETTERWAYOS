@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import http2 from 'node:http2';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 
 /**
  * Native call ring: an APNs VoIP push (iOS, CallKit) or an FCM data message (Android, Core-Telecom)
@@ -22,13 +22,22 @@ export const getVoipDevices = (uid: string) => readSetting<VoipDevice[]>(key(uid
 
 export async function saveVoipDevice(uid: string, token: string, type: VoipTokenType): Promise<void> {
   if (!TOKEN_RE.test(token) || !['APNS_VOIP', 'FCM'].includes(type)) throw new Error('Invalid VoIP push token.');
-  const rest = (await getVoipDevices(uid)).filter((d) => d.token !== token);
-  await writeSetting(key(uid), [{ token, type, updatedAt: new Date().toISOString() }, ...rest].slice(0, 5), uid);
+  // The phone now rings only for the person signed in on it: take its token off anyone else's list.
+  const all = await listSettings<VoipDevice[]>('voip_devices:').catch(() => ({}) as Record<string, VoipDevice[]>);
+  for (const [otherId, list] of Object.entries(all)) {
+    if (otherId !== uid && Array.isArray(list) && list.some((d) => d.token === token)) await removeVoipDevice(otherId, token);
+  }
+  await withSharedLock(key(uid), async () => {
+    const rest = (await getVoipDevices(uid)).filter((d) => d.token !== token);
+    await writeSetting(key(uid), [{ token, type, updatedAt: new Date().toISOString() }, ...rest].slice(0, 5), uid);
+  });
 }
 
 export async function removeVoipDevice(uid: string, token: string): Promise<void> {
-  const list = await getVoipDevices(uid);
-  if (list.some((d) => d.token === token)) await writeSetting(key(uid), list.filter((d) => d.token !== token), uid);
+  await withSharedLock(key(uid), async () => {
+    const list = await getVoipDevices(uid);
+    if (list.some((d) => d.token === token)) await writeSetting(key(uid), list.filter((d) => d.token !== token), uid);
+  });
 }
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');

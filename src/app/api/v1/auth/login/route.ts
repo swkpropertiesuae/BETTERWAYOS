@@ -1,18 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { dummyVerifyPassword, verifyPassword } from '@/lib/auth/password';
-import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
+import { attachSessionCookie, signSessionForUser, signSessionToken } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
 import { DEMO_SANDBOX_CREDENTIALS, DEMO_SANDBOX_USER, isDemoAccountEnabled } from '@/lib/demo/demo-sandbox';
 import { logAudit } from '@/lib/auth/approvals';
 import { recordScreenTimeEvent } from '@/lib/attendance/screen-time';
-import {
-  checkLoginLockout,
-  checkRateLimit,
-  clearLoginFailures,
-  extractTrustedClientIp,
-  recordLoginFailure,
-} from '@/lib/security/guards';
+import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
+import { checkLoginLockoutShared, clearLoginFailuresShared, recordLoginFailureShared } from '@/lib/security/login-lockout-shared';
 
 export async function POST(req: Request) {
   try {
@@ -55,7 +50,7 @@ export async function POST(req: Request) {
       return attachSessionCookie(res, token);
     }
 
-    const lockout = checkLoginLockout(email);
+    const lockout = await checkLoginLockoutShared(email);
     if (lockout.locked) {
       return NextResponse.json(
         { error: 'Account temporarily locked after 5 failed attempts. Retry in 15 minutes.' },
@@ -73,7 +68,7 @@ export async function POST(req: Request) {
 
     const valid = user ? verifyPassword(password, user.password_hash) : (dummyVerifyPassword(password), false);
     if (!user || !valid) {
-      const failState = recordLoginFailure(email);
+      const failState = await recordLoginFailureShared(email);
       await logAudit(
         { id: user?.id || 'ANON', name: email, role: (user?.role as any) || 'ADVISOR' },
         'users',
@@ -90,9 +85,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
     }
 
-    clearLoginFailures(email);
+    await clearLoginFailuresShared(email);
     const sessionUser = toSessionUser(user);
-    const token = signSessionToken({ userId: sessionUser.id, role: sessionUser.role, email: sessionUser.email });
+    const token = signSessionForUser({ ...sessionUser, password_hash: user.password_hash });
     await logAudit(sessionUser, 'users', sessionUser.id, 'LOGIN_SUCCESS', { email, clientIp });
     await recordScreenTimeEvent(sessionUser, { kind: 'checkin', method: 'password', page: '/os' }).catch(() => {});
 

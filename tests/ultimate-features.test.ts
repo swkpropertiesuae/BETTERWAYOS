@@ -146,8 +146,8 @@ describe('Ultimate Features Contract Suite', () => {
 
     const appJson = JSON.parse(fs.readFileSync(path.join(root, 'mobile/app.json'), 'utf8'));
     expect(appJson.expo.version).toBe('4.0.0');
-    expect(appJson.expo.android.versionCode).toBe(42);
-    expect(appJson.expo.ios.buildNumber).toBe('42');
+    expect(appJson.expo.android.versionCode).toBe(43);
+    expect(appJson.expo.ios.buildNumber).toBe('43');
   });
 
   it('8. Global Sovereign DIFC Locked UI consistency & Case Workboard removal', () => {

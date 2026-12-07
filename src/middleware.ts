@@ -108,6 +108,15 @@ async function verifyEdgeSessionCookie(token: string): Promise<{ userId: string;
   }
 }
 
+/** Constant-time string comparison (Edge runtime has no node:crypto timingSafeEqual). */
+function timingSafeEqualText(a: string, b: string): boolean {
+  const ea = new TextEncoder().encode(a);
+  const eb = new TextEncoder().encode(b);
+  let diff = ea.length ^ eb.length;
+  for (let i = 0; i < eb.length; i++) diff |= (ea[i] ?? 0) ^ eb[i];
+  return diff === 0;
+}
+
 const SAFE_HOST_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/i;
 
 function getConfiguredOrigins(): Set<string> {
@@ -212,7 +221,7 @@ export async function middleware(req: NextRequest) {
   const expectedEdgeSecret = process.env.BW_CLOUDFLARE_EDGE_SECRET?.trim();
   if (expectedEdgeSecret && pathname !== '/api/health') {
     const provided = req.headers.get('x-betterway-edge-secret')?.trim() || '';
-    if (provided !== expectedEdgeSecret) {
+    if (!timingSafeEqualText(provided, expectedEdgeSecret)) {
       return NextResponse.json({ error: 'ORIGIN_LOCKED: Route traffic through Cloudflare Edge.' }, { status: 403 });
     }
   }

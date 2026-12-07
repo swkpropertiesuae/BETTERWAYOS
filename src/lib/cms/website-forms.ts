@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { findSettingByField, listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { triggerWebsiteRevalidate } from '@/lib/cms/service';
 
 export interface WebsiteAttribution {
@@ -143,8 +143,7 @@ function normalizePhoneDigits(phone: string): string {
 
 export async function findSubmissionByEventId(eventId: string): Promise<WebsiteFormSubmission | null> {
   if (!eventId) return null;
-  const all = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, 1000);
-  return Object.values(all).find((s) => s?.eventId && s.eventId === eventId) ?? null;
+  return findSettingByField<WebsiteFormSubmission>(FORM_PREFIX, 'eventId', eventId);
 }
 
 export async function findRecentSubmissionByPhoneAndForm(
@@ -155,7 +154,8 @@ export async function findRecentSubmissionByPhoneAndForm(
   const needle = normalizePhoneDigits(contactPhone);
   if (needle.length < 7) return null;
   const cutoffMs = Date.now() - Math.max(1, windowMinutes) * 60_000;
-  const all = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, 1000);
+  // Ids start with a time stamp, so the newest keys hold the recent window.
+  const all = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, 1000, { newestKeysFirst: true });
   const candidates = Object.values(all)
     .filter((s): s is WebsiteFormSubmission => Boolean(s && s.id))
     .filter((s) => {
@@ -186,7 +186,7 @@ export async function storeWebsiteFormSubmission(
 }
 
 export async function listWebsiteFormSubmissions(limit = 500): Promise<WebsiteFormSubmission[]> {
-  const rows = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, limit);
+  const rows = await listSettings<WebsiteFormSubmission>(FORM_PREFIX, limit, { newestKeysFirst: true });
   return Object.values(rows)
     .filter((r): r is WebsiteFormSubmission => Boolean(r && r.id))
     .sort((a, b) => String(b.receivedAt ?? b.syncedAt ?? '').localeCompare(String(a.receivedAt ?? a.syncedAt ?? '')));
@@ -261,10 +261,12 @@ export async function storeWebsiteLiveChatMessage(input: {
 }
 
 export async function listWebsiteLiveChats(limit = 200): Promise<WebsiteLiveChatSession[]> {
-  const rows = await listSettings<WebsiteLiveChatSession>(CHAT_PREFIX, limit);
+  // Session ids carry no time order, so read them all and keep the most recently active.
+  const rows = await listSettings<WebsiteLiveChatSession>(CHAT_PREFIX);
   return Object.values(rows)
     .filter((r): r is WebsiteLiveChatSession => Boolean(r && r.sessionId))
-    .sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')));
+    .sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')))
+    .slice(0, limit);
 }
 
 export async function readWebsiteSyncConfig(): Promise<WebsiteSyncConfig> {

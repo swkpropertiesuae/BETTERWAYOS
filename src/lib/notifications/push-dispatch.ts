@@ -1,4 +1,4 @@
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 
 export type NotificationChannelId =
   | 'urgent-alerts'
@@ -66,25 +66,19 @@ export async function getUserPushState(userId: string): Promise<StoredUserPushSt
   return { devices: [], prefs: DEFAULT_USER_PUSH_PREFS };
 }
 
-const userPushLocks = new Map<string, Promise<unknown>>();
+function withUserPushLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  return withSharedLock(`${PUSH_KEY_PREFIX}${userId}`, fn);
+}
 
-async function withUserPushLock<T>(userId: string, fn: () => Promise<T>): Promise<T> {
-  const key = `${PUSH_KEY_PREFIX}${userId}`;
-  const prev = userPushLocks.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((res) => {
-    release = res;
-  });
-  const chained = prev.then(() => current, () => current);
-  userPushLocks.set(key, chained);
-  await prev.catch(() => undefined);
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (userPushLocks.get(key) === chained) {
-      userPushLocks.delete(key);
-    }
+/**
+ * A phone belongs to whoever signed in on it last: drop its token from every other person's list, so a phone that
+ * changed hands (or missed its sign-out call) never shows the previous person's notifications.
+ */
+async function releaseTokenFromOtherUsers(userId: string, token: string): Promise<void> {
+  const all = await listSettings<StoredUserPushState>(PUSH_KEY_PREFIX).catch(() => ({}) as Record<string, StoredUserPushState>);
+  for (const [otherId, state] of Object.entries(all)) {
+    if (otherId === userId || !state?.devices?.some((d) => d.token === token)) continue;
+    await removeUserPushDevice(otherId, token).catch(() => undefined);
   }
 }
 
@@ -92,6 +86,7 @@ export async function upsertUserPushDevice(
   userId: string,
   device: { token: string; platform: 'ios' | 'android' | 'web'; deviceName?: string },
 ): Promise<StoredUserPushState> {
+  await releaseTokenFromOtherUsers(userId, device.token.trim());
   return withUserPushLock(userId, async () => {
     const state = await getUserPushState(userId);
     const cleanToken = device.token.trim();

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLiveRefresh } from '@/lib/live/client';
 
 const memCache = new Map<string, { ts: number; data: unknown }>();
 const STORAGE_PREFIX = 'bw_os_cache_v3:';
@@ -122,6 +123,8 @@ export function useInstantApi<T>(url: string | null) {
     if (cached) setData(cached);
     void reload();
   }, [url, reload]);
+
+  useLiveRefresh(reload);
 
   return { data, setData, refreshing, reload };
 }

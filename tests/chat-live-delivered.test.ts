@@ -4,6 +4,7 @@ const store = new Map<string, unknown>();
 vi.mock('@/lib/office/store', () => ({
   readSetting: async (k: string, fb: unknown) => (store.has(k) ? store.get(k) : fb),
   writeSetting: async (k: string, v: unknown) => void store.set(k, v),
+  withSharedLock: async <T,>(_name: string, fn: () => Promise<T>) => fn(),
 }));
 
 import { liveClientConfig, liveTopic } from '@/lib/live/broadcast';

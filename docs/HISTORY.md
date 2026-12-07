@@ -5,6 +5,39 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Same data everywhere, live.** Saves now reach every open screen within about a second: the server sends a
+  "data changed" ping (area names only, no record contents) on a staff-wide Supabase Realtime topic after any write,
+  and the web OS (pipeline, CRM, case logins, cold calling, office records, dashboard and other shared screens) and
+  every phone screen refetch. Phones also refetch when brought back to the foreground.
+- **Live pings fixed.** The server posted to a Realtime address that does not exist
+  (`/realtime/v1/api/broadcast/<topic>/events/<event>`) and ignored the error, so instant chat, typing, read-receipt
+  and incoming-call pings never arrived and the apps fell back to polling. It now uses Supabase's broadcast endpoint
+  (`POST /realtime/v1/api/broadcast`).
+- **No lost saves with more than one server.** Case logins, leads, cold calls, staff records, partners, chat read
+  markers and phone tokens were protected by an in-memory lock only, so two servers (Amplify runs several) could
+  overwrite each other's changes. A shared lock row in `app_settings` (`lock:<record>`) now serialises them across
+  servers; a lock left by a crashed server expires after 15 seconds.
+- **Lists past 1000 records.** Supabase returns at most 1000 rows per request, so case logins, leads, cold calls and
+  other lists silently stopped at 1000 (and duplicate reference numbers became possible). Lists are now read in pages.
+  Website form duplicate checks look the event up directly.
+- **No silent stand-in data on the live server.** If the database could not be reached, case logins and the staff
+  list quietly showed a local temporary file instead (empty or sample data). The live server now reports the error,
+  and refuses to start keeping records in a local file when Supabase settings are missing.
+- **Password changes sign out other devices.** Sessions carry a keyed fingerprint of the password they were opened
+  with; changing or resetting a password ends every other session. Sessions now slide: `/auth/me` hands out a fresh
+  token once the current one is 6 hours old, so the phone app and an open browser tab are not signed out mid-shift.
+  A network error on the web no longer looks like a sign-out.
+- **Login lockout across servers.** The 5-failures lockout for staff, client portal and partner sign-in is shared
+  through the database (hashed login names), not per server.
+- **Phone that changes hands.** Signing out now detaches the phone's notification and call-ring tokens before the
+  session ends (before, the request went out unsigned and failed, so the phone kept getting the previous person's
+  alerts), and registering a phone removes its token from anyone else. Android `versionCode` / iOS build 43.
+- **Tests and CI.** `npm run test:ci` now runs every offline test (41 files) and only skips the database suites; the
+  database suite runs only against a separate test project (`BW_TEST_SUPABASE_*` secrets) and refuses the live one.
+  The phone app's tests are no longer picked up by the web test runner.
+- **Lightsail hosting option.** `docs/LIGHTSAIL_DEPLOYMENT.md`, `infra/lightsail/setup.sh` and the **Deploy to
+  Lightsail** workflow (manual, or on `main` with the variable `BW_DEPLOY_LIGHTSAIL=true`). The guide explains why the
+  server must run in the database's region.
 - **AWS deploy workflow removed.** `deploy-aws.yml` never ran (no AWS keys in GitHub); AWS Amplify deploys `main` to `os.betterwaymortgages.ae`. The ECS stack stays as an optional, manual path. The Vercel project is deleted.
 - **Vercel removed; Cloudflare + AWS only.** `vercel.json` (its crons already run from GitHub Actions) and the `VERCEL` client-IP branch are gone, so `x-vercel-forwarded-for` is never trusted. Docs and comments now point at AWS. `os.betterwaymortgages.ae` is the only OS address.
 - **Android app uses only os.betterwaymortgages.ae.** The server switch on the sign-in screen is gone, and `os.betterwaymortgages.com` and the old Vercel addresses are no longer trusted by the app. A saved server other than `.ae` is dropped on the next start.
