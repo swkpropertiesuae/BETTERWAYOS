@@ -58,18 +58,14 @@ describe('Enterprise Commercial Production Readiness (Items 1–8)', () => {
     expect(fs.existsSync(path.join(ROOT, 'src/app/api/v1/admin/production-clean/route.ts'))).toBe(true);
   });
 
-  it('2. Cloudflare Frontend Edge Proxy + AWS Backend (me-central-1 UAE) IaC & Middleware hardening', () => {
-    const workerSrc = fs.readFileSync(path.join(ROOT, 'infra/cloudflare/edge-proxy-worker.ts'), 'utf8');
-    const wranglerSrc = fs.readFileSync(path.join(ROOT, 'infra/cloudflare/wrangler.toml'), 'utf8');
-    const cfnSrc = fs.readFileSync(path.join(ROOT, 'infra/aws/cloudformation-betterway-os.yaml'), 'utf8');
+  it('2. Cloudflare proxy + AWS ECS backend (me-central-1 UAE) IaC & Middleware hardening', () => {
+    const cfnSrc = fs.readFileSync(path.join(ROOT, 'infra/aws/betterway-os-ecs.yaml'), 'utf8');
     const mwSrc = fs.readFileSync(path.join(ROOT, 'src/middleware.ts'), 'utf8');
 
-    expect(workerSrc).toContain('AWS_BACKEND_ORIGIN');
-    expect(workerSrc).toContain('X-Betterway-Edge-Secret');
-    expect(wranglerSrc).toContain('betterway-os-edge');
-    expect(cfnSrc).toContain('AWS::AppRunner::Service');
+    expect(cfnSrc).toContain('AWS::ECS::Service');
+    expect(cfnSrc).toContain('173.245.48.0/20'); // ALB accepts Cloudflare ranges only
     expect(cfnSrc).toContain('BW_TRUST_CLOUDFLARE');
-    expect(cfnSrc).toContain('BW_CLOUDFLARE_EDGE_SECRET');
+    expect(cfnSrc).toContain('BW_SECRETS_JSON');
     expect(mwSrc).toContain('BW_CLOUDFLARE_EDGE_SECRET');
     expect(mwSrc).toContain("'/card/'");
     expect(mwSrc).toContain("'/api/v1/auth/demo-account'");

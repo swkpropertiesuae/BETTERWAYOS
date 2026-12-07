@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Production multi-stage standalone image for AWS App Runner, Amazon ECS Fargate, and AWS EC2 behind Cloudflare.
+# Production multi-stage standalone image for Amazon ECS Fargate (infra/aws/betterway-os-ecs.yaml) behind Cloudflare.
 
 FROM node:22-alpine AS deps
 WORKDIR /app
@@ -40,6 +40,7 @@ RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --chown=nextjs:nodejs scripts/start-server.mjs ./start-server.mjs
 
 RUN mkdir -p /app/.next/cache /app/backups/daily && chown -R nextjs:nodejs /app/.next/cache /app/backups
 
@@ -50,4 +51,4 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT}/api/health?mode=live" >/dev/null || exit 1
 
-CMD ["node", "server.js"]
+CMD ["node", "start-server.mjs"]
