@@ -35,9 +35,6 @@ a variable or a deployment step.
 - **Tests and CI.** `npm run test:ci` now runs every offline test (41 files) and only skips the database suites; the
   database suite runs only against a separate test project (`BW_TEST_SUPABASE_*` secrets) and refuses the live one.
   The phone app's tests are no longer picked up by the web test runner.
-- **Lightsail hosting option.** `docs/LIGHTSAIL_DEPLOYMENT.md`, `infra/lightsail/setup.sh` and the **Deploy to
-  Lightsail** workflow (manual, or on `main` with the variable `BW_DEPLOY_LIGHTSAIL=true`). The guide explains why the
-  server must run in the database's region.
 - **AWS deploy workflow removed.** `deploy-aws.yml` never ran (no AWS keys in GitHub); AWS Amplify deploys `main` to `os.betterwaymortgages.ae`. The ECS stack stays as an optional, manual path. The Vercel project is deleted.
 - **Vercel removed; Cloudflare + AWS only.** `vercel.json` (its crons already run from GitHub Actions) and the `VERCEL` client-IP branch are gone, so `x-vercel-forwarded-for` is never trusted. Docs and comments now point at AWS. `os.betterwaymortgages.ae` is the only OS address.
 - **Android app uses only os.betterwaymortgages.ae.** The server switch on the sign-in screen is gone, and `os.betterwaymortgages.com` and the old Vercel addresses are no longer trusted by the app. A saved server other than `.ae` is dropped on the next start.

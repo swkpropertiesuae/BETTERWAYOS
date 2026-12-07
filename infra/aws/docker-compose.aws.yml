@@ -1,21 +1,11 @@
-# Production AWS Lightsail / EC2 stack behind Cloudflare Proxy (Full Strict SSL). Guide: docs/LIGHTSAIL_DEPLOYMENT.md
+# Production AWS EC2 / Lightsail stack behind Cloudflare Proxy (Full Strict SSL).
 # Usage:
 #   1. Place Cloudflare Origin Certificate & Private Key in ./certs/origin.crt and ./certs/origin.key
 #   2. Create ../../.env.production with Supabase & Betterway OS secrets
-#   3. Normal deploys: the "Deploy to Lightsail" workflow builds the image in GitHub, loads it on the server as
-#      betterway-os:latest and runs `docker compose -f infra/aws/docker-compose.aws.yml up -d --no-build`.
-#      Building on the server instead (`up -d --build`) needs 4 GB of memory or swap.
-
-x-logging: &logging
-  driver: json-file
-  options:
-    max-size: "20m"
-    max-file: "5"
+#   3. Run: docker compose -f infra/aws/docker-compose.aws.yml up -d --build
 
 services:
   betterway-os:
-    image: ${BW_OS_IMAGE:-betterway-os:latest}
-    logging: *logging
     build:
       context: ../..
       dockerfile: Dockerfile
@@ -56,7 +46,6 @@ services:
 
   nginx:
     image: nginx:1.27-alpine
-    logging: *logging
     container_name: betterway-os-edge
     restart: unless-stopped
     depends_on:

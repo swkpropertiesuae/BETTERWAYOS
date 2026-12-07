@@ -467,7 +467,7 @@ export function errorStatus(msg: string): number {
 
 /*
  * Cross-server lock. The OS can run as several server instances at once (Amplify compute, ECS tasks, a
- * Lightsail box plus a restart), so an in-memory lock alone does not stop two saves of the same record from
+ * restart overlap), so an in-memory lock alone does not stop two saves of the same record from
  * overwriting each other. The lock is a lease row `lock:<name>` in app_settings: inserting it succeeds for one
  * caller only (primary key). A lease that outlives LOCK_LEASE_MS (crashed holder) is taken over.
  */
