@@ -54,7 +54,7 @@ Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo export --platform ios --p
 
 `.github/workflows/mobile-android-ios.yml` runs on pushes touching `mobile/**`:
 - **Android**: `expo prebuild` → Gradle → `Betterway-Mortgages-Android-v4.0.0.apk` (sideload) and `.aab` (Play Store). Signed with the `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` secrets (`plugins/with-release-signing.js`); without them it falls back to the debug key.
-- **iOS**: unsigned `.ipa` and a Simulator `.app.zip`. App Store / TestFlight needs an Apple Developer account: sign in Xcode, or use `npx eas-cli build -p ios`.
+- **iOS** (paused: set the repository variable `BW_BUILD_IOS` to `true` to build it again): unsigned `.ipa` and a Simulator `.app.zip`. App Store / TestFlight needs an Apple Developer account: sign in Xcode, or use `npx eas-cli build -p ios`.
 - On `main`, artifacts are published to the `mobile-latest` GitHub release.
 
 `android/` and `ios/` are generated (Continuous Native Generation) and not committed; change native config in `app.json` or `plugins/`.
