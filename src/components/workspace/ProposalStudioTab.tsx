@@ -10,7 +10,11 @@ import {
   bankOptionDefaults,
   calculateProposal,
   DEFAULT_FEES,
+  bankDropdownProfiles,
+  bankProfileValue,
   defaultLoanProfile,
+  LOAN_PROFILE_SHORT,
+  parseBankProfileValue,
   EMIRATES,
   EMPLOYMENT_STATUSES,
   findBank,
@@ -584,22 +588,32 @@ export function ProposalStudioTab() {
             <SectionRow title="Bank and rate" />
             <Row
               label="Bank"
-              hint="Pick a UAE bank or Custom Bank"
+              hint="Bank and loan type, e.g. ENBD · STL or ENBD · NSTL"
               cells={options.map((o, i) => {
                 const customCode = `CUSTOM_${i + 1}`;
                 const isCustom = isCustomBankCode(o.bankCode);
                 return (
                   <div key={i} className="space-y-1.5">
                     <select
-                      value={isCustom ? customCode : o.bankCode}
-                      onChange={(e) => resetOption(i, e.target.value, defaultLoanProfile(employment))}
+                      value={isCustom ? customCode : o.bankCode ? bankProfileValue(o.bankCode, o.loanProfile) : ''}
+                      onChange={(e) => {
+                        const { bankCode, profile } = parseBankProfileValue(e.target.value);
+                        resetOption(i, bankCode, profile ?? (isCustomBankCode(bankCode) ? o.loanProfile : defaultLoanProfile(employment)));
+                      }}
                       className={cellInput}
+                      aria-label={`Option ${i + 1} bank and loan type`}
                     >
                       <option value="">— None —</option>
                       {bankChoices.map((b) => (
-                        <option key={b.code} value={b.code}>
-                          {b.name}
-                        </option>
+                        <optgroup key={b.code} label={b.name}>
+                          {bankDropdownProfiles(employment, b.code === o.bankCode ? o.loanProfile : undefined)
+                            .filter((p) => b.profiles[p])
+                            .map((p) => (
+                              <option key={p} value={bankProfileValue(b.code, p)}>
+                                {b.name} · {LOAN_PROFILE_SHORT[p]}
+                              </option>
+                            ))}
+                        </optgroup>
                       ))}
                       <option value={customCode}>+ Custom Bank (Manual Terms)</option>
                     </select>

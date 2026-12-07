@@ -5,6 +5,8 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Bank and loan type in one dropdown.** In the proposal, each bank lists its loan types (for example
+  ENBD · STL and ENBD · NSTL), so one pick switches the same bank between them and loads that type's rates.
 - **Phone app builds Android only.** The mobile workflow skips iOS until the repository variable `BW_BUILD_IOS`
   is set to `true`.
 - **Staff can change their own password.** New page **Settings → My password** (`/os/account`) for every role.

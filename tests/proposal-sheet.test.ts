@@ -124,3 +124,35 @@ describe('proposal sheet', () => {
     await expect(buildProposalWorkbook(meta, base([opt({ financePct: 95 })]))).rejects.toThrow(/maximum/);
   });
 });
+
+describe('bank dropdown with loan type', () => {
+  it('lists STL and NSTL under each bank for salaried clients', async () => {
+    const m = await import('@/lib/domain/proposal-sheet');
+    expect(m.bankDropdownProfiles('Salaried')).toEqual(['STL', 'NSTL']);
+    expect(m.bankDropdownProfiles('Self Employed (Low Doc)')).toEqual(['SE_FULL', 'SE_LOW']);
+    expect(m.bankDropdownProfiles('Non-Resident (Salaried)')).toEqual(['NR', 'STL', 'NSTL']);
+    // a profile already chosen stays visible even if it is not usual for the client
+    expect(m.bankDropdownProfiles('Salaried', 'SE_FULL')).toEqual(['STL', 'NSTL', 'SE_FULL']);
+    for (const b of m.PROPOSAL_BANKS) {
+      expect(b.profiles.STL, `${b.code} STL`).toBeTruthy();
+      expect(b.profiles.NSTL, `${b.code} NSTL`).toBeTruthy();
+    }
+  });
+
+  it('round-trips the bank and loan type in one dropdown value', async () => {
+    const m = await import('@/lib/domain/proposal-sheet');
+    expect(m.parseBankProfileValue(m.bankProfileValue('ENBD', 'NSTL'))).toEqual({ bankCode: 'ENBD', profile: 'NSTL' });
+    expect(m.parseBankProfileValue('CUSTOM_2')).toEqual({ bankCode: 'CUSTOM_2', profile: null });
+    expect(m.parseBankProfileValue('')).toEqual({ bankCode: '', profile: null });
+    expect(m.parseBankProfileValue('ENBD|BOGUS')).toEqual({ bankCode: 'ENBD', profile: null });
+  });
+
+  it('gives the same bank different terms for STL and NSTL', async () => {
+    const m = await import('@/lib/domain/proposal-sheet');
+    const stl = m.bankOptionDefaults('ENBD', 'STL', 80, 300);
+    const nstl = m.bankOptionDefaults('ENBD', 'NSTL', 80, 300);
+    expect(stl.bankCode).toBe('ENBD');
+    expect(nstl.loanProfile).toBe('NSTL');
+    expect([stl.fixedRatePct, stl.followOnRatePct]).not.toEqual([nstl.fixedRatePct, nstl.followOnRatePct]);
+  });
+});
