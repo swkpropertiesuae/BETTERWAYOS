@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { clientPortalPasswordProblem } from '@/lib/auth/password-policy';
+import { newReference } from '@/lib/security/reference-codes';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -123,13 +125,7 @@ function generateTempPassword(): string {
 }
 
 function generateRefId(existingRefs: Set<string>): string {
-  const year = dubaiDateString().slice(0, 4);
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const num = crypto.randomInt(1000, 9999);
-    const ref = `BW-LGN-${year}-${num}`;
-    if (!existingRefs.has(ref)) return ref;
-  }
-  return `BW-LGN-${year}-${Date.now().toString().slice(-5)}`;
+  return newReference('BW-LGN', dubaiDateString().slice(0, 4), existingRefs);
 }
 
 function buildDocumentsForLogin(
@@ -2535,9 +2531,11 @@ export async function activateClientPortalAccount(params: {
   const tempPw = String(params.tempPassword || '').trim();
   const newPw = String(params.newPassword || '');
 
-  if (!ref || !tempPw || newPw.length < 8) {
-    throw new Error('BAD_REQUEST: Provide Reference ID, Temporary Password, and a new password of at least 8 characters.');
+  if (!ref || !tempPw) {
+    throw new Error('BAD_REQUEST: Provide your Reference ID and Temporary Password.');
   }
+  const weak = clientPortalPasswordProblem(newPw, ref);
+  if (weak) throw new Error(`BAD_REQUEST: Choose a stronger password. ${weak}`);
 
   const initialRec = await findCaseLoginByRefId(ref);
   if (!initialRec) {

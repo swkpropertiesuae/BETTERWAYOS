@@ -262,7 +262,7 @@ export default function ClientApplicationPortalPage() {
     e.preventDefault();
     setAuthError(null);
     if (!refId.trim()) {
-      setAuthError('Please enter your Case Reference ID (e.g., BW-LGN-2026-4101).');
+      setAuthError('Please enter your Case Reference ID (e.g., BW-LGN-2026-K7M4QX).');
       return;
     }
     if (!tempPassword.trim()) {
@@ -565,7 +565,7 @@ export default function ClientApplicationPortalPage() {
 
               <div className="mt-7 rounded-xl border border-[#D7B158]/30 bg-[#D7B158]/10 px-4 py-3 text-xs text-white/85">
                 <span className="font-bold text-[#D7B158]">Where do I find my credentials?</span> Your Case Reference ID
-                (format <span className="font-mono text-white">BW-LGN-YYYY-XXXX</span>) and one-time Temporary Password
+                (format <span className="font-mono text-white">BW-LGN-YYYY-XXXXXX</span>) and one-time Temporary Password
                 are sent to your official email and WhatsApp by your Betterway Advisor immediately upon Case Login.
               </div>
             </section>
@@ -641,7 +641,7 @@ export default function ClientApplicationPortalPage() {
                       required
                       value={refId}
                       onChange={(e) => setRefId(e.target.value.toUpperCase())}
-                      placeholder="BW-LGN-2026-4101"
+                      placeholder="BW-LGN-2026-K7M4QX"
                       className="mt-1.5 w-full rounded-lg border border-[#C8C3B8] bg-white px-3.5 py-2.5 font-mono text-sm font-semibold text-[#070E1A] placeholder:text-[#94A3B8] focus:border-[#0E6954] focus:outline-none focus:ring-2 focus:ring-[#0E6954]/20"
                     />
                   </div>
@@ -722,7 +722,7 @@ export default function ClientApplicationPortalPage() {
                       required
                       value={refId}
                       onChange={(e) => setRefId(e.target.value.toUpperCase())}
-                      placeholder="BW-LGN-2026-4101"
+                      placeholder="BW-LGN-2026-K7M4QX"
                       className="mt-1.5 w-full rounded-lg border border-[#C8C3B8] bg-white px-3.5 py-2.5 font-mono text-sm font-semibold text-[#070E1A] placeholder:text-[#94A3B8] focus:border-[#0E6954] focus:outline-none focus:ring-2 focus:ring-[#0E6954]/20"
                     />
                   </div>

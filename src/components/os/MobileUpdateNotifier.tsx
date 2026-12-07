@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Bell, Download, Smartphone, X } from '@/components/ui/icons';
 import type { SessionUser } from '@/lib/domain/types';
+import { onLivePing } from '@/lib/live/client';
 
 interface MobileReleaseAsset {
   name: string;
@@ -30,7 +31,34 @@ interface MobileReleaseInfo {
   };
 }
 
+interface UpdateStatus {
+  latestBuild: number | null;
+  latestVersion: string;
+  myBuild: number | null;
+  hasApp: boolean;
+  needsUpdate: boolean;
+  downloadUrl: string | null;
+  releasePageUrl: string;
+}
+
 const DISMISS_STORAGE_KEY = 'bw_dismissed_mobile_release_v1';
+const SNOOZE_STORAGE_KEY = 'bw_update_popup_snooze_v1';
+/** "Later" hides the dashboard popup for an hour; it comes back until the phone runs the latest build. */
+export const UPDATE_POPUP_SNOOZE_MS = 60 * 60 * 1000;
+const DASHBOARD_ROUTES = new Set(['/os', '/os/dashboard', '/os/command-center', '/os/executive']);
+
+export function isDashboardRoute(pathname: string): boolean {
+  return DASHBOARD_ROUTES.has(pathname.replace(/\/+$/, '') || '/os');
+}
+
+function readSnooze(build: number): number {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(SNOOZE_STORAGE_KEY) || 'null') as { build?: number; until?: number } | null;
+    return raw && raw.build === build && typeof raw.until === 'number' ? raw.until : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function buildReleaseKey(r: MobileReleaseInfo): string {
   return `${r.version}|${r.publishedAt}|${r.commitSha || ''}|${r.assets.androidApk?.name || ''}|${r.assets.iosIpa?.name || ''}`;
@@ -47,6 +75,22 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
   const isOsRoute = pathname.startsWith('/os');
   const [release, setRelease] = useState<MobileReleaseInfo | null>(null);
   const [visible, setVisible] = useState(false);
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [popupOpen, setPopupOpen] = useState(false);
+  const onDashboard = isDashboardRoute(pathname);
+
+  const checkStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/mobile/update-status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as UpdateStatus & { ok?: boolean };
+      if (!data.ok) return;
+      setStatus(data);
+      setPopupOpen(Boolean(data.needsUpdate && data.latestBuild && readSnooze(data.latestBuild) <= Date.now()));
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const checkRelease = useCallback(async () => {
     try {
@@ -80,24 +124,45 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
 
   useEffect(() => {
     if (!user || !isOsRoute) return;
-    const initialTimer = setTimeout(() => {
+    const runAll = () => {
       void checkRelease();
-    }, 2200);
-    const interval = setInterval(() => {
-      void checkRelease();
-    }, 15 * 60 * 1000);
+      void checkStatus();
+    };
+    const initialTimer = setTimeout(runAll, 2200);
+    // Every 5 minutes, so a snoozed popup comes back on time and a fresh release shows up without a reload.
+    const interval = setInterval(runAll, 5 * 60 * 1000);
     const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void checkRelease();
-      }
+      if (document.visibilityState === 'visible') runAll();
     };
     document.addEventListener('visibilitychange', onVisible);
+    // A published release notifies everyone, which sends a live data ping: check then (at most once a minute).
+    let lastPing = 0;
+    const offLive = onLivePing((ping) => {
+      if (ping.event !== 'data' || Date.now() - lastPing < 60_000) return;
+      lastPing = Date.now();
+      runAll();
+    });
     return () => {
       clearTimeout(initialTimer);
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
+      offLive();
     };
-  }, [user, isOsRoute, checkRelease]);
+  }, [user, isOsRoute, checkRelease, checkStatus]);
+
+  const snoozePopup = () => {
+    if (status?.latestBuild) {
+      try {
+        window.localStorage.setItem(
+          SNOOZE_STORAGE_KEY,
+          JSON.stringify({ build: status.latestBuild, until: Date.now() + UPDATE_POPUP_SNOOZE_MS }),
+        );
+      } catch {
+        /* ignore */
+      }
+    }
+    setPopupOpen(false);
+  };
 
   const dismiss = () => {
     if (release) {
@@ -110,7 +175,69 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     setVisible(false);
   };
 
-  if (!user || !isOsRoute || !visible || !release) return null;
+  if (!user || !isOsRoute) return null;
+
+  if (onDashboard && popupOpen && status?.needsUpdate) {
+    const downloadUrl = status.downloadUrl || release?.assets.androidApk?.url || status.releasePageUrl;
+    return (
+      <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 no-print">
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="bw-app-update-title"
+          className="w-full max-w-md rounded-2xl border border-[#d7b158]/50 bg-[linear-gradient(145deg,#042c22,#074637)] text-white shadow-2xl p-5"
+        >
+          <div className="flex items-center gap-3">
+            <div className="size-11 rounded-xl bg-[var(--bw-gold)]/20 border border-[var(--bw-gold)]/50 flex items-center justify-center shrink-0">
+              <Smartphone size={20} className="text-[var(--bw-gold-soft)]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
+                Update required
+              </div>
+              <h2 id="bw-app-update-title" className="text-base font-extrabold">
+                A new Betterway app is out (build {status.latestBuild})
+              </h2>
+            </div>
+          </div>
+          <p className="mt-3 text-sm text-slate-200 leading-relaxed">
+            {status.myBuild
+              ? `Your phone is on build ${status.myBuild}.`
+              : 'Your phone is on an older build.'}{' '}
+            Install the new version so calls, chat and cases stay in sync with the office. This reminder comes back every
+            hour until your phone is updated.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <a
+              href={downloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={snoozePopup}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] px-4 py-2 text-sm font-bold hover:opacity-95 transition"
+            >
+              <Download size={14} /> Download update
+            </a>
+            <Link
+              href="/os/utilities?tab=mobile"
+              onClick={snoozePopup}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 px-4 py-2 text-sm font-bold hover:bg-white/10 transition"
+            >
+              <Smartphone size={14} /> Install steps
+            </Link>
+            <button
+              type="button"
+              onClick={snoozePopup}
+              className="text-sm text-slate-300 hover:text-white px-2 py-2 cursor-pointer"
+            >
+              Later
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!visible || !release) return null;
 
   const platforms = [
     release.assets.androidApk ? 'Android APK' : null,

@@ -87,7 +87,7 @@ describe('website application intake', () => {
 
   it('opens a Case Login on the Team Manager desk with an active portal and a consent record', async () => {
     const { record, clientView } = await submitWebsiteApplication(application(), { ip: '203.0.113.9' });
-    expect(record.refId).toMatch(/^BW-LGN-\d{4}-\d+$/);
+    expect(record.refId).toMatch(/^BW-LGN-\d{4}-[A-HJKMNP-Z2-9]{6}$/);
     expect(record.pipelineStage).toBe('02_ELIGIBILITY');
     expect(record.teamManagerUserId).toBe('USR-03');
     expect(record.clientPortal.activated).toBe(true);

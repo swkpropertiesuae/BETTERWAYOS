@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AppUpdateBanner } from '@/components/app-update-banner';
 import { Icon, type IconName } from '@/components/icon';
 import { TaskRow } from '@/components/task-row';
 import {
@@ -98,6 +99,7 @@ export default function Home() {
         }
       />
       <View style={{ paddingHorizontal: space.xl, paddingBottom: 120 }}>
+        <AppUpdateBanner />
         {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
         <SearchBar />
         <Suggestions items={suggestions} />

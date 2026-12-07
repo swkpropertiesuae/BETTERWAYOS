@@ -109,7 +109,7 @@ describe('Betterway OS v2 Comprehensive Workflow & Customisation Upgrades', () =
       },
       asif,
     );
-    expect(converted.lead.reference_code).toMatch(/^BW-REF-\d{4}-\d{4,}$/);
+    expect(converted.lead.reference_code).toMatch(/^BW-REF-\d{4}-[A-HJKMNP-Z2-9]{6}$/);
     expect(converted.lead.source_channel).toBe('Cold Calling');
     expect(classifyLeadStatus(converted.lead.status)).toBe('ONGOING');
     expect(converted.coldCall.generatedLeadRef).toBe(converted.lead.reference_code);
@@ -127,7 +127,7 @@ describe('Betterway OS v2 Comprehensive Workflow & Customisation Upgrades', () =
       },
       asif,
     );
-    expect(pfLead.reference_code).toMatch(/^BW-REF-\d{4}-\d{4,}$/);
+    expect(pfLead.reference_code).toMatch(/^BW-REF-\d{4}-[A-HJKMNP-Z2-9]{6}$/);
     expect(pfLead.reference_code).not.toBe(converted.lead.reference_code);
 
     const cancelled = await updateUnifiedLead(
