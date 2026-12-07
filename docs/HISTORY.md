@@ -5,6 +5,8 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **`.ae` address supported.** The OS can run at `os.betterwaymortgages.ae`: the phone app trusts it and the browser
+  security policy allows it. Steps in [AWS_CLOUDFLARE_DEPLOYMENT.md](AWS_CLOUDFLARE_DEPLOYMENT.md#using-betterwaymortgagesae).
 - **Documents brought up to date.** README, security policy, deployment guide, baseline record, mobile and door-relay
   documents describe the OS as it runs now. Superseded planning documents and competitor reports were removed. A test
   keeps staff names, personal paths and account handles out of documents.

@@ -9,7 +9,7 @@ const cspDirectives = [
   "img-src 'self' data: blob: https://*.supabase.co",
   "font-src 'self' data:",
   // SIP softphone endpoints listen on non-default ports (8089 / 5001); CSP host-sources without a port only match 443.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://*.betterwaymortgages.com wss://*.betterwaymortgages.com:* wss://betterway.3cx.ae:* https://betterwaymortgages.com https://*.betterwaymortgages.com",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://*.betterwaymortgages.com wss://*.betterwaymortgages.com:* wss://*.betterwaymortgages.ae wss://*.betterwaymortgages.ae:* wss://betterway.3cx.ae:* https://betterwaymortgages.com https://*.betterwaymortgages.com https://betterwaymortgages.ae https://*.betterwaymortgages.ae",
   "media-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
