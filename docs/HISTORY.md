@@ -5,6 +5,10 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Demo account is off in production.** The demo account signs in with the Owner role, so on the live server
+  `/api/v1/auth/demo-account` now returns 403, the normal login refuses the demo email, existing demo sessions are
+  rejected, and the demo buttons are hidden on the web login page and in release phone builds. It still works in
+  development.
 - **Bank and loan type in one dropdown.** In the proposal, each bank lists its loan types (for example
   ENBD · STL and ENBD · NSTL), so one pick switches the same bank between them and loads that type's rates.
 - **Phone app builds Android only.** The mobile workflow skips iOS until the repository variable `BW_BUILD_IOS`
