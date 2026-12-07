@@ -16,8 +16,8 @@ Needs a Linux server with a public IP (2 vCPU / 4 GB handles a few dozen people 
    ./setup.sh calls.betterwaymortgages.com turn.betterwaymortgages.com
    docker compose up -d
    ```
-4. Put the three printed values (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) in the OS's production environment
-   (App Runner or ECS environment variables, or AWS Secrets Manager), then redeploy.
+4. Put the three printed values (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) in the OS's runtime secret
+   (AWS Secrets Manager `betterway-os/production`), then run the deploy workflow again.
 
 Without these, the app says "Calls are not set up" instead of connecting.
 

@@ -8,7 +8,7 @@ portal that clients and agents use on the public website.
 |---|---|
 | Stack | Next.js 15 (App Router), React 19, TypeScript, Supabase (Postgres, Auth, Storage), Node 22 |
 | Live address | `https://os.betterwaymortgages.com` (behind Cloudflare) |
-| Hosting | AWS App Runner or ECS in `me-central-1`, image built by `deploy-aws.yml`; see [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). Pull requests also get an Amplify preview. |
+| Hosting | AWS ECS Fargate in `me-central-1` behind an ALB that accepts Cloudflare only (one CloudFormation stack, `infra/aws/betterway-os-ecs.yaml`); each push to `main` deploys through `deploy-aws.yml`. See [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). Pull requests also get an Amplify preview. |
 | Mobile | Native Android and iOS app in [`mobile/`](mobile/README.md) using the same API |
 | Website | betterwaymortgages.com (separate repository) relays applications, portal and partner requests here; see [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) |
 
@@ -65,7 +65,7 @@ roles are managed in the OS (Team → Staff master list), not in this repository
 | Document | What it covers |
 |---|---|
 | [SECURITY.md](SECURITY.md) | Access model, controls, production checklist |
-| [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Hosting on AWS behind Cloudflare, scheduled jobs, CI/CD |
+| [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Hosting on AWS ECS Fargate behind Cloudflare, runtime secret, scheduled jobs |
 | [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Applications, client portal, partner portal and leads from the website |
 | [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Locked brand, lifecycle terms and CBUAE formulas |
 | [docs/HISTORY.md](docs/HISTORY.md) | What changed, release by release |

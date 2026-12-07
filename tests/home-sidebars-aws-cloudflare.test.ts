@@ -119,16 +119,12 @@ describe('Home Layout, Card Hover Defaults, Fit-Screen Sidebars & AWS/Cloudflare
     expect(dockerfile).toContain('.next/standalone');
     expect(dockerfile).toContain('BW_TRUST_CLOUDFLARE=true');
     expect(dockerfile).toContain('/api/health?mode=live');
-    expect(dockerfile).toContain('CMD ["node", "server.js"]');
+    expect(dockerfile).toContain('CMD ["node", "start-server.mjs"]');
+    expect(read('scripts/start-server.mjs')).toContain("import('./server.js')");
 
-    const apprunner = read('apprunner.yaml');
-    expect(apprunner).toContain('node .next/standalone/server.js');
-    expect(apprunner).toContain('BW_TRUST_CLOUDFLARE');
-    expect(apprunner).toContain('https://os.betterwaymortgages.com');
-
-    const ecsTask = JSON.parse(read('infra/aws/ecs-task-definition.json'));
-    expect(ecsTask.requiresCompatibilities).toContain('FARGATE');
-    expect(ecsTask.containerDefinitions[0].portMappings[0].containerPort).toBe(3001);
+    const ecs = read('infra/aws/betterway-os-ecs.yaml');
+    expect(ecs).toContain('FARGATE');
+    expect(ecs).toContain('ContainerPort: 3001');
 
     const nginx = read('infra/aws/nginx-cloudflare.conf');
     expect(nginx).toContain('real_ip_header CF-Connecting-IP');

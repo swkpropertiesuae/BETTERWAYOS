@@ -1,0 +1,22 @@
+name: Betterway OS scheduled jobs
+
+# Replaces the Vercel cron for the AWS deployment. The daily backup has its own workflow (daily-backup.yml).
+on:
+  schedule:
+    - cron: '30 7 * * 1-5' # rates sync, weekdays 11:30 Dubai
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rates-sync:
+    runs-on: ubuntu-latest
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      BASE_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
+    steps:
+      - name: Trigger CBUAE / bank rates sync
+        if: env.CRON_SECRET != ''
+        run: |
+          curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync" >/dev/null
