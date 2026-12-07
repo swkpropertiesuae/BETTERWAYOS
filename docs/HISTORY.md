@@ -5,6 +5,7 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Android app uses only os.betterwaymortgages.ae.** The server switch on the sign-in screen is gone, and `os.betterwaymortgages.com` and the old Vercel addresses are no longer trusted by the app. A saved server other than `.ae` is dropped on the next start.
 - **App download card on the OS home.** A "Get the Betterway app" card under Start Here links to the Google Play
   listing (`com.betterwaymortgages.os`), with the latest signed APK from the `mobile-latest` release as a backup.
 - **Phone app no longer trusts the old Vercel addresses.** `betterwayos.vercel.app` and

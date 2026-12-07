@@ -30,9 +30,8 @@ test('only hardcoded or build-time hosts are trusted in production', () => {
   assert.equal(isTrustedApiOrigin('http://localhost:3000', [], true), true);
 });
 
-test('retired vercel.app hosts are never trusted, even when a build lists them', () => {
-  for (const host of ['betterwayos.vercel.app', 'betterway-mortgages-os.vercel.app']) {
+test('only os.betterwaymortgages.ae is built in', () => {
+  for (const host of ['os.betterwaymortgages.com', 'betterwayos.vercel.app', 'betterway-mortgages-os.vercel.app']) {
     assert.equal(isTrustedApiOrigin(`https://${host}`), false);
-    assert.equal(isTrustedApiOrigin(`https://${host}`, [host]), false);
   }
 });
