@@ -55,6 +55,14 @@ export const DEMO_SANDBOX_USER: SessionUser = {
   isDemoAccount: true,
 };
 
+/**
+ * The demo account carries the OWNER role and most API routes do not separate it from real
+ * owners, so it must never be reachable on the live server. Off in every production build.
+ */
+export function isDemoAccountEnabled(): boolean {
+  return process.env.NODE_ENV !== 'production';
+}
+
 export function isDemoSandboxUser(user: Pick<SessionUser, 'id' | 'email' | 'isDemoAccount'> | null | undefined): boolean {
   if (!user) return false;
   return (

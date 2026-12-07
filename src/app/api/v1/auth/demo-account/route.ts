@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
-import { DEMO_SANDBOX_USER } from '@/lib/demo/demo-sandbox';
+import { DEMO_SANDBOX_USER, isDemoAccountEnabled } from '@/lib/demo/demo-sandbox';
 import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
 
 /**
@@ -8,6 +8,9 @@ import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
  * Completely separated from production staff accounts and live operational database rows.
  */
 export async function POST(req: Request) {
+  if (!isDemoAccountEnabled()) {
+    return NextResponse.json({ error: 'The demo account is not available on this server.' }, { status: 403 });
+  }
   const clientIp = extractTrustedClientIp(req);
   const limit = checkRateLimit(`demo-login:${clientIp}`, 30, 15 * 60 * 1000);
   if (!limit.allowed) {
