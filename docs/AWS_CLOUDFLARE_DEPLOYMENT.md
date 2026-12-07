@@ -93,8 +93,9 @@ Then Actions → **Deploy Betterway OS to AWS (Cloudflare Edge)** → **Run work
 curl -s https://os.betterwaymortgages.ae/api/health
 ```
 
-It should return `"status":"operational"`. Then sign in on the web and in the phone app. The phone app
-already uses `os.betterwaymortgages.ae`, so it needs no new build.
+It should return `"status":"operational"`. Then sign in on the web and in the phone app. Phone app builds
+from this change on default to `os.betterwaymortgages.ae`; older installs keep pointing at
+`os.betterwaymortgages.com` until they update (or switch the server on the sign-in screen).
 
 Requests that skip Cloudflare are refused twice: the load balancer only accepts Cloudflare's IP ranges,
 and the app answers `ORIGIN_LOCKED` without the edge secret.
