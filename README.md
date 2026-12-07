@@ -1,72 +1,77 @@
-# Betterway Mortgages OS v2.0 & Dedicated Mobile App
+# Betterway OS
 
-Full-stack **UAE Mortgage Brokerage Operating System (30 Routes)** and **Dedicated 3-Mode Mobile App (PWA + Capacitor 7)** crafted for **Betterway Mortgages LLC** (Al Nasr Plaza, Oud Metha, Dubai, UAE — sister brand to SWK Properties LLC), achieving full **SWKOS v3.9.0** parity in crisp **Simple English** with live partner branding and execution-first workflows.
+The back-office system of Betterway Mortgages, a licensed mortgage broker in Dubai. Staff run every mortgage case
+here, from the first enquiry to disbursal and commission. It also serves the client portal and the partner-agent
+portal that clients and agents use on the public website.
 
----
+| | |
+|---|---|
+| Stack | Next.js 15 (App Router), React 19, TypeScript, Supabase (Postgres, Auth, Storage), Node 22 |
+| Live address | `https://os.betterwaymortgages.com` (behind Cloudflare) |
+| Hosting | AWS ECS Fargate in `me-central-1` behind an ALB that accepts Cloudflare only (one CloudFormation stack, `infra/aws/betterway-os-ecs.yaml`); each push to `main` deploys through `deploy-aws.yml`. See [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). Pull requests also get an Amplify preview. |
+| Mobile | Native Android and iOS app in [`mobile/`](mobile/README.md) using the same API |
+| Website | betterwaymortgages.com (separate repository) relays applications, portal and partner requests here; see [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) |
 
-## Key Capabilities
-
-### 1. Owner Command & Safe Client Vault
-- **Shabib's Corner (`/shabibs-corner`)**: Simple-English Step `1→12` Playbook, Confidential **AI Bulk Lead Importer** (converts pasted CSV/WhatsApp lists into Masked Vault or New Enquiries), **Owner VIP Fast-Track Override**, and unified Owner Approvals counter.
-- **Client Vault & My Assigned Clients (`/vault`, `/my-cases`)**: Hard-masked client phone numbers (`+971 50 ••• •...`, `raw_phone` stripped server-side on `/api/vault/mine`), 1-click Masked Call & Masked WhatsApp outreach logging, and Owner/Manager lead dispatch.
-
-### 2. Origination, 24 Partner Banks & CBUAE Rules
-- **12-Step Mortgage Pipeline (`/pipeline`)**: From First Enquiry (`01`) to Bank Disbursal (`10`), Commission Settlement (`11`), and 90-Day Rate-Reset Buyout Watch (`12`).
-- **24 Official UAE Banks (`/banks`)**: Official bank SVG/PNG logos, live CBUAE 3M EIBOR snapshot, fixed/variable rates, Islamic/Conventional/Low-Doc/Non-Resident flags, turnaround SLAs, and developer APL coverage (**Emaar, DAMAC, Sobha**).
-- **8-Engine CBUAE Calculator (`/calculators`)**: 50% DBR stress test (at 6.5%), UAE National vs Expat vs Non-Resident LTV caps, Dubai DLD Cash-to-Close, Buyout savings, Off-Plan Handover, and Golden Visa AED 2M check.
-- **UAE Market Pulse (`/market`)**: 60 UAE freehold communities across Dubai, Abu Dhabi, RAK & Sharjah.
-
-### 3. Daily Execution, Field GPS & Communications
-- **My Tasks Today (`/my-work`)** & **Schedule & Deadlines (`/calendar`)**: Overdue/Today/Upcoming checklists, valuations, FOL signing dates, and DLD Trustee appointments.
-- **Field Visits GPS & SOS (`/field-duty`)**: Log Bank, Valuation, Developer, and Trustee visits with GPS pins, `End Visit`, and instant **SOS Alert** to Owner & Admin.
-- **Betterway Core Suite**: **Betterway Inside** (`/inside` team deal rooms), **Betterway Work** (`/automations` auto follow-ups & rate-reset radar), **Betterway Phone** (`/phone` masked dialer), **Client Messages** (`/communications` WhatsApp/Email templates), and **AI Mortgage Helper** (`/ai`).
-
-### 4. Letters, Utilities, Money, Compliance & HR
-- **Letter & Word Studio (`/word-studio`)**: Branded Betterway Quotes, Zero-Fee Agreements, Developer SOA & RERA Partner letters with **Owner Corporate Seal** workflow and `.doc` / Print-PDF export.
-- **Utilities Suite (`/utilities`)**: 9-Language glossary-locked Mortgage Translator (EN/AR/HI/UR/RU/FR/ZH/TL/ML), Emirates ID / Passport / Salary OCR extractor, and Unified Global Search.
-- **Finance & Zero-Personal-Account Guard (`/finance`)**: Bank DSA commission ledger, 5% UAE VAT, partner payouts, and strict server-side block against personal accounts.
-- **Compliance & Owner Delete Bin (`/compliance`)**, **50 Excel Reports (`/data-hub`)**, **Al Nasr Plaza Office QR & Mandatory Daily Close (`/reception-qr`)**, **HR/Visas/Leave/WPS (`/hr`)**, **8K Team Directory (`/team`)**, and **Website & Brand Studio (`/website-studio`)**.
-
-### 5. Native Betterway Mobile App (`/mobile/`)
-- True native **Android & iOS** app (React Native + Expo, native tab bars, Face ID / fingerprint), built for owners first: Command dashboard, biometric owner approvals, 12-stage pipeline with stage moves, team tasks & assignment, Inside chat/DMs, QR office check-in, daily close and quick quote.
-- Uses the same `/api/v1` with a Bearer session token. See [mobile/README.md](mobile/README.md) for roles, local runs and CI builds (APK/AAB/IPA).
-
----
-
-## Quick Start
+## Run it
 
 ```bash
-# 1. Install dependencies (requires Node.js 22.13+ or Node.js 24+ with built-in node:sqlite)
-npm install
-
-# 2. Build Web OS + Dedicated Mobile App (Capacitor www/)
-npm run build
-
-# 3. Verify TypeScript, strict Mobile CSP, and all 5 E2E API test suites
+npm ci
+cp .env.example .env.local        # fill in Supabase keys and secrets, or set NEXT_PUBLIC_DEMO_MODE=true to run offline
+npm run dev                       # http://localhost:3001
 npm run typecheck
-npm test
-
-# 4. Run Betterway OS + Mobile Server
-npm start
-# Web OS:     http://127.0.0.1:8088
+npm run test:ci                   # the offline suite CI runs (no database needed)
+npm run build && npm start        # production build on port 3001
 ```
 
-### Staff Accounts
-The seed script never uses a shared default password. Set `BW_DEFAULT_STAFF_PASSWORD` (12+ chars) before `npm run seed`, or leave it unset and the script prints a unique one-time password per new account. Local 1-tap sign-in is available only when `NEXT_PUBLIC_DEMO_MODE=true` outside production.
-| Role | Name | Email |
-|---|---|---|
-| Owner | Shabib Siraj | `shabib@betterwaymortgages.com` |
-| Executive Director | Warda | `warda@betterwaymortgages.com` |
-| Team Manager | Daniel Xavier | `daniel@betterwaymortgages.com` |
-| Mortgage Advisor | Asif Khan | `asif@betterwaymortgages.com` |
-| Mortgage Advisor | Reshma Rajan | `reshma@betterwaymortgages.com` |
-| Coordinator | Elton Frank | `elton@betterwaymortgages.com` |
-| Digital Marketing | Mohammad Nusrik | `nusrik@betterwaymortgages.com` |
-| HR Manager | Rahaba Azeez | `rahaba@betterwaymortgages.com` |
-| Administrator | System Admin | `admin@betterwaymortgages.com` |
+Database: apply `supabase/migrations/001` to `010` in order (`npm run db:migrate`), then `npm run seed`. The seed never
+uses a shared password: set `BW_DEFAULT_STAFF_PASSWORD` (12+ characters) first, or it prints a one-time password for
+each new account. Demo sign-in works only when `NEXT_PUBLIC_DEMO_MODE=true` outside production.
 
----
+## What it does
 
-## Architecture & Strategy Documentation
-- [Forensic UAE Mortgage Competitor & OS Benchmark Report](docs/betterway_forensic_competitor_and_os_report.md)
-- [SWKOS v3.9.0 vs Betterway Mortgages OS — 31-Feature Parity Matrix](docs/swk_vs_betterway_feature_comparison.md)
+Staff screens live under `/os`. The sidebar (`src/lib/os-nav.ts`) shows each person only what their role allows.
+
+| Area | What staff do there |
+|---|---|
+| Owner workspace | Today's numbers, one list of decisions to approve, private deals, closing files, bulk lead import, combined accounts and VAT |
+| Team today | Who is in, cases by stage, manager approvals, delete requests, calendar |
+| Leads and CRM | Daily enquiries with permanent reference numbers, assignment rules, client vault with masked numbers, WhatsApp and email threads, follow-ups |
+| Cold calling | Calling sheet with remarks, follow-up desk, conversion to leads |
+| Deals board | Every case on the 12-step pipeline, from enquiry (01) to client care (12) |
+| Mortgage desk and cases | Eligibility by CBUAE rules, DBR and statements, three-bank proposals, case logins with co-borrowers, bank logins, valuations, disbursals |
+| Sales and disbursal | Mandate and key facts statement, pre-approvals, Form F, developer NOC, DLD transfer, final offer letters, manager cheques, rate-reset watch, refunds |
+| Documents | Client document vault, Document Studio (40+ templates on letterhead), PDF and scan tools |
+| Accounts and expenses | Tax invoices, receipts, commission splits, supplier bills, payments, bank matching, P&L and VAT 201, expense sheet and petty cash |
+| Compliance | KYC, CBUAE and RERA centre, AML and goAML, trade licences, advisor cards, risk cases |
+| Website and partners | Website studio (offers and updates on the public site) and **Partner agents**: approve agents who apply online and record their payouts |
+| Team and HR | Staff master list, roles and access, directory, reception QR check-in and kiosk, attendance, leave, visas, WPS payroll, warnings |
+| Communication | Betterway Inside (team channels), Betterway Phone (softphone and meetings), field visits with GPS and SOS |
+| Tools | Calculators, translator, OCR, search, AI assistant, academy, mobile app install, look and layout settings |
+
+**Client portal** (`/portal`, and on the website at `/portal/login`): each client sees only their own case, its stage,
+their documents and messages, and the status of each bank application.
+
+**Partner portal** (on the website at `/partners/*`): approved agents see their referrals' first names and stages and
+their commission status, nothing more.
+
+## Roles
+
+`OWNER`, `TEAM_MANAGER`, `OPERATIONS_MANAGER`, `HR_MANAGER`, `IT_MARKETING`, `ADVISOR` and `OFFICE_ADMIN`.
+The capability matrix is in `src/lib/auth/rbac.ts`; route gating is in `src/middleware.ts`. Staff accounts and their
+roles are managed in the OS (Team → Staff master list), not in this repository's documents.
+
+## Documents
+
+| Document | What it covers |
+|---|---|
+| [SECURITY.md](SECURITY.md) | Access model, controls, production checklist |
+| [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Hosting on AWS ECS Fargate behind Cloudflare, runtime secret, scheduled jobs |
+| [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Applications, client portal, partner portal and leads from the website |
+| [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Locked brand, lifecycle terms and CBUAE formulas |
+| [docs/HISTORY.md](docs/HISTORY.md) | What changed, release by release |
+| [mobile/README.md](mobile/README.md), [mobile/LAUNCH.md](mobile/LAUNCH.md) | Mobile app, and launching it on the stores |
+| [tools/hikvision-relay/README.md](tools/hikvision-relay/README.md) | Office door fingerprint terminal to attendance |
+
+**Keeping documents current:** a change that alters behaviour, a route, a variable or a deployment step updates the
+matching document in the same pull request, and adds a line to `docs/HISTORY.md`. Documents name roles, never people;
+`tests/docs-hygiene.test.ts` fails CI if a staff member's name, a personal path or an account handle appears in them.

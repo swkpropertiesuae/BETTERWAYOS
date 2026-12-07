@@ -1,6 +1,6 @@
 # Launching Betterway on the App Store and Google Play
 
-The app talks to `https://os.betterwaymortgages.com`, falling back to the Vercel URLs if it is unreachable (`app.json` → `extra`). Point that domain at the Vercel project (Vercel → Domains) before release. Calls run on your own
+The app talks to `https://os.betterwaymortgages.com` (`app.json` → `extra.apiBaseUrl`), with the older addresses in `fallbackApiBaseUrls` as a backup. Make sure that domain serves the live OS (see `docs/AWS_CLOUDFLARE_DEPLOYMENT.md`) before release. Calls run on your own
 LiveKit server and ring like a normal phone call (CallKit on iPhone, the system call screen on Android).
 
 Do these in order. Steps 1–3 are one-time.
@@ -16,8 +16,8 @@ Needs a Linux server with a public IP (2 vCPU / 4 GB handles a few dozen people 
    ./setup.sh calls.betterwaymortgages.com turn.betterwaymortgages.com
    docker compose up -d
    ```
-4. Put the three printed values (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) in Vercel → Project →
-   Settings → Environment Variables (Production), then redeploy.
+4. Put the three printed values (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) in the OS's runtime secret
+   (AWS Secrets Manager `betterway-os/production`), then run the deploy workflow again.
 
 Without these, the app says "Calls are not set up" instead of connecting.
 
@@ -25,13 +25,13 @@ Without these, the app says "Calls are not set up" instead of connecting.
 
 **iPhone (Apple Developer account):**
 1. Certificates, Identifiers & Profiles → Keys → create a key with **Apple Push Notifications service (APNs)**. Download the `.p8`.
-2. In Vercel, add: `APNS_KEY_P8` (the whole .p8 file contents), `APNS_KEY_ID`, `APNS_TEAM_ID`,
+2. In the OS's production environment, add: `APNS_KEY_P8` (the whole .p8 file contents), `APNS_KEY_ID`, `APNS_TEAM_ID`,
    `APNS_BUNDLE_ID=com.betterwaymortgages.os`. Add `APNS_SANDBOX=1` only while testing internal/dev builds signed for development.
 
 **Android (Firebase):**
 1. Firebase console → add an Android app with package `com.betterwaymortgages.os` → download `google-services.json`.
 2. Upload it to EAS as a **file** environment variable named `GOOGLE_SERVICES_JSON` (`eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment production`).
-3. Firebase → Project settings → Service accounts → generate a private key. Put the whole JSON in Vercel as `FCM_SERVICE_ACCOUNT_JSON`.
+3. Firebase → Project settings → Service accounts → generate a private key. Put the whole JSON in the OS's production environment as `FCM_SERVICE_ACCOUNT_JSON`.
 4. Upload the same service-account key to EAS for Expo push: `eas credentials` → Android → FCM V1.
 
 Phones without the native ring (older app version, or the keys above missing) still get the high-priority call notification.
