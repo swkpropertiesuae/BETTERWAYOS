@@ -3,7 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { dummyVerifyPassword, verifyPassword } from '@/lib/auth/password';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
-import { DEMO_SANDBOX_CREDENTIALS, DEMO_SANDBOX_USER } from '@/lib/demo/demo-sandbox';
+import { DEMO_SANDBOX_CREDENTIALS, DEMO_SANDBOX_USER, isDemoAccountEnabled } from '@/lib/demo/demo-sandbox';
 import { logAudit } from '@/lib/auth/approvals';
 import { recordScreenTimeEvent } from '@/lib/attendance/screen-time';
 import {
@@ -34,6 +34,9 @@ export async function POST(req: Request) {
 
     // Dedicated isolated Demo Account (full UAE mortgage scenarios without touching live production DB)
     if (email === DEMO_SANDBOX_CREDENTIALS.email) {
+      if (!isDemoAccountEnabled()) {
+        return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
+      }
       if (password !== DEMO_SANDBOX_CREDENTIALS.password) {
         return NextResponse.json({ error: 'Invalid demo password.' }, { status: 401 });
       }

@@ -52,6 +52,9 @@ const OWNER_ONLY_PREFIXES = [
   '/api/v1/workspace/team-daily',
 ];
 
+// Kept in step with DEMO_SANDBOX_CREDENTIALS.id (the demo module is too heavy for the edge bundle).
+const DEMO_USER_ID = 'USR-DEMO';
+
 function base64UrlToUint8Array(str: string): Uint8Array {
   const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (str.length % 4)) % 4);
   const bin = atob(padded);
@@ -97,6 +100,8 @@ async function verifyEdgeSessionCookie(token: string): Promise<{ userId: string;
     };
     if (!parsed.userId || !parsed.role || typeof parsed.exp !== 'number') return null;
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
+    // The demo account (OWNER role) is off in production; see isDemoAccountEnabled().
+    if (process.env.NODE_ENV === 'production' && parsed.userId === DEMO_USER_ID) return null;
     return { userId: parsed.userId, role: parsed.role, exp: parsed.exp };
   } catch {
     return null;

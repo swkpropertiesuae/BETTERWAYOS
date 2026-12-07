@@ -305,6 +305,7 @@ export default function SignIn() {
                   />
                 ) : null}
 
+                {__DEV__ ? (
                 <Button
                   title="Explore 16-Scenario Demo Account"
                   icon="globe"
@@ -323,6 +324,7 @@ export default function SignIn() {
                     }
                   }}
                 />
+                ) : null}
               </View>
             ) : (
               <View style={{ gap: space.md, marginTop: space.lg }}>

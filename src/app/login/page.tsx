@@ -311,8 +311,9 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Dedicated Isolated Demo Showcase Account (16 Full UAE Mortgage Scenarios — Zero Impact on Live Staff DB) */}
-            <div className="pt-3 border-t border-[#e5e1d8] space-y-2.5">
+            {/* Demo Showcase Account: development builds only (it carries the OWNER role). */}
+            {process.env.NODE_ENV !== 'production' && (
+<div className="pt-3 border-t border-[#e5e1d8] space-y-2.5">
               <div className="rounded-2xl border border-[#d7b158]/45 bg-white p-3.5 shadow-xs space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -396,6 +397,7 @@ export default function LoginPage() {
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* Minimal Clean Footer */}
