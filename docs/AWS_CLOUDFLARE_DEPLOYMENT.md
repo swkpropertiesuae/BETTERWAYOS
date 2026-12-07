@@ -39,7 +39,7 @@ Dubai Staff / Clients / Mobile App
 - **Cloudflare + AWS Proxy Middleware** (`src/middleware.ts`):
   - Resolves public redirects via `NEXT_PUBLIC_APP_URL` / `x-forwarded-proto` + `x-forwarded-host` (prevents broken `http://0.0.0.0:3001/login` redirects behind AWS ALB / App Runner / Nginx).
   - Supports `BW_ALLOWED_ORIGINS` and `BW_TRUST_CLOUDFLARE=true` for CSRF origin verification.
-- **Trusted Real Client IP** (`src/lib/security/guards.ts`): honours `CF-Connecting-IP` when `BW_TRUST_CLOUDFLARE=true` so Oud Metha office IP lock and rate limiting see real user IPs instead of Cloudflare edge IPs.
+- **Trusted Real Client IP** (`src/lib/security/guards.ts`): honours `CF-Connecting-IP` when `BW_TRUST_CLOUDFLARE=true` so the office IP lock and rate limiting see real user IPs instead of Cloudflare edge IPs.
 - **Fast Liveness vs Readiness Health Endpoint** (`src/app/api/health/route.ts`):
   - `GET /api/health?mode=live` → immediate `200 OK` for AWS App Runner / ECS / ALB container health checks.
   - `GET /api/health` → full readiness check verifying Supabase connectivity.
@@ -53,7 +53,7 @@ Dubai Staff / Clients / Mobile App
 
 1. **AWS Console → App Runner → Create service** (select region **`me-central-1` UAE**).
 2. **Source**:
-   - **GitHub source**: Connect `swkpropertiesuae/BETTERWAYOS`, branch `main`, and choose **"Use a configuration file"** — AWS App Runner automatically reads [`apprunner.yaml`](../apprunner.yaml).
+   - **GitHub source**: Connect this repository, branch `main`, and choose **"Use a configuration file"** — AWS App Runner automatically reads [`apprunner.yaml`](../apprunner.yaml).
    - *OR* **Container registry (Amazon ECR)**: Push via `.github/workflows/deploy-aws.yml` and point App Runner to `<ACCOUNT>.dkr.ecr.me-central-1.amazonaws.com/betterway-os:latest` (port `3001`).
 3. **Service Settings**:
    - **vCPU / Memory**: `1 vCPU / 2 GB` (scale to `2 vCPU / 4 GB` as team grows).
@@ -73,7 +73,7 @@ Dubai Staff / Clients / Mobile App
    NEXT_PUBLIC_SUPABASE_ANON_KEY=<from-supabase>
    SUPABASE_SERVICE_ROLE_KEY=<from-supabase>
    BW_SESSION_SECRET=<32+-char-random-hex>
-   BW_INTAKE_HMAC_SECRET=<32+-char-random-hex>
+   BW_INTAKE_HMAC_SECRET=<32+-char-random-hex, same value as the website Worker>
    BW_CMS_REVALIDATE_SECRET=<32+-char-random-hex>
    BW_HIKVISION_HMAC_SECRET=<32+-char-random-hex>
    CRON_SECRET=<32+-char-random-hex>
@@ -149,7 +149,7 @@ Apply these settings in the Cloudflare Dashboard for `os.betterwaymortgages.com`
 
 ---
 
-## 4. Automated Daily Backup Cron on AWS (Replaces Vercel Cron)
+## 4. Automated Daily Backup Cron on AWS
 
 Betterway OS runs a daily Excel master backup at **00:00 Dubai GST (`20:00 UTC`)** via:
 - `GET https://os.betterwaymortgages.com/api/v1/utilities/daily-backup`
@@ -210,7 +210,7 @@ Confirm:
 
 This repository ships turnkey IaC templates for attaching the frontend domain on **Cloudflare** to the **AWS Backend (`me-central-1` UAE)**:
 
-- **Live Cloudflare Edge Proxy Worker**: `https://betterway-os-edge.mortgageuae17.workers.dev` (health check: `/_edge/health`, Logs & Traces enabled, currently proxying the live cloud origin and ready for instant 1-line switch to AWS App Runner).
+- **Cloudflare Edge Proxy Worker** (`infra/cloudflare/`): proxies `os.betterwaymortgages.com` to the AWS origin and adds the origin-lock header (health check: `/_edge/health`).
 
 ### Step A — Create Secrets Manager Secret & Deploy AWS Backend (`me-central-1` UAE)
 Create AWS Secrets Manager JSON secret `betterway-os/prod` containing `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `BW_SESSION_SECRET`, `BW_CLIENT_PORTAL_SECRET`, `BW_CLOUDFLARE_EDGE_SECRET`, `BW_INTAKE_HMAC_SECRET`, `BW_CMS_REVALIDATE_SECRET`, `BW_HIKVISION_HMAC_SECRET`, and `CRON_SECRET`.

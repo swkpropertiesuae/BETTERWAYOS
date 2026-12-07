@@ -6,7 +6,7 @@ App id on both stores: `com.betterwaymortgages.os` (same id as the old Capacitor
 
 ## What each role gets
 
-| | Owners (Shabib, Warda) | Supervisors | Advisors & staff |
+| | Owners | Supervisors | Advisors & staff |
 |---|---|---|---|
 | Home | **Command**: loan book, expected DSA, EIBOR, "Needs you now" (approvals, critical/overdue tasks, field visits), pipeline funnel, team pulse, deadlines, alerts | Command | **Today**: progress, check-in/close, quick actions, my tasks, my clients |
 | Tabs | Command · Approvals · Pipeline · Team · Inbox | Home · Tasks · Pipeline · Team · Inbox | Today · Tasks · Pipeline · Inbox · Me |
@@ -18,11 +18,11 @@ How owners and staff stay connected:
 - Approvals (payouts, seals, leave, deletes) require the owner's Face ID / fingerprint; 2-of-2 items show which owner approved first.
 - Staff check in by scanning the reception QR (GPS + geofence), and submit the daily close before check-out; owners see attendance on Command/Team.
 
-## Utilities (parity with SWKOS utilities hub)
+## Utilities
 
 Open **Utilities** from the ⚡ icon on Command/Today or from Me/Profile.
 
-| SWKOS utility | Betterway app |
+| Web OS utility | Betterway app |
 |---|---|
 | Field Day Pack: reception QR, field duty GPS, daily report, inspection | Geofenced office check-in, field duty (GPS visits, waypoints, SOS), GPS-pinned field meeting report with photos, daily close |
 | UAE calculators (8) + sqft/sqm, FX, PDC, public QR | 12 Betterway OS calculators (EMI, 50% DBR, cash-to-close, buyout, prepayment, rent vs buy, off-plan vs ready, yield & DSCR, EIBOR shock, card limits, DSA/Golden Visa/age, FX) + area converter, PDC cheque schedule, quick quote, branded QR generator |

@@ -1,0 +1,30 @@
+# History
+
+The newest change comes first. Add a line here in the same pull request as any change that alters behaviour, a route,
+a variable or a deployment step.
+
+## December 2026
+
+- **Documents brought up to date.** README, security policy, deployment guide, baseline record, mobile and door-relay
+  documents describe the OS as it runs now. Superseded planning documents and competitor reports were removed. A test
+  keeps staff names, personal paths and account handles out of documents.
+- **iOS build fix** (pull request 30): the iOS link error is fixed and CI fails on `xcodebuild` errors.
+- **Website applications, client documents and partner agents** (pull request 29). The website's online application
+  opens a lead and a case login, records consents and signs the client into the portal. Clients upload documents to
+  the private `client-vault` bucket; staff open them through signed links. Partner agents apply on the website, are
+  approved under **Partner agents**, and see their referrals' stages and commission status. Requests from the website
+  are signed with `BW_INTAKE_HMAC_SECRET`, including the visitor's IP. See [WEBSITE_INTEGRATION.md](WEBSITE_INTEGRATION.md).
+
+## November 2026
+
+- **Version 3 rebuild.** Next.js 15 and Supabase with migrations `001` to `010`: pipeline and CRM, client vault with
+  masked numbers, executive fast track and 2-of-2 owner approvals, finance, compliance, HR, attendance and GPS, website
+  CMS, owner workspace, mortgage operations, security hardening, attachments, case logins with co-borrowers and the
+  client portal.
+- **Hosting on AWS behind Cloudflare.** Standalone Docker image, App Runner or ECS in `me-central-1`, EventBridge jobs
+  for the daily backup and rate sync, optional Cloudflare edge proxy. See
+  [AWS_CLOUDFLARE_DEPLOYMENT.md](AWS_CLOUDFLARE_DEPLOYMENT.md).
+- **Native mobile app.** React Native and Expo app for Android and iOS on the same API, with biometric owner approvals,
+  office check-in, calls and utilities. See [../mobile/README.md](../mobile/README.md).
+- **Locked brand and formulas.** Logo, palette, lifecycle terms and CBUAE formulas recorded in
+  [BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) and `src/lib/domain/brand-baseline.ts`.
