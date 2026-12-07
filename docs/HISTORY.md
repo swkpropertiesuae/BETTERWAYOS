@@ -5,6 +5,9 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Runs on AWS Amplify.** `package.json` no longer sets `"type": "module"`, so the built `server.js` loads under
+  Amplify's Next.js adapter (it crashed at start-up before). Production deploys from `main` to the Amplify app
+  `betterwayos` in `eu-north-1`.
 - **OS address is now `os.betterwaymortgages.ae`.** Template defaults, Dockerfile, workflows, the mobile app's default
   server and every website, LiveKit and SIP hostname moved to `.ae`. Email addresses and the Google Workspace domain
   stay on `.com`; the mobile app still trusts `os.betterwaymortgages.com` for older installs.
