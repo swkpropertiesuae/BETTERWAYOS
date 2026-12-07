@@ -5,6 +5,16 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Client portal reference numbers are harder to guess.** New references end in six random letters and digits
+  (`BW-LGN-2026-K7M4QX`, `BW-REF-2026-…`; no O, I, L, 0 or 1) instead of four digits, so a reference can no longer be
+  found by trying numbers. Existing four-digit references keep working. The client portal also blocks an address after
+  15 failed sign-ins in 15 minutes across all references, and new client passwords must not be common, repeated
+  characters or contain the reference number.
+- **App update popup.** The phone app now reports its build number (`X-BW-App-Build`) and the server keeps each
+  person's build (`app_build:<user>`). When the build workflow publishes a newer build, staff whose phone is behind
+  get a popup on the dashboard that comes back every hour until they install it (`GET /api/v1/mobile/update-status`),
+  and the app's home screen shows an alert and a banner with the download link. Phone build is now 44.
+
 - **Same data everywhere, live.** Saves now reach every open screen within about a second: the server sends a
   "data changed" ping (area names only, no record contents) on a staff-wide Supabase Realtime topic after any write,
   and the web OS (pipeline, CRM, case logins, cold calling, office records, dashboard and other shared screens) and

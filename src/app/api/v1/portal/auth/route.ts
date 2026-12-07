@@ -12,6 +12,9 @@ import {
   signClientPortalToken,
 } from '@/lib/case-logins/portal-auth';
 
+/** Failed portal sign-ins one network address may make in 15 minutes, across all client references. */
+const PORTAL_IP_MAX_FAILURES = 15;
+
 export async function POST(req: Request) {
   const ip = extractTrustedClientIp(req);
   const rl = checkRateLimit(`portal-auth:${ip}`, 25, 15 * 60 * 1000);
@@ -33,6 +36,16 @@ export async function POST(req: Request) {
 
     if (body.action === 'logout') {
       return clearClientPortalCookie(NextResponse.json({ ok: true }));
+    }
+
+    // One address trying many client references (password spraying) is stopped across all servers.
+    const ipKey = `portal-ip:${ip}`;
+    const ipLock = await checkLoginLockoutShared(ipKey);
+    if (ipLock.locked) {
+      return NextResponse.json(
+        { error: `Too many failed portal sign-ins from this network. Please retry in ${ipLock.retryAfterSec}s.` },
+        { status: 429 },
+      );
     }
 
     const cleanRef = String(body.refId || '').trim().toUpperCase();
@@ -63,7 +76,10 @@ export async function POST(req: Request) {
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Signup failed';
-        if (msg.startsWith('UNAUTHORIZED')) await recordLoginFailureShared(refKey);
+        if (msg.startsWith('UNAUTHORIZED')) {
+          await recordLoginFailureShared(refKey);
+          await recordLoginFailureShared(ipKey, PORTAL_IP_MAX_FAILURES);
+        }
         return NextResponse.json({ error: msg }, { status: caseLoginErrorStatus(msg) });
       }
     }
@@ -82,7 +98,10 @@ export async function POST(req: Request) {
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
-      if (msg.startsWith('UNAUTHORIZED')) await recordLoginFailureShared(refKey);
+      if (msg.startsWith('UNAUTHORIZED')) {
+          await recordLoginFailureShared(refKey);
+          await recordLoginFailureShared(ipKey, PORTAL_IP_MAX_FAILURES);
+        }
       return NextResponse.json({ error: msg }, { status: caseLoginErrorStatus(msg) });
     }
   } catch {

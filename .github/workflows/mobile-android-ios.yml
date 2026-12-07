@@ -29,6 +29,8 @@ jobs:
     name: Typecheck, lint & bundle
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      app_build: ${{ steps.meta.outputs.app_build }}
     defaults:
       run:
         working-directory: mobile
@@ -41,6 +43,9 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: mobile/package-lock.json
+      - name: Read the build number (Android versionCode) for the update alert
+        id: meta
+        run: echo "app_build=$(node -p "require('./app.json').expo.android.versionCode")" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
@@ -175,13 +180,14 @@ jobs:
           ANDROID_STATUS: ${{ needs.build-android.result }}
           IOS_STATUS: ${{ needs.build-ios.result }}
           COMMIT_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          APP_BUILD: ${{ needs.verify.outputs.app_build }}
         run: |
           set -eo pipefail
           TAG=mobile-latest
           REPO="${{ github.repository }}"
           SHORT_SHA="${COMMIT_SHA:0:7}"
           PUBLISHED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          TITLE="Betterway Mortgages app v${APP_VERSION} (Android APK/AAB & iOS · ${SHORT_SHA})"
+          TITLE="Betterway Mortgages app v${APP_VERSION} build ${APP_BUILD} (Android APK/AAB & iOS · ${SHORT_SHA})"
           NOTES="Native React Native (Expo) app automatically rebuilt on verified merge (${SHORT_SHA}) at ${PUBLISHED_AT}. Android build: ${ANDROID_STATUS} · iOS build: ${IOS_STATUS}. Includes Command dashboard, QR scan check-in, biometric owner approvals, 12-stage pipeline, team tasks, Inside chat, geofenced office check-in, field duty & SOS, 12 calculators, scan-to-PDF, letters and Excel reports."
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" out/* --repo "$REPO" --clobber
@@ -208,6 +214,7 @@ jobs:
           PUBLISHED_AT: ${{ steps.release.outputs.published_at }}
           COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          APP_BUILD: ${{ needs.verify.outputs.app_build }}
         run: |
           set -eo pipefail
           if [ -z "$WEBHOOK_SECRET" ]; then
@@ -232,8 +239,9 @@ jobs:
             };
             const body = {
               version: process.env.APP_VERSION,
+              buildNumber: Number(process.env.APP_BUILD) || undefined,
               tag: "mobile-latest",
-              title: `Betterway Mortgages app v${process.env.APP_VERSION} (Android APK/AAB & iOS · ${process.env.COMMIT_SHA})`,
+              title: `Betterway Mortgages app v${process.env.APP_VERSION} build ${process.env.APP_BUILD} (Android APK/AAB & iOS · ${process.env.COMMIT_SHA})`,
               notes: "Auto-published after green-tick CI merge to main.",
               publishedAt: process.env.PUBLISHED_AT,
               releaseUrl: `https://github.com/${process.env.REPO}/releases/tag/mobile-latest`,

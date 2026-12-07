@@ -28,6 +28,20 @@ export function passwordProblem(password: string, email = ''): string | null {
   return null;
 }
 
+const COMMON_CLIENT_PASSWORDS = /^(password\d*|passw0rd|12345678\d*|123456789\d*|87654321|qwerty\w{0,6}|11111111|abc12345|abcd1234|iloveyou|letmein\w*|welcome\d*|admin\d*|dubai\d*|uae\d*|mortgage\d*|betterway\d*)$/i;
+
+/**
+ * Client portal passwords (clients set them here or on the website's application form, which asks for at least
+ * 8 characters). Keeps that minimum so website applications still go through, and refuses the guessable ones.
+ */
+export function clientPortalPasswordProblem(password: string, refId = ''): string | null {
+  if (typeof password !== 'string' || password.length < 8) return 'Use at least 8 characters.';
+  if (password.length > MAX_NEW_PASSWORD_LENGTH) return `Use at most ${MAX_NEW_PASSWORD_LENGTH} characters.`;
+  if (/^(.)\1+$/.test(password) || COMMON_CLIENT_PASSWORDS.test(password)) return 'That password is too easy to guess.';
+  if (refId && password.toUpperCase().includes(refId.toUpperCase())) return 'Do not use your reference number as the password.';
+  return null;
+}
+
 /** Whether `actorRole` may reset the password of someone with `targetRole`. Only Owners reset Owners. */
 export function canResetPasswordFor(actorRole: string, targetRole: string): boolean {
   if (!(PASSWORD_RESET_ROLES as readonly string[]).includes(actorRole)) return false;

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { newReference } from '@/lib/security/reference-codes';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -151,13 +152,7 @@ function resolveStaffName(userId?: string, fallback = 'Unassigned'): string {
 }
 
 export function generatePermanentLeadRef(existingRefs: Set<string>): string {
-  const year = dubaiTodayIsoLead().slice(0, 4);
-  for (let i = 0; i < 60; i++) {
-    const num = crypto.randomInt(1000, 9999);
-    const ref = `BW-REF-${year}-${num}`;
-    if (!existingRefs.has(ref)) return ref;
-  }
-  return `BW-REF-${year}-${Date.now().toString().slice(-5)}`;
+  return newReference('BW-REF', dubaiTodayIsoLead().slice(0, 4), existingRefs);
 }
 
 function buildSeedLeads(): UnifiedLeadRecord[] {

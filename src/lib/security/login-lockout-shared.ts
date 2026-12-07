@@ -37,18 +37,19 @@ export async function checkLoginLockoutShared(login: string): Promise<{ locked: 
 
 export async function recordLoginFailureShared(
   login: string,
+  maxFailures = MAX_FAILURES,
 ): Promise<{ locked: boolean; attemptsRemaining: number; retryAfterSec: number }> {
-  const local = recordLoginFailure(login);
+  const local = maxFailures === MAX_FAILURES ? recordLoginFailure(login) : { locked: false, attemptsRemaining: maxFailures, retryAfterSec: 0 };
   try {
     return await withSharedLock(keyFor(login), async () => {
       const now = Date.now();
       const prev = await readSetting<SharedLockoutEntry | null>(keyFor(login), null);
       const failures = prev && now - prev.lastFailMs <= LOCKOUT_MS ? prev.failures + 1 : 1;
-      const locked = failures >= MAX_FAILURES || local.locked;
+      const locked = failures >= maxFailures || local.locked;
       await writeSetting(keyFor(login), { failures, lockedUntilMs: locked ? now + LOCKOUT_MS : 0, lastFailMs: now }, 'security');
       return {
         locked,
-        attemptsRemaining: Math.max(0, MAX_FAILURES - failures),
+        attemptsRemaining: Math.max(0, maxFailures - failures),
         retryAfterSec: locked ? Math.ceil(LOCKOUT_MS / 1000) : 0,
       };
     });

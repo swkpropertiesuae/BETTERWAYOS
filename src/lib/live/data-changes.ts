@@ -45,6 +45,7 @@ const SETTING_AREAS: Array<[prefix: string, area: string | null]> = [
   ['login_fail:', null],
   ['chat_', null],
   ['push_devices:', null],
+  ['app_build:', null],
   ['office:screen_time:', null],
   ['office:meeting_signals:', null],
   ['auth:', null],

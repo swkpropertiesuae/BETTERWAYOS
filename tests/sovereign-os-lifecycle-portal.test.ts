@@ -482,7 +482,7 @@ describe('Betterway Sovereign DIFC Baseline, Owner+Admin UI Customisation, 2026 
 
     // Valid Joint Case Login created by Asif
     const created = await createCaseLogin(asif, sampleValidLoginInput());
-    expect(created.record.refId).toMatch(/^BW-LGN-\d{4}-\d{4,}$/);
+    expect(created.record.refId).toMatch(/^BW-LGN-\d{4}-[A-HJKMNP-Z2-9]{6}$/);
     expect(created.clientPortalProvisioned.tempPassword).toMatch(/^BW-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect(created.record.createdByUserId).toBe(asif.id);
 

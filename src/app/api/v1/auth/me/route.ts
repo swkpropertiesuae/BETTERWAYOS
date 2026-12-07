@@ -8,9 +8,12 @@ import {
 } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
+import { recordAppBuild } from '@/lib/mobile/app-builds';
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getCurrentSessionUser();
+  // The phone app says which build it runs; the dashboard update alert compares it with the latest release.
+  if (user) await recordAppBuild(user.id, req.headers).catch(() => undefined);
   const demoMode = process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 
   // Sliding session: once a token is 6 hours old, hand out a fresh one (cookie for the web, `token` for the app),
