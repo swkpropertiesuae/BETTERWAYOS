@@ -1,4 +1,35 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { noteDataChange } from '@/lib/live/data-changes';
+
+const WRITE_METHODS = new Set(['insert', 'update', 'upsert', 'delete']);
+
+/**
+ * Wraps the client so every insert / update / upsert / delete is noted for a live "data changed" ping
+ * (see lib/live/data-changes.ts). Reads and storage calls pass straight through.
+ */
+function withLiveChangeNotes(client: SupabaseClient): SupabaseClient {
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (prop !== 'from') return Reflect.get(target, prop, receiver);
+      return (table: string) => {
+        const builder = target.from(table);
+        return new Proxy(builder, {
+          get(b, p) {
+            const value = Reflect.get(b, p, b);
+            if (typeof value !== 'function') return value;
+            if (typeof p === 'string' && WRITE_METHODS.has(p)) {
+              return (...args: unknown[]) => {
+                noteDataChange(table, p === 'insert' || p === 'upsert' ? args[0] : undefined);
+                return (value as (...a: unknown[]) => unknown).apply(b, args);
+              };
+            }
+            return (value as (...a: unknown[]) => unknown).bind(b);
+          },
+        });
+      };
+    },
+  });
+}
 
 let cachedAdmin: SupabaseClient | null = null;
 let cachedSessionExpiry = 0;
@@ -17,9 +48,11 @@ export async function getSupabaseAdmin(): Promise<SupabaseClient> {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (serviceRoleKey) {
     if (!cachedAdmin) {
-      cachedAdmin = createClient(url, serviceRoleKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
+      cachedAdmin = withLiveChangeNotes(
+        createClient(url, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        }),
+      );
     }
     return cachedAdmin;
   }
@@ -50,14 +83,16 @@ export async function getSupabaseAdmin(): Promise<SupabaseClient> {
     throw new Error(`Backend Supabase auth failed: ${error?.message ?? 'no session'}`);
   }
 
-  cachedAdmin = createClient(url, anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      headers: {
-        Authorization: `Bearer ${data.session.access_token}`,
+  cachedAdmin = withLiveChangeNotes(
+    createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        headers: {
+          Authorization: `Bearer ${data.session.access_token}`,
+        },
       },
-    },
-  });
+    }),
+  );
   cachedSessionExpiry = (data.session.expires_at ?? Math.floor(now / 1000) + 3000) * 1000;
   return cachedAdmin;
 }

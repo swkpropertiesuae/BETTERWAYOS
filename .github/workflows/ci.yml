@@ -20,18 +20,25 @@ jobs:
       - run: npm run lint
       - run: npm run test:ci
       - run: npm run build
-      - name: Run full Supabase integration suite (when repo secrets are configured)
+      - name: Run full Supabase integration suite (only against a separate test project)
+        # These tests create and delete leads, cases, approvals and files. They must never point at the live
+        # database, so they read their own BW_TEST_* secrets (a spare Supabase project) instead of the production ones.
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          BW_SESSION_SECRET: ${{ secrets.BW_SESSION_SECRET }}
-          BW_CMS_REVALIDATE_SECRET: ${{ secrets.BW_CMS_REVALIDATE_SECRET }}
-          BW_INTAKE_HMAC_SECRET: ${{ secrets.BW_INTAKE_HMAC_SECRET }}
-          BW_HIKVISION_HMAC_SECRET: ${{ secrets.BW_HIKVISION_HMAC_SECRET }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.BW_TEST_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.BW_TEST_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.BW_TEST_SUPABASE_SERVICE_ROLE_KEY }}
+          BW_SESSION_SECRET: test-only-session-secret-not-used-anywhere-else
+          BW_CMS_REVALIDATE_SECRET: test-only-cms-secret
+          BW_INTAKE_HMAC_SECRET: test-only-intake-secret
+          BW_HIKVISION_HMAC_SECRET: test-only-hikvision-secret
+          LIVE_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
         run: |
-          if [ -n "$NEXT_PUBLIC_SUPABASE_URL" ] && [ -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            npm test
-          else
-            echo "Skipping live Supabase integration suite (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY secrets not configured)."
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Skipping the database integration suite: BW_TEST_SUPABASE_* secrets are not set."
+            exit 0
           fi
+          if [ -n "$LIVE_SUPABASE_URL" ] && [ "$NEXT_PUBLIC_SUPABASE_URL" = "$LIVE_SUPABASE_URL" ]; then
+            echo "::error::BW_TEST_SUPABASE_URL points at the live database. Use a separate test project."
+            exit 1
+          fi
+          npm test

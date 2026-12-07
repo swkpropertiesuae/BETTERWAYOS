@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser } from '@/lib/domain/types';
-import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { clampString } from '@/lib/security/guards';
 import { canViewAllLeadStatuses, createUnifiedLead, dubaiTodayIsoLead, type UnifiedLeadRecord } from '@/lib/leads/store';
 import { COLD_CALL_STATUSES, type ColdCallRecord, type ColdCallStatus } from './types';
@@ -14,9 +15,7 @@ const SETTING_KEY = 'bw_cold_calling_v1';
 const ROW_PREFIX = 'bw_cold_call:';
 const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-cold-calling-v1.json');
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
+const isSupabaseConfigured = usesSharedDatabase;
 
 function normalizePhoneKey(phone: string): string {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -271,7 +270,7 @@ export function isFollowUpColdCall(r: ColdCallRecord): boolean {
   );
 }
 
-export async function addColdCallRow(
+async function addColdCallRowUnlocked(
   input: {
     phoneNumber: string;
     contactName?: string;
@@ -336,7 +335,7 @@ export async function addColdCallRow(
 }
 
 /** Parses multi-line paste: `phone | name | remarks` or `phone, name, remarks` or `phone\tname\tremarks` or just `phone`. */
-export async function bulkAddColdCallRows(
+async function bulkAddColdCallRowsUnlocked(
   rawLines: string,
   listName: string,
   actor: SessionUser,
@@ -405,7 +404,7 @@ export async function bulkAddColdCallRows(
   return created;
 }
 
-export async function updateColdCallRow(
+async function updateColdCallRowUnlocked(
   id: string,
   patch: Partial<{
     phoneNumber: string;
@@ -524,7 +523,7 @@ export async function convertColdCallToLead(
   return { coldCall: updated, lead };
 }
 
-export async function deleteColdCallRow(id: string, actor: SessionUser): Promise<void> {
+async function deleteColdCallRowUnlocked(id: string, actor: SessionUser): Promise<void> {
   const all = await loadAllColdCalls();
   const cur = all.find((r) => r.id === id);
   if (!cur) throw new Error('Cold calling row not found.');
@@ -533,4 +532,24 @@ export async function deleteColdCallRow(id: string, actor: SessionUser): Promise
     throw new Error('FORBIDDEN: Only the creator, manager or owner can remove this entry.');
   }
   await deleteSingleColdCall(id, actor.id);
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function addColdCallRow(...args: Parameters<typeof addColdCallRowUnlocked>): ReturnType<typeof addColdCallRowUnlocked> {
+  return withSharedLock('cold_calls', () => addColdCallRowUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function bulkAddColdCallRows(...args: Parameters<typeof bulkAddColdCallRowsUnlocked>): ReturnType<typeof bulkAddColdCallRowsUnlocked> {
+  return withSharedLock('cold_calls', () => bulkAddColdCallRowsUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function updateColdCallRow(...args: Parameters<typeof updateColdCallRowUnlocked>): ReturnType<typeof updateColdCallRowUnlocked> {
+  return withSharedLock('cold_calls', () => updateColdCallRowUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function deleteColdCallRow(...args: Parameters<typeof deleteColdCallRowUnlocked>): ReturnType<typeof deleteColdCallRowUnlocked> {
+  return withSharedLock('cold_calls', () => deleteColdCallRowUnlocked(...args));
 }

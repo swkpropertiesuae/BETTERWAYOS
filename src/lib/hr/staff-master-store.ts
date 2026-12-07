@@ -6,7 +6,8 @@ import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { OFFICIAL_ROSTER, type StaffProfileSeed } from '@/lib/domain/staff';
 import { calculateUaeEosbGratuity } from '@/lib/compliance/statutory';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
-import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import {
   ALL_ROLES,
   evaluateStaffComplianceAlerts,
@@ -36,9 +37,7 @@ const LOCAL_ACCESS_PATH = path.join(os.tmpdir(), 'betterway-os-hr-role-access-v1
 let staffMemCache: StaffHrMasterRecord[] | null = null;
 let accessMemCache: RoleAccessStoreState | null = null;
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
+const isSupabaseConfigured = usesSharedDatabase;
 
 export function canManageStaffHr(user: SessionUser): boolean {
   return user.role === 'OWNER' || user.role === 'HR_MANAGER' || user.role === 'OFFICE_ADMIN';
@@ -747,7 +746,9 @@ async function loadAllStaffRaw(): Promise<StaffHrMasterRecord[]> {
         await writeSetting(`${STAFF_PREFIX}${r.id}`, r, 'system:seed').catch(() => null);
       }
       return seeded;
-    } catch {
+    } catch (err) {
+      // Never show or save over local stand-in data on the live server: report the database error instead.
+      if (process.env.NODE_ENV === 'production') throw err;
       return readLocalStaff().map(computeDerivedFields);
     }
   }
@@ -788,7 +789,9 @@ async function loadRoleAccessRaw(): Promise<RoleAccessStoreState> {
       const seeded = buildDefaultRoleAccessState();
       await writeSetting(ROLE_ACCESS_SETTING_KEY, seeded, 'system:seed').catch(() => null);
       return seeded;
-    } catch {
+    } catch (err) {
+      // Never show or save over local stand-in data on the live server: report the database error instead.
+      if (process.env.NODE_ENV === 'production') throw err;
       return readLocalAccess();
     }
   }
@@ -930,7 +933,7 @@ export interface CreateStaffHrInput {
   iban?: string;
 }
 
-export async function createStaffHrRecord(actor: SessionUser, input: CreateStaffHrInput): Promise<StaffHrMasterRecord> {
+async function createStaffHrRecordUnlocked(actor: SessionUser, input: CreateStaffHrInput): Promise<StaffHrMasterRecord> {
   if (!canManageStaffHr(actor)) {
     throw new Error('FORBIDDEN: Only Owners, HR Manager, or Office Admin can onboard new staff records.');
   }
@@ -1109,7 +1112,7 @@ export async function createStaffHrRecord(actor: SessionUser, input: CreateStaff
   return sanitizeStaffForViewer(record, actor);
 }
 
-export async function syncApprovedLeaveToStaffMaster(
+async function syncApprovedLeaveToStaffMasterUnlocked(
   userId: string,
   leaveType: string,
   days: number,
@@ -1247,7 +1250,7 @@ export interface UpdateStaffHrPatch {
   addHrNote?: Omit<StaffHrLogEntry, 'id'>;
 }
 
-export async function updateStaffHrRecord(
+async function updateStaffHrRecordUnlocked(
   actor: SessionUser,
   staffId: string,
   patch: UpdateStaffHrPatch,
@@ -1408,7 +1411,7 @@ export async function getRoleAccessChecklistState(viewer: SessionUser) {
   };
 }
 
-export async function updateRolePermissionsChecklist(
+async function updateRolePermissionsChecklistUnlocked(
   actor: SessionUser,
   role: UserRole,
   permissions: Partial<Record<PermissionKey, boolean>>,
@@ -1462,7 +1465,7 @@ export async function updateRolePermissionsChecklist(
   return nextState;
 }
 
-export async function updateStaffAccessOverrides(
+async function updateStaffAccessOverridesUnlocked(
   actor: SessionUser,
   staffId: string,
   payload: {
@@ -1644,4 +1647,29 @@ export function hrMasterErrorStatus(msg: string): number {
   if (msg.startsWith('CONFLICT')) return 409;
   if (msg.startsWith('BAD_REQUEST')) return 400;
   return 500;
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function createStaffHrRecord(...args: Parameters<typeof createStaffHrRecordUnlocked>): ReturnType<typeof createStaffHrRecordUnlocked> {
+  return withSharedLock('staff_master', () => createStaffHrRecordUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function updateStaffHrRecord(...args: Parameters<typeof updateStaffHrRecordUnlocked>): ReturnType<typeof updateStaffHrRecordUnlocked> {
+  return withSharedLock('staff_master', () => updateStaffHrRecordUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function syncApprovedLeaveToStaffMaster(...args: Parameters<typeof syncApprovedLeaveToStaffMasterUnlocked>): ReturnType<typeof syncApprovedLeaveToStaffMasterUnlocked> {
+  return withSharedLock('staff_master', () => syncApprovedLeaveToStaffMasterUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function updateRolePermissionsChecklist(...args: Parameters<typeof updateRolePermissionsChecklistUnlocked>): ReturnType<typeof updateRolePermissionsChecklistUnlocked> {
+  return withSharedLock('role_access', () => updateRolePermissionsChecklistUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function updateStaffAccessOverrides(...args: Parameters<typeof updateStaffAccessOverridesUnlocked>): ReturnType<typeof updateStaffAccessOverridesUnlocked> {
+  return withSharedLock('role_access', () => updateStaffAccessOverridesUnlocked(...args));
 }

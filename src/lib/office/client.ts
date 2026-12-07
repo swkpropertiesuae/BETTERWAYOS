@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useLiveRefresh } from '@/lib/live/client';
 import { EMPTY_LAYOUT, type FormLayout, type FormLayouts, type OfficeCollection } from './types';
 
 async function json<T>(res: Response): Promise<T> {
@@ -33,6 +34,8 @@ export function useOffice<T extends { id: string }>(collection: OfficeCollection
     const t = setInterval(() => void reload(), pollMs);
     return () => clearInterval(t);
   }, [reload, pollMs]);
+
+  useLiveRefresh(reload, ['office']);
 
   const save = useCallback(
     async (record: T) => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { onLivePing } from '@/lib/live/client';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -277,9 +278,14 @@ function BetterwayInsideInner() {
     const controller = new AbortController();
     void loadThread(activeThread, controller.signal);
     const id = setInterval(() => void loadThread(activeThread, controller.signal), 8000);
+    // A new message in this channel arrives instantly instead of on the next 8-second poll.
+    const offLive = onLivePing((p) => {
+      if (p.event === 'chat' && (!p.channel || p.channel === activeThread)) void loadThread(activeThread, controller.signal);
+    });
     return () => {
       controller.abort();
       clearInterval(id);
+      offLive();
     };
   }, [activeThread, loadThread]);
 

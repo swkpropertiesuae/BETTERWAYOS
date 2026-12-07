@@ -1,7 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { api, ApiError } from './api';
+import { onLive } from './live';
 
 // Stale-while-revalidate memory cache: revisiting a screen paints instantly, then refreshes.
 const cache = new Map<string, unknown>();
@@ -41,12 +43,29 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number } = {}) {
 
   useEffect(() => () => inflight.current?.abort(), []);
 
+  // While the screen is in front: load now, poll if asked, refetch when someone else saves something
+  // (live "data" ping from the server) and when the app comes back from the background.
   useFocusEffect(
     useCallback(() => {
       void load('silent');
-      if (!opts.pollMs) return;
-      const t = setInterval(() => void load('silent'), opts.pollMs);
-      return () => clearInterval(t);
+      let debounce: ReturnType<typeof setTimeout> | null = null;
+      const soon = () => {
+        if (debounce) clearTimeout(debounce);
+        debounce = setTimeout(() => void load('silent'), 400);
+      };
+      const offLive = onLive((e) => {
+        if (e.event === 'data') soon();
+      });
+      const appSub = AppState.addEventListener('change', (next) => {
+        if (next === 'active') soon();
+      });
+      const t = opts.pollMs ? setInterval(() => void load('silent'), opts.pollMs) : null;
+      return () => {
+        if (t) clearInterval(t);
+        if (debounce) clearTimeout(debounce);
+        offLive();
+        appSub.remove();
+      };
     }, [load, opts.pollMs]),
   );
 

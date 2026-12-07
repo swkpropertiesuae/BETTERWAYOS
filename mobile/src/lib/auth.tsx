@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import { api, ApiError, hydratePreferredServerUrl, setAuthToken, setUnauthorizedHandler } from './api';
+import { unregisterVoipToken } from './calls/native-ring';
+import { unregisterDevicePushToken } from './notifications-engine';
 import { secure } from './secure';
 import { clearApiCache } from './use-api';
 import type { Capabilities, SessionUser } from './types';
@@ -31,6 +33,15 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+type MePayload = { authenticated: boolean; user: SessionUser | null; capabilities: Capabilities | null; token?: string };
+
+/** The server hands out a fresh token once ours is 6 hours old; keep it so daily use never hits the 24h expiry. */
+async function adoptRefreshedToken(me: MePayload): Promise<void> {
+  if (!me.token) return;
+  setAuthToken(me.token);
+  await secure.set(K_TOKEN, me.token).catch(() => undefined);
+}
 
 async function biometricLabel(): Promise<string | null> {
   try {
@@ -112,8 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (token) {
         setAuthToken(token);
         try {
-          const me = await api<{ authenticated: boolean; user: SessionUser | null; capabilities: Capabilities | null }>('/auth/me');
+          const me = await api<MePayload>('/auth/me');
           if (me.authenticated && me.user) {
+            await adoptRefreshedToken(me);
+            await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
             setUser(me.user);
             setCapabilities(me.capabilities);
             if (hasCreds) setLocked(true);
@@ -143,6 +156,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
     return () => setUnauthorizedHandler(null);
   }, [clearSession, signInWithBiometrics]);
+
+  // Back in the foreground: re-check the session (role changes, password resets) and pick up a refreshed token.
+  const lastMeCheck = useRef(0);
+  useEffect(() => {
+    if (status !== 'signedIn') return;
+    const check = async () => {
+      if (Date.now() - lastMeCheck.current < 5 * 60_000) return;
+      lastMeCheck.current = Date.now();
+      try {
+        const me = await api<MePayload>('/auth/me');
+        if (me.authenticated && me.user) {
+          await adoptRefreshedToken(me);
+          setUser(me.user);
+          setCapabilities(me.capabilities);
+          await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
+        } else {
+          await clearSession(); // signed out elsewhere (password changed, account switched off)
+        }
+      } catch {
+        /* offline: keep going with what we have */
+      }
+    };
+    lastMeCheck.current = Date.now();
+    const timer = setInterval(() => void check(), 30 * 60_000);
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void check();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [status, clearSession]);
 
   // Re-lock after 5 minutes in the background when biometrics are on.
   useEffect(() => {
@@ -204,6 +249,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       signInWithBiometrics,
       signOut: async () => {
+        // Detach this phone's notification and call-ring tokens while the session is still valid; once the
+        // token is cleared these requests would be refused and the phone would keep getting this person's alerts.
+        await Promise.allSettled([unregisterDevicePushToken(), unregisterVoipToken()]);
         await api('/auth/logout', { body: {} }).catch(() => {});
         await clearSession();
       },

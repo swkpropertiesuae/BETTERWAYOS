@@ -1,5 +1,6 @@
 'use client';
 
+import { LiveBridge } from '@/components/os/LiveBridge';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { SessionUser } from '@/lib/domain/types';
@@ -158,6 +159,8 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   const refreshUser = useCallback(async () => {
     try {
       const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
+      // A server hiccup (5xx, Cloudflare error page) is not a sign-out: keep the current user and retry later.
+      if (!res.ok) return;
       const data = (await res.json()) as AuthMePayload;
       setUser(data.user ?? null);
       setCapabilities(data.capabilities ?? null);
@@ -174,11 +177,33 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         }
       }
     } catch {
-      setUser(null);
+      /* offline: keep whoever is signed in; the next refresh settles it */
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // Re-check the session every 30 minutes and when the tab comes back: picks up role changes and password resets,
+  // and slides the session cookie forward so an open tab is not signed out mid-shift.
+  useEffect(() => {
+    let last = Date.now();
+    const maybeRefresh = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 5 * 60_000) return;
+      last = Date.now();
+      void refreshUser();
+    };
+    const timer = window.setInterval(() => {
+      last = 0;
+      maybeRefresh();
+    }, 30 * 60_000);
+    document.addEventListener('visibilitychange', maybeRefresh);
+    window.addEventListener('focus', maybeRefresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', maybeRefresh);
+      window.removeEventListener('focus', maybeRefresh);
+    };
+  }, [refreshUser]);
 
   useEffect(() => {
     markClientHydrated();
@@ -316,6 +341,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       {children}
       {!isClientPortalRoute && (
         <>
+          <LiveBridge userId={user?.id ?? null} />
           <SipSoftphoneDock user={user} />
           <ScreenLockGate user={user} />
           <MobileUpdateNotifier user={user} />

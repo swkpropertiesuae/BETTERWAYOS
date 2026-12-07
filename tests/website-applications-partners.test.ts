@@ -12,6 +12,13 @@ vi.mock('@/lib/supabase/admin', () => ({
         select: () => ({
           eq: (_c: string, key: string) => ({ maybeSingle: async () => ({ data: table.has(key) ? { value: table.get(key) } : null, error: null }) }),
           like: (_c: string, pattern: string) => ({
+          order: () => ({
+            range: async (from: number, to: number) => {
+              const prefix = pattern.slice(0, -1).replace(/\\(.)/g, '$1');
+              const rows = [...table].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b));
+              return { data: rows.slice(from, to + 1).map(([key, value]) => ({ key, value })), error: null };
+            },
+          }),
             limit: async () => {
               const prefix = pattern.slice(0, -1).replace(/\\(.)/g, '$1');
               return { data: [...table].filter(([k]) => k.startsWith(prefix)).map(([key, value]) => ({ key, value })), error: null };

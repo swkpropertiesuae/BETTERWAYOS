@@ -18,6 +18,13 @@ vi.mock('@/lib/supabase/admin', () => ({
           }),
         }),
         like: (_col: string, pattern: string) => ({
+          order: () => ({
+            range: async (from: number, to: number) => {
+              const prefix = pattern.slice(0, -1).replace(/\\(.)/g, '$1');
+              const rows = [...settingsTable].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => a.localeCompare(b));
+              return { data: rows.slice(from, to + 1).map(([key, value]) => ({ key, value })), error: null };
+            },
+          }),
           limit: async () => {
             const prefix = pattern.slice(0, -1).replace(/\\(.)/g, '$1');
             return {

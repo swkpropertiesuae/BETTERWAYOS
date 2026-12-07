@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
-import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { clampString } from '@/lib/security/guards';
 
 export type LeadLifecycleStatus =
@@ -110,9 +111,7 @@ export interface UpdateUnifiedLeadPatch {
 const SETTING_KEY = 'bw_unified_leads_v1';
 const LOCAL_STORE_PATH = path.join(os.tmpdir(), 'betterway-os-unified-leads-v1.json');
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
+const isSupabaseConfigured = usesSharedDatabase;
 
 export function dubaiTodayIsoLead(d: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(d);
@@ -412,7 +411,7 @@ export async function findUnifiedLeadByRef(refCode: string): Promise<UnifiedLead
   return all.find((l) => l.reference_code.toUpperCase() === needle || l.id === refCode) ?? null;
 }
 
-export async function createUnifiedLead(
+async function createUnifiedLeadUnlocked(
   input: CreateUnifiedLeadInput,
   actor: SessionUser,
 ): Promise<UnifiedLeadRecord> {
@@ -468,7 +467,7 @@ export async function createUnifiedLead(
   return record;
 }
 
-export async function updateUnifiedLead(
+async function updateUnifiedLeadUnlocked(
   idOrRef: string,
   patch: UpdateUnifiedLeadPatch,
   actor: SessionUser,
@@ -547,4 +546,14 @@ export async function markLeadCaseLoggedIn(refCode: string, actor: SessionUser):
     },
     actor,
   );
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function createUnifiedLead(...args: Parameters<typeof createUnifiedLeadUnlocked>): ReturnType<typeof createUnifiedLeadUnlocked> {
+  return withSharedLock('leads', () => createUnifiedLeadUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function updateUnifiedLead(...args: Parameters<typeof updateUnifiedLeadUnlocked>): ReturnType<typeof updateUnifiedLeadUnlocked> {
+  return withSharedLock('leads', () => updateUnifiedLeadUnlocked(...args));
 }

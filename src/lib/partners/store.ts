@@ -3,7 +3,7 @@ import type { SessionUser, StageCode } from '@/lib/domain/types';
 import { PIPELINE_STAGES } from '@/lib/domain/workflow';
 import { dummyVerifyPassword, hashPassword, verifyPassword } from '@/lib/auth/password';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
-import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { listWebsiteFormSubmissions } from '@/lib/cms/website-forms';
 import { listPartnerReferralCases } from '@/lib/case-logins/store';
 
@@ -110,7 +110,7 @@ async function savePartner(p: PartnerAccount, by: string): Promise<void> {
   await writeSetting(`${PREFIX}${p.id}`, p, by);
 }
 
-export async function registerPartner(input: Record<string, unknown>): Promise<PartnerAccount> {
+async function registerPartnerUnlocked(input: Record<string, unknown>): Promise<PartnerAccount> {
   const contactName = clampString(input.contactName, 120);
   const agencyName = clampString(input.agencyName, 140);
   const email = clampString(input.email, 160).toLowerCase();
@@ -177,7 +177,7 @@ export function canManagePayouts(user: SessionUser): boolean {
   return user.role === 'OWNER' || user.role === 'OFFICE_ADMIN';
 }
 
-export async function decidePartner(
+async function decidePartnerUnlocked(
   actor: SessionUser,
   id: string,
   action: 'approve' | 'reject' | 'suspend' | 'reactivate',
@@ -203,7 +203,7 @@ export async function decidePartner(
   });
 }
 
-export async function recordPartnerPayout(
+async function recordPartnerPayoutUnlocked(
   actor: SessionUser,
   partnerId: string,
   input: { payoutId?: string; caseRefId?: string; amountAed?: unknown; status?: PayoutStatus; note?: string },
@@ -295,4 +295,19 @@ export async function partnerDashboard(partner: PartnerAccount): Promise<{
   ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
   return { partner: toPublic(partner), referrals };
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function registerPartner(...args: Parameters<typeof registerPartnerUnlocked>): ReturnType<typeof registerPartnerUnlocked> {
+  return withSharedLock('partners', () => registerPartnerUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function decidePartner(...args: Parameters<typeof decidePartnerUnlocked>): ReturnType<typeof decidePartnerUnlocked> {
+  return withSharedLock('partners', () => decidePartnerUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function recordPartnerPayout(...args: Parameters<typeof recordPartnerPayoutUnlocked>): ReturnType<typeof recordPartnerPayoutUnlocked> {
+  return withSharedLock('partners', () => recordPartnerPayoutUnlocked(...args));
 }

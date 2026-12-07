@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live/client';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, Building2, CheckCircle2, Plus, X } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
@@ -62,6 +63,7 @@ export default function PipelinePage() {
       setCases(d.cases ?? []);
     }
   }, []);
+  useLiveRefresh(load, ['pipeline', 'cases']);
 
   useEffect(() => {
     void load();

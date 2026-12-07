@@ -19,7 +19,7 @@ npm ci
 cp .env.example .env.local        # fill in Supabase keys and secrets, or set NEXT_PUBLIC_DEMO_MODE=true to run offline
 npm run dev                       # http://localhost:3001
 npm run typecheck
-npm run test:ci                   # the offline suite CI runs (no database needed)
+npm run test:ci                   # every offline test (no database needed); CI runs this
 npm run build && npm start        # production build on port 3001
 ```
 

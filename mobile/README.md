@@ -61,4 +61,4 @@ Checks: `npx tsc --noEmit`, `npx expo lint`, `npx expo export --platform ios --p
 
 ## Server contract
 
-The app signs in with `POST /api/v1/auth/login` and header `X-BW-Client: native`; the server then returns the signed session token, which the app keeps in the Keychain/Keystore and sends as `Authorization: Bearer`. Sessions last 24 h; with quick sign-in on, the app re-signs in with Face ID / fingerprint.
+The app signs in with `POST /api/v1/auth/login` and header `X-BW-Client: native`; the server then returns the signed session token, which the app keeps in the Keychain/Keystore and sends as `Authorization: Bearer`. Sessions last 24 h and are renewed by `/api/v1/auth/me` (on start, on return to the foreground and every 30 minutes), so a phone in daily use stays signed in; a password change on any device signs the app out. With quick sign-in on, the app re-signs in with Face ID / fingerprint. Signing out detaches the phone's notification and call-ring tokens first.

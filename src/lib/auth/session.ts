@@ -15,6 +15,17 @@ export interface SessionTokenPayload {
   role: UserRole;
   email: string;
   exp?: number;
+  iat?: number;
+  /** Fingerprint of the password the session was opened with: a password change or reset ends the session. */
+  pv?: string;
+}
+
+/** Bearer tokens older than this get a fresh one from /auth/me, so a phone in daily use stays signed in. */
+export const SESSION_REFRESH_AFTER_SECONDS = 60 * 60 * 6;
+
+/** Short keyed fingerprint of a stored password hash; reveals nothing about the password. */
+export function passwordFingerprint(passwordHash: string | null | undefined): string {
+  return crypto.createHmac('sha256', getSecret()).update(`pv:${passwordHash ?? ''}`).digest('base64url').slice(0, 16);
 }
 
 function getSecret(): string {
@@ -34,6 +45,7 @@ export function signSessionToken(payload: SessionTokenPayload): string {
     email: payload.email,
     iat: nowSec,
     exp: payload.exp ?? nowSec + SESSION_TTL_SECONDS,
+    ...(payload.pv ? { pv: payload.pv } : {}),
   };
   const encoded = Buffer.from(JSON.stringify(body), 'utf8').toString('base64url');
   const sig = crypto.createHmac('sha256', getSecret()).update(encoded).digest('base64url');
@@ -112,13 +124,50 @@ export async function getCurrentSessionUser(): Promise<SessionUser | null> {
   const db = await getSupabaseAdmin();
   const { data } = await db
     .from('users')
-    .select('id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active')
+    .select('id,emp_code,slug,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,active,password_hash')
     .eq('id', payload.userId)
     .eq('active', true)
     .maybeSingle();
 
   if (!data) return null;
-  return toSessionUser(data);
+  // Sessions opened before the latest password change or reset are over.
+  if (payload.pv && payload.pv !== passwordFingerprint(data.password_hash)) return null;
+  const { password_hash: _ignored, ...profile } = data;
+  void _ignored;
+  return toSessionUser(profile);
+}
+
+/** The verified token of the current request (cookie or Bearer), if any. */
+export async function readCurrentSessionToken(): Promise<{ raw: string; payload: SessionTokenPayload; bearer: boolean } | null> {
+  const cookieStore = await cookies();
+  const cookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  const bearer = readBearerToken((await headers()).get('authorization'));
+  const raw = cookie || bearer;
+  const payload = verifySessionToken(raw);
+  return raw && payload ? { raw, payload, bearer: !cookie } : null;
+}
+
+/** Same as signSessionForUser, looking up the password fingerprint itself (QR sign-in, password change). */
+export async function signSessionForSessionUser(user: SessionUser): Promise<string> {
+  let passwordHash: string | null = null;
+  try {
+    const db = await getSupabaseAdmin();
+    const { data } = await db.from('users').select('password_hash').eq('id', user.id).maybeSingle();
+    passwordHash = (data?.password_hash as string | undefined) ?? null;
+  } catch {
+    /* offline dev: no fingerprint */
+  }
+  return signSessionForUser({ id: user.id, role: user.role, email: user.email, password_hash: passwordHash });
+}
+
+/** Signs a session for a user straight from the users row (keeps the password fingerprint in it). */
+export function signSessionForUser(user: { id: string; role: UserRole; email: string; password_hash?: string | null }): string {
+  return signSessionToken({
+    userId: user.id,
+    role: user.role,
+    email: user.email,
+    ...(user.password_hash ? { pv: passwordFingerprint(user.password_hash) } : {}),
+  });
 }
 
 export async function requireSession(): Promise<{ user: SessionUser } | { error: NextResponse }> {

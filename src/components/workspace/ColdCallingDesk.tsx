@@ -1,5 +1,6 @@
 'use client';
 
+import { useLiveRefresh } from '@/lib/live/client';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -123,6 +124,7 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
       /* ignore */
     }
   }, [view]);
+  useLiveRefresh(load, ['cold-calls', 'leads']);
 
   useEffect(() => {
     void load();
