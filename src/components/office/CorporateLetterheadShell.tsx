@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Edit3, Eye, EyeOff, Printer } from '@/components/ui/icons';
 import { printElement } from '@/lib/office/client';
+import { loadHeaderLinePrefs, saveHeaderLinePrefs } from '@/lib/workspace/exporters';
 
 export interface SheetToggleOption {
   key: string;
@@ -45,6 +46,20 @@ export function CorporateLetterheadShell({
   const [showFooter, setShowFooter] = useState(true);
   const [hideBankNames, setHideBankNames] = useState(false);
   const [showEditBar, setShowEditBar] = useState(false);
+  // Letterhead lines hidden one by one; the choice is remembered with the other documents'.
+  const [showAddress, setShowAddress] = useState(true);
+  const [showContact, setShowContact] = useState(true);
+  useEffect(() => {
+    const prefs = loadHeaderLinePrefs();
+    setShowAddress(prefs.showHeaderAddress !== false);
+    setShowContact(prefs.showHeaderContact !== false);
+  }, []);
+  const flipLine = (key: 'showHeaderAddress' | 'showHeaderContact') => {
+    const next = key === 'showHeaderAddress' ? !showAddress : !showContact;
+    saveHeaderLinePrefs({ ...loadHeaderLinePrefs(), [key]: next });
+    if (key === 'showHeaderAddress') setShowAddress(next);
+    else setShowContact(next);
+  };
 
   const [companyAddress, setCompanyAddress] = useState('Al Nasr Plaza, Oud Metha · Dubai, United Arab Emirates');
   const [companyContact, setCompanyContact] = useState('advisory@betterwaymortgages.com · betterwaymortgages.ae');
@@ -78,6 +93,27 @@ export function CorporateLetterheadShell({
             >
               {showLetterhead ? <Eye size={12} /> : <EyeOff size={12} />} Letterhead
             </button>
+            {showLetterhead &&
+              (
+                [
+                  ['showHeaderAddress', 'Address', showAddress],
+                  ['showHeaderContact', 'Email & website', showContact],
+                ] as const
+              ).map(([key, label, on]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => flipLine(key)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-semibold cursor-pointer ${
+                    on
+                      ? 'border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] text-[var(--bw-primary-ink)]'
+                      : 'border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-muted)] line-through'
+                  }`}
+                >
+                  {on ? <Eye size={12} /> : <EyeOff size={12} />} {label}
+                </button>
+              ))}
             <button
               type="button"
               onClick={() => setShowWatermark((v) => !v)}
@@ -240,8 +276,8 @@ export function CorporateLetterheadShell({
                 <div className="text-[11.5px] font-extrabold tracking-[0.04em] text-[#0f3d30]">
                   BETTERWAY MORTGAGES LLC
                 </div>
-                <div>{companyAddress}</div>
-                <div>{companyContact}</div>
+                {showAddress && <div>{companyAddress}</div>}
+                {showContact && <div>{companyContact}</div>}
                 <div className="mt-0.5 font-mono text-[10px] font-semibold text-[#167D62]">
                   {docLabel} · Ref {refNo} · {dateLabel}
                 </div>

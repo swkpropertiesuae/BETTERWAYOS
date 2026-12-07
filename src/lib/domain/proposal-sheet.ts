@@ -654,14 +654,19 @@ export function calculateProposal(p: ProposalInput): ProposalResult {
   const problems: string[] = [];
   if (!(p.propertyValueAed > 0)) problems.push('Enter the property value.');
   if (!outcomes.some((o) => o)) problems.push('Choose at least one bank.');
-  const codes = p.options
-    .filter((o) => Boolean(o.bankCode))
-    .map((o) =>
-      isCustomBankCode(o.bankCode)
-        ? `custom:${(o.customBankName || o.bankCode).trim().toLowerCase()}`
-        : o.bankCode,
-    );
-  if (new Set(codes).size !== codes.length) problems.push('The same bank is chosen twice.');
+  // The same bank may appear more than once with different loan types (e.g. RAKBANK · STL and RAKBANK · NSTL);
+  // only an exact repeat of bank and loan type is flagged.
+  const seen = new Map<string, number>();
+  p.options.forEach((o, i) => {
+    if (!o.bankCode) return;
+    const bankKey = isCustomBankCode(o.bankCode)
+      ? `custom:${(o.customBankName || o.bankCode).trim().toLowerCase()}`
+      : o.bankCode;
+    const key = `${bankKey}|${o.loanProfile}`;
+    const first = seen.get(key);
+    if (first === undefined) seen.set(key, i);
+    else problems.push(`Options ${first + 1} and ${i + 1} are the same bank and loan type; change one of them.`);
+  });
   outcomes.forEach((o, i) => {
     if (o && !o.ok) problems.push(`Option ${i + 1}: ${o.errors.join(' ')}`);
   });

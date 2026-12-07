@@ -64,6 +64,8 @@ export async function buildProposalWorkbook(
     hideBankNames?: boolean;
     bankAliases?: Record<string, string>;
     includeLongTermSummary?: boolean;
+    showHeaderAddress?: boolean;
+    showHeaderContact?: boolean;
   },
   input: ProposalInput,
 ) {
@@ -93,6 +95,8 @@ export async function buildProposalWorkbook(
   ws.columns = [{ width: 34 }, ...options.map(() => ({ width: 40 }))];
 
   applyExcelCorporateHeader(wb, ws, {
+    showHeaderAddress: meta.showHeaderAddress,
+    showHeaderContact: meta.showHeaderContact,
     title: 'UAE Mortgage Proposal',
     subtitle: `Client: ${meta.clientName} · Advisor: ${meta.advisorName}`,
     referenceCode: refCode,
@@ -205,6 +209,8 @@ export async function buildProposalWorkbook(
   const ds = wb.addWorksheet('Documents');
   ds.columns = [{ width: 32 }, { width: 62 }];
   applyExcelCorporateHeader(wb, ds, {
+    showHeaderAddress: meta.showHeaderAddress,
+    showHeaderContact: meta.showHeaderContact,
     title: `Documents Required (${input.employment})`,
     subtitle: `Client: ${meta.clientName}`,
     referenceCode: refCode,

@@ -11,6 +11,9 @@ export interface ExcelLetterheadOptions {
   footerNote?: string;
   confidentialTag?: string;
   landscape?: boolean;
+  /** Hide the office address or the email/website from the header (both shown by default). */
+  showHeaderAddress?: boolean;
+  showHeaderContact?: boolean;
 }
 
 const BRAND_TEAL = 'FF167D62';
@@ -151,7 +154,12 @@ export function applyExcelCorporateHeader(
     cTitle.alignment = { vertical: 'middle', horizontal: 'right', wrapText: true };
 
     const cAddr = ws.getCell(3, rightStart);
-    cAddr.value = 'Al Nasr Plaza, Oud Metha · Dubai, UAE · advisory@betterwaymortgages.com · betterwaymortgages.ae';
+    cAddr.value = [
+      opts.showHeaderAddress !== false ? 'Al Nasr Plaza, Oud Metha · Dubai, UAE' : '',
+      opts.showHeaderContact !== false ? 'advisory@betterwaymortgages.com · betterwaymortgages.ae' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     cAddr.font = { name: 'Calibri', size: 9.5, color: { argb: BRAND_MUTED } };
     cAddr.alignment = { vertical: 'middle', horizontal: 'right' };
 

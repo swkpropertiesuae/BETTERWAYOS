@@ -5,7 +5,7 @@ import { CheckCircle2, Edit3, FileText, Image as ImageIcon, Printer, Stamp } fro
 import { useOs } from '@/components/os/OsProvider';
 import { StatusPill } from '@/components/os/UiKit';
 import { extractTemplatePlaceholders, fillTemplateText } from '@/lib/workspace/domain';
-import { downloadJpegDocument, downloadPngDocument, downloadWordDocument, printBrandedDocument } from '@/lib/workspace/exporters';
+import { downloadJpegDocument, downloadPngDocument, downloadWordDocument, loadHeaderLinePrefs, printBrandedDocument } from '@/lib/workspace/exporters';
 
 const PRIORITY_CODES = [
   'BW-KYC-SALARIED',
@@ -19,6 +19,8 @@ const PRIORITY_CODES = [
 ];
 
 export function LegalFormsStudioTab() {
+  const [showHeaderAddress, setShowHeaderAddress] = useState(true);
+  useEffect(() => setShowHeaderAddress(loadHeaderLinePrefs().showHeaderAddress !== false), []);
   const { user, toast } = useOs();
   const [templates, setTemplates] = useState<any[]>([]);
   const [savedDocs, setSavedDocs] = useState<any[]>([]);
@@ -255,7 +257,7 @@ export function LegalFormsStudioTab() {
               </div>
               <div className="text-end text-[10.5px] text-slate-300">
                 <div>Betterway Mortgages LLC</div>
-                <div>Al Nasr Plaza, Oud Metha, Dubai</div>
+                {showHeaderAddress && <div>Al Nasr Plaza, Oud Metha, Dubai</div>}
               </div>
             </div>
             <div className="p-6 space-y-4">

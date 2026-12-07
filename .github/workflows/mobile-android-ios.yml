@@ -6,8 +6,9 @@ on:
     workflows: ['Betterway OS v3 CI']
     types: [completed]
     branches: [main]
+  # main is built once, after CI passes (workflow_run above); pushes build only work branches.
   push:
-    branches: [main, 'claude/**']
+    branches: ['claude/**']
     paths:
       - 'mobile/**'
       - 'src/**'
