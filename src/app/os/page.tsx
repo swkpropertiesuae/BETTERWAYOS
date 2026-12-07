@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
+import { MobileAppDownloadCard } from '@/components/os/MobileAppDownloadCard';
 import { useInstantApi } from '@/lib/client-cache';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import { canSee, LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
@@ -510,6 +511,9 @@ export default function OsApplicationsLauncherPage() {
               </div>
             </section>
           )}
+
+          {/* GET THE MOBILE APP: Google Play listing, with the latest signed APK as a backup */}
+          {!needle && <MobileAppDownloadCard />}
 
           {/* ALL SECTIONS (Clean, Orderly, One After Another) */}
           {shown.length > 0 || editModules ? (
