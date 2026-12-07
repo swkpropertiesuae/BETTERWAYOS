@@ -100,6 +100,26 @@ already uses `os.betterwaymortgages.com`, so it needs no new build.
 Requests that skip Cloudflare are refused twice: the load balancer only accepts Cloudflare's IP ranges,
 and the app answers `ORIGIN_LOCKED` without the edge secret.
 
+## Using betterwaymortgages.ae
+
+The OS can run at `os.betterwaymortgages.ae` instead of (or as well as) the `.com` address. Nothing in the code
+changes; only settings do:
+
+1. Add `betterwaymortgages.ae` to Cloudflare (step 1) and put Cloudflare's nameservers at the `.ae` registrar.
+2. Stack parameter `DomainName` = `os.betterwaymortgages.ae`. Keep `WebsiteUrl` as the website's address.
+   On an existing stack, **Update** with the new value: a new certificate is requested; add its CNAME in the `.ae`
+   zone as in step 3.
+3. GitHub → Settings → Secrets and variables → Actions → **Variables**: `NEXT_PUBLIC_APP_URL` =
+   `https://os.betterwaymortgages.ae` and `BW_OS_URL` = `https://os.betterwaymortgages.ae` (used by the deploy, the
+   scheduled jobs and mobile builds).
+4. Step 5 in the `.ae` zone: CNAME `os` → `LoadBalancerDns` (proxied), Full (strict), and the Transform Rule with
+   hostname `os.betterwaymortgages.ae`.
+5. On the website Worker: `BW_OS_INTERNAL_URL` and the build variable `NEXT_PUBLIC_OS_URL` = the new address.
+6. The phone app trusts both addresses. New builds use `BW_OS_URL`; installed apps keep using the `.com` address
+   until updated, so keep `os.betterwaymortgages.com` pointing at the same load balancer until everyone has updated.
+   For both names to work at once, the certificate must cover both: request one in ACM for both names and set it on
+   the load balancer's HTTPS listener.
+
 ## Running it
 
 - **Deploy:** merge to `main`. Watch Actions; the job waits until the new containers are healthy.

@@ -23,6 +23,8 @@ test('rejects credentials in the URL and junk', () => {
 
 test('only hardcoded or build-time hosts are trusted in production', () => {
   assert.equal(isTrustedApiOrigin('https://os.betterwaymortgages.com'), true);
+  assert.equal(isTrustedApiOrigin('https://os.betterwaymortgages.ae'), true);
+  assert.equal(isTrustedApiOrigin('https://os.betterwaymortgages.ae.evil.com'), false);
   assert.equal(isTrustedApiOrigin('https://betterwayos.vercel.app.evil.com'), false);
   assert.equal(isTrustedApiOrigin('https://staging.example.com'), false);
   assert.equal(isTrustedApiOrigin('https://staging.example.com', ['staging.example.com']), true);
