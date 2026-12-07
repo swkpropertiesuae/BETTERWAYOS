@@ -80,7 +80,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -e
+          set -eo pipefail
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/betterway-release.jks"
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betterway-release.jks"
@@ -125,7 +125,7 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
         run: |
-          set -e
+          set -eo pipefail
           WS=$(ls -d *.xcworkspace | head -n1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGNING_IDENTITY="" build | tail -n 40
@@ -137,7 +137,7 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.com' }}
         run: |
-          set -e
+          set -eo pipefail
           WS=$(ls -d *.xcworkspace | head -n1); SCHEME="${WS%.xcworkspace}"
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO build | tail -n 20
@@ -173,7 +173,7 @@ jobs:
           IOS_STATUS: ${{ needs.build-ios.result }}
           COMMIT_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
         run: |
-          set -e
+          set -eo pipefail
           TAG=mobile-latest
           REPO="${{ github.repository }}"
           SHORT_SHA="${COMMIT_SHA:0:7}"
@@ -206,7 +206,7 @@ jobs:
           COMMIT_SHA: ${{ steps.release.outputs.commit_sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          set -e
+          set -eo pipefail
           if [ -z "$WEBHOOK_SECRET" ]; then
             echo "::notice::BW_CMS_REVALIDATE_SECRET / BW_INTAKE_HMAC_SECRET not configured — Betterway OS will still auto-detect the new release via GitHub Releases API."
             exit 0
