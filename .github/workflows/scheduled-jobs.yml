@@ -18,4 +18,5 @@ jobs:
     steps:
       - name: Trigger CBUAE / bank rates sync
         if: env.CRON_SECRET != ''
-        run: curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync" >/dev/null
+        run: |
+          curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync" >/dev/null
