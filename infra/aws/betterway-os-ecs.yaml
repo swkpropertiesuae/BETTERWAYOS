@@ -19,7 +19,7 @@ Parameters:
     Type: String
     AllowedValues: ['false', 'true']
     Default: 'false'
-    Description: Keep 'false' until the first image is in ECR (pushed by deploy-aws.yml), then update the stack to 'true'.
+    Description: Keep 'false' until the first image is in ECR (pushed by hand, see docs/AWS_CLOUDFLARE_DEPLOYMENT.md), then update the stack to 'true'.
   GitHubRepo:
     Type: String
     Default: swkpropertiesuae/BETTERWAYOS
@@ -238,7 +238,7 @@ Resources:
       TaskRoleArn: !GetAtt TaskRole.Arn
       ContainerDefinitions:
         - Name: betterway-os
-          # deploy-aws.yml pushes :latest and forces a new deployment, which pulls it again.
+          # Pushing :latest and forcing a new deployment pulls it again.
           Image: !Sub '${Repository.RepositoryUri}:latest'
           Essential: true
           PortMappings: [{ ContainerPort: 3001, Protocol: tcp }]

@@ -11,9 +11,13 @@ Phone app / browser ──► Cloudflare (os.betterwaymortgages.ae, proxied, SSL
                    Supabase (database, storage, realtime)
 ```
 
-Everything AWS is one CloudFormation stack: `infra/aws/betterway-os-ecs.yaml`. Each push to `main`
-builds the Docker image, pushes it to ECR and rolls the service with zero downtime
-(`.github/workflows/deploy-aws.yml`); a failed rollout rolls back by itself.
+**Today the OS runs on AWS Amplify**, connected to this repository: each merge to `main` goes live at
+`os.betterwaymortgages.ae` (a DNS-only Cloudflare CNAME to the Amplify app), and pull requests get an
+Amplify preview. Nothing below is needed for that.
+
+The rest of this guide is an optional move to ECS Fargate. Everything for it is one CloudFormation
+stack: `infra/aws/betterway-os-ecs.yaml`. There is no deploy workflow for it: build the Docker image,
+push it to ECR as `:latest` and force a new ECS deployment yourself (or add a workflow back).
 
 App Runner is not used: AWS closed it to new customers on 30 April 2026, and it never ran in me-central-1.
 
