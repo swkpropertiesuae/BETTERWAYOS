@@ -25,6 +25,8 @@ import {
   resolveDocumentPayload,
   type DocumentExportFormat,
   type ExportDocumentPayload,
+  loadHeaderLinePrefs,
+  saveHeaderLinePrefs,
 } from '@/lib/workspace/exporters';
 
 /**
@@ -64,6 +66,7 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
           watermarkText: 'BETTERWAY MORTGAGES LLC',
           footerNote:
             'Betterway Mortgages LLC · UAE Mortgage Advisory · AED 0 Client Broker Fee · Subject to CBUAE regulations & PDPL confidentiality.',
+          ...loadHeaderLinePrefs(),
           ...payload.branding,
           bypassPreview: false,
         },
@@ -304,6 +307,43 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
                         </button>
                       );
                     })}
+                    {b.showLetterhead !== false && (
+                      <div className="ms-3 space-y-1.5 border-s-2 border-[var(--bw-line)] ps-3">
+                        <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[var(--bw-muted)]">Letterhead lines</div>
+                        {(
+                          [
+                            ['showHeaderAddress', 'Office address', 'Al Nasr Plaza, Oud Metha · Dubai'],
+                            ['showHeaderContact', 'Email & website', 'advisory@… · betterwaymortgages.ae'],
+                            ['showHeaderLicence', 'Licence & statement', 'DET Licence · CBUAE-Aligned · AED 0 Broker Fee'],
+                          ] as const
+                        ).map(([key, label, sample]) => {
+                          const active = b[key] !== false;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                const next = { ...loadHeaderLinePrefs(), [key]: !active };
+                                saveHeaderLinePrefs(next);
+                                setBranding({ [key]: !active });
+                              }}
+                              className={`flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-start cursor-pointer transition ${
+                                active
+                                  ? 'border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] text-[var(--bw-ink)]'
+                                  : 'border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-muted)] line-through'
+                              }`}
+                            >
+                              <span className="min-w-0">
+                                <span className="block text-[11.5px] font-semibold">{label}</span>
+                                <span className="block truncate text-[10px] font-normal opacity-75">{sample}</span>
+                              </span>
+                              {active ? <Eye size={13} className="shrink-0 text-[var(--bw-primary)]" /> : <EyeOff size={13} className="shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Metadata Row Show/Hide */}

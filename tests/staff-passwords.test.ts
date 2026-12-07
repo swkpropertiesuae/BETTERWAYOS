@@ -99,7 +99,7 @@ describe('password rules', () => {
     expect(policy.passwordProblem('short1', '')).toMatch(/at least 10/);
     expect(policy.passwordProblem('onlyletterslong', '')).toMatch(/letters and numbers/);
     expect(policy.passwordProblem('asif-is-great-9', 'asif@x.ae')).toMatch(/email name/);
-    expect(policy.passwordProblem('Betterway@2026', '')).toMatch(/easy to guess/);
+    expect(policy.passwordProblem('Betterway#Office1', '')).toMatch(/easy to guess/);
   });
 
   it('makes random temporary passwords that pass the rules', () => {

@@ -10,6 +10,10 @@ import {
 
 export interface DocumentBrandingOptions {
   showLetterhead?: boolean;
+  /** Letterhead lines that can be hidden one by one (all shown by default). */
+  showHeaderAddress?: boolean;
+  showHeaderContact?: boolean;
+  showHeaderLicence?: boolean;
   showWatermark?: boolean;
   showFooter?: boolean;
   showMeta?: boolean;
@@ -152,6 +156,32 @@ export function maskBankNamesInText(text: string, bankAliases?: Record<string, s
   return out;
 }
 
+export type HeaderLinePrefs = Pick<DocumentBrandingOptions, 'showHeaderAddress' | 'showHeaderContact' | 'showHeaderLicence'>;
+const HEADER_LINE_PREFS_KEY = 'bw-doc-header-lines';
+
+/** The letterhead lines the user last chose to show or hide (remembered in this browser). */
+export function loadHeaderLinePrefs(): HeaderLinePrefs {
+  try {
+    if (typeof window === 'undefined') return {};
+    const raw = JSON.parse(window.localStorage.getItem(HEADER_LINE_PREFS_KEY) || '{}') as Record<string, unknown>;
+    const out: HeaderLinePrefs = {};
+    for (const k of ['showHeaderAddress', 'showHeaderContact', 'showHeaderLicence'] as const) {
+      if (typeof raw[k] === 'boolean') out[k] = raw[k] as boolean;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveHeaderLinePrefs(prefs: HeaderLinePrefs): void {
+  try {
+    if (typeof window !== 'undefined') window.localStorage.setItem(HEADER_LINE_PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* storage unavailable: the choice applies to this document only */
+  }
+}
+
 /** Applies view/hide filters and optional bank-name masking to a payload before HTML/Word/Image rendering. */
 export function resolveDocumentPayload(payload: ExportDocumentPayload): ExportDocumentPayload {
   const b = payload.branding ?? {};
@@ -186,6 +216,8 @@ export function resolveDocumentPayload(payload: ExportDocumentPayload): ExportDo
 
   return {
     ...payload,
+    // Remembered header-line choices apply unless this document sets its own.
+    branding: { ...loadHeaderLinePrefs(), ...b },
     title: tx(payload.title),
     subtitle: payload.subtitle ? tx(payload.subtitle) : undefined,
     badge: payload.badge ? tx(payload.badge) : undefined,
@@ -313,6 +345,13 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
         </div>`
       : '') + signatoryHtml;
 
+  const headerAddressHtml = b.showHeaderAddress !== false ? `<div>${escHtml(address)}</div>` : '';
+  const headerContactHtml = b.showHeaderContact !== false ? `<div>${escHtml(contact)}</div>` : '';
+  const headerLicenceHtml = (color: string) =>
+    b.showHeaderLicence !== false
+      ? `<div style="color:${color};font-weight:700;font-size:9.5px;margin-top:2px;">${escHtml(detLicence)}${escHtml(trnLine)} · ${escHtml(companyTagline)}</div>`
+      : '';
+
   const isEmeraldGloss = letterheadStyle === 'emerald-gloss';
   const isGoldSovereign = letterheadStyle === 'gold-sovereign';
 
@@ -329,9 +368,9 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
               </td>
               <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.55;color:#e4f5ef;">
                 <div style="font-weight:800;color:#ecd9a2;font-size:12.5px;letter-spacing:0.06em;">${escHtml(companyName)}</div>
-                <div>${escHtml(address)}</div>
-                <div>${escHtml(contact)}</div>
-                <div style="color:#b4ecd9;font-weight:700;font-size:9.5px;margin-top:2px;">${escHtml(detLicence)}${escHtml(trnLine)} · ${escHtml(companyTagline)}</div>
+                ${headerAddressHtml}
+                ${headerContactHtml}
+                ${headerLicenceHtml('#b4ecd9')}
               </td>
             </tr>
           </table>
@@ -345,9 +384,9 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
               </td>
               <td style="vertical-align:middle;text-align:right;font-size:10.5px;line-height:1.55;color:#445952;">
                 <div style="font-weight:800;color:#0f3d30;font-size:12px;letter-spacing:0.05em;">${escHtml(companyName)}</div>
-                <div>${escHtml(address)}</div>
-                <div>${escHtml(contact)}</div>
-                <div style="color:${brandTeal};font-weight:700;font-size:9.5px;margin-top:2px;">${escHtml(detLicence)}${escHtml(trnLine)} · ${escHtml(companyTagline)}</div>
+                ${headerAddressHtml}
+                ${headerContactHtml}
+                ${headerLicenceHtml(brandTeal)}
               </td>
             </tr>
           </table>
@@ -643,8 +682,13 @@ async function renderBrandedImage(rawPayload: ExportDocumentPayload, format: 'im
     ctx.fillText('BETTERWAY MORTGAGES LLC', width - padX, 58);
     ctx.fillStyle = '#4C615A';
     ctx.font = '400 15px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, UAE', width - padX, 84);
-    ctx.fillText(b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.ae', width - padX, 108);
+    // Hidden lines are skipped and the remaining ones move up.
+    const headerLines = [
+      b.showHeaderAddress !== false ? b.companyAddress || 'Al Nasr Plaza, Oud Metha · Dubai, UAE' : '',
+      b.showHeaderContact !== false ? b.companyContact || 'advisory@betterwaymortgages.com · betterwaymortgages.ae' : '',
+      b.showHeaderLicence !== false ? `${b.detLicence || 'DET Licence #1193921 · DUL CC5804'}${b.trn ? ` · TRN ${b.trn}` : ''}` : '',
+    ].filter(Boolean);
+    headerLines.forEach((line, idx) => ctx.fillText(line, width - padX, 80 + idx * 18));
     ctx.fillStyle = brandTeal;
     ctx.font = '700 14px "Segoe UI", Arial, sans-serif';
     ctx.fillText(`Ref: ${refCode} · ${dubaiDate} (GST)`, width - padX, 132);

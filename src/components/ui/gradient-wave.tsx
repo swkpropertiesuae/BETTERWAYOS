@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-this-alias -- WebGL helper keeps a reference for nested classes */
 "use client";
 import { useEffect, useRef } from "react";
 

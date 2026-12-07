@@ -89,6 +89,8 @@ export async function POST(req: Request) {
         hideBankNames,
         bankAliases,
         includeLongTermSummary: body.includeLongTermSummary === undefined ? true : Boolean(body.includeLongTermSummary),
+        showHeaderAddress: body.showHeaderAddress !== false,
+        showHeaderContact: body.showHeaderContact !== false,
       },
       input,
     );

@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { buildProposalWorkbook } from '@/lib/backup/proposal-workbook';
 import {
+  bankOptionDefaults,
   calculateProposal,
   DEFAULT_FEES,
   maxLtvPct,
@@ -93,6 +94,16 @@ describe('proposal sheet', () => {
     expect(r.problems.join(' ')).toMatch(/above the 80% maximum/);
     expect(r.problems.join(' ')).toMatch(/fixed rate/);
     expect(r.problems.join(' ')).toMatch(/same bank/);
+  });
+
+  it('allows the same bank twice with different loan types (RAKBANK STL and NSTL)', () => {
+    const stl = bankOptionDefaults('RAK', 'STL', 80, 300);
+    const nstl = bankOptionDefaults('RAK', 'NSTL', 80, 300);
+    const ok = calculateProposal(base([stl, nstl]));
+    expect(ok.problems.join(' ')).not.toMatch(/same bank/);
+    expect(ok.outcomes.every((o) => o && o.ok)).toBe(true);
+    const dup = calculateProposal(base([stl, { ...stl }]));
+    expect(dup.problems.join(' ')).toMatch(/Options 1 and 2 are the same bank and loan type/);
   });
 
   it('drops down payment, DLD and agency for refinances', () => {
