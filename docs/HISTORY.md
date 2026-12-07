@@ -5,6 +5,10 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Phone app no longer trusts the old Vercel addresses.** `betterwayos.vercel.app` and
+  `betterway-mortgages-os.vercel.app` are outside the company's Vercel project and still run an old build, so the app
+  never sends a token or password there and offers no "Vercel backup" server. The Hikvision relay now posts to
+  `os.betterwaymortgages.ae` by default.
 - **Demo account is off in production.** The demo account signs in with the Owner role, so on the live server
   `/api/v1/auth/demo-account` now returns 403, the normal login refuses the demo email, existing demo sessions are
   rejected, and the demo buttons are hidden on the web login page and in release phone builds. It still works in
