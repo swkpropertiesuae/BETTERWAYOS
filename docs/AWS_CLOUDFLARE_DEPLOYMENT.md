@@ -120,6 +120,23 @@ changes; only settings do:
    For both names to work at once, the certificate must cover both: request one in ACM for both names and set it on
    the load balancer's HTTPS listener.
 
+### Before the AWS stack is up: Cloudflare Worker in front of Vercel
+
+The `betterwaymortgages.ae` zone is already on Cloudflare (the website Worker `betterway-mortgages` serves the apex
+and `www`). Until the AWS stack runs, the OS can be served at `os.betterwaymortgages.ae` by the Worker
+`betterway-os-edge`, which proxies to the Vercel production deployment:
+
+1. Worker `betterway-os-edge` → Settings → Variables: `AWS_BACKEND_ORIGIN` = `https://betterwayos-rouge.vercel.app`
+   (the project's production `.vercel.app` address), `PUBLIC_HOSTNAME` = `os.betterwaymortgages.ae`.
+2. Worker → Settings → Domains & Routes → **Add custom domain** → `os.betterwaymortgages.ae`.
+3. Vercel → project `betterwayos` → Environment Variables: add `https://os.betterwaymortgages.ae` to
+   `BW_ALLOWED_ORIGINS` and redeploy, or sign-in and every form post is refused as cross-site.
+4. Vercel must also hold the runtime secrets from step 2 (`NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `BW_SESSION_SECRET`, …). Without them `/api/health` answers `unavailable`.
+
+When the AWS stack is ready, remove the Worker's custom domain and add the proxied CNAME `os` → `LoadBalancerDns`
+as in step 5.
+
 ## Running it
 
 - **Deploy:** merge to `main`. Watch Actions; the job waits until the new containers are healthy.
