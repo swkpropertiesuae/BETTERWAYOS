@@ -14,7 +14,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Optional public build-time env vars (pass via --build-arg in CI/ECR builds)
 ARG NEXT_PUBLIC_SUPABASE_URL
 ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ARG NEXT_PUBLIC_APP_URL=https://os.betterwaymortgages.com
+ARG NEXT_PUBLIC_APP_URL=https://os.betterwaymortgages.ae
 ARG NEXT_PUBLIC_DEMO_MODE=false
 
 ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL

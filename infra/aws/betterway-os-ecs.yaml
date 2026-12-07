@@ -1,17 +1,22 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >
   Betterway OS production backend on Amazon ECS Fargate (me-central-1) behind an Application Load
-  Balancer that only accepts Cloudflare traffic. Cloudflare proxies os.betterwaymortgages.com to the
+  Balancer that only accepts Cloudflare traffic. Cloudflare proxies os.betterwaymortgages.ae to the
   ALB (SSL mode Full (strict)) and adds X-Betterway-Edge-Secret. See docs/AWS_CLOUDFLARE_DEPLOYMENT.md.
 
 Parameters:
   DomainName:
     Type: String
-    Default: os.betterwaymortgages.com
+    Default: os.betterwaymortgages.ae
     Description: Public hostname served through Cloudflare. The ALB's TLS certificate is issued for it.
   WebsiteUrl:
     Type: String
-    Default: https://betterwaymortgages.com
+    Default: https://betterwaymortgages.ae
+    Description: The public website's address (CORS for the CMS and status feeds).
+  AdditionalAllowedOrigins:
+    Type: String
+    Default: https://os.betterwaymortgages.com,https://betterwaymortgages.com
+    Description: Comma-separated extra origins allowed to post to the OS (old addresses during the move). Empty for none.
   SecretArn:
     Type: String
     Description: ARN of the Secrets Manager secret (one JSON object of runtime variables, e.g. SUPABASE_SERVICE_ROLE_KEY).
@@ -251,7 +256,7 @@ Resources:
             - { Name: NEXT_PUBLIC_DEMO_MODE, Value: 'false' }
             - { Name: NEXT_PUBLIC_APP_URL, Value: !Sub 'https://${DomainName}' }
             - { Name: BW_WEBSITE_URL, Value: !Ref WebsiteUrl }
-            - { Name: BW_ALLOWED_ORIGINS, Value: !Sub 'https://${DomainName},${WebsiteUrl}' }
+            - { Name: BW_ALLOWED_ORIGINS, Value: !Sub 'https://${DomainName},${WebsiteUrl},${AdditionalAllowedOrigins}' }
           Secrets:
             # The whole JSON secret; scripts/start-server.mjs expands it into environment variables.
             - { Name: BW_SECRETS_JSON, ValueFrom: !Ref SecretArn }
