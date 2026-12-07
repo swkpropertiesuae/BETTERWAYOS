@@ -5,6 +5,8 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Phone app builds Android only.** The mobile workflow skips iOS until the repository variable `BW_BUILD_IOS`
+  is set to `true`.
 - **Staff can change their own password.** New page **Settings → My password** (`/os/account`) for every role.
   Owners, the HR Manager and Office Admin can also give a staff member a new temporary password there; only an
   Owner can reset an Owner. Every change and reset is written to the audit log.

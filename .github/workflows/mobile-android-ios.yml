@@ -44,7 +44,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npx expo lint
-      - run: npx expo export --platform ios --platform android --output-dir dist
+      - run: npx expo export --platform android --output-dir dist
 
   build-android:
     name: Android APK & Play Store AAB
@@ -101,6 +101,8 @@ jobs:
 
   build-ios:
     name: iOS IPA (unsigned) & Simulator app
+    # Paused: only Android is built. Set the repository variable BW_BUILD_IOS to 'true' to build iOS again.
+    if: vars.BW_BUILD_IOS == 'true'
     needs: verify
     runs-on: macos-latest
     timeout-minutes: 45
