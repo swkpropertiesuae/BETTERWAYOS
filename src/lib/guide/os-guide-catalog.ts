@@ -1017,6 +1017,13 @@ export const PAGE_GUIDES: Record<string, PageGuideInfo> = {
     whoUsesIt: 'All Staff',
     visualType: 'docs-vault-tools',
   },
+  '/os/account': {
+    title: 'My Password',
+    summary: 'Change your own sign-in password, or give a staff member a new temporary password.',
+    whyUsed: 'Keeps every account protected with a password only its owner knows.',
+    whoUsesIt: 'All Staff · Owners, HR & Office Admin for resets',
+    visualType: 'comms-field-owner',
+  },
   '/os/settings': {
     title: 'Company Settings',
     summary: 'Configure Oud Metha office Wi-Fi, GPS geofence, reception QR code, and website integration.',

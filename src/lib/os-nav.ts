@@ -24,6 +24,7 @@ import {
   FileCheck2,
   FileCode2,
   FileLock2,
+  Lock,
   FileSignature,
   FileSpreadsheet,
   FileText,
@@ -380,6 +381,7 @@ export const NAV: NavSection[] = [
       { label: 'Company settings', to: '/os/settings', icon: Settings, access: 'admin', desc: 'Office Wi-Fi, geofence, reception QR and website sync' },
       { label: 'Role & Access Checklist', to: '/os/roles-access', icon: ShieldCheck, access: 'admin', desc: 'Interactive 40-permission checklist for all 7 roles & individual staff' },
       { label: 'Roles & access', to: '/os/master-log/roles_permissions', icon: Settings2, access: 'admin', desc: 'Master Log role permission registry' },
+      { label: 'My password', to: '/os/account', icon: Lock, desc: 'Change your sign-in password; Owners, HR and Office Admin can reset staff passwords' },
     ],
   },
 ];
