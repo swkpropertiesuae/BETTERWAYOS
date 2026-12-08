@@ -549,7 +549,7 @@ export default function SettingsPage() {
               lkStatus?.configured
                 ? lkStatus.source === 'env'
                   ? 'Connected · Amplify Env Vars'
-                  : 'Connected · Owner Settings'
+                  : 'Connected · OS Settings'
                 : 'Not Connected Yet'
             }
             tone={lkStatus?.configured ? 'emerald' : 'gold'}
@@ -617,7 +617,7 @@ export default function SettingsPage() {
             </div>
           )}
 
-          {lkStatus?.canEdit && (
+          {lkStatus?.canEdit ? (
             <div className="sm:col-span-3 flex flex-wrap items-center gap-2 pt-1">
               {!lkStatus?.envLocked && (
                 <button
@@ -646,6 +646,10 @@ export default function SettingsPage() {
                   Disconnect
                 </button>
               )}
+            </div>
+          ) : (
+            <div className="sm:col-span-3 rounded-xl bg-[var(--bw-gold-tint)] border border-[var(--bw-gold-line)]/40 p-2.5 text-xs text-[var(--bw-gold-ink)] flex items-center gap-2">
+              <Lock size={13} /> Only Owners &amp; Office Admin can configure LiveKit calling credentials.
             </div>
           )}
         </form>

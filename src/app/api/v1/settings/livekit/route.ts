@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireOwner, requireSession } from '@/lib/auth/session';
+import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
 import {
   clearLiveKitConfig,
@@ -8,24 +8,34 @@ import {
   testLiveKitConnection,
 } from '@/lib/calls/livekit';
 
+const LIVEKIT_ADMIN_ROLES = new Set(['OWNER', 'OFFICE_ADMIN']);
+
+async function requireLiveKitAdmin() {
+  const auth = await requireSession();
+  if ('error' in auth) return auth;
+  if (!LIVEKIT_ADMIN_ROLES.has(auth.user.role)) {
+    return {
+      error: NextResponse.json(
+        { error: 'FORBIDDEN: LiveKit calling configuration is restricted to Owners & Office Admin.' },
+        { status: 403 },
+      ),
+    };
+  }
+  return auth;
+}
+
 /**
  * GET /api/v1/settings/livekit
  * Returns masked LiveKit server status (OWNER & OFFICE_ADMIN only; never exposes API secret).
  */
 export async function GET() {
-  const auth = await requireSession();
+  const auth = await requireLiveKitAdmin();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
-    return NextResponse.json(
-      { error: 'FORBIDDEN: LiveKit calling configuration is restricted to Owners & Office Admin.' },
-      { status: 403 },
-    );
-  }
   const status = await getLiveKitStatus();
   return NextResponse.json(
     {
       ...status,
-      canEdit: auth.user.role === 'OWNER' && !auth.user.isDemoAccount,
+      canEdit: LIVEKIT_ADMIN_ROLES.has(auth.user.role) && !auth.user.isDemoAccount,
     },
     { headers: { 'Cache-Control': 'no-store' } },
   );
@@ -33,10 +43,10 @@ export async function GET() {
 
 /**
  * PATCH /api/v1/settings/livekit
- * Owner-only save or clear of LiveKit Cloud / self-hosted credentials in `app_settings`.
+ * Owner & Office Admin save or clear of LiveKit Cloud / self-hosted credentials in `app_settings`.
  */
 export async function PATCH(req: Request) {
-  const auth = await requireOwner();
+  const auth = await requireLiveKitAdmin();
   if ('error' in auth) return auth.error;
   if (auth.user.isDemoAccount) {
     return NextResponse.json({ error: 'Demo sandbox cannot modify live LiveKit calling credentials.' }, { status: 403 });
@@ -76,10 +86,10 @@ export async function PATCH(req: Request) {
 
 /**
  * POST /api/v1/settings/livekit
- * Owner-only live handshake test against LiveKit RoomService + token signing probe.
+ * Owner & Office Admin live handshake test against LiveKit RoomService + token signing probe.
  */
 export async function POST(req: Request) {
-  const auth = await requireOwner();
+  const auth = await requireLiveKitAdmin();
   if ('error' in auth) return auth.error;
   if (auth.user.isDemoAccount) {
     return NextResponse.json({ error: 'Demo sandbox cannot test external LiveKit servers.' }, { status: 403 });

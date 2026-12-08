@@ -35,10 +35,12 @@ describe('3D App Icon, Mobile Chat Orientation & LiveKit Real Calling Contracts'
     expect(maskLiveKitKey('')).toBe('');
   });
 
-  it('2. Protects /api/v1/settings/livekit behind Owner RBAC and never echoes raw secrets', () => {
+  it('2. Protects /api/v1/settings/livekit behind Owner & Office Admin RBAC and never echoes raw secrets', () => {
     const route = read('src/app/api/v1/settings/livekit/route.ts');
     expect(route).toContain('requireSession');
-    expect(route).toContain('requireOwner');
+    expect(route).toContain('requireLiveKitAdmin');
+    expect(route).toContain("'OWNER'");
+    expect(route).toContain("'OFFICE_ADMIN'");
     expect(route).toContain('isDemoAccount');
     expect(route).toContain('testLiveKitConnection');
     expect(route).toContain('saveLiveKitConfig');
