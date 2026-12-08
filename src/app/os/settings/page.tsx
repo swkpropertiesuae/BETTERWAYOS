@@ -10,10 +10,12 @@ import {
   Lock,
   MapPin,
   QrCode,
+  Radio,
   RefreshCw,
   Shield,
   ShieldCheck,
   Trash2,
+  Video,
   Wifi,
 } from '@/components/ui/icons';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
@@ -29,6 +31,24 @@ interface SettingsPayload {
   canEditSecurity: boolean;
 }
 
+interface LiveKitStatusPayload {
+  configured: boolean;
+  source: 'env' | 'settings' | 'none';
+  url: string;
+  apiKeyPreview: string;
+  envLocked: boolean;
+  updatedAt: string | null;
+  canEdit: boolean;
+}
+
+interface LiveKitTestPayload {
+  ok: boolean;
+  latencyMs?: number;
+  normalizedUrl?: string;
+  activeRoomsCount?: number;
+  error?: string;
+}
+
 export default function SettingsPage() {
   const [data, setData] = useState<SettingsPayload | null>(null);
   const [notice, setNotice] = useState('');
@@ -37,6 +57,15 @@ export default function SettingsPage() {
   const [syncBusy, setSyncBusy] = useState(false);
   const [cleanBusy, setCleanBusy] = useState(false);
   const [cleanConfirm, setCleanConfirm] = useState('');
+
+  // LiveKit real calling configuration
+  const [lkStatus, setLkStatus] = useState<LiveKitStatusPayload | null>(null);
+  const [lkUrl, setLkUrl] = useState('');
+  const [lkKey, setLkKey] = useState('');
+  const [lkSecret, setLkSecret] = useState('');
+  const [lkBusy, setLkBusy] = useState(false);
+  const [lkTestBusy, setLkTestBusy] = useState(false);
+  const [lkTestResult, setLkTestResult] = useState<LiveKitTestPayload | null>(null);
 
   const [wifiSsid, setWifiSsid] = useState<string>(OFFICIAL_OFFICE_WIFI.ssid);
   const [wifiBssid, setWifiBssid] = useState<string>(OFFICIAL_OFFICE_WIFI.referenceStationMac);
@@ -52,7 +81,15 @@ export default function SettingsPage() {
   const [graceMin, setGraceMin] = useState(String(OFFICIAL_OFFICE_WIFI.graceMinutes));
 
   const load = useCallback(async () => {
-    const r = await fetch('/api/v1/settings', { cache: 'no-store' });
+    const [r, lkRes] = await Promise.all([
+      fetch('/api/v1/settings', { cache: 'no-store' }),
+      fetch('/api/v1/settings/livekit', { cache: 'no-store' }),
+    ]);
+    if (lkRes.ok) {
+      const lk = (await lkRes.json()) as LiveKitStatusPayload;
+      setLkStatus(lk);
+      if (lk.url) setLkUrl(lk.url);
+    }
     if (!r.ok) return;
     const j = (await r.json()) as SettingsPayload;
     setData(j);
@@ -75,6 +112,84 @@ export default function SettingsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function saveLiveKit(e: React.FormEvent) {
+    e.preventDefault();
+    setLkBusy(true);
+    setError('');
+    setNotice('');
+    setLkTestResult(null);
+    try {
+      const r = await fetch('/api/v1/settings/livekit', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: lkUrl.trim(),
+          apiKey: lkKey.trim(),
+          ...(lkSecret.trim() ? { apiSecret: lkSecret.trim() } : {}),
+        }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Could not save LiveKit credentials');
+      setLkStatus(j);
+      setLkUrl(j.url || lkUrl);
+      setLkKey('');
+      setLkSecret('');
+      setNotice(`LiveKit calling server connected (${j.url}). Web OS & Mobile voice/video calls are live immediately.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'LiveKit save failed');
+    } finally {
+      setLkBusy(false);
+    }
+  }
+
+  async function testLiveKit() {
+    setLkTestBusy(true);
+    setError('');
+    setLkTestResult(null);
+    try {
+      const r = await fetch('/api/v1/settings/livekit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(lkUrl.trim() ? { url: lkUrl.trim() } : {}),
+          ...(lkKey.trim() ? { apiKey: lkKey.trim() } : {}),
+          ...(lkSecret.trim() ? { apiSecret: lkSecret.trim() } : {}),
+        }),
+      });
+      const j = (await r.json()) as LiveKitTestPayload;
+      setLkTestResult(j);
+    } catch (err: unknown) {
+      setLkTestResult({ ok: false, error: err instanceof Error ? err.message : 'Test request failed' });
+    } finally {
+      setLkTestBusy(false);
+    }
+  }
+
+  async function clearLiveKit() {
+    setLkBusy(true);
+    setError('');
+    setNotice('');
+    setLkTestResult(null);
+    try {
+      const r = await fetch('/api/v1/settings/livekit', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'clear' }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || 'Could not clear LiveKit settings');
+      setLkStatus(j);
+      setLkUrl(j.url || '');
+      setLkKey('');
+      setLkSecret('');
+      setNotice('Cleared saved LiveKit credentials from Owner Settings.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Clear failed');
+    } finally {
+      setLkBusy(false);
+    }
+  }
 
   function pinDetectedOfficeIp() {
     const ip = data?.detectedClientIp?.trim();
@@ -415,6 +530,128 @@ export default function SettingsPage() {
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* LiveKit Real Calling Server (Voice & Video SFU — Web OS + Android/iOS Mobile) */}
+      <div id="livekit" className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-extrabold flex items-center gap-1.5">
+              <Video size={15} className="text-[var(--bw-emerald)]" /> LiveKit Real Calling Server (Web &amp; Mobile Voice / Video)
+            </h2>
+            <p className="text-[11px] text-[var(--bw-muted)] mt-0.5">
+              Powers real-time 1:1 and desk group voice/video calls across Android, iOS, and Web Betterway Inside. Works with <strong>LiveKit Cloud</strong> (free tier) or self-hosted <code>deploy/livekit</code>.
+            </p>
+          </div>
+          <StatusPill
+            label={
+              lkStatus?.configured
+                ? lkStatus.source === 'env'
+                  ? 'Connected · Amplify Env Vars'
+                  : 'Connected · Owner Settings'
+                : 'Not Connected Yet'
+            }
+            tone={lkStatus?.configured ? 'emerald' : 'gold'}
+          />
+        </div>
+
+        {lkStatus?.envLocked && (
+          <div className="rounded-xl bg-[var(--bw-primary-tint)] border border-[var(--bw-primary-line)]/40 p-3 text-xs text-[var(--bw-primary-ink)]">
+            Active credentials are loaded from AWS Amplify environment variables (<code>LIVEKIT_URL</code>, <code>LIVEKIT_API_KEY</code>, <code>LIVEKIT_API_SECRET</code>) for <strong>{lkStatus.url}</strong> (Key: <code>{lkStatus.apiKeyPreview}</code>). Click <strong>Test Connection</strong> below to verify reachability.
+          </div>
+        )}
+
+        <form onSubmit={saveLiveKit} className="grid sm:grid-cols-3 gap-3 text-xs">
+          <div className="sm:col-span-3">
+            <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">
+              <Radio size={11} className="inline mr-1" /> LiveKit WebSocket URL (wss://…)
+            </label>
+            <input
+              disabled={!lkStatus?.canEdit || lkStatus?.envLocked}
+              value={lkUrl}
+              onChange={(e) => setLkUrl(e.target.value)}
+              placeholder="wss://betterway-xxxx.livekit.cloud"
+              className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
+            />
+          </div>
+          <div className="sm:col-span-1">
+            <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">
+              LiveKit API Key {lkStatus?.apiKeyPreview ? `(Saved: ${lkStatus.apiKeyPreview})` : ''}
+            </label>
+            <input
+              disabled={!lkStatus?.canEdit || lkStatus?.envLocked}
+              value={lkKey}
+              onChange={(e) => setLkKey(e.target.value)}
+              placeholder={lkStatus?.apiKeyPreview ? 'Enter new key to replace…' : 'APIxxxxxxxxxxxx'}
+              autoComplete="off"
+              className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">
+              LiveKit API Secret {lkStatus?.configured && !lkStatus?.envLocked ? '(stored securely — leave blank to keep existing)' : ''}
+            </label>
+            <input
+              type="password"
+              disabled={!lkStatus?.canEdit || lkStatus?.envLocked}
+              value={lkSecret}
+              onChange={(e) => setLkSecret(e.target.value)}
+              placeholder={lkStatus?.configured ? '••••••••••••••••••••••••' : 'Paste LiveKit API Secret'}
+              autoComplete="new-password"
+              className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
+            />
+          </div>
+
+          {lkTestResult && (
+            <div
+              className={`sm:col-span-3 rounded-xl p-3 text-xs font-semibold border ${
+                lkTestResult.ok
+                  ? 'bg-[var(--bw-primary-tint)] border-[var(--bw-primary-line)] text-[var(--bw-primary-ink)]'
+                  : 'bg-[var(--bw-danger-tint)] border-[var(--bw-danger-line)]/40 text-[var(--bw-danger)]'
+              }`}
+            >
+              {lkTestResult.ok
+                ? `LiveKit handshake verified (${lkTestResult.latencyMs ?? 0}ms) · ${lkTestResult.normalizedUrl} · ${lkTestResult.activeRoomsCount ?? 0} active room(s). Real voice & video calls are ready!`
+                : `Connection test failed: ${lkTestResult.error || 'Could not reach LiveKit server.'}`}
+            </div>
+          )}
+
+          {lkStatus?.canEdit && (
+            <div className="sm:col-span-3 flex flex-wrap items-center gap-2 pt-1">
+              {!lkStatus?.envLocked && (
+                <button
+                  type="submit"
+                  disabled={lkBusy}
+                  className="rounded-xl bg-[var(--bw-primary-hover)] text-white px-4 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {lkBusy ? 'Saving…' : 'Save LiveKit Credentials'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={lkTestBusy}
+                onClick={() => void testLiveKit()}
+                className="rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] hover:bg-[var(--bw-panel)] hover:text-white px-4 py-2 text-xs font-bold cursor-pointer transition disabled:opacity-50"
+              >
+                {lkTestBusy ? 'Testing Handshake…' : 'Test LiveKit Connection'}
+              </button>
+              {lkStatus.source === 'settings' && (
+                <button
+                  type="button"
+                  disabled={lkBusy}
+                  onClick={() => void clearLiveKit()}
+                  className="rounded-xl border border-[var(--bw-danger-line)]/40 text-[var(--bw-danger)] px-3 py-2 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Disconnect
+                </button>
+              )}
+            </div>
+          )}
+        </form>
+
+        <div className="rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] p-3 text-[11px] text-[var(--bw-muted)] leading-relaxed">
+          <strong className="text-[var(--bw-ink)]">1-Minute LiveKit Cloud Setup:</strong> Create a free project at <strong>cloud.livekit.io</strong> → open <strong>Settings → Keys</strong> → copy the <strong>WebSocket URL</strong> (<code>wss://…livekit.cloud</code>), <strong>API Key</strong>, and <strong>API Secret</strong> above, click <strong>Test LiveKit Connection</strong>, then <strong>Save</strong>. Alternatively run <code>deploy/livekit/setup.sh</code> on your own Ubuntu VPS or set <code>LIVEKIT_URL</code>, <code>LIVEKIT_API_KEY</code>, <code>LIVEKIT_API_SECRET</code> in AWS Amplify Environment Variables.
         </div>
       </div>
 

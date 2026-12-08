@@ -228,15 +228,17 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.header, { paddingTop: insets.top + space.md }]}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         {subtitle ? (
-          <Txt variant="caption" tone="muted" style={{ marginBottom: 2, fontWeight: '600' }}>
+          <Txt variant="caption" tone="muted" numberOfLines={1} style={{ marginBottom: 2, fontWeight: '600' }}>
             {subtitle}
           </Txt>
         ) : null}
-        <Txt variant="display">{title}</Txt>
+        <Txt variant="display" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76}>
+          {title}
+        </Txt>
       </View>
-      {right}
+      {right ? <View style={{ flexShrink: 0 }}>{right}</View> : null}
     </View>
   );
 }
@@ -244,9 +246,11 @@ export function ScreenHeader({ title, subtitle, right }: { title: string; subtit
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <View style={styles.sectionHeader}>
-      <Txt variant="h2">{title}</Txt>
+      <Txt variant="h2" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
+        {title}
+      </Txt>
       {action ? (
-        <Pressable hitSlop={10} onPress={onAction}>
+        <Pressable hitSlop={10} onPress={onAction} style={{ flexShrink: 0 }}>
           <Txt variant="caption" tone="primary" style={{ fontWeight: '600' }}>
             {action}
           </Txt>

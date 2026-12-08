@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -138,7 +138,10 @@ export default function CheckIn() {
         </Txt>
       </View>
 
-      <View style={styles.center}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.center, { paddingBottom: Math.max(insets.bottom, space.xl) + space.md }]}
+        showsVerticalScrollIndicator={false}>
         {mode === 'my_badge' ? (
           <View style={styles.panel}>
             <Txt variant="label" style={{ color: Brand.goldGleam }}>
@@ -152,7 +155,7 @@ export default function CheckIn() {
             </Txt>
             <View style={styles.qrBox}>
               {badgeQr ? (
-                <Image source={{ uri: badgeQr }} style={{ width: 210, height: 210 }} contentFit="contain" />
+                <Image source={{ uri: badgeQr }} style={{ width: 200, height: 200 }} contentFit="contain" />
               ) : (
                 <Txt variant="caption" style={{ color: INK }}>
                   Loading signed badge…
@@ -206,7 +209,7 @@ export default function CheckIn() {
             <Button title="Scan again" kind="gold" onPress={retry} style={{ alignSelf: 'stretch' }} />
           </View>
         )}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -240,7 +243,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(7,14,26,0.78)',
   },
   glass: { backgroundColor: 'rgba(255,255,255,0.14)', borderColor: 'transparent' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   frame: { width: 250, height: 250, borderRadius: radius.xl, borderWidth: 3, borderColor: Brand.gold },
   hint: {
     marginTop: space.xl,

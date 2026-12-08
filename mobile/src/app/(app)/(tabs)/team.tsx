@@ -36,9 +36,9 @@ export default function Team() {
             <Card onPress={() => router.push({ pathname: '/staff/[id]', params: { id: m.userId } })}>
               <Row>
                 <Avatar name={m.name} initials={m.initials} url={m.avatarUrl} size={48} online={m.checkedInToday} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Row style={{ justifyContent: 'space-between', gap: 8 }}>
+                    <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
                       {m.name}
                     </Txt>
                     {m.criticalCount ? <Badge label={`${m.criticalCount} critical`} tone="danger" /> : null}
@@ -47,10 +47,10 @@ export default function Team() {
                     {m.designation} · {m.checkedInToday ? 'In office' : 'Not checked in'}
                   </Txt>
                   <Row style={{ gap: space.sm }}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <ProgressBar value={total ? m.doneCount / total : 0} color={t.success} />
                     </View>
-                    <Txt variant="caption" tone="faint">
+                    <Txt variant="caption" tone="faint" style={{ flexShrink: 0 }}>
                       {m.openCount} open
                     </Txt>
                   </Row>

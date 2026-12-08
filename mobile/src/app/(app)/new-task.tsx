@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Avatar, Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
@@ -29,6 +30,7 @@ function fmtBytes(n?: number | null): string {
 
 export default function NewTask() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { assignee, caseId, caseLabel } = useLocalSearchParams<{ assignee?: string; caseId?: string; caseLabel?: string }>();
   const { user } = useAuth();
   const canAssign = isSupervisor(user);
@@ -107,7 +109,7 @@ export default function NewTask() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
-      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg, paddingBottom: 64 }}
+      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg, paddingBottom: Math.max(insets.bottom, space.xl) + space.xxl }}
       keyboardShouldPersistTaps="handled">
       <View>
         <Txt variant="title">Assign a task</Txt>

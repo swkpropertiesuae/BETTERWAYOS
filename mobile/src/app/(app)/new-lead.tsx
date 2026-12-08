@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -17,6 +18,7 @@ const PROFILES = [
 
 export default function NewLead() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [price, setPrice] = useState('');
@@ -58,7 +60,10 @@ export default function NewLead() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
+      keyboardShouldPersistTaps="handled">
       <Txt variant="title">New enquiry</Txt>
       <Field label="Client name" value={name} onChangeText={setName} autoFocus textContentType="name" maxLength={160} />
       <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="+971 5x xxx xxxx" textContentType="telephoneNumber" maxLength={40} />
@@ -82,11 +87,11 @@ export default function NewLead() {
           ))}
         </Row>
       </View>
-      <Row style={{ gap: space.md }}>
-        <View style={{ flex: 1 }}>
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Property price (AED)" value={price} onChangeText={setPrice} keyboardType="number-pad" />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Monthly income" value={income} onChangeText={setIncome} keyboardType="number-pad" />
         </View>
       </Row>

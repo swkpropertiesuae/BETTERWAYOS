@@ -127,7 +127,7 @@ export default function Pipeline() {
           <View style={{ paddingHorizontal: space.xl }}>
             <Card>
               <Row>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                   <Txt variant="bodyStrong" numberOfLines={1}>
                     {l.contact_name}
                   </Txt>
@@ -135,7 +135,7 @@ export default function Pipeline() {
                     {l.reference_code} · {l.source_channel} · {l.contact_phone_masked}
                   </Txt>
                 </View>
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <View style={{ alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
                   <Badge label={humanize(l.status)} tone={/won|converted/i.test(l.status) ? 'success' : /lost|junk/i.test(l.status) ? 'danger' : 'info'} />
                   <Txt variant="caption" tone="faint">
                     {timeAgo(l.created_at)}
@@ -166,22 +166,22 @@ export default function Pipeline() {
             <Card onPress={() => router.push({ pathname: '/case/[id]', params: { id: c.id } })}>
               <Row style={{ alignItems: 'flex-start' }}>
                 <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: st.accentHex }} />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <Row style={{ justifyContent: 'space-between', gap: 8 }}>
+                    <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>
                       {c.borrower_name}
                     </Txt>
-                    <Txt variant="bodyStrong">{aed(c.requested_loan_aed)}</Txt>
+                    <Txt variant="bodyStrong" style={{ flexShrink: 0 }}>{aed(c.requested_loan_aed)}</Txt>
                   </Row>
                   <Txt variant="caption" tone="muted" numberOfLines={1}>
                     {c.case_code} · {c.mortgage_type}
                   </Txt>
-                  <Row style={{ gap: 6, marginTop: 4 }}>
+                  <Row style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                     <Badge label={`${String(st.order).padStart(2, '0')} ${st.shortLabel}`} tone="info" />
-                    <Txt variant="caption" tone="faint" numberOfLines={1} style={{ flex: 1 }}>
+                    <Txt variant="caption" tone="faint" numberOfLines={1} style={{ flex: 1, minWidth: 60 }}>
                       {[c.community, c.emirate].filter(Boolean).join(', ')}
                     </Txt>
-                    <Txt variant="caption" tone="faint">
+                    <Txt variant="caption" tone="faint" style={{ flexShrink: 0 }}>
                       {timeAgo(c.updated_at)}
                     </Txt>
                   </Row>

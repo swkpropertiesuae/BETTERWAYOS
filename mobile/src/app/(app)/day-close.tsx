@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -8,6 +9,7 @@ import { space, useTheme } from '@/lib/theme';
 
 export default function DayClose() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const [calls, setCalls] = useState('');
   const [enquiries, setEnquiries] = useState('');
   const [progressed, setProgressed] = useState('');
@@ -44,18 +46,21 @@ export default function DayClose() {
   };
 
   const n = (v: string, set: (s: string) => void, label: string) => (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, minWidth: 92 }}>
       <Field label={label} value={v} onChangeText={(s) => set(s.replace(/\D/g, ''))} keyboardType="number-pad" />
     </View>
   );
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
+      keyboardShouldPersistTaps="handled">
       <View>
         <Txt variant="title">Daily close</Txt>
         <Txt tone="muted">Owners see this on their Command screen.</Txt>
       </View>
-      <Row style={{ gap: space.md }}>
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
         {n(calls, setCalls, 'Calls')}
         {n(enquiries, setEnquiries, 'Enquiries')}
         {n(progressed, setProgressed, 'Cases moved')}

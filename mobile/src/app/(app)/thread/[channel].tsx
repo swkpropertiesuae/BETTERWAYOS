@@ -377,20 +377,38 @@ export default function Thread() {
       <Stack.Screen
         options={{
           title: title ?? 'Chat',
+          headerTitleStyle: { color: t.text, fontFamily: fontFor(800), fontSize: 16 },
           headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {peerId || !isDm ? (
                 <>
-                  <Pressable onPress={() => startCall(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel={isDm ? 'Video call' : 'Group video call'}>
-                    <Icon name="video" size={22} color={t.text} />
+                  <Pressable
+                    onPress={() => startCall(true)}
+                    disabled={calling}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={isDm ? 'Video call' : 'Group video call'}
+                    style={[styles.headerActionBtn, { backgroundColor: t.surfaceAlt, opacity: calling ? 0.5 : 1 }]}>
+                    <Icon name="video" size={18} color={t.text} />
                   </Pressable>
-                  <Pressable onPress={() => startCall(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel={isDm ? 'Voice call' : 'Group voice call'}>
-                    <Icon name="call" size={20} color={t.text} />
+                  <Pressable
+                    onPress={() => startCall(false)}
+                    disabled={calling}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={isDm ? 'Voice call' : 'Group voice call'}
+                    style={[styles.headerActionBtn, { backgroundColor: t.surfaceAlt, opacity: calling ? 0.5 : 1 }]}>
+                    <Icon name="call" size={17} color={t.text} />
                   </Pressable>
                 </>
               ) : null}
-              <Pressable onPress={toggleMute} hitSlop={10} accessibilityRole="button" accessibilityLabel={muted ? 'Unmute notifications' : 'Mute notifications'}>
-                <Icon name={muted ? 'bellOff' : 'bell'} size={20} color={muted ? t.textFaint : t.text} />
+              <Pressable
+                onPress={toggleMute}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={muted ? 'Unmute notifications' : 'Mute notifications'}
+                style={[styles.headerActionBtn, { backgroundColor: t.surfaceAlt }]}>
+                <Icon name={muted ? 'bellOff' : 'bell'} size={17} color={muted ? t.textFaint : t.text} />
               </Pressable>
             </View>
           ),
@@ -402,7 +420,7 @@ export default function Thread() {
           accessibilityRole="button"
           style={[styles.callBar, { backgroundColor: '#0e6954' }]}>
           <Icon name={activeCall.video ? 'video' : 'call'} size={16} color="#fff" />
-          <Txt style={{ color: '#fff', fontWeight: '600', flex: 1 }}>
+          <Txt style={{ color: '#fff', fontWeight: '600', flex: 1 }} numberOfLines={1}>
             {activeCall.video ? 'Group video call' : 'Group voice call'} · {activeCall.joined.length} in call
           </Txt>
           <Txt style={{ color: '#fff', fontWeight: '700' }}>{inActiveCall ? 'Return' : 'Join'}</Txt>
@@ -413,27 +431,24 @@ export default function Thread() {
           <ErrorBanner message={error.message} onRetry={reload} />
         </View>
       ) : null}
+      {messages.length === 0 ? (
+        <View style={styles.emptyWrap}>
+          {data ? (
+            <EmptyState
+              icon="chat"
+              title="Start the conversation"
+              body="Send a message, record a voice note, or start a live voice or video call."
+            />
+          ) : null}
+        </View>
+      ) : (
       <FlatList
         inverted
         data={messages}
         keyExtractor={(m) => m.id}
         contentContainerStyle={{ padding: space.lg, gap: 3 }}
-        ListHeaderComponent={
-          typingNames.length ? (
-            <View style={[styles.bubble, styles.typing, { backgroundColor: t.surfaceAlt }]} accessibilityLiveRegion="polite">
-              <Txt variant="caption" tone="muted" style={{ fontStyle: 'italic' }}>
-                {isDm ? 'typing…' : `${typingNames.slice(0, 2).join(', ')}${typingNames.length > 2 ? ' and others' : ''} ${typingNames.length > 1 ? 'are' : 'is'} typing…`}
-              </Txt>
-            </View>
-          ) : undefined
-        }
-        ListEmptyComponent={
-          data ? (
-            <View style={{ transform: [{ scaleY: -1 }] }}>
-              <EmptyState icon="chat" title="Start the conversation" />
-            </View>
-          ) : undefined
-        }
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
         renderItem={({ item: m, index }) => {
           if (m.sender_role === 'CALL') {
             // Call log line, centred like WhatsApp; tap to call back the same way.
@@ -574,6 +589,16 @@ export default function Thread() {
           );
         }}
       />
+      )}
+      {typingNames.length ? (
+        <View style={styles.typingWrap} accessibilityLiveRegion="polite">
+          <View style={[styles.bubble, styles.typing, { backgroundColor: t.surfaceAlt }]}>
+            <Txt variant="caption" tone="muted" style={{ fontStyle: 'italic' }}>
+              {isDm ? 'typing…' : `${typingNames.slice(0, 2).join(', ')}${typingNames.length > 2 ? ' and others' : ''} ${typingNames.length > 1 ? 'are' : 'is'} typing…`}
+            </Txt>
+          </View>
+        </View>
+      ) : null}
       {replyTo ? (
         <View style={[styles.replyBar, { backgroundColor: t.surface, borderTopColor: t.border }]}>
           <View
@@ -700,6 +725,23 @@ export default function Thread() {
 }
 
 const styles = StyleSheet.create({
+  headerActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: space.xl,
+  },
+  typingWrap: {
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xs,
+  },
   bubble: {
     maxWidth: '82%',
     paddingHorizontal: 12,
@@ -734,6 +776,7 @@ const styles = StyleSheet.create({
   },
   reactions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: -4,
     paddingHorizontal: 8,
@@ -769,8 +812,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   callBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 },
-  callLog: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, marginVertical: space.sm },
-  typing: { alignSelf: 'flex-start', marginTop: space.sm },
+  callLog: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', maxWidth: '92%', paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.pill, marginVertical: space.sm },
+  typing: { alignSelf: 'flex-start' },
   recBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   recDot: { width: 10, height: 10, borderRadius: 5 },
   scrim: {

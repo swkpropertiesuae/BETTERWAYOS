@@ -51,10 +51,10 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
         <Card>
           <Row>
             <Avatar name={user?.name} initials={user?.initials} url={user?.avatarUrl} size={60} />
-            <View style={{ flex: 1 }}>
-              <Txt variant="h2">{user?.name}</Txt>
-              <Txt tone="muted">{user?.designation}</Txt>
-              <Txt variant="caption" tone="faint">
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt variant="h2" numberOfLines={1}>{user?.name}</Txt>
+              <Txt tone="muted" numberOfLines={1}>{user?.designation}</Txt>
+              <Txt variant="caption" tone="faint" numberOfLines={1}>
                 {user?.empCode} · {humanize(user?.role ?? '')}
               </Txt>
             </View>

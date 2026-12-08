@@ -501,8 +501,8 @@ function SearchBar() {
       accessibilityRole="search"
       accessibilityLabel="Search clients, cases and people"
       style={({ pressed }) => [styles.search, { backgroundColor: t.surfaceAlt, opacity: pressed ? 0.85 : 1 }]}>
-      <Icon name="search" size={20} color={t.text} />
-      <Txt style={{ flex: 1, fontSize: 17, fontWeight: '600' }} numberOfLines={1}>
+      <Icon name="search" size={19} color={t.text} />
+      <Txt style={{ flex: 1, minWidth: 0, fontSize: 15.5, fontWeight: '600' }} numberOfLines={1}>
         Search clients, cases
       </Txt>
       <Pressable
@@ -542,7 +542,12 @@ function Suggestions({ items }: { items: Suggestion[] }) {
                 </View>
               ) : null}
             </View>
-            <Txt variant="caption" style={{ fontWeight: '600', marginTop: 6, textAlign: 'center' }} numberOfLines={1}>
+            <Txt
+              variant="caption"
+              style={{ fontWeight: '600', marginTop: 6, textAlign: 'center', fontSize: 12 }}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}>
               {it.label}
             </Txt>
           </Pressable>
@@ -601,14 +606,14 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
   },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.md, height: 58, borderRadius: radius.pill, paddingLeft: space.xl, paddingRight: 8 },
-  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 42, paddingHorizontal: 14, borderRadius: radius.pill },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 54, borderRadius: radius.pill, paddingLeft: space.lg, paddingRight: 8 },
+  searchChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 38, paddingHorizontal: 12, borderRadius: radius.pill, flexShrink: 0 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, justifyContent: 'space-between' },
   tileWrap: { width: '23%', alignItems: 'center' },
   tile: { width: '100%', aspectRatio: 1.1, alignItems: 'center', justifyContent: 'center' },
   tileBadge: { position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  heroValue: { color: '#fff', fontSize: 36, lineHeight: 44, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
-  heroChip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)' },
+  heroValue: { color: '#fff', fontSize: 34, lineHeight: 42, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
+  heroChip: { flexGrow: 1, minWidth: 88, paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
   funnelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 7 },
   deskAlertBadge: {

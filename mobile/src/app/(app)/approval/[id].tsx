@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, Card, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -13,6 +14,7 @@ import type { Approval } from '@/lib/types';
 
 export default function ApprovalSheet() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, biometricLabel, confirmWithBiometrics } = useAuth();
   const { data, reload } = useApi<{ approvals: Approval[] }>('/approvals');
@@ -68,9 +70,12 @@ export default function ApprovalSheet() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
+      keyboardShouldPersistTaps="handled">
       <View style={{ gap: space.xs }}>
-        <Row style={{ gap: 6 }}>
+        <Row style={{ gap: 6, flexWrap: 'wrap' }}>
           <Txt variant="label" tone="faint">
             {kind}
           </Txt>

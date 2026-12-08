@@ -15,7 +15,7 @@ import {
   type CallAction,
   type CallRecord,
 } from '@/lib/calls/logic';
-import { livekitConfigured, livekitJoin, livekitParticipantCount } from '@/lib/calls/livekit';
+import { isLiveKitConfigured, livekitJoin, livekitParticipantCount } from '@/lib/calls/livekit';
 import { claimMember, createCall, createGroupCall, finishCall, freeUsers, getActiveCall, getCall, getChannelCall, iceServers, releaseMember, saveCall } from '@/lib/calls/store';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { readSetting } from '@/lib/office/store';
@@ -56,7 +56,7 @@ async function ring(call: CallRecord, to: string[], title: string, body: string)
 /** A live call whose members all vanished (apps killed, phones off): nobody is connected to its room. */
 async function isAbandoned(call: CallRecord): Promise<boolean> {
   if (effectiveStatus(call) !== 'accepted' || Date.now() - Date.parse(call.answeredAt ?? call.createdAt) < GROUP_IDLE_MS) return false;
-  if (livekitConfigured()) return (await livekitParticipantCount(call.roomId)) === 0;
+  if (await isLiveKitConfigured()) return (await livekitParticipantCount(call.roomId)) === 0;
   if (!call.group) return false;
   const room = await readSetting<{ activeParticipants?: Array<{ lastSeenAt: string }> } | null>(`office:meetings:${call.roomId}`, null).catch(() => null);
   const now = Date.now();
@@ -65,7 +65,7 @@ async function isAbandoned(call: CallRecord): Promise<boolean> {
 }
 
 /**
- * GET ?id=<callId>  → that call (members only) with ICE servers.
+ * GET ?id=<callId>  → that call (members only) with ICE servers & LiveKit join token.
  * GET               → the call currently ringing for me, if any (foreground fallback to push).
  */
 export async function GET(req: Request) {
@@ -85,7 +85,10 @@ export async function GET(req: Request) {
   const ringingForMe = call.group ? isPendingFor(call, me) : status === 'ringing' && call.calleeId === me;
   if (!id && !ringingForMe) return NextResponse.json({ call: null });
   const livekit = isTerminal(status) ? null : await livekitJoin(call.roomId, auth.user);
-  return NextResponse.json({ call: { ...call, status }, iceServers: await iceServers(), livekit }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json(
+    { call: { ...call, status }, iceServers: await iceServers(), livekit, livekitConfigured: Boolean(livekit) || (await isLiveKitConfigured()) },
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }
 
 export async function POST(req: Request) {
@@ -112,7 +115,8 @@ export async function POST(req: Request) {
       const title = adhocTitle([me.name, ...invitees.map((i) => i.name)]);
       const { call, rung } = await createGroupCall(me, '', title, invitees, video);
       after(() => ring(call, rung, me.name, video ? 'Incoming group video call' : 'Incoming group voice call'));
-      return NextResponse.json({ call }, { status: 201 });
+      const livekit = await livekitJoin(call.roomId, auth.user);
+      return NextResponse.json({ call, livekit }, { status: 201 });
     }
 
     if (body.action === 'invite') {
@@ -145,7 +149,8 @@ export async function POST(req: Request) {
           await saveCall(res.call, me.id);
           await claimMember(res.call, me.id);
         }
-        return NextResponse.json({ call: res.call, iceServers: await iceServers(), joined: true });
+        const livekit = await livekitJoin(res.call.roomId, auth.user);
+        return NextResponse.json({ call: res.call, iceServers: await iceServers(), livekit, joined: true });
       }
       if (isBusyFor(await getActiveCall(me.id), me.id)) return NextResponse.json({ error: 'You are already in a call.' }, { status: 409 });
 
@@ -159,7 +164,8 @@ export async function POST(req: Request) {
       const video = body.video === true;
       const { call, rung } = await createGroupCall(me, channel, title, invitees, video);
       after(() => ring(call, rung, `${me.name} · ${title}`, video ? 'Incoming group video call' : 'Incoming group voice call'));
-      return NextResponse.json({ call, iceServers: await iceServers(), maxParticipants: GROUP_CALL_MAX }, { status: 201 });
+      const livekit = await livekitJoin(call.roomId, auth.user);
+      return NextResponse.json({ call, iceServers: await iceServers(), livekit, maxParticipants: GROUP_CALL_MAX }, { status: 201 });
     }
 
     if (body.action === 'start') {
@@ -175,7 +181,8 @@ export async function POST(req: Request) {
       const video = body.video === true;
       const call = await createCall(me, { id: callee.id, name: callee.name }, video);
       after(() => ring(call, [callee.id], me.name, video ? 'Incoming video call' : 'Incoming voice call'));
-      return NextResponse.json({ call, iceServers: await iceServers() }, { status: 201 });
+      const livekit = await livekitJoin(call.roomId, auth.user);
+      return NextResponse.json({ call, iceServers: await iceServers(), livekit }, { status: 201 });
     }
 
     const action = body.action as CallAction;
@@ -193,16 +200,21 @@ export async function POST(req: Request) {
         if (action === 'accept') await claimMember(next, me.id);
         else if (action !== 'timeout') await releaseMember(next, me.id); // declined or left: free for new calls
       }
-      return NextResponse.json({ call: next });
+      const livekit = isTerminal(next.status) ? null : await livekitJoin(next.roomId, auth.user);
+      return NextResponse.json({ call: next, livekit });
     }
 
     const res = nextStatus(call, action, me.id);
     if ('error' in res) return NextResponse.json({ error: res.error }, { status: 403 });
-    if (res.status === call.status) return NextResponse.json({ call });
+    if (res.status === call.status) {
+      const livekit = isTerminal(call.status) ? null : await livekitJoin(call.roomId, auth.user);
+      return NextResponse.json({ call, livekit });
+    }
     const next = { ...call, status: res.status, ...(res.status === 'accepted' ? { answeredAt: new Date().toISOString() } : {}) };
     if (isTerminal(res.status)) await finishCall(next, me.id);
     else await saveCall(next, me.id);
-    return NextResponse.json({ call: next });
+    const livekit = isTerminal(res.status) ? null : await livekitJoin(next.roomId, auth.user);
+    return NextResponse.json({ call: next, livekit });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Call failed' }, { status: 400 });
   }

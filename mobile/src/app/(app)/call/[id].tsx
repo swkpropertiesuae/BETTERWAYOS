@@ -86,7 +86,10 @@ export default function CallScreen() {
       if (!livekit) {
         if (closing.current) return;
         closing.current = true;
-        Alert.alert('Calls are not set up', 'The call server is not configured yet. Ask your admin to finish the LiveKit setup.');
+        Alert.alert(
+          'LiveKit calling not connected',
+          'LiveKit credentials are not configured yet. Ask an Owner to connect LiveKit in Web OS → Settings → LiveKit Real Calling.',
+        );
         void act('end');
         router.back();
         return;
@@ -106,7 +109,13 @@ export default function CallScreen() {
       } catch (err) {
         warn();
         void nativeFailed(c.id);
-        Alert.alert(c.video ? 'Camera or microphone blocked' : 'Microphone blocked', 'Allow access in Settings to make calls.');
+        const code = (err as { code?: string } | null)?.code;
+        const msg = err instanceof Error && err.message ? err.message : '';
+        if (code === 'PERMISSION_DENIED') {
+          Alert.alert(c.video ? 'Camera or microphone needed' : 'Microphone needed', msg || 'Allow access in Settings to make calls.');
+        } else {
+          Alert.alert('Could not connect call', msg || 'Unable to connect to the LiveKit calling server. Please check your connection or LiveKit settings.');
+        }
         void act('end');
         throw err;
       }

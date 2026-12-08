@@ -26,9 +26,11 @@ import {
   Send,
   ShieldAlert,
   Smile,
+  Video,
   X,
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
+import { startLiveKitCall } from '@/components/os/LiveKitCallOverlay';
 import { PageHeader, StaffAvatar, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope, type AttachmentItem } from '@/lib/workspace/attachments-types';
@@ -167,6 +169,7 @@ function BetterwayInsideInner() {
   const dmParam = searchParams?.get('dm') || '';
 
   const [railTab, setRailTab] = useState<'all' | 'channels' | 'direct' | 'pinned'>('all');
+  const [mobilePane, setMobilePane] = useState<'list' | 'chat'>('chat');
   const [searchQ, setSearchQ] = useState('');
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [summaries, setSummaries] = useState<
@@ -204,8 +207,14 @@ function BetterwayInsideInner() {
       : visibleChannels.some((c) => c.id === tabParam)
         ? tabParam
         : 'attendance-checkin';
-  const openChannel = (id: string) => router.replace(id === 'attendance-checkin' ? '/os/inside' : `/os/inside?tab=${encodeURIComponent(id)}`, { scroll: false });
-  const openDm = (peerId: string) => router.replace(`/os/inside?dm=${encodeURIComponent(peerId)}`, { scroll: false });
+  const openChannel = (id: string) => {
+    setMobilePane('chat');
+    router.replace(id === 'attendance-checkin' ? '/os/inside' : `/os/inside?tab=${encodeURIComponent(id)}`, { scroll: false });
+  };
+  const openDm = (peerId: string) => {
+    setMobilePane('chat');
+    router.replace(`/os/inside?dm=${encodeURIComponent(peerId)}`, { scroll: false });
+  };
 
   // Persist pinned/muted thread preferences per authenticated user
   useEffect(() => {
@@ -470,10 +479,36 @@ function BetterwayInsideInner() {
         }
       />
 
+      {/* Mobile Pane Switcher (< lg): clean single-pane navigation between Channels and Active Chat */}
+      <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] text-xs font-extrabold">
+        <button
+          type="button"
+          onClick={() => setMobilePane('list')}
+          className={`py-2 rounded-xl cursor-pointer transition ${
+            mobilePane === 'list' ? 'bg-[var(--bw-panel)] text-white shadow-sm' : 'text-[var(--bw-muted)]'
+          }`}
+        >
+          Channels &amp; Team
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobilePane('chat')}
+          className={`py-2 rounded-xl cursor-pointer transition truncate px-2 ${
+            mobilePane === 'chat' ? 'bg-[var(--bw-panel)] text-white shadow-sm' : 'text-[var(--bw-muted)]'
+          }`}
+        >
+          {activeDmPeer ? activeDmPeer.name : `#${activeChannelDef?.label || activeThread}`}
+        </button>
+      </div>
+
       {/* Main Split Messaging Studio */}
       <div className="grid lg:grid-cols-12 gap-4 items-stretch">
         {/* LEFT RAIL: Search, Tabs, Channels & Direct Messages */}
-        <aside className="lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex flex-col gap-3 min-h-[260px] max-h-[380px] lg:min-h-[520px] lg:max-h-[calc(100dvh-180px)]">
+        <aside
+          className={`${
+            mobilePane === 'list' ? 'flex' : 'hidden lg:flex'
+          } lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex-col gap-3 min-h-[420px] max-h-[75dvh] lg:min-h-[520px] lg:max-h-[calc(100dvh-180px)]`}
+        >
           <label className="flex items-center gap-2 px-3 h-9 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] focus-within:border-[var(--bw-primary)]">
             <Search size={13} className="text-[var(--bw-muted)] shrink-0" />
             <input
@@ -607,12 +642,22 @@ function BetterwayInsideInner() {
         {/* CENTER THREAD CANVAS */}
         <section
           className={`${
+            mobilePane === 'chat' ? 'flex' : 'hidden lg:flex'
+          } ${
             showInfo ? 'lg:col-span-5 xl:col-span-6' : 'lg:col-span-8 xl:col-span-9'
-          } bw-card flex flex-col overflow-hidden min-h-[460px] lg:min-h-[600px] max-h-[75dvh] lg:max-h-[720px]`}
+          } bw-card flex-col overflow-hidden min-h-[460px] lg:min-h-[600px] max-h-[75dvh] lg:max-h-[720px]`}
         >
           {/* Glossy Black Thread Header */}
           <div className="px-4 sm:px-5 py-3.5 bg-[var(--bw-panel)] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={() => setMobilePane('list')}
+                className="lg:hidden size-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                aria-label="Back to channels"
+              >
+                <ArrowLeft size={14} />
+              </button>
               {activeDmPeer ? (
                 <StaffAvatar
                   name={activeDmPeer.name}
@@ -629,7 +674,7 @@ function BetterwayInsideInner() {
                 <div className="font-display font-extrabold text-sm flex items-center gap-2 truncate">
                   {activeDmPeer ? activeDmPeer.name : `#${activeChannelDef?.label || activeThread}`}
                   {activeDmPeer && (
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--bw-primary-mid)]/15 text-[var(--bw-primary-bright)] text-[9.5px] font-bold">
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-[var(--bw-primary-mid)]/15 text-[var(--bw-primary-bright)] text-[9.5px] font-bold">
                       Online · {activePeerExt ? `Ext ${activePeerExt.ext}` : 'Dubai'}
                     </span>
                   )}
@@ -642,8 +687,36 @@ function BetterwayInsideInner() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {activeDmPeer && activePeerExt ? (
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  startLiveKitCall(
+                    activeDmPeer
+                      ? { calleeId: activeDmPeer.id, video: false }
+                      : { channel: activeThread, video: false },
+                  )
+                }
+                className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+                title={activeDmPeer ? `LiveKit Voice Call with ${activeDmPeer.name}` : 'Start LiveKit Desk Voice Call'}
+              >
+                <Phone size={12} /> Voice Call
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  startLiveKitCall(
+                    activeDmPeer
+                      ? { calleeId: activeDmPeer.id, video: true }
+                      : { channel: activeThread, video: true },
+                  )
+                }
+                className="px-3 py-1.5 rounded-full bg-[#D7B158] hover:brightness-105 text-[#070E1A] text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+                title={activeDmPeer ? `LiveKit Video Call with ${activeDmPeer.name}` : 'Start LiveKit Desk Video Call'}
+              >
+                <Video size={12} /> Video
+              </button>
+              {activeDmPeer && activePeerExt && (
                 <button
                   type="button"
                   onClick={() => {
@@ -655,17 +728,10 @@ function BetterwayInsideInner() {
                     });
                     toast(`Dialing ${activeDmPeer.name} on SIP Ext ${activePeerExt.ext}`);
                   }}
-                  className="px-3 py-1.5 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-hover)] text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition"
+                  className="hidden sm:inline-flex px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[var(--bw-primary-bright)] text-[11px] font-bold items-center gap-1 cursor-pointer transition"
                 >
-                  <Phone size={12} /> Call Ext {activePeerExt.ext}
+                  <PhoneCall size={11} /> Ext {activePeerExt.ext}
                 </button>
-              ) : (
-                <Link
-                  href="/os/sip-calls"
-                  className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/18 text-[var(--bw-primary-bright)] text-[11px] font-bold inline-flex items-center gap-1.5 transition"
-                >
-                  <PhoneCall size={12} /> SIP Desk
-                </Link>
               )}
 
               <button

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { isSupervisor, useAuth } from '@/lib/auth';
@@ -14,6 +15,7 @@ const KIND_LABEL: Record<NoteKind, string> = { note: 'Sticky note', alert: 'Pop-
 /** Same composer as the web OS: note / alert / alarm, who sees it, colour, and the alarm time (Dubai). */
 export default function NewNote() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const canBroadcast = isSupervisor(user);
   const staff = (useApi<BoardPayload>(canBroadcast ? '/office/board' : null).data?.departments ?? []).flatMap((d) => d.staff);
@@ -68,7 +70,10 @@ export default function NewNote() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.bg }}
+      contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
+      keyboardShouldPersistTaps="handled">
       <Txt variant="title">New {KIND_LABEL[kind].toLowerCase()}</Txt>
       <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
         {(['note', 'alert', 'alarm'] as NoteKind[]).map((k) => (
