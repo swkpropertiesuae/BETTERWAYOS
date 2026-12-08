@@ -523,7 +523,7 @@ export async function GET() {
   let liveEibor3m = EIBOR_SNAPSHOT.latest.threeMonth;
   let liveEiborAsOf = EIBOR_SNAPSHOT.asOfDate;
   try {
-    const latestLiveSnap = await getLatestLiveRatesSnapshot();
+    const latestLiveSnap = await getLatestLiveRatesSnapshot({ autoRefreshIfStale: true });
     if (Number.isFinite(Number(latestLiveSnap?.eibor?.threeMonth))) {
       liveEibor3m = Number(latestLiveSnap.eibor.threeMonth);
       if (latestLiveSnap.eibor.asOfDate) liveEiborAsOf = latestLiveSnap.eibor.asOfDate;
@@ -532,53 +532,56 @@ export async function GET() {
     /* keep baseline EIBOR */
   }
 
-  return NextResponse.json({
-    user: auth.user,
-    todayDubai,
-    visibilityScope: auth.user.isOwner ? 'OWNER_ALL_COMPANY' : 'CREATOR_ONLY',
-    leadVisibilityScope,
-    kpis: {
-      loanBookAed,
-      expectedDsaAed,
-      activeCasesCount: mergedCases.length,
-      totalLeadsCount: leads.length,
-      ongoingLeadsCount,
-      cancelledLostLeadsCount,
-      todayEnquiriesCount: todayLeadsList.length,
-      todayNewLeadsCount: todayLeadsList.length,
-      todayQualifiedEnquiriesCount: todayEnquiriesList.length,
-      todayCaseLoginsCount: todayCaseLoginsList.length,
-      totalCaseLoginsCount: activeCaseLogins.length,
-      activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
-      checkedInCount: checkedInUserIds.size,
-      totalStaffCount: staffList.length,
-      activeFieldVisitsCount: activeFieldVisits.length,
-      pendingApprovalsCount: pendingApprovals.length,
-      eibor3m: liveEibor3m,
-      eiborAsOfDate: liveEiborAsOf,
+  return NextResponse.json(
+    {
+      user: auth.user,
+      todayDubai,
+      visibilityScope: auth.user.isOwner ? 'OWNER_ALL_COMPANY' : 'CREATOR_ONLY',
+      leadVisibilityScope,
+      kpis: {
+        loanBookAed,
+        expectedDsaAed,
+        activeCasesCount: mergedCases.length,
+        totalLeadsCount: leads.length,
+        ongoingLeadsCount,
+        cancelledLostLeadsCount,
+        todayEnquiriesCount: todayLeadsList.length,
+        todayNewLeadsCount: todayLeadsList.length,
+        todayQualifiedEnquiriesCount: todayEnquiriesList.length,
+        todayCaseLoginsCount: todayCaseLoginsList.length,
+        totalCaseLoginsCount: activeCaseLogins.length,
+        activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
+        checkedInCount: checkedInUserIds.size,
+        totalStaffCount: staffList.length,
+        activeFieldVisitsCount: activeFieldVisits.length,
+        pendingApprovalsCount: pendingApprovals.length,
+        eibor3m: liveEibor3m,
+        eiborAsOfDate: liveEiborAsOf,
+      },
+      lifecycleSummary: {
+        totalLeads: leads.length,
+        todayLeads: todayLeadsList.length,
+        totalEnquiries: enquiriesList.length,
+        todayEnquiries: todayEnquiriesList.length,
+        totalClientsLogins: nonDupActiveCaseLogins.length + cases.length,
+        todayClientsLogins: todayCaseLoginsList.length,
+        caseLoginsLoanVolumeAed: activeCaseLogins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0),
+        activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
+      },
+      ownerBankIntelligence,
+      leadStatusMonitor,
+      dayByDayLedger,
+      ownerCreatorBreakdown,
+      stageCounts,
+      myTasks,
+      teamTasks: isSupervisor ? allTasks : myTasks,
+      teamTaskSummary,
+      assignedClients,
+      upcomingDeadlines,
+      activeFieldVisits,
+      criticalAlerts,
+      pendingApprovals,
     },
-    lifecycleSummary: {
-      totalLeads: leads.length,
-      todayLeads: todayLeadsList.length,
-      totalEnquiries: enquiriesList.length,
-      todayEnquiries: todayEnquiriesList.length,
-      totalClientsLogins: nonDupActiveCaseLogins.length + cases.length,
-      todayClientsLogins: todayCaseLoginsList.length,
-      caseLoginsLoanVolumeAed: activeCaseLogins.reduce((s, l) => s + Number(l.propertyDetails?.requestedLoanAed || 0), 0),
-      activatedPortalsCount: caseLogins.filter((l) => Boolean(l.clientPortal?.activated)).length,
-    },
-    ownerBankIntelligence,
-    leadStatusMonitor,
-    dayByDayLedger,
-    ownerCreatorBreakdown,
-    stageCounts,
-    myTasks,
-    teamTasks: isSupervisor ? allTasks : myTasks,
-    teamTaskSummary,
-    assignedClients,
-    upcomingDeadlines,
-    activeFieldVisits,
-    criticalAlerts,
-    pendingApprovals,
-  });
+    { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } },
+  );
 }

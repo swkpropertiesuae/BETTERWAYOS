@@ -272,8 +272,17 @@ export function AllMortgageCalculatorsSuite() {
         }
       })
       .catch(() => {});
+    const onRatesUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ snapshot?: { eibor?: { threeMonth?: number } } }>).detail;
+      const live3m = Number(detail?.snapshot?.eibor?.threeMonth);
+      if (active && Number.isFinite(live3m) && live3m > 0) {
+        setShockIn((prev) => ({ ...prev, eibor3mPct: live3m }));
+      }
+    };
+    window.addEventListener('bw:live-rates-updated', onRatesUpdated);
     return () => {
       active = false;
+      window.removeEventListener('bw:live-rates-updated', onRatesUpdated);
     };
   }, []);
 

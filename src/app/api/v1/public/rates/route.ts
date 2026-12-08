@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
  * Always serves the latest published immutable snapshot without exposing any internal CRM/staff data.
  */
 export async function GET() {
-  const snapshot = await getLatestLiveRatesSnapshot();
+  const snapshot = await getLatestLiveRatesSnapshot({ autoRefreshIfStale: true });
   const banks = resolveLiveBankMatrix(snapshot.bankOverrides, snapshot.eibor);
   const allowOrigin = process.env.BW_WEBSITE_URL?.trim() || '*';
 

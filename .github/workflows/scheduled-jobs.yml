@@ -3,7 +3,8 @@ name: Betterway OS scheduled jobs
 # Scheduled jobs for the AWS deployment. The daily backup has its own workflow (daily-backup.yml).
 on:
   schedule:
-    - cron: '30 7 * * 1-5' # rates sync, weekdays 11:30 Dubai
+    - cron: '30 8 * * 1-5' # rates sync, weekdays 12:30 PM Dubai GST (15 min after CBUAE 12:15 PM fixing)
+    - cron: '0 10 * * 1-5' # rates sync retry / afternoon verification, weekdays 2:00 PM Dubai GST
   workflow_dispatch:
 
 permissions:
@@ -20,8 +21,9 @@ jobs:
       - name: Check CRON_SECRET is set
         if: env.CRON_SECRET == ''
         run: |
-          echo "::error title=CRON_SECRET missing::Add the CRON_SECRET repository secret (Settings > Secrets and variables > Actions), with the same value as CRON_SECRET in the Amplify app's environment variables. The rates sync did not run."
+          echo "::error title=CRON_SECRET missing::Add the CRON_SECRET repository secret (Settings > Secrets and variables > Actions), with the same value as CRON_SECRET in the deployment environment variables. The rates sync did not run."
           exit 1
       - name: Trigger CBUAE / bank rates sync
         run: |
-          curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync" >/dev/null
+          RESP=$(curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync")
+          echo "Sync response: $RESP" | cut -c 1-500

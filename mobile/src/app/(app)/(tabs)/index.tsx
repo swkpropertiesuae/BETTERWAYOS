@@ -177,7 +177,7 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
         value={aed(k.loanBookAed)}
         caption={`${k.activeCasesCount} active cases · expected DSA ${aed(k.expectedDsaAed)}`}
         chips={[
-          ['3M EIBOR', `${Number(k.eibor3m).toFixed(2)}%`],
+          ['3M EIBOR', `${Number(k.eibor3m).toFixed(3)}%`],
           ['Leads', String(k.totalLeadsCount)],
           ['In office', `${k.checkedInCount}/${k.totalStaffCount}`],
         ]}
@@ -299,7 +299,7 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
         chips={[
           ['My cases', String(data.kpis.activeCasesCount)],
           ['My leads', String(data.kpis.totalLeadsCount)],
-          ['3M EIBOR', `${Number(data.kpis.eibor3m).toFixed(2)}%`],
+          ['3M EIBOR', `${Number(data.kpis.eibor3m).toFixed(3)}%`],
         ]}
       />
       {todays.length ? (

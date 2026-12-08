@@ -28,9 +28,9 @@ describe('mortgage desk logic (figures checked 30 Nov 2026)', () => {
     expect(cbuaeMaxLtvPct({ residency: 'expat_resident', propertyValueAed: 1_000_000, firstProperty: true, offPlan: true })).toBe(50);
   });
 
-  it('EIBOR snapshot is the latest official CBUAE fixing (04 Dec 2026)', () => {
-    expect(EIBOR_SNAPSHOT.asOfDate).toBe('2026-12-04');
-    expect(EIBOR_SNAPSHOT.latest.threeMonth).toBe(4.49215);
+  it('EIBOR snapshot is the latest official CBUAE fixing (07 Dec 2026)', () => {
+    expect(EIBOR_SNAPSHOT.asOfDate).toBe('2026-12-07');
+    expect(EIBOR_SNAPSHOT.latest.threeMonth).toBe(4.4242);
     expect(EIBOR_SNAPSHOT.baseRatePct).toBe(3.9);
   });
 

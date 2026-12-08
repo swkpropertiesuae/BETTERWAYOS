@@ -15,6 +15,7 @@ import type { LoanProfile } from '@/lib/domain/proposal-rates';
 import {
   fetchLiveAedFx,
   fetchLiveCbuaeEibor,
+  hasEiborChanged,
   loadLiveRatesHistory,
   loadPendingRateDrafts,
   loadRatesAutoSyncConfig,
@@ -22,6 +23,7 @@ import {
   saveLiveRatesHistory,
   savePendingRateDrafts,
   saveRatesAutoSyncConfig,
+  syncLiveEiborIfStale,
 } from '@/lib/rates/live-eibor-engine';
 import {
   fetchAndParseGoogleSheetRates,
@@ -29,7 +31,10 @@ import {
   parseRmRateCircularText,
 } from '@/lib/rates/bank-rate-sheet-sync';
 
+export const dynamic = 'force-dynamic';
+
 const VALID_PROFILES: LoanProfile[] = ['STL', 'NSTL', 'SE_FULL', 'SE_LOW', 'NR'];
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
 
 function canPublishRates(role: string): boolean {
   return role === 'OWNER' || role === 'OFFICE_ADMIN' || role === 'OPERATIONS_MANAGER';
@@ -43,24 +48,32 @@ export async function GET(req: Request) {
   const refreshFx = url.searchParams.get('refreshFx') === '1';
   const refreshEibor = url.searchParams.get('refreshEibor') === '1';
 
-  const [history, autoSyncConfig, pendingDrafts] = await Promise.all([
-    loadLiveRatesHistory(),
-    loadRatesAutoSyncConfig(),
+  const [eiborSync, pendingDrafts] = await Promise.all([
+    syncLiveEiborIfStale({ force: refreshEibor, actor: auth.user.name }),
     loadPendingRateDrafts(),
   ]);
+  const autoSyncConfig = await loadRatesAutoSyncConfig();
 
-  let current = history[0] ?? getDefaultLiveRatesSnapshot();
+  const history = eiborSync.history;
+  let current = eiborSync.snapshot ?? history[0] ?? getDefaultLiveRatesSnapshot();
   let liveFxStatus: { fetched: boolean; live: boolean; source: string } = {
     fetched: false,
     live: false,
     source: current.source,
   };
-  let liveEiborStatus: { fetched: boolean; live: boolean; provider: string; source: string } = {
-    fetched: false,
-    live: false,
-    provider: autoSyncConfig.eiborProviderLabel || 'CBUAE Official',
-    source: current.eibor.source || current.source,
-  };
+  const liveEiborStatus: { fetched: boolean; live: boolean; provider: string; source: string } = eiborSync.liveResult
+    ? {
+        fetched: true,
+        live: eiborSync.liveResult.live,
+        provider: eiborSync.liveResult.provider,
+        source: eiborSync.liveResult.source,
+      }
+    : {
+        fetched: false,
+        live: Boolean(current.eibor.fetchedAtIso),
+        provider: autoSyncConfig.eiborProviderLabel || 'CBUAE Official',
+        source: current.eibor.source || current.source,
+      };
 
   if (refreshFx) {
     const liveFx = await fetchLiveAedFx();
@@ -70,37 +83,20 @@ export async function GET(req: Request) {
     }
   }
 
-  if (refreshEibor) {
-    const liveEib = await fetchLiveCbuaeEibor(current.eibor.baseRatePct);
-    liveEiborStatus = {
-      fetched: true,
-      live: liveEib.live,
-      provider: liveEib.provider,
-      source: liveEib.source,
-    };
-    if (liveEib.ok && liveEib.eibor) {
-      current = {
-        ...current,
-        eibor: {
-          ...current.eibor,
-          ...liveEib.eibor,
-        },
-        source: liveEib.source,
-      };
-    }
-  }
-
-  return NextResponse.json({
-    snapshot: current,
-    history: history.slice(0, 20),
-    banks: resolveLiveBankMatrix(current.bankOverrides, current.eibor),
-    extraBanks: EXTRA_PANEL_BANK_RATES,
-    autoSyncConfig,
-    pendingDrafts: pendingDrafts.filter((d) => d.status === 'PENDING'),
-    liveFxStatus,
-    liveEiborStatus,
-    canPublish: canPublishRates(auth.user.role) && !auth.user.isDemoAccount,
-  });
+  return NextResponse.json(
+    {
+      snapshot: current,
+      history: history.slice(0, 20),
+      banks: resolveLiveBankMatrix(current.bankOverrides, current.eibor),
+      extraBanks: EXTRA_PANEL_BANK_RATES,
+      autoSyncConfig,
+      pendingDrafts: pendingDrafts.filter((d) => d.status === 'PENDING'),
+      liveFxStatus,
+      liveEiborStatus,
+      canPublish: canPublishRates(auth.user.role) && !auth.user.isDemoAccount,
+    },
+    { headers: NO_STORE_HEADERS },
+  );
 }
 
 /**
@@ -260,7 +256,10 @@ export async function POST(req: Request) {
       }
 
       if (eiborRes.ok && eiborRes.eibor) {
-        nextEibor = { ...nextEibor, ...eiborRes.eibor };
+        const incomingDate = eiborRes.eibor.asOfDate || prev.eibor.asOfDate;
+        if (!prev.eibor.asOfDate || !incomingDate || incomingDate >= prev.eibor.asOfDate) {
+          nextEibor = { ...nextEibor, ...eiborRes.eibor, asOfDate: incomingDate };
+        }
       }
       if (fxRes.ok && fxRes.fxPerAed) {
         nextFx = fxRes.fxPerAed;
@@ -279,27 +278,51 @@ export async function POST(req: Request) {
       await saveRatesAutoSyncConfig({
         lastAutoSyncIso: new Date().toISOString(),
         lastAutoSyncStatus: anyLive
-          ? `Synced (EIBOR: ${eiborRes.live ? eiborRes.provider : 'retained'}, FX: ${fxRes.ok ? 'live' : 'retained'}${sheetOverridesCount ? `, Sheet: ${sheetOverridesCount} rows` : ''})`
+          ? `Synced (EIBOR: ${eiborRes.live ? `${eiborRes.provider} · ${nextEibor.asOfDate}` : 'retained'}, FX: ${fxRes.ok ? 'live' : 'retained'}${sheetOverridesCount ? `, Sheet: ${sheetOverridesCount} rows` : ''})`
           : 'Live external endpoints unreachable; verified snapshot retained safely',
         ...(eiborRes.live ? { lastEiborLiveSyncIso: new Date().toISOString() } : {}),
         ...(sheetOverridesCount > 0 ? { lastSheetSyncIso: new Date().toISOString() } : {}),
       });
 
       if (!anyLive) {
-        return NextResponse.json({
-          ok: true,
-          liveSynced: false,
-          syncDetails,
-          message:
-            'CBUAE / external endpoints blocked or offline from this network. Your verified 04 Dec 2026 CBUAE EIBOR (3M: ' +
-            `${prev.eibor.threeMonth}%) and bank matrix remain active. Configure BW_EIBOR_API_URL or use the 1-click EIBOR / Excel / Google Sheet sync.`,
-          snapshot: prev,
-          history: history.slice(0, 20),
-          banks: currentBanks,
-          extraBanks: EXTRA_PANEL_BANK_RATES,
-          autoSyncConfig: await loadRatesAutoSyncConfig(),
-          pendingDrafts: updatedDrafts.filter((d) => d.status === 'PENDING'),
-        });
+        return NextResponse.json(
+          {
+            ok: true,
+            liveSynced: false,
+            syncDetails,
+            message:
+              `External EIBOR feeds were temporarily unreachable. Your verified ${prev.eibor.asOfDate} CBUAE EIBOR (3M: ` +
+              `${prev.eibor.threeMonth}%) and bank matrix remain active. Use the 1-click EIBOR / Excel / Google Sheet sync if needed.`,
+            snapshot: prev,
+            history: history.slice(0, 20),
+            banks: currentBanks,
+            extraBanks: EXTRA_PANEL_BANK_RATES,
+            autoSyncConfig: await loadRatesAutoSyncConfig(),
+            pendingDrafts: updatedDrafts.filter((d) => d.status === 'PENDING'),
+          },
+          { headers: NO_STORE_HEADERS },
+        );
+      }
+
+      const eiborChanged = hasEiborChanged(prev.eibor, nextEibor);
+      const fxChanged = JSON.stringify(nextFx) !== JSON.stringify(prev.fxPerAed);
+      const overridesChanged = JSON.stringify(nextOverrides) !== JSON.stringify(prev.bankOverrides);
+      if (!eiborChanged && !fxChanged && !overridesChanged) {
+        return NextResponse.json(
+          {
+            ok: true,
+            liveSynced: true,
+            syncDetails,
+            message: `Verified live CBUAE EIBOR (${prev.eibor.asOfDate} · 3M: ${prev.eibor.threeMonth}%) and FX are already up to date.`,
+            snapshot: prev,
+            history: history.slice(0, 20),
+            banks: currentBanks,
+            extraBanks: EXTRA_PANEL_BANK_RATES,
+            autoSyncConfig: await loadRatesAutoSyncConfig(),
+            pendingDrafts: updatedDrafts.filter((d) => d.status === 'PENDING'),
+          },
+          { headers: NO_STORE_HEADERS },
+        );
       }
 
       const parts: string[] = [];

@@ -81,7 +81,10 @@ export async function GET(req: Request) {
   let sheetUpdated = 0;
 
   if (eiborRes.ok && eiborRes.eibor) {
-    nextEibor = { ...nextEibor, ...eiborRes.eibor };
+    const incomingDate = eiborRes.eibor.asOfDate || prev.eibor.asOfDate;
+    if (!prev.eibor.asOfDate || !incomingDate || incomingDate >= prev.eibor.asOfDate) {
+      nextEibor = { ...nextEibor, ...eiborRes.eibor, asOfDate: incomingDate };
+    }
   }
   if (fxRes.ok && fxRes.fxPerAed) {
     nextFx = fxRes.fxPerAed;
@@ -103,26 +106,31 @@ export async function GET(req: Request) {
   await saveRatesAutoSyncConfig({
     lastAutoSyncIso: nowIso,
     lastAutoSyncStatus: anyLive
-      ? `Cron OK · EIBOR=${eiborRes.live ? eiborRes.provider : 'retained'} · FX=${fxRes.ok ? 'live' : 'retained'}${sheetUpdated ? ` · Sheet=${sheetUpdated}` : ''}`
+      ? `Cron OK · EIBOR=${eiborRes.live ? `${eiborRes.provider} (${nextEibor.asOfDate})` : 'retained'} · FX=${fxRes.ok ? 'live' : 'retained'}${sheetUpdated ? ` · Sheet=${sheetUpdated}` : ''}`
       : 'Cron ran · external feeds unreachable; verified snapshot retained',
     ...(eiborRes.live ? { lastEiborLiveSyncIso: nowIso } : {}),
     ...(sheetUpdated > 0 ? { lastSheetSyncIso: nowIso } : {}),
   });
 
   if (!anyLive) {
-    return NextResponse.json({
-      ok: true,
-      published: false,
-      reason: 'No external feed updates available; retained verified snapshot.',
-      eiborAttempts: eiborRes.attempts,
-      snapshotVersion: prev.version,
-      eibor3m: prev.eibor.threeMonth,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        published: false,
+        reason: 'No external feed updates available; retained verified snapshot.',
+        eiborAttempts: eiborRes.attempts,
+        snapshotVersion: prev.version,
+        eibor3m: prev.eibor.threeMonth,
+        eiborAsOfDate: prev.eibor.asOfDate,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   const sameEibor =
+    String(nextEibor.asOfDate || '') === String(prev.eibor.asOfDate || '') &&
     Number(nextEibor.overnight) === Number(prev.eibor.overnight) &&
-    Number(nextEibor.oneWeek) === Number(prev.eibor.oneWeek) &&
+    Number(nextEibor.oneWeek ?? 0) === Number(prev.eibor.oneWeek ?? 0) &&
     Number(nextEibor.oneMonth) === Number(prev.eibor.oneMonth) &&
     Number(nextEibor.threeMonth) === Number(prev.eibor.threeMonth) &&
     Number(nextEibor.sixMonth) === Number(prev.eibor.sixMonth) &&
@@ -130,13 +138,17 @@ export async function GET(req: Request) {
   const sameFx = JSON.stringify(nextFx) === JSON.stringify(prev.fxPerAed);
   const sameOverrides = JSON.stringify(nextOverrides) === JSON.stringify(prev.bankOverrides);
   if (sameEibor && sameFx && sameOverrides) {
-    return NextResponse.json({
-      ok: true,
-      published: false,
-      reason: 'Rates unchanged; retained existing snapshot.',
-      snapshotVersion: prev.version,
-      eibor3m: prev.eibor.threeMonth,
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        published: false,
+        reason: 'Rates unchanged; retained existing snapshot.',
+        snapshotVersion: prev.version,
+        eibor3m: prev.eibor.threeMonth,
+        eiborAsOfDate: prev.eibor.asOfDate,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   const parts: string[] = [];

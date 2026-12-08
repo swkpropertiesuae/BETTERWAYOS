@@ -376,7 +376,7 @@ export default function OsApplicationsLauncherPage() {
                     {
                       label: '3M EIBOR Live',
                       value: `${Number(k?.eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth).toFixed(4)}%`,
-                      sub: 'CBUAE Daily Fixing',
+                      sub: k?.eiborAsOfDate ? `CBUAE Fixing · ${k.eiborAsOfDate}` : 'CBUAE Daily Fixing',
                       tone: 'gold',
                       href: user?.isOwner ? '/os/place?tab=rates' : '/os/mortgage-desk?tab=matcher',
                     },

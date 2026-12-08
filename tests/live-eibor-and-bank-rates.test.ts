@@ -8,9 +8,14 @@ import {
   resolveLiveBankMatrix,
 } from '@/lib/domain/live-rates';
 import {
+  expectedLatestCbuaeFixingDateDubai,
+  hasEiborChanged,
   normalizeCbuaeDate,
+  parseCbuaeEiborCsv,
   parseCbuaeEiborHtml,
+  parseDohaBankEiborHtml,
   parseExternalEiborJson,
+  parseFcmbEiborHtml,
 } from '@/lib/rates/live-eibor-engine';
 import {
   buildMasterBankRatesTemplateWorkbook,
@@ -21,14 +26,15 @@ import {
 } from '@/lib/rates/bank-rate-sheet-sync';
 
 describe('Live CBUAE EIBOR & All UAE Bank Conditions Sync Engine', () => {
-  it('1. Parses official CBUAE HTML tables (English & Arabic) and external licensed JSON feeds accurately', () => {
-    expect(EIBOR_SNAPSHOT.asOfDate).toBe('2026-12-04');
-    expect(EIBOR_SNAPSHOT.latest.threeMonth).toBe(4.49215);
-    expect(EIBOR_SNAPSHOT.latest.oneWeek).toBe(3.9949);
+  it('1. Parses official CBUAE HTML tables (English & Arabic), CSV/JSON mirrors, Doha Bank table, and Dubai fixing schedule accurately', () => {
+    expect(EIBOR_SNAPSHOT.asOfDate).toBe('2026-12-07');
+    expect(EIBOR_SNAPSHOT.latest.threeMonth).toBe(4.4242);
+    expect(EIBOR_SNAPSHOT.latest.oneWeek).toBe(4.02482);
 
     expect(normalizeCbuaeDate('04 December 2026')).toBe('2026-12-04');
     expect(normalizeCbuaeDate('الجمعة 04 ديسمبر 2026')).toBe('2026-12-04');
     expect(normalizeCbuaeDate('08/12/2026')).toBe('2026-12-08');
+    expect(normalizeCbuaeDate('07-12-2026')).toBe('2026-12-07');
 
     const cbuaeHtmlEn = `
       <table>
@@ -57,8 +63,57 @@ describe('Live CBUAE EIBOR & All UAE Bank Conditions Sync Engine', () => {
     expect(parsedAr?.threeMonth).toBe(4.49215);
     expect(parsedAr?.oneMonth).toBe(4.31614);
 
+    // Official daily CSV feed (WayzFinder CBUAE mirror)
+    const csvFeed = [
+      'date,overnight,oneWeek,oneMonth,threeMonth,sixMonth,oneYear',
+      '2026-12-04,3.7545,3.9949,4.31614,4.49215,4.73946,4.7616',
+      '2026-12-07,3.87848,4.02482,4.31614,4.4242,4.60725,4.75541',
+    ].join('\n');
+    const parsedCsv = parseCbuaeEiborCsv(csvFeed);
+    expect(parsedCsv?.asOfDate).toBe('2026-12-07');
+    expect(parsedCsv?.overnight).toBe(3.87848);
+    expect(parsedCsv?.oneWeek).toBe(4.02482);
+    expect(parsedCsv?.threeMonth).toBe(4.4242);
+    expect(parsedCsv?.sixMonth).toBe(4.60725);
+    expect(parsedCsv?.oneYear).toBe(4.75541);
+
+    // FCMB HTML-encoded CBUAE mirror JSON (picks newest fixing_date across active + upcoming)
+    const fcmbHtml = `&quot;previous&quot;:{&quot;on&quot;:&quot;3.754500&quot;,&quot;one_week&quot;:&quot;3.994900&quot;,&quot;one_month&quot;:&quot;4.316140&quot;,&quot;three_months&quot;:&quot;4.492150&quot;,&quot;six_months&quot;:&quot;4.739460&quot;,&quot;one_year&quot;:&quot;4.761600&quot;,&quot;fixing_date&quot;:&quot;04-12-2026&quot;,&quot;value_date&quot;:&quot;08-12-2026&quot;},&quot;upcoming&quot;:[{&quot;on&quot;:&quot;3.878480&quot;,&quot;one_week&quot;:&quot;4.024820&quot;,&quot;one_month&quot;:&quot;4.316140&quot;,&quot;three_months&quot;:&quot;4.424200&quot;,&quot;six_months&quot;:&quot;4.607250&quot;,&quot;one_year&quot;:&quot;4.755410&quot;,&quot;fixing_date&quot;:&quot;07-12-2026&quot;,&quot;value_date&quot;:&quot;09-12-2026&quot;}]`;
+    const parsedFcmb = parseFcmbEiborHtml(fcmbHtml);
+    expect(parsedFcmb?.asOfDate).toBe('2026-12-07');
+    expect(parsedFcmb?.valueDate).toBe('2026-12-09');
+    expect(parsedFcmb?.threeMonth).toBe(4.4242);
+    expect(parsedFcmb?.sixMonth).toBe(4.60725);
+
+    // Doha Bank UAE Reference Rates HTML table
+    const dohaHtml = `
+      <table>
+        <thead><tr><th>Period</th><th>1 Month</th><th>3 Months</th><th>6 Months</th><th>12 Months</th></tr></thead>
+        <tbody>
+          <tr><td>TERM SOFR</td><td>4.1751</td><td>4.2776</td><td>4.4526</td><td>4.6866</td></tr>
+          <tr><td>UAE &#8211; EIBOR</td><td>4.3161</td><td>4.4242</td><td>4.6073</td><td>4.7554</td></tr>
+        </tbody>
+      </table>
+    `;
+    const parsedDoha = parseDohaBankEiborHtml(dohaHtml, 3.9, '2026-12-07');
+    expect(parsedDoha?.asOfDate).toBe('2026-12-07');
+    expect(parsedDoha?.oneMonth).toBe(4.3161);
+    expect(parsedDoha?.threeMonth).toBe(4.4242);
+    expect(parsedDoha?.oneYear).toBe(4.7554);
+
+    // Dubai weekday expected fixing date (CBUAE publishes ~12:15 PM Dubai GST)
+    expect(expectedLatestCbuaeFixingDateDubai(new Date('2026-12-08T08:05:00.000Z'))).toBe('2026-12-07'); // Tue 12:05 GST -> Mon
+    expect(expectedLatestCbuaeFixingDateDubai(new Date('2026-12-08T08:25:00.000Z'))).toBe('2026-12-08'); // Tue 12:25 GST -> Tue
+    expect(expectedLatestCbuaeFixingDateDubai(new Date('2026-12-07T06:00:00.000Z'))).toBe('2026-12-04'); // Mon 10:00 GST -> Fri
+    expect(expectedLatestCbuaeFixingDateDubai(new Date('2026-12-06T10:00:00.000Z'))).toBe('2026-12-04'); // Sun 14:00 GST -> Fri
+
+    // Change detection includes asOfDate
+    const snap = getDefaultLiveRatesSnapshot().eibor;
+    expect(hasEiborChanged(snap, { ...snap })).toBe(false);
+    expect(hasEiborChanged(snap, { ...snap, asOfDate: '2026-12-08' })).toBe(true);
+
     const parsedJson = parseExternalEiborJson({
-      asOfDate: '2026-12-05',
+      asOfDate: '2026-12-08',
       eibor_3m: 4.51025,
       eibor_1m: 4.331,
       eibor_6m: 4.75,

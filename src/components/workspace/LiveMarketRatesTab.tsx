@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { StatusPill } from '@/components/os/UiKit';
+import { invalidateApiCache } from '@/lib/client-cache';
+import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
 import {
   EXTRA_PANEL_BANK_RATES,
   computeLiveFollowOnRate,
@@ -82,7 +84,7 @@ export function LiveMarketRatesTab() {
   const [eiborDate, setEiborDate] = useState(snapshot.eibor.asOfDate);
   const [eiborBase, setEiborBase] = useState(String(snapshot.eibor.baseRatePct));
   const [eiborOn, setEiborOn] = useState(String(snapshot.eibor.overnight));
-  const [eibor1w, setEibor1w] = useState(String(snapshot.eibor.oneWeek ?? 3.9949));
+  const [eibor1w, setEibor1w] = useState(String(snapshot.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek));
   const [eibor1m, setEibor1m] = useState(String(snapshot.eibor.oneMonth));
   const [eibor3m, setEibor3m] = useState(String(snapshot.eibor.threeMonth));
   const [eibor6m, setEibor6m] = useState(String(snapshot.eibor.sixMonth));
@@ -93,6 +95,33 @@ export function LiveMarketRatesTab() {
   const [circularSource, setCircularSource] = useState('Bank RM Rate Circular');
   const [circularText, setCircularText] = useState('');
   const [sheetPreview, setSheetPreview] = useState<SheetPreviewState | null>(null);
+
+  useEffect(() => {
+    setEiborDate(snapshot.eibor.asOfDate);
+    setEiborBase(String(snapshot.eibor.baseRatePct));
+    setEiborOn(String(snapshot.eibor.overnight));
+    setEibor1w(String(snapshot.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek));
+    setEibor1m(String(snapshot.eibor.oneMonth));
+    setEibor3m(String(snapshot.eibor.threeMonth));
+    setEibor6m(String(snapshot.eibor.sixMonth));
+    setEibor1y(String(snapshot.eibor.oneYear));
+  }, [
+    snapshot.snapshotId,
+    snapshot.eibor.asOfDate,
+    snapshot.eibor.baseRatePct,
+    snapshot.eibor.overnight,
+    snapshot.eibor.oneWeek,
+    snapshot.eibor.oneMonth,
+    snapshot.eibor.threeMonth,
+    snapshot.eibor.sixMonth,
+    snapshot.eibor.oneYear,
+  ]);
+
+  useEffect(() => {
+    if (autoSyncConfig?.googleSheetCsvUrl !== undefined) {
+      setSheetUrl(autoSyncConfig.googleSheetCsvUrl);
+    }
+  }, [autoSyncConfig?.googleSheetCsvUrl]);
 
   const canPublish =
     (user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN' || user?.role === 'OPERATIONS_MANAGER') &&
@@ -106,6 +135,7 @@ export function LiveMarketRatesTab() {
     pendingDrafts?: PendingRateDraft[];
   }) => {
     if (!d.snapshot) return;
+    invalidateApiCache('/api/v1/dashboard/overview');
     applyUpdate({
       snapshot: d.snapshot,
       history: Array.isArray(d.history) ? d.history : [d.snapshot],
@@ -117,7 +147,7 @@ export function LiveMarketRatesTab() {
     setEiborDate(d.snapshot.eibor.asOfDate);
     setEiborBase(String(d.snapshot.eibor.baseRatePct));
     setEiborOn(String(d.snapshot.eibor.overnight));
-    setEibor1w(String(d.snapshot.eibor.oneWeek ?? 3.9949));
+    setEibor1w(String(d.snapshot.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek));
     setEibor1m(String(d.snapshot.eibor.oneMonth));
     setEibor3m(String(d.snapshot.eibor.threeMonth));
     setEibor6m(String(d.snapshot.eibor.sixMonth));
@@ -165,9 +195,11 @@ export function LiveMarketRatesTab() {
         return;
       }
       hydrateFromResponse(d);
-      const summary = d.liveSynced
-        ? `Synced Snapshot v${d.snapshot?.version} (${d.snapshot?.source})`
-        : d.message || 'Retained verified CBUAE snapshot.';
+      const summary = d.message
+        ? d.message
+        : d.liveSynced
+          ? `Synced Snapshot v${d.snapshot?.version} (${d.snapshot?.source})`
+          : 'Retained verified CBUAE snapshot.';
       setLastSyncNote(summary);
       toast(summary);
     } finally {
@@ -324,7 +356,7 @@ export function LiveMarketRatesTab() {
         return;
       }
       hydrateFromResponse(d);
-      toast('Saved Google Sheet URL for automated daily 11:30 AM Dubai GST sync.');
+      toast('Saved Google Sheet URL for automated daily 12:30 PM & 2:00 PM Dubai GST sync.');
     } finally {
       setSavingRate(false);
     }
@@ -479,7 +511,7 @@ export function LiveMarketRatesTab() {
           { label: 'CBUAE Base Rate', value: `${snapshot.eibor.baseRatePct.toFixed(2)}%` },
           {
             label: 'CBUAE EIBOR (O/N · 1W · 1M · 3M · 6M · 1Y)',
-            value: `${snapshot.eibor.overnight.toFixed(4)}% · ${(snapshot.eibor.oneWeek ?? 3.9949).toFixed(4)}% · ${snapshot.eibor.oneMonth.toFixed(4)}% · ${snapshot.eibor.threeMonth.toFixed(4)}% · ${snapshot.eibor.sixMonth.toFixed(4)}% · ${snapshot.eibor.oneYear.toFixed(4)}%`,
+            value: `${snapshot.eibor.overnight.toFixed(4)}% · ${(snapshot.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek).toFixed(4)}% · ${snapshot.eibor.oneMonth.toFixed(4)}% · ${snapshot.eibor.threeMonth.toFixed(4)}% · ${snapshot.eibor.sixMonth.toFixed(4)}% · ${snapshot.eibor.oneYear.toFixed(4)}%`,
           },
           {
             label: 'Live FX (1 AED)',
@@ -524,7 +556,7 @@ export function LiveMarketRatesTab() {
               <StatusPill label={`Fixing ${snapshot.eibor.asOfDate}`} tone="gold" />
             </div>
             <p className="text-xs text-[var(--bw-muted)] mt-1 max-w-3xl leading-relaxed">
-              Daily automated weekday sync runs at <strong>11:30 AM Dubai GST (Mon–Fri)</strong> after CBUAE publishes EIBOR. Every bank&apos;s variable follow-on rate (<code>Margin + Live 1M/3M/6M EIBOR</code>) recalculates automatically across Calculators, Proposals, Marquee, Mobile App, and <code>betterwaymortgages.ae</code> — while old/submitted cases stay frozen at their original quoted snapshot forever.
+              Automated weekday sync runs at <strong>12:30 PM &amp; 2:00 PM Dubai GST (Mon–Fri)</strong> after CBUAE publishes EIBOR (~12:15 PM GST), plus automatic self-healing live refresh whenever a new fixing is out. Every bank&apos;s variable follow-on rate (<code>Margin + Live 1M/3M/6M EIBOR</code>) recalculates automatically across Calculators, Proposals, Marquee, Mobile App, and <code>betterwaymortgages.ae</code> — while old/submitted cases stay frozen at their original quoted snapshot forever.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -554,7 +586,7 @@ export function LiveMarketRatesTab() {
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
           {[
             { label: 'O/N EIBOR', val: `${snapshot.eibor.overnight.toFixed(4)}%`, sub: 'Overnight', accent: false },
-            { label: '1W EIBOR', val: `${(snapshot.eibor.oneWeek ?? 3.9949).toFixed(4)}%`, sub: '1 Week', accent: false },
+            { label: '1W EIBOR', val: `${(snapshot.eibor.oneWeek ?? EIBOR_SNAPSHOT.latest.oneWeek).toFixed(4)}%`, sub: '1 Week', accent: false },
             { label: '1M EIBOR', val: `${snapshot.eibor.oneMonth.toFixed(4)}%`, sub: 'ENBD / ADIB', accent: false },
             { label: '3M EIBOR', val: `${snapshot.eibor.threeMonth.toFixed(5)}%`, sub: 'Primary Benchmark', accent: true },
             { label: '6M EIBOR', val: `${snapshot.eibor.sixMonth.toFixed(4)}%`, sub: '6-Month Reset', accent: false },
@@ -585,7 +617,7 @@ export function LiveMarketRatesTab() {
               <strong>Sync Status:</strong> {lastSyncNote || autoSyncConfig?.lastAutoSyncStatus}
             </span>
             <span className="font-mono-num text-[var(--bw-muted)]">
-              Cron: {autoSyncConfig?.dailyCronDubaiGst || '11:30 AM Dubai GST (Mon–Fri)'} · Public Feed: <code>/api/v1/public/rates</code>
+              Cron: {autoSyncConfig?.dailyCronDubaiGst || '12:30 PM & 2:00 PM Dubai GST (Mon–Fri) + Auto-Fresh'} · Public Feed: <code>/api/v1/public/rates</code>
             </span>
           </div>
         )}
@@ -677,7 +709,7 @@ export function LiveMarketRatesTab() {
               <form onSubmit={publishEibor} className="lg:col-span-2 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-extrabold">Publish Verified CBUAE Daily EIBOR Fixing (All 6 Tenors)</div>
-                  <span className="text-[10.5px] text-[var(--bw-muted)]">Source: centralbank.ae (11:00 AM GST)</span>
+                  <span className="text-[10.5px] text-[var(--bw-muted)]">Source: centralbank.ae (~12:15 PM GST)</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                   <label className="space-y-1">
@@ -728,7 +760,7 @@ export function LiveMarketRatesTab() {
                   <Globe size={14} className="text-[var(--bw-primary)]" /> Automated Enterprise Feed Endpoints
                 </div>
                 <p className="text-[11px] text-[var(--bw-muted)] leading-relaxed">
-                  Betterway OS automatically runs <code>GET /api/v1/rates/cron-sync</code> every weekday at <strong>11:30 AM Dubai GST</strong> (<code>30 7 * * 1-5</code> UTC).
+                  Betterway OS automatically runs <code>GET /api/v1/rates/cron-sync</code> every weekday at <strong>12:30 PM &amp; 2:00 PM Dubai GST</strong> (<code>30 8 * * 1-5</code> &amp; <code>0 10 * * 1-5</code> UTC) and auto-refreshes whenever a newer daily fixing is published.
                 </p>
                 <div className="space-y-1.5 text-[11px]">
                   <div className="rounded-lg bg-[var(--bw-soft)] p-2">
@@ -779,7 +811,7 @@ export function LiveMarketRatesTab() {
                   <Globe size={14} className="text-[var(--bw-primary)]" /> Connect Live Google Sheet (Auto-Syncs Daily)
                 </div>
                 <p className="text-[11px] text-[var(--bw-muted)] leading-relaxed">
-                  Paste your Betterway Master Google Sheet link (<strong>File → Share → Publish to web → CSV</strong>, or shared link). Saving links it to the 11:30 AM Dubai GST weekday cron so edits in Google Sheets sync automatically.
+                  Paste your Betterway Master Google Sheet link (<strong>File → Share → Publish to web → CSV</strong>, or shared link). Saving links it to the 12:30 PM &amp; 2:00 PM Dubai GST weekday cron so edits in Google Sheets sync automatically.
                 </p>
                 <input
                   value={sheetUrl}

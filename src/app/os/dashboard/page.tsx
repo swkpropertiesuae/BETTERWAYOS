@@ -916,7 +916,7 @@ export default function DashboardPage() {
         <MetricTile
           label="3M CBUAE EIBOR"
           value={`${Number(data.kpis.eibor3m || EIBOR_SNAPSHOT.latest.threeMonth).toFixed(3)}%`}
-          hint="Live UAE benchmark"
+          hint={data.kpis.eiborAsOfDate ? `CBUAE Fixing · ${data.kpis.eiborAsOfDate}` : 'Live UAE benchmark'}
         />
       </section>
 

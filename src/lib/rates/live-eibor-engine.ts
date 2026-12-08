@@ -15,6 +15,10 @@ export const LIVE_RATES_DRAFTS_KEY = 'live_market_rates_drafts_v1';
 
 const CBUAE_SURFACE_URL = 'https://centralbank.ae/umbraco/Surface/Eibor/GetEiborData';
 const CBUAE_PAGE_URL = 'https://centralbank.ae/en/forex-eibor/eibor-rates/';
+const WAYZFINDER_EIBOR_CSV_URL = 'https://www.wayzfinder.com/assets/eibor-history.csv';
+const WAYZFINDER_EIBOR_PAGE_URL = 'https://www.wayzfinder.com/eibor-rates';
+const FCMB_EIBOR_PAGE_URL = 'https://fcmb.ae/eibor-rate-today';
+const DOHA_BANK_EIBOR_URL = 'https://ae.dohabank.com/treasury-and-investments/reference-rates/';
 
 const MONTH_MAP: Record<string, string> = {
   jan: '01', january: '01', يناير: '01',
@@ -247,6 +251,229 @@ export function parseExternalEiborJson(payload: unknown, defaultBaseRatePct = 3.
   };
 }
 
+/**
+ * Parses official CBUAE EIBOR CSV feeds (e.g. `date,overnight,oneWeek,oneMonth,threeMonth,sixMonth,oneYear`
+ * or `Date,O/N,1W,1M,3M,6M,1Y`) and returns the newest valid fixing row.
+ */
+export function parseCbuaeEiborCsv(csv: string, defaultBaseRatePct = 3.9): Partial<LiveEiborTenors> | null {
+  if (!csv || csv.length < 24) return null;
+  const lines = csv
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) return null;
+
+  const splitRow = (line: string) =>
+    line.split(',').map((c) => c.trim().replace(/^"(.*)"$/, '$1').trim());
+
+  const headerCells = splitRow(lines[0]).map((h) => h.toLowerCase());
+  const findCol = (patterns: RegExp[]) => headerCells.findIndex((h) => patterns.some((p) => p.test(h)));
+
+  const idxDate = findCol([/\bdate\b/, /fixing/]);
+  const idxValDate = findCol([/value[\s_]*date/]);
+  const idxOn = findCol([/overnight/, /^o\/n$/, /^on$/]);
+  const idx1w = findCol([/one[\s_]*week/, /\b1\s*w\b/, /1[\s_]*week/]);
+  const idx1m = findCol([/one[\s_]*month/, /\b1\s*m\b/, /1[\s_]*month/]);
+  const idx3m = findCol([/three[\s_]*month/, /\b3\s*m\b/, /3[\s_]*month/]);
+  const idx6m = findCol([/six[\s_]*month/, /\b6\s*m\b/, /6[\s_]*month/]);
+  const idx1y = findCol([/one[\s_]*year/, /\b1\s*y\b/, /1[\s_]*year/, /12[\s_]*m/]);
+
+  if (idxDate < 0 || idx3m < 0 || idx1m < 0) return null;
+
+  let best: { iso: string; result: Partial<LiveEiborTenors> } | null = null;
+  for (let i = 1; i < lines.length; i++) {
+    const cells = splitRow(lines[i]);
+    if (cells.length <= Math.max(idxDate, idx1m, idx3m)) continue;
+    const iso = normalizeCbuaeDate(cells[idxDate]);
+    if (!iso) continue;
+
+    const numAt = (idx: number) => {
+      if (idx < 0 || idx >= cells.length) return NaN;
+      const m = /\d+(?:\.\d+)?/.exec(cells[idx]);
+      return m ? Number(m[0]) : NaN;
+    };
+
+    const oneMonth = numAt(idx1m);
+    const threeMonth = numAt(idx3m);
+    if (!isValidRate(oneMonth) || !isValidRate(threeMonth)) continue;
+
+    const overnight = numAt(idxOn);
+    const oneWeek = numAt(idx1w);
+    const sixMonth = numAt(idx6m);
+    const oneYear = numAt(idx1y);
+    const valDate = idxValDate >= 0 ? normalizeCbuaeDate(cells[idxValDate]) || undefined : undefined;
+
+    const candidate: Partial<LiveEiborTenors> = {
+      asOfDate: iso,
+      valueDate: valDate,
+      baseRatePct: defaultBaseRatePct,
+      overnight: isValidRate(overnight) ? round6(overnight) : undefined,
+      oneWeek: isValidRate(oneWeek) ? round6(oneWeek) : undefined,
+      oneMonth: round6(oneMonth),
+      threeMonth: round6(threeMonth),
+      sixMonth: isValidRate(sixMonth) ? round6(sixMonth) : undefined,
+      oneYear: isValidRate(oneYear) ? round6(oneYear) : undefined,
+    };
+
+    if (!best || iso >= best.iso) {
+      best = { iso, result: candidate };
+    }
+  }
+
+  return best?.result ?? null;
+}
+
+/**
+ * Parses official CBUAE EIBOR JSON objects embedded in `fcmb.ae/eibor-rate-today`
+ * (including both active and newly published `upcoming` fixing entries with exact 6-decimal CBUAE rates and value_date).
+ */
+export function parseFcmbEiborHtml(html: string, defaultBaseRatePct = 3.9): Partial<LiveEiborTenors> | null {
+  if (!html || html.length < 40) return null;
+  const decoded = html
+    .replace(/&quot;/gi, '"')
+    .replace(/&#34;/gi, '"')
+    .replace(/&amp;/gi, '&');
+
+  const objMatches = decoded.match(/\{[^{}]*"fixing_date"\s*:\s*"[^"]+"[^{}]*\}/g) ?? [];
+  let best: { iso: string; result: Partial<LiveEiborTenors> } | null = null;
+
+  for (const rawObj of objMatches) {
+    try {
+      const rec = JSON.parse(rawObj) as Record<string, unknown>;
+      const iso = normalizeCbuaeDate(String(rec.fixing_date ?? ''));
+      const oneMonth = Number(rec.one_month);
+      const threeMonth = Number(rec.three_months);
+      if (!iso || !isValidRate(oneMonth) || !isValidRate(threeMonth)) continue;
+
+      const overnight = Number(rec.on ?? rec.overnight);
+      const oneWeek = Number(rec.one_week);
+      const sixMonth = Number(rec.six_months);
+      const oneYear = Number(rec.one_year);
+      const valueDate = normalizeCbuaeDate(String(rec.value_date ?? '')) || undefined;
+
+      const candidate: Partial<LiveEiborTenors> = {
+        asOfDate: iso,
+        valueDate,
+        baseRatePct: defaultBaseRatePct,
+        overnight: isValidRate(overnight) ? round6(overnight) : undefined,
+        oneWeek: isValidRate(oneWeek) ? round6(oneWeek) : undefined,
+        oneMonth: round6(oneMonth),
+        threeMonth: round6(threeMonth),
+        sixMonth: isValidRate(sixMonth) ? round6(sixMonth) : undefined,
+        oneYear: isValidRate(oneYear) ? round6(oneYear) : undefined,
+      };
+      if (!best || iso >= best.iso) {
+        best = { iso, result: candidate };
+      }
+    } catch {
+      /* ignore non-JSON fragment */
+    }
+  }
+
+  return best?.result ?? null;
+}
+
+/**
+ * Parses Doha Bank UAE Treasury Reference Rates HTML table (`UAE – EIBOR` row for 1M, 3M, 6M, 12M).
+ */
+export function parseDohaBankEiborHtml(
+  html: string,
+  defaultBaseRatePct = 3.9,
+  asOfDateFallback?: string,
+): Partial<LiveEiborTenors> | null {
+  if (!html || html.length < 40) return null;
+  const tables = html.match(/<table[\s\S]*?<\/table>/gi) ?? [];
+  for (const table of tables) {
+    const rows = table.match(/<tr[\s\S]*?<\/tr>/gi) ?? [];
+    if (rows.length < 2) continue;
+    const headerRow = rows[0];
+    if (!headerRow) continue;
+    const headers = (headerRow.match(/<t[hd][\s\S]*?<\/t[hd]>/gi) ?? []).map((c) => stripTags(c).toLowerCase());
+    const findCol = (patterns: RegExp[]) => headers.findIndex((h) => patterns.some((p) => p.test(h)));
+    const idx1m = findCol([/1\s*month/, /\b1\s*m\b/]);
+    const idx3m = findCol([/3\s*month/, /\b3\s*m\b/]);
+    const idx6m = findCol([/6\s*month/, /\b6\s*m\b/]);
+    const idx1y = findCol([/12\s*month/, /1\s*year/, /\b1\s*y\b/]);
+    if (idx1m < 0 || idx3m < 0) continue;
+
+    for (let r = 1; r < rows.length; r++) {
+      const cells = (rows[r].match(/<t[hd][\s\S]*?<\/t[hd]>/gi) ?? []).map((c) => stripTags(c));
+      if (!cells[0] || !/eibor/i.test(cells[0])) continue;
+      const numAt = (idx: number) => {
+        if (idx < 0 || idx >= cells.length) return NaN;
+        const m = /\d+(?:\.\d+)?/.exec(cells[idx].replace(/,/g, ''));
+        return m ? Number(m[0]) : NaN;
+      };
+      const oneMonth = numAt(idx1m);
+      const threeMonth = numAt(idx3m);
+      if (!isValidRate(oneMonth) || !isValidRate(threeMonth)) continue;
+      const sixMonth = numAt(idx6m);
+      const oneYear = numAt(idx1y);
+      return {
+        asOfDate: asOfDateFallback || expectedLatestCbuaeFixingDateDubai(),
+        baseRatePct: defaultBaseRatePct,
+        oneMonth: round6(oneMonth),
+        threeMonth: round6(threeMonth),
+        sixMonth: isValidRate(sixMonth) ? round6(sixMonth) : undefined,
+        oneYear: isValidRate(oneYear) ? round6(oneYear) : undefined,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Computes the latest weekday fixing date (YYYY-MM-DD, Asia/Dubai) expected from CBUAE.
+ * CBUAE publishes daily EIBOR fixings Mon–Fri at ~12:15 PM Dubai GST; before 12:16 PM GST
+ * or on UAE weekends (Sat/Sun), the latest expected fixing is the previous weekday.
+ */
+export function expectedLatestCbuaeFixingDateDubai(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Dubai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const year = Number(get('year'));
+  const month = Number(get('month'));
+  const day = Number(get('day'));
+  const weekday = get('weekday'); // Mon, Tue, Wed, Thu, Fri, Sat, Sun
+  const hour = Number(get('hour')) % 24;
+  const minute = Number(get('minute'));
+  const minutesSinceMidnight = hour * 60 + minute;
+
+  let backDays = 0;
+  if (weekday === 'Sat') {
+    backDays = 1;
+  } else if (weekday === 'Sun') {
+    backDays = 2;
+  } else if (minutesSinceMidnight < 12 * 60 + 16) {
+    backDays = weekday === 'Mon' ? 3 : 1;
+  }
+
+  const d = new Date(Date.UTC(year, month - 1, day - backDays));
+  return formatValidYmd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) || now.toISOString().slice(0, 10);
+}
+
+function isDubaiFixingWindow(now = new Date()): boolean {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Dubai',
+    weekday: 'short',
+    hour: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+  const weekday = parts.find((p) => p.type === 'weekday')?.value ?? '';
+  const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? '0') % 24;
+  return !['Sat', 'Sun'].includes(weekday) && hour >= 12 && hour <= 15;
+}
+
 export interface LiveEiborFetchResult {
   ok: boolean;
   live: boolean;
@@ -261,18 +488,19 @@ export interface LiveEiborFetchResult {
  * 1. Configured licensed enterprise feed (`BW_EIBOR_API_URL` + optional `BW_EIBOR_API_KEY`)
  * 2. TradingEconomics API (`BW_TRADING_ECONOMICS_KEY`)
  * 3. Direct CBUAE public EIBOR surface & table endpoints (`centralbank.ae`)
- * 4. Optional custom fallback URL (`BW_EIBOR_FALLBACK_URL`)
+ * 4. Verified public UAE CBUAE EIBOR mirrors (WayzFinder CSV + FCMB CBUAE JSON + WayzFinder HTML + Doha Bank UAE)
+ * 5. Optional custom fallback URL (`BW_EIBOR_FALLBACK_URL`)
  */
 export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEiborFetchResult> {
   const attempts: Array<{ provider: string; status: string }> = [];
 
-  const tryFetchText = async (url: string, headers: Record<string, string> = {}, timeoutMs = 5500) => {
+  const tryFetchText = async (url: string, headers: Record<string, string> = {}, timeoutMs = 6500) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         headers: {
-          Accept: 'application/json, text/html;q=0.9,*/*;q=0.8',
+          Accept: 'text/csv, application/json, text/html;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
           'User-Agent': 'BetterwayMortgagesOS/3.0 (+https://betterwaymortgages.ae)',
           ...headers,
@@ -300,7 +528,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     const hdrs: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey } : {};
     const res = await tryFetchText(customUrl, hdrs);
     if (res.ok) {
-      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct);
+      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct) ?? parseCbuaeEiborCsv(res.text, prevBaseRatePct);
       if (parsed && isValidRate(parsed.threeMonth)) {
         attempts.push({ provider: 'Licensed Enterprise EIBOR API', status: 'OK' });
         return {
@@ -351,7 +579,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     ['CBUAE Official Surface', CBUAE_SURFACE_URL],
     ['CBUAE Official EIBOR Page', CBUAE_PAGE_URL],
   ] as const) {
-    const res = await tryFetchText(url);
+    const res = await tryFetchText(url, {}, 4500);
     if (res.ok) {
       const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct);
       if (parsed && isValidRate(parsed.threeMonth)) {
@@ -371,12 +599,118 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     }
   }
 
-  // 4. Optional fallback feed URL
+  // 4. Verified public UAE CBUAE EIBOR mirrors (parallel query; always pick freshest fixing date)
+  const [wfCsvRes, fcmbRes] = await Promise.all([
+    tryFetchText(WAYZFINDER_EIBOR_CSV_URL, {}, 6500),
+    tryFetchText(FCMB_EIBOR_PAGE_URL, {}, 6500),
+  ]);
+
+  let bestMirror: { provider: string; eibor: Partial<LiveEiborTenors> } | null = null;
+
+  if (wfCsvRes.ok) {
+    const parsed = parseCbuaeEiborCsv(wfCsvRes.text, prevBaseRatePct);
+    if (parsed && isValidRate(parsed.threeMonth) && parsed.asOfDate) {
+      attempts.push({ provider: 'CBUAE Daily CSV Mirror (WayzFinder)', status: `OK (${parsed.asOfDate})` });
+      bestMirror = { provider: 'CBUAE Daily CSV Mirror', eibor: parsed };
+    } else {
+      attempts.push({ provider: 'CBUAE Daily CSV Mirror (WayzFinder)', status: 'No EIBOR rows' });
+    }
+  } else {
+    attempts.push({ provider: 'CBUAE Daily CSV Mirror (WayzFinder)', status: wfCsvRes.status });
+  }
+
+  if (fcmbRes.ok) {
+    const parsed = parseFcmbEiborHtml(fcmbRes.text, prevBaseRatePct);
+    if (parsed && isValidRate(parsed.threeMonth) && parsed.asOfDate) {
+      attempts.push({ provider: 'CBUAE Fixing Mirror (FCMB UAE)', status: `OK (${parsed.asOfDate})` });
+      if (!bestMirror || parsed.asOfDate > (bestMirror.eibor.asOfDate || '')) {
+        bestMirror = { provider: 'CBUAE Official Mirror (FCMB UAE)', eibor: parsed };
+      } else if (parsed.asOfDate === bestMirror.eibor.asOfDate) {
+        // Merge official valueDate & full 6-decimal precision when both mirrors match the same fixing date
+        bestMirror = {
+          provider: 'CBUAE Verified UAE Mirrors',
+          eibor: {
+            ...bestMirror.eibor,
+            ...parsed,
+            valueDate: parsed.valueDate || bestMirror.eibor.valueDate,
+          },
+        };
+      }
+    } else {
+      attempts.push({ provider: 'CBUAE Fixing Mirror (FCMB UAE)', status: 'No EIBOR payload' });
+    }
+  } else {
+    attempts.push({ provider: 'CBUAE Fixing Mirror (FCMB UAE)', status: fcmbRes.status });
+  }
+
+  if (bestMirror) {
+    return {
+      ok: true,
+      live: true,
+      provider: bestMirror.provider,
+      source: `Central Bank of the UAE Official Fixing (${bestMirror.eibor.asOfDate})`,
+      eibor: {
+        ...bestMirror.eibor,
+        source: `Central Bank of the UAE via ${bestMirror.provider}`,
+        fetchedAtIso: new Date().toISOString(),
+      },
+      attempts,
+    };
+  }
+
+  // Secondary public UAE fallbacks if both primary mirrors were unavailable
+  const wfHtmlRes = await tryFetchText(WAYZFINDER_EIBOR_PAGE_URL, {}, 6500);
+  if (wfHtmlRes.ok) {
+    const parsed = parseCbuaeEiborHtml(wfHtmlRes.text, prevBaseRatePct);
+    if (parsed && isValidRate(parsed.threeMonth)) {
+      attempts.push({ provider: 'CBUAE HTML Mirror (WayzFinder)', status: `OK (${parsed.asOfDate})` });
+      return {
+        ok: true,
+        live: true,
+        provider: 'CBUAE HTML Mirror',
+        source: `Central Bank of the UAE Official Fixing (${parsed.asOfDate})`,
+        eibor: {
+          ...parsed,
+          source: 'Central Bank of the UAE via UAE Mirror',
+          fetchedAtIso: new Date().toISOString(),
+        },
+        attempts,
+      };
+    }
+    attempts.push({ provider: 'CBUAE HTML Mirror (WayzFinder)', status: 'No EIBOR table' });
+  } else {
+    attempts.push({ provider: 'CBUAE HTML Mirror (WayzFinder)', status: wfHtmlRes.status });
+  }
+
+  const dohaRes = await tryFetchText(DOHA_BANK_EIBOR_URL, {}, 6500);
+  if (dohaRes.ok) {
+    const parsed = parseDohaBankEiborHtml(dohaRes.text, prevBaseRatePct);
+    if (parsed && isValidRate(parsed.threeMonth)) {
+      attempts.push({ provider: 'Doha Bank UAE Reference Rates', status: `OK (${parsed.asOfDate})` });
+      return {
+        ok: true,
+        live: true,
+        provider: 'Doha Bank UAE Treasury',
+        source: `UAE Bank EIBOR Feed (${parsed.asOfDate})`,
+        eibor: {
+          ...parsed,
+          source: 'CBUAE via Doha Bank UAE Treasury',
+          fetchedAtIso: new Date().toISOString(),
+        },
+        attempts,
+      };
+    }
+    attempts.push({ provider: 'Doha Bank UAE Reference Rates', status: 'No EIBOR row' });
+  } else {
+    attempts.push({ provider: 'Doha Bank UAE Reference Rates', status: dohaRes.status });
+  }
+
+  // 5. Optional custom fallback feed URL
   const fallbackUrl = process.env.BW_EIBOR_FALLBACK_URL?.trim();
   if (fallbackUrl && /^https:\/\//i.test(fallbackUrl)) {
     const res = await tryFetchText(fallbackUrl);
     if (res.ok) {
-      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct);
+      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct) ?? parseCbuaeEiborCsv(res.text, prevBaseRatePct);
       if (parsed && isValidRate(parsed.threeMonth)) {
         attempts.push({ provider: 'Configured EIBOR Fallback Feed', status: 'OK' });
         return {
@@ -491,7 +825,143 @@ export async function loadLiveRatesHistory(): Promise<LiveRatesSnapshot[]> {
   return [getDefaultLiveRatesSnapshot()];
 }
 
-export async function getLatestLiveRatesSnapshot(): Promise<LiveRatesSnapshot> {
+export interface AutoRefreshEiborResult {
+  snapshot: LiveRatesSnapshot;
+  history: LiveRatesSnapshot[];
+  synced: boolean;
+  published: boolean;
+  liveResult?: LiveEiborFetchResult;
+}
+
+let lastAutoEiborAttemptMs = 0;
+let inflightAutoEiborSync: Promise<AutoRefreshEiborResult> | null = null;
+
+export function hasEiborChanged(prev: LiveEiborTenors, next: LiveEiborTenors): boolean {
+  return (
+    String(next.asOfDate || '') !== String(prev.asOfDate || '') ||
+    Number(next.overnight) !== Number(prev.overnight) ||
+    Number(next.oneWeek ?? 0) !== Number(prev.oneWeek ?? 0) ||
+    Number(next.oneMonth) !== Number(prev.oneMonth) ||
+    Number(next.threeMonth) !== Number(prev.threeMonth) ||
+    Number(next.sixMonth) !== Number(prev.sixMonth) ||
+    Number(next.oneYear) !== Number(prev.oneYear)
+  );
+}
+
+/**
+ * Self-healing EIBOR freshness sync:
+ * - Zero outbound HTTP when `head.eibor.asOfDate` already matches or exceeds the latest expected Dubai weekday CBUAE fixing.
+ * - Single-flight deduplicated + smart cooldown (5 min during 12:00–15:59 Dubai GST fixing window, 20 min otherwise).
+ * - Never downgrades `asOfDate`. Persists a new immutable snapshot + mirrors to `eibor_snapshot` & website CMS on change.
+ */
+export async function syncLiveEiborIfStale(options?: {
+  force?: boolean;
+  actor?: string;
+}): Promise<AutoRefreshEiborResult> {
+  const force = Boolean(options?.force);
+  const history = await loadLiveRatesHistory();
+  const head = history[0] ?? getDefaultLiveRatesSnapshot();
+
+  // Keep automated unit tests deterministic and offline unless explicitly forced
+  const isTestEnv = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test');
+  if (isTestEnv && !force) {
+    return { snapshot: head, history, synced: false, published: false };
+  }
+
+  const expectedDate = expectedLatestCbuaeFixingDateDubai();
+  const isStale = !head.eibor.asOfDate || head.eibor.asOfDate < expectedDate;
+  if (!force && !isStale) {
+    return { snapshot: head, history, synced: false, published: false };
+  }
+
+  const nowMs = Date.now();
+  const cooldownMs = isDubaiFixingWindow() ? 5 * 60 * 1000 : 20 * 60 * 1000;
+  if (!force && nowMs - lastAutoEiborAttemptMs < cooldownMs) {
+    return { snapshot: head, history, synced: false, published: false };
+  }
+
+  if (inflightAutoEiborSync) {
+    return inflightAutoEiborSync;
+  }
+
+  lastAutoEiborAttemptMs = nowMs;
+  const run = (async (): Promise<AutoRefreshEiborResult> => {
+    try {
+      const liveRes = await fetchLiveCbuaeEibor(head.eibor.baseRatePct);
+      const nowIso = new Date().toISOString();
+
+      if (!liveRes.ok || !liveRes.live || !liveRes.eibor) {
+        return { snapshot: head, history, synced: false, published: false, liveResult: liveRes };
+      }
+
+      // Guard against downgrading to an older fixing date
+      const incomingDate = liveRes.eibor.asOfDate || head.eibor.asOfDate;
+      if (head.eibor.asOfDate && incomingDate && incomingDate < head.eibor.asOfDate) {
+        return { snapshot: head, history, synced: true, published: false, liveResult: liveRes };
+      }
+
+      const mergedEibor: LiveEiborTenors = {
+        ...head.eibor,
+        ...liveRes.eibor,
+        asOfDate: incomingDate,
+        fetchedAtIso: nowIso,
+      };
+
+      if (!hasEiborChanged(head.eibor, mergedEibor)) {
+        await saveRatesAutoSyncConfig({
+          lastAutoSyncIso: nowIso,
+          lastEiborLiveSyncIso: nowIso,
+          lastAutoSyncStatus: `Verified live EIBOR (${mergedEibor.asOfDate} · 3M ${mergedEibor.threeMonth}%) via ${liveRes.provider}`,
+        });
+        return {
+          snapshot: { ...head, eibor: mergedEibor },
+          history,
+          synced: true,
+          published: false,
+          liveResult: liveRes,
+        };
+      }
+
+      const nextSnap: LiveRatesSnapshot = {
+        snapshotId: `SNAP-V${head.version + 1}-${Date.now().toString().slice(-5)}`,
+        version: head.version + 1,
+        effectiveFromIso: nowIso,
+        updatedBy: options?.actor || 'Automated Live EIBOR Sync',
+        source: `Live EIBOR (${liveRes.provider})`,
+        eibor: mergedEibor,
+        fxPerAed: head.fxPerAed,
+        bankOverrides: head.bankOverrides,
+        note: `Auto-synced CBUAE EIBOR fixing ${mergedEibor.asOfDate} (3M: ${mergedEibor.threeMonth}%). Historical deals unchanged.`,
+      };
+
+      const nextHistory = [nextSnap, ...history];
+      await saveLiveRatesHistory(nextHistory);
+      await saveRatesAutoSyncConfig({
+        lastAutoSyncIso: nowIso,
+        lastEiborLiveSyncIso: nowIso,
+        lastAutoSyncStatus: `Live EIBOR synced (${mergedEibor.asOfDate} · 3M ${mergedEibor.threeMonth}%) via ${liveRes.provider}`,
+      });
+      await mirrorRatesToWebsiteAndSettings(nextSnap);
+
+      return { snapshot: nextSnap, history: nextHistory, synced: true, published: true, liveResult: liveRes };
+    } catch {
+      return { snapshot: head, history, synced: false, published: false };
+    } finally {
+      inflightAutoEiborSync = null;
+    }
+  })();
+
+  inflightAutoEiborSync = run;
+  return run;
+}
+
+export async function getLatestLiveRatesSnapshot(options?: {
+  autoRefreshIfStale?: boolean;
+}): Promise<LiveRatesSnapshot> {
+  if (options?.autoRefreshIfStale) {
+    const res = await syncLiveEiborIfStale({ force: false });
+    return res.snapshot;
+  }
   const history = await loadLiveRatesHistory();
   return history[0] ?? getDefaultLiveRatesSnapshot();
 }
@@ -516,14 +986,16 @@ export async function saveLiveRatesHistory(history: LiveRatesSnapshot[]): Promis
 }
 
 export async function loadRatesAutoSyncConfig(): Promise<RatesAutoSyncConfig> {
+  const defaultSchedule = '12:30 PM & 2:00 PM Dubai GST (Mon–Fri) + Auto-Fresh';
+  const defaultProvider = process.env.BW_EIBOR_API_URL?.trim()
+    ? 'Licensed Enterprise EIBOR API + CBUAE'
+    : process.env.BW_TRADING_ECONOMICS_KEY?.trim()
+      ? 'TradingEconomics + CBUAE'
+      : 'Official CBUAE Daily Fixing + Verified UAE Mirrors';
   const defaults: RatesAutoSyncConfig = {
     googleSheetCsvUrl: process.env.BW_BANK_RATES_SHEET_CSV_URL?.trim() || '',
-    eiborProviderLabel: process.env.BW_EIBOR_API_URL?.trim()
-      ? 'Licensed Enterprise EIBOR API + CBUAE'
-      : process.env.BW_TRADING_ECONOMICS_KEY?.trim()
-        ? 'TradingEconomics + CBUAE'
-        : 'Official CBUAE Daily Fixing (11:30 AM GST Cron)',
-    dailyCronDubaiGst: '11:30 AM Dubai GST (Mon–Fri)',
+    eiborProviderLabel: defaultProvider,
+    dailyCronDubaiGst: defaultSchedule,
   };
 
   if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
@@ -531,7 +1003,15 @@ export async function loadRatesAutoSyncConfig(): Promise<RatesAutoSyncConfig> {
       const db = await getSupabaseAdmin();
       const { data } = await db.from('app_settings').select('value').eq('key', LIVE_RATES_AUTOSYNC_KEY).maybeSingle();
       if (data?.value && typeof data.value === 'object') {
-        return { ...defaults, ...(data.value as Partial<RatesAutoSyncConfig>) };
+        const stored = data.value as Partial<RatesAutoSyncConfig>;
+        const legacySchedule = !stored.dailyCronDubaiGst || /11:30 AM/i.test(stored.dailyCronDubaiGst);
+        const legacyProvider = !stored.eiborProviderLabel || /11:30 AM/i.test(stored.eiborProviderLabel);
+        return {
+          ...defaults,
+          ...stored,
+          dailyCronDubaiGst: legacySchedule ? defaultSchedule : stored.dailyCronDubaiGst!,
+          eiborProviderLabel: legacyProvider ? defaultProvider : stored.eiborProviderLabel!,
+        };
       }
     } catch {
       /* fallback */

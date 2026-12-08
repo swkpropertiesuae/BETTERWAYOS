@@ -53,7 +53,9 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
       <div className="flex items-center">
         <div className="shrink-0 px-3.5 py-2 text-[11px] font-semibold text-[var(--bw-primary-ink)] border-e border-[var(--bw-line)] flex items-center gap-1.5">
           <span>Live Rates</span>
-          <span className="font-mono-num text-[10px] text-[var(--bw-muted)]">v{snapshot.version}</span>
+          <span className="font-mono-num text-[10px] text-[var(--bw-muted)]">
+            {snapshot.eibor.asOfDate} · v{snapshot.version}
+          </span>
         </div>
         <div className="flex-1 overflow-hidden py-2">
           <div className="bw-ticker-track items-center gap-6 px-3" style={{ animationDuration: '110s' }}>

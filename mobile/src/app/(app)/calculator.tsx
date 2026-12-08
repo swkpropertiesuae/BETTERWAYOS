@@ -98,15 +98,15 @@ export default function Calculator() {
               LIVE CBUAE 3M EIBOR
             </Txt>
             <Txt variant="h2" tone="primary">
-              {eibor ? `${eibor.threeMonth.toFixed(4)}%` : '4.4922%'}
+              {eibor ? `${eibor.threeMonth.toFixed(4)}%` : '4.4242%'}
             </Txt>
           </View>
           <View style={{ alignItems: 'flex-start' }}>
             <Txt variant="caption" tone="muted">
-              1M: {eibor ? `${eibor.oneMonth.toFixed(3)}%` : '4.316%'} · 6M: {eibor ? `${eibor.sixMonth.toFixed(3)}%` : '4.739%'}
+              1M: {eibor ? `${eibor.oneMonth.toFixed(3)}%` : '4.316%'} · 6M: {eibor ? `${eibor.sixMonth.toFixed(3)}%` : '4.607%'}
             </Txt>
             <Txt variant="caption" tone="faint">
-              Base {eibor ? `${eibor.baseRatePct.toFixed(2)}%` : '3.90%'} · {eibor?.asOfDate || '2026-12-04'}
+              Base {eibor ? `${eibor.baseRatePct.toFixed(2)}%` : '3.90%'} · {eibor?.asOfDate || '2026-12-07'}
             </Txt>
           </View>
         </Row>

@@ -29,19 +29,23 @@ const DEFAULT_PAYLOAD: LiveRatesPayload = {
 };
 
 let cachedPayload: LiveRatesPayload | null = null;
+let cachedAtMs = 0;
 let inflightPromise: Promise<LiveRatesPayload> | null = null;
+const LIVE_RATES_CLIENT_TTL_MS = 5 * 60 * 1000;
 
 export const LIVE_RATES_UPDATED_EVENT = 'bw:live-rates-updated';
 
 export function broadcastLiveRatesUpdate(next: LiveRatesPayload) {
   cachedPayload = next;
+  cachedAtMs = Date.now();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(LIVE_RATES_UPDATED_EVENT, { detail: next }));
   }
 }
 
 async function fetchLiveRatesOnce(force = false): Promise<LiveRatesPayload> {
-  if (!force && cachedPayload) return cachedPayload;
+  const isFresh = Boolean(cachedPayload && Date.now() - cachedAtMs < LIVE_RATES_CLIENT_TTL_MS);
+  if (!force && isFresh && cachedPayload) return cachedPayload;
   if (!force && inflightPromise) return inflightPromise;
 
   inflightPromise = fetch('/api/v1/rates/live', { cache: 'no-store' })
@@ -61,6 +65,7 @@ async function fetchLiveRatesOnce(force = false): Promise<LiveRatesPayload> {
         pendingDrafts: Array.isArray(d.pendingDrafts) ? d.pendingDrafts : [],
       };
       cachedPayload = next;
+      cachedAtMs = Date.now();
       return next;
     })
     .catch(() => cachedPayload ?? DEFAULT_PAYLOAD)
@@ -102,10 +107,22 @@ export function useLiveRates() {
         setLoaded(true);
       }
     };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - cachedAtMs >= LIVE_RATES_CLIENT_TTL_MS) {
+        void fetchLiveRatesOnce(true).then((next) => {
+          if (active) {
+            setPayload(next);
+            setLoaded(true);
+          }
+        });
+      }
+    };
     window.addEventListener(LIVE_RATES_UPDATED_EVENT, onUpdated);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
       window.removeEventListener(LIVE_RATES_UPDATED_EVENT, onUpdated);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
 
