@@ -5,6 +5,12 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Forgot password.** The staff sign-in page has a "Forgot password?" link (`/forgot-password`,
+  `POST /api/v1/auth/forgot-password`). The Owners, HR Manager and Office Admin who may reset that person get an in-app
+  and push alert (Owners only for an Owner), and the request waits under My password (`/os/account`). From there an
+  admin emails a single-use reset link valid for 24 hours (`/reset-password`, `/api/v1/auth/reset-password`); it is
+  sent through Resend when `RESEND_API_KEY` is set, otherwise the admin opens it pre-written in their own mail app.
+  A newer link or any password change retires the old link. The form answers the same for unknown emails.
 - **Client portal reference numbers are harder to guess.** New references end in six random letters and digits
   (`BW-LGN-2026-K7M4QX`, `BW-REF-2026-…`; no O, I, L, 0 or 1) instead of four digits, so a reference can no longer be
   found by trying numbers. Existing four-digit references keep working. The client portal also blocks an address after
