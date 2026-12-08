@@ -5,6 +5,8 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Rates sync no longer fails silently.** The weekday rates job (`scheduled-jobs.yml`) used to skip the sync and still
+  show success when the `CRON_SECRET` repository secret was missing. It now fails with a message saying to add it.
 - **Forgot password.** The staff sign-in page has a "Forgot password?" link (`/forgot-password`,
   `POST /api/v1/auth/forgot-password`). The Owners, HR Manager and Office Admin who may reset that person get an in-app
   and push alert (Owners only for an Owner), and the request waits under My password (`/os/account`). From there an
