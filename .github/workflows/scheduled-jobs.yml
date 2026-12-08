@@ -16,7 +16,12 @@ jobs:
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
       BASE_URL: ${{ vars.BW_OS_URL || 'https://os.betterwaymortgages.ae' }}
     steps:
+      # Fail loudly instead of skipping: a skipped sync still showed a green tick, so missing setup went unnoticed.
+      - name: Check CRON_SECRET is set
+        if: env.CRON_SECRET == ''
+        run: |
+          echo "::error title=CRON_SECRET missing::Add the CRON_SECRET repository secret (Settings > Secrets and variables > Actions), with the same value as CRON_SECRET in the Amplify app's environment variables. The rates sync did not run."
+          exit 1
       - name: Trigger CBUAE / bank rates sync
-        if: env.CRON_SECRET != ''
         run: |
           curl -fsS --retry 3 --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$BASE_URL/api/v1/rates/cron-sync" >/dev/null
