@@ -35,6 +35,7 @@ interface KioskBranch {
   wifi_ssid: string;
   geofence_radius_m: number;
   shift_start_gst: string;
+  shift_end_gst?: string;
   grace_minutes: number;
 }
 
@@ -190,7 +191,9 @@ export default function StandaloneTabletKioskPage() {
 
   const branch = state?.branch;
   const ssid = branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid;
-  const shiftStart = branch?.shift_start_gst || '09:00';
+  const shiftStart = branch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst;
+  const shiftEnd = branch?.shift_end_gst || OFFICIAL_OFFICE_WIFI.shiftEndGst;
+  const grace = branch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes;
   const radiusM = branch?.geofence_radius_m || OFFICIAL_OFFICE_WIFI.geofenceRadiusM;
 
   // LOCKED STATE — Touch-Friendly Reception Tablet PIN Pad
@@ -350,7 +353,7 @@ export default function StandaloneTabletKioskPage() {
                 <MapPin size={12} className="text-[#D7B158]" /> {radiusM}m Geofence
               </span>
               <span className="inline-flex items-center gap-1">
-                <Clock size={12} className="text-slate-300" /> Shift {shiftStart} GST
+                <Clock size={12} className="text-slate-300" /> Duty {shiftStart}–{shiftEnd} GST (+{grace}m grace)
               </span>
             </div>
           </div>

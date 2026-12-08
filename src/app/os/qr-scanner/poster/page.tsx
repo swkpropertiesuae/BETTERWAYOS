@@ -28,6 +28,7 @@ interface AdminKioskPayload {
     wifi_ssid: string;
     geofence_radius_m: number;
     shift_start_gst: string;
+    shift_end_gst?: string;
     grace_minutes: number;
   };
 }
@@ -82,8 +83,9 @@ export default function PrintableFixedWallQrPosterPage() {
   const ssid = data?.branch?.wifi_ssid || OFFICIAL_OFFICE_WIFI.ssid;
   const branchName = data?.branch?.name || OFFICIAL_OFFICE_WIFI.branchName;
   const radiusM = data?.branch?.geofence_radius_m || OFFICIAL_OFFICE_WIFI.geofenceRadiusM;
-  const shiftStart = data?.branch?.shift_start_gst || '09:00';
-  const grace = data?.branch?.grace_minutes ?? 15;
+  const shiftStart = data?.branch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst;
+  const shiftEnd = data?.branch?.shift_end_gst || OFFICIAL_OFFICE_WIFI.shiftEndGst;
+  const grace = data?.branch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes;
 
   return (
     <div className="space-y-5 pb-10">
@@ -210,9 +212,11 @@ export default function PrintableFixedWallQrPosterPage() {
             <div className="rounded-2xl border border-slate-200 bg-[#F1EFE9]/60 p-4 space-y-1">
               <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0E6954]">Step 3 · Verified</div>
               <div className="text-sm font-extrabold text-[#070E1A] flex items-center gap-1.5">
-                <CheckCircle2 size={14} className="text-[#0E6954] shrink-0" /> Shift {shiftStart} GST
+                <CheckCircle2 size={14} className="text-[#0E6954] shrink-0" /> Duty {shiftStart}–{shiftEnd} GST
               </div>
-              <p className="text-xs text-slate-600">Instant Dubai timestamp recorded ({grace} min grace). Auto-posts to check-in feed.</p>
+              <p className="text-xs text-slate-600">
+                Reporting {shiftStart} GST (+{grace} min grace) · Evening {shiftEnd} GST. Auto-posts live check-in card.
+              </p>
             </div>
           </div>
         </div>

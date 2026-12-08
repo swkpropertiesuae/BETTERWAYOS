@@ -68,6 +68,9 @@ export async function GET() {
             .update({
               wifi_ssid: normalized.wifi_ssid,
               office_ip_cidr: normalized.office_ip_cidr,
+              shift_start_gst: normalized.shift_start_gst,
+              shift_end_gst: normalized.shift_end_gst,
+              grace_minutes: normalized.grace_minutes,
             })
             .eq('id', 'BR-OUDMETHA');
         }
@@ -113,8 +116,9 @@ export async function GET() {
       geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
       wifi_lock_enabled: true,
       geofence_lock_enabled: true,
-      shift_start_gst: '09:00',
-      grace_minutes: 15,
+      shift_start_gst: OFFICIAL_OFFICE_WIFI.shiftStartGst,
+      shift_end_gst: OFFICIAL_OFFICE_WIFI.shiftEndGst,
+      grace_minutes: OFFICIAL_OFFICE_WIFI.graceMinutes,
     },
     todayDubai: today,
     events,

@@ -768,7 +768,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="swk-top-title">
             <div className="crumb">
-              <Link href={START} className={here ? 'hidden 2xl:inline' : ''}>Betterway OS</Link>
+              <Link href={START} className="hidden 2xl:inline shrink-0">Betterway OS</Link>
               {here && (
                 <>
                   <ChevronRight size={12} className="hidden 2xl:inline shrink-0" />
@@ -779,13 +779,14 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   >
                     {here.section.label}
                   </button>
+                  <ChevronRight size={12} className="shrink-0" />
                 </>
               )}
-              <ChevronRight size={12} className="shrink-0" />
+              {!here && <ChevronRight size={12} className="hidden 2xl:inline shrink-0" />}
               <b className="truncate">{pageTitle}</b>
             </div>
           </div>
-          <div className="flex-1 min-w-[4px]" />
+          <div className="flex-1 min-w-[4px] lg:hidden" />
           <DubaiClock />
           <button
             type="button"

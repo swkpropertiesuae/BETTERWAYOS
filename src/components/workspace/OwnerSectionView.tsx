@@ -725,8 +725,8 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
 
       {/* Invoice Issue Modal */}
       {invJob && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-          <form onSubmit={issueFastTrackInvoice} className="w-full max-w-md bw-card p-6 space-y-4">
+        <div className="fixed inset-0 z-[125] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <form onSubmit={issueFastTrackInvoice} className="w-full max-w-md max-h-[90dvh] overflow-y-auto bw-card p-6 space-y-4">
             <h3 className="text-base font-extrabold">Issue Private 5% VAT Invoice · {invJob.job_code}</h3>
             <div className="space-y-2 text-xs">
               <label className="font-bold block">Description</label>

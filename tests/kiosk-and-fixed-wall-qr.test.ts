@@ -243,4 +243,44 @@ describe('Standalone Reception Tablet Kiosk (PIN/URL) & Printable Fixed Wall QR'
     expect(posterPage).toContain('rotateWallQr');
     expect(posterPage).not.toContain('animate-spin');
   });
+
+  it('prevents topbar logo/breadcrumb overlap, avoids dropped gradient/opacity classes, and enforces 09:25 (+5m grace) to 18:30 GST duty hours', async () => {
+    const shellCss = read('src/app/styles/shell.css');
+    expect(shellCss).toContain('.swk-top-brand {');
+    const brandBlock = shellCss.slice(shellCss.indexOf('.swk-top-brand {'), shellCss.indexOf('.swk-top-brand:hover'));
+    expect(brandBlock).toContain('flex: 0 0 auto;');
+
+    const notifier = read('src/components/os/MobileUpdateNotifier.tsx');
+    expect(notifier).not.toMatch(/bg-\[linear-gradient[^\]]+\]\/[0-9]+/);
+    expect(notifier).toContain('bg-[#053529]');
+
+    const { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } = await import('@/lib/attendance/office-network');
+    expect(OFFICIAL_OFFICE_WIFI.shiftStartGst).toBe('09:25');
+    expect(OFFICIAL_OFFICE_WIFI.shiftEndGst).toBe('18:30');
+    expect(OFFICIAL_OFFICE_WIFI.graceMinutes).toBe(5);
+
+    const legacy = normalizeOfficeBranchWifi({
+      wifi_ssid: 'Betterway_Mortgage',
+      office_ip_cidr: '10.255.254.0/24',
+      shift_start_gst: '09:00',
+      shift_end_gst: '19:00',
+      grace_minutes: 15,
+    });
+    expect(legacy.upgraded).toBe(true);
+    expect(legacy.normalized.shift_start_gst).toBe('09:25');
+    expect(legacy.normalized.shift_end_gst).toBe('18:30');
+    expect(legacy.normalized.grace_minutes).toBe(5);
+
+    const custom = normalizeOfficeBranchWifi({
+      wifi_ssid: 'Betterway_Mortgage',
+      office_ip_cidr: '10.255.254.0/24',
+      shift_start_gst: '08:45',
+      shift_end_gst: '17:45',
+      grace_minutes: 10,
+    });
+    expect(custom.upgraded).toBe(false);
+    expect(custom.normalized.shift_start_gst).toBe('08:45');
+    expect(custom.normalized.shift_end_gst).toBe('17:45');
+    expect(custom.normalized.grace_minutes).toBe(10);
+  });
 });

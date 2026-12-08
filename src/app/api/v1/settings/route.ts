@@ -70,6 +70,9 @@ export async function GET(req: Request) {
             .update({
               wifi_ssid: normalized.wifi_ssid,
               office_ip_cidr: normalized.office_ip_cidr,
+              shift_start_gst: normalized.shift_start_gst,
+              shift_end_gst: normalized.shift_end_gst,
+              grace_minutes: normalized.grace_minutes,
             })
             .eq('id', 'BR-OUDMETHA');
         }
@@ -90,8 +93,9 @@ export async function GET(req: Request) {
       geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
       wifi_lock_enabled: true,
       geofence_lock_enabled: true,
-      shift_start_gst: '09:00',
-      grace_minutes: 15,
+      shift_start_gst: OFFICIAL_OFFICE_WIFI.shiftStartGst,
+      shift_end_gst: OFFICIAL_OFFICE_WIFI.shiftEndGst,
+      grace_minutes: OFFICIAL_OFFICE_WIFI.graceMinutes,
     },
     officeWifi: OFFICIAL_OFFICE_WIFI,
     detectedClientIp,
@@ -119,9 +123,13 @@ export async function PATCH(req: Request) {
           { status: 400 },
         );
       }
-      const shiftStart = clampString(body.branch.shift_start_gst || '09:00', 8);
+      const shiftStart = clampString(body.branch.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst, 8);
       if (!SHIFT_TIME_RE.test(shiftStart)) {
         return NextResponse.json({ error: 'shift_start_gst must be HH:MM (24-hour GST).' }, { status: 400 });
+      }
+      const shiftEnd = clampString(body.branch.shift_end_gst || OFFICIAL_OFFICE_WIFI.shiftEndGst, 8);
+      if (!SHIFT_TIME_RE.test(shiftEnd)) {
+        return NextResponse.json({ error: 'shift_end_gst must be HH:MM (24-hour GST).' }, { status: 400 });
       }
       const readerMode = VALID_READER_MODES.has(String(body.branch.hikvision_reader_mode))
         ? String(body.branch.hikvision_reader_mode)
@@ -131,7 +139,7 @@ export async function PATCH(req: Request) {
         parseFiniteNumber(body.branch.geofence_radius_m, { fallback: 150, min: 20, max: 5000 }),
       );
       const graceMinutes = Math.round(
-        parseFiniteNumber(body.branch.grace_minutes, { fallback: 15, min: 0, max: 120 }),
+        parseFiniteNumber(body.branch.grace_minutes, { fallback: OFFICIAL_OFFICE_WIFI.graceMinutes, min: 0, max: 120 }),
       );
 
       const { error } = await db
@@ -147,6 +155,7 @@ export async function PATCH(req: Request) {
           hikvision_local_ip: clampString(body.branch.hikvision_local_ip, 64),
           hikvision_reader_mode: readerMode,
           shift_start_gst: shiftStart,
+          shift_end_gst: shiftEnd,
           grace_minutes: graceMinutes,
           updated_at: new Date().toISOString(),
         })
@@ -159,6 +168,7 @@ export async function PATCH(req: Request) {
         geofenceLockEnabled: Boolean(body.branch.geofence_lock_enabled),
         geofenceRadius,
         shiftStart,
+        shiftEnd,
         graceMinutes,
       });
     }

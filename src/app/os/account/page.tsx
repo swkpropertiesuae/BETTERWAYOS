@@ -231,7 +231,7 @@ export default function AccountPasswordPage() {
             Use this when someone forgets their password. <strong>Email reset link</strong> sends them a single-use link (valid 24 hours) to choose a new password themselves. <strong>Temporary password</strong> gives you a password, shown here once, to pass on privately. Only an Owner can reset an Owner&apos;s password.
           </p>
           {requests.length > 0 && (
-            <div className="rounded-xl border border-[var(--bw-gold-line,#d7b158)]/50 bg-[var(--bw-gold-tint,#fbf5e6)] p-3 space-y-2">
+            <div className="rounded-xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] p-3 space-y-2">
               <div className="text-xs font-extrabold flex items-center gap-1.5">
                 <BellRing size={14} /> Waiting for a reset link ({requests.length})
               </div>

@@ -37,7 +37,7 @@ export const BETTERWAY_CORPORATE_IDENTITY = Object.freeze({
   infoEmail: 'info@betterwaymortgages.com',
   websiteUrl: 'https://betterwaymortgages.ae',
   brokerFeePolicy: 'AED 0 Client Broker Fee',
-  workingHours: 'Mon–Sat 09:00–19:00 GST',
+  workingHours: 'Mon–Sat 09:25–18:30 GST',
 });
 
 export const CANONICAL_LOGO_SPEC = Object.freeze({

@@ -117,28 +117,32 @@
     padding: 4px 4px;
     border-radius: 14px;
     transition: background 0.18s var(--ease);
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 0 auto;
+    overflow: hidden;
   }
   .swk-top-brand:hover {
     background: rgba(7, 14, 26, 0.05);
   }
   .swk-top-brand .icon {
-    height: 30px;
-    width: 30px;
+    display: block;
+    height: 28px;
+    width: 28px;
+    flex: none;
     object-fit: contain;
   }
   .swk-top-brand .word {
-    height: 30px;
+    display: block;
+    height: 28px;
     width: auto;
-    max-width: 148px;
+    max-width: 132px;
+    flex: none;
     object-fit: contain;
   }
   .swk-top-title {
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
-    min-width: 96px;
+    flex: 1 1 0;
+    min-width: 0;
     overflow: hidden;
     padding-left: 10px;
     border-left: 1px solid var(--bw-line);
@@ -150,6 +154,7 @@
     display: flex;
     align-items: center;
     gap: 5px;
+    min-width: 0;
     font-size: 12.5px;
     font-weight: 500;
     color: var(--muted);
@@ -245,6 +250,18 @@
   }
   @media (max-width: 1240px) {
     .swk-top .swk-chip {
+      display: none;
+    }
+  }
+  @media (max-width: 1180px) {
+    .swk-search-pill {
+      min-width: 34px;
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+    }
+    .swk-search-pill span,
+    .swk-search-pill kbd {
       display: none;
     }
   }

@@ -255,18 +255,18 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[calc(126px+env(safe-area-inset-bottom,0px))] min-[769px]:bottom-4 start-3 end-3 min-[769px]:start-4 min-[769px]:end-auto z-[85] min-[769px]:w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#d7b158]/55 bg-[linear-gradient(145deg,#042c22,#074637)]/96 text-white shadow-2xl backdrop-blur-md p-4 no-print"
+      className="fixed bottom-[calc(126px+env(safe-area-inset-bottom,0px))] min-[769px]:bottom-4 start-3 end-3 min-[769px]:start-4 min-[769px]:end-auto z-[85] min-[769px]:w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#d7b158]/70 bg-[#053529] bg-[linear-gradient(145deg,#042c22_0%,#074637_100%)] text-white shadow-2xl p-4 no-print"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="size-9 rounded-xl bg-[var(--bw-primary)]/20 border border-[var(--bw-primary)]/40 flex items-center justify-center shrink-0">
-            <Smartphone size={17} className="text-[var(--bw-primary-bright)]" />
+          <div className="size-9 rounded-xl bg-[#0e6954]/55 border border-[#d7b158]/45 flex items-center justify-center shrink-0">
+            <Smartphone size={17} className="text-[#ecd9a2]" />
           </div>
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-soft)]">
+            <div className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ecd9a2]">
               <Bell size={11} /> Mobile App Update Ready
             </div>
-            <div className="text-xs font-extrabold truncate">
+            <div className="text-xs font-extrabold text-white truncate">
               Betterway v{release.version} ({platforms})
             </div>
           </div>
@@ -275,13 +275,13 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
           type="button"
           onClick={dismiss}
           aria-label="Dismiss mobile app update notice"
-          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+          className="p-1 rounded-lg text-[#cde6dd] hover:text-white hover:bg-white/15 transition cursor-pointer"
         >
           <X size={14} />
         </button>
       </div>
 
-      <p className="mt-2 text-[11px] text-slate-300 leading-relaxed">
+      <p className="mt-2 text-[11.5px] text-[#e2f2ec] leading-relaxed">
         Updated automatically on <strong className="text-white">{publishedLabel}</strong> from the latest verified merge. Download the latest Android APK or iOS IPA to stay in sync.
       </p>
 
@@ -292,7 +292,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={dismiss}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-primary)] hover:bg-[var(--bw-primary-mid)] text-white px-3 py-1.5 text-[11px] font-bold transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0e6954] hover:bg-[#138067] border border-white/20 text-white px-3.5 py-1.5 text-[11px] font-bold transition shadow-sm"
           >
             <Download size={12} /> Download APK
           </a>
@@ -300,14 +300,14 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
         <Link
           href="/os/utilities?tab=mobile"
           onClick={dismiss}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] px-3 py-1.5 text-[11px] font-bold hover:opacity-95 transition"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#d7b158] hover:bg-[#e5c573] text-[#070e1a] px-3.5 py-1.5 text-[11px] font-extrabold transition shadow-sm"
         >
           <Smartphone size={12} /> Open Mobile Downloads
         </Link>
         <button
           type="button"
           onClick={dismiss}
-          className="text-[11px] text-slate-400 hover:text-white px-2 py-1 cursor-pointer"
+          className="text-[11px] font-semibold text-[#d7ece5] hover:text-white px-2 py-1 cursor-pointer"
         >
           Later
         </button>

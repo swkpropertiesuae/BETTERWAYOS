@@ -59,8 +59,9 @@ async function loadPublicBranchInfo() {
     name: OFFICIAL_OFFICE_WIFI.branchName,
     wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
     geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
-    shift_start_gst: '09:00',
-    grace_minutes: 15,
+    shift_start_gst: OFFICIAL_OFFICE_WIFI.shiftStartGst,
+    shift_end_gst: OFFICIAL_OFFICE_WIFI.shiftEndGst,
+    grace_minutes: OFFICIAL_OFFICE_WIFI.graceMinutes,
   };
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     return fallback;
@@ -76,6 +77,7 @@ async function loadPublicBranchInfo() {
       wifi_ssid: String(normalized.wifi_ssid || fallback.wifi_ssid),
       geofence_radius_m: Number(normalized.geofence_radius_m || fallback.geofence_radius_m),
       shift_start_gst: String(normalized.shift_start_gst || fallback.shift_start_gst),
+      shift_end_gst: String(normalized.shift_end_gst || fallback.shift_end_gst),
       grace_minutes: Number(normalized.grace_minutes ?? fallback.grace_minutes),
     };
   } catch {

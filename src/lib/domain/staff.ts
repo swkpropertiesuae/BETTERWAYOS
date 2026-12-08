@@ -24,7 +24,7 @@ export const BETTERWAY_WEBSITE_CORP_DATA = {
   licenceExpires: '2027-05-31',
   addressLine: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building, Umm Hurair 2, Dubai, UAE',
   addressShort: 'Office 603, B1, Umm Hurair 2, Dubai, UAE',
-  hours: 'Mon–Sat 09:00–19:00 GST',
+  hours: 'Mon–Sat 09:25–18:30 GST',
   socials: {
     linkedin: 'https://ae.linkedin.com/company/betterway-mortgages',
     instagram: 'https://www.instagram.com/betterwaymortgage_/',

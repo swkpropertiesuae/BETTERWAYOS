@@ -100,9 +100,9 @@ CREATE TABLE IF NOT EXISTS public.office_branches (
   hikvision_device_serial TEXT NOT NULL DEFAULT '',
   hikvision_local_ip TEXT NOT NULL DEFAULT '',
   hikvision_reader_mode TEXT NOT NULL DEFAULT 'SINGLE_ENTRY_READER' CHECK (hikvision_reader_mode IN ('SINGLE_ENTRY_READER','DUAL_READER')),
-  shift_start_gst TEXT NOT NULL DEFAULT '09:00',
-  shift_end_gst TEXT NOT NULL DEFAULT '19:00',
-  grace_minutes INTEGER NOT NULL DEFAULT 15,
+  shift_start_gst TEXT NOT NULL DEFAULT '09:25',
+  shift_end_gst TEXT NOT NULL DEFAULT '18:30',
+  grace_minutes INTEGER NOT NULL DEFAULT 5,
   status TEXT NOT NULL DEFAULT 'Active',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

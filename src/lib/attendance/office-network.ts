@@ -22,6 +22,10 @@ export const OFFICIAL_OFFICE_WIFI = {
   latitude: 25.2397,
   longitude: 55.3119,
   geofenceRadiusM: 150,
+  shiftStartGst: '09:25',
+  shiftEndGst: '18:30',
+  graceMinutes: 5,
+  dutyHoursLabel: 'Mon–Sat 09:25–18:30 GST (5 min grace)',
 } as const;
 
 export const LEGACY_PLACEHOLDER_SSIDS = new Set([
@@ -34,16 +38,25 @@ export function isLegacyPlaceholderSsid(ssid: string | null | undefined): boolea
   return !clean || LEGACY_PLACEHOLDER_SSIDS.has(clean);
 }
 
-/** Upgrades any pre-production legacy SSID placeholder to the verified Betterway_Mortgage router config. */
+/** Upgrades any pre-production legacy SSID placeholder or legacy 09:00/15/19:00 shift defaults to the official Oud Metha profile. */
 export function normalizeOfficeBranchWifi<T extends Record<string, unknown>>(branch: T): {
   normalized: T;
   upgraded: boolean;
 } {
   const currentSsid = typeof branch.wifi_ssid === 'string' ? branch.wifi_ssid : '';
   const currentCidr = typeof branch.office_ip_cidr === 'string' ? branch.office_ip_cidr : '';
+  const currentShiftStart = typeof branch.shift_start_gst === 'string' ? branch.shift_start_gst.trim() : '';
+  const currentShiftEnd = typeof branch.shift_end_gst === 'string' ? branch.shift_end_gst.trim() : '';
+  const currentGrace = typeof branch.grace_minutes === 'number' ? branch.grace_minutes : Number(branch.grace_minutes);
+
   const needsSsidUpgrade = isLegacyPlaceholderSsid(currentSsid);
   const needsCidrUpgrade = !currentCidr.trim() || currentCidr.includes('192.168.');
-  if (!needsSsidUpgrade && !needsCidrUpgrade) {
+  const isLegacyShiftSeed =
+    (!currentShiftStart || currentShiftStart === '09:00') &&
+    (!Number.isFinite(currentGrace) || currentGrace === 15);
+  const needsShiftEndUpgrade = !currentShiftEnd || currentShiftEnd === '19:00';
+
+  if (!needsSsidUpgrade && !needsCidrUpgrade && !isLegacyShiftSeed && !needsShiftEndUpgrade) {
     return { normalized: branch, upgraded: false };
   }
   return {
@@ -53,6 +66,9 @@ export function normalizeOfficeBranchWifi<T extends Record<string, unknown>>(bra
       wifi_ssid: needsSsidUpgrade ? OFFICIAL_OFFICE_WIFI.ssid : currentSsid,
       wifi_bssid: branch.wifi_bssid || OFFICIAL_OFFICE_WIFI.referenceStationMac,
       office_ip_cidr: needsCidrUpgrade ? OFFICIAL_OFFICE_WIFI.defaultAllowedCidr : currentCidr,
+      shift_start_gst: isLegacyShiftSeed ? OFFICIAL_OFFICE_WIFI.shiftStartGst : currentShiftStart || OFFICIAL_OFFICE_WIFI.shiftStartGst,
+      shift_end_gst: needsShiftEndUpgrade ? OFFICIAL_OFFICE_WIFI.shiftEndGst : currentShiftEnd,
+      grace_minutes: isLegacyShiftSeed ? OFFICIAL_OFFICE_WIFI.graceMinutes : Number.isFinite(currentGrace) ? currentGrace : OFFICIAL_OFFICE_WIFI.graceMinutes,
     },
   };
 }

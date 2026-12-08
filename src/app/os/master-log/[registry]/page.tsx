@@ -232,8 +232,8 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
 
       {/* Add / Edit / Propose Modal */}
       {modalOpen && def && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleSave} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[125] bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <form onSubmit={handleSave} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-3">
               <div>
                 <h3 className="text-base font-extrabold">

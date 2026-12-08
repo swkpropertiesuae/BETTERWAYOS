@@ -224,7 +224,9 @@ export default function QrScannerPage() {
             <ShieldCheck size={11} className="text-[var(--bw-emerald)]" /> Today&apos;s Verified Scans
           </div>
           <div className="font-mono-num text-sm font-extrabold mt-0.5">{data?.events?.length ?? 0} Events</div>
-          <div className="text-[10.5px] text-[var(--bw-muted)]">Shift Start {String(data?.branch?.shift_start_gst || '09:00')} GST</div>
+          <div className="text-[10.5px] text-[var(--bw-muted)]">
+            Duty {String(data?.branch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst)}–{String(data?.branch?.shift_end_gst || OFFICIAL_OFFICE_WIFI.shiftEndGst)} GST (+{String(data?.branch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes)}m grace)
+          </div>
         </div>
       </div>
 

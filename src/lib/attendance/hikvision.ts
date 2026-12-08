@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { HikvisionEventPayload, SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
-import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid, isLegacyPlaceholderSsid } from './office-network';
+import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid, isLegacyPlaceholderSsid, normalizeOfficeBranchWifi } from './office-network';
 import { loadAttendanceKioskConfig, verifyFixedWallQrToken } from './kiosk';
 
 function getHikSecret(): string {
@@ -141,7 +141,11 @@ export function haversineDistanceMeters(lat1: number, lng1: number, lat2: number
   return Math.round(2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
 }
 
-function getDubaiTimeAndLateMinutes(shiftStart = '09:00', graceMinutes = 15, date = new Date()) {
+function getDubaiTimeAndLateMinutes(
+  shiftStart: string = OFFICIAL_OFFICE_WIFI.shiftStartGst,
+  graceMinutes: number = OFFICIAL_OFFICE_WIFI.graceMinutes,
+  date = new Date(),
+) {
   const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dubai',
@@ -160,8 +164,8 @@ function getDubaiTimeAndLateMinutes(shiftStart = '09:00', graceMinutes = 15, dat
     .format(safeDate)
     .toUpperCase();
 
-  const [sh, sm] = String(shiftStart || '09:00').split(':').map(Number);
-  const shiftMins = (Number.isFinite(sh) ? sh : 9) * 60 + (Number.isFinite(sm) ? sm : 0) + graceMinutes;
+  const [sh, sm] = String(shiftStart || OFFICIAL_OFFICE_WIFI.shiftStartGst).split(':').map(Number);
+  const shiftMins = (Number.isFinite(sh) ? sh : 9) * 60 + (Number.isFinite(sm) ? sm : 25) + graceMinutes;
   const curMins = h * 60 + m;
   const lateMinutes = Math.max(0, curMins - shiftMins);
   return { dubaiTimeStr, lateMinutes };
@@ -252,8 +256,8 @@ export async function processHikvisionDoorEvent(payload: HikvisionEventPayload) 
   }
 
   const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
-    branch?.shift_start_gst || '09:00',
-    branch?.grace_minutes ?? 15,
+    branch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst,
+    branch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes,
     when,
   );
 
@@ -368,10 +372,11 @@ export async function processOfficeQrCheckIn(params: {
     }
   }
 
+  const normBranch = branch ? normalizeOfficeBranchWifi(branch as Record<string, unknown>).normalized : null;
   const todayDubai = todayDubaiIso();
   const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
-    branch?.shift_start_gst || '09:00',
-    branch?.grace_minutes ?? 15,
+    String(normBranch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst),
+    Number(normBranch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes),
   );
 
   const { data: existing } = await db
@@ -488,10 +493,11 @@ export async function processFixedKioskBadgeScan(params: {
     }
   }
 
+  const normKioskBranch = branch ? normalizeOfficeBranchWifi(branch as Record<string, unknown>).normalized : null;
   const todayDubai = todayDubaiIso();
   const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
-    branch?.shift_start_gst || '09:00',
-    branch?.grace_minutes ?? 15,
+    String(normKioskBranch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst),
+    Number(normKioskBranch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes),
   );
 
   const { data: existing } = await db

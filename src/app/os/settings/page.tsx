@@ -47,8 +47,9 @@ export default function SettingsPage() {
   const [hikSerial, setHikSerial] = useState('DS-K1T342MFX-OUDMETHA');
   const [hikIp, setHikIp] = useState('10.255.254.201');
   const [hikMode, setHikMode] = useState<'SINGLE_ENTRY_READER' | 'DUAL_READER'>('SINGLE_ENTRY_READER');
-  const [shiftStart, setShiftStart] = useState('09:00');
-  const [graceMin, setGraceMin] = useState('15');
+  const [shiftStart, setShiftStart] = useState<string>(OFFICIAL_OFFICE_WIFI.shiftStartGst);
+  const [shiftEnd, setShiftEnd] = useState<string>(OFFICIAL_OFFICE_WIFI.shiftEndGst);
+  const [graceMin, setGraceMin] = useState(String(OFFICIAL_OFFICE_WIFI.graceMinutes));
 
   const load = useCallback(async () => {
     const r = await fetch('/api/v1/settings', { cache: 'no-store' });
@@ -65,8 +66,9 @@ export default function SettingsPage() {
       setHikSerial(String(j.branch.hikvision_device_serial || 'DS-K1T342MFX-OUDMETHA'));
       setHikIp(String(j.branch.hikvision_local_ip || '10.255.254.201'));
       setHikMode((j.branch.hikvision_reader_mode as 'SINGLE_ENTRY_READER' | 'DUAL_READER') || 'SINGLE_ENTRY_READER');
-      setShiftStart(String(j.branch.shift_start_gst || '09:00'));
-      setGraceMin(String(j.branch.grace_minutes ?? 15));
+      setShiftStart(String(j.branch.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst));
+      setShiftEnd(String(j.branch.shift_end_gst || OFFICIAL_OFFICE_WIFI.shiftEndGst));
+      setGraceMin(String(j.branch.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes));
     }
   }, []);
 
@@ -95,9 +97,12 @@ export default function SettingsPage() {
     setWifiBssid(OFFICIAL_OFFICE_WIFI.referenceStationMac);
     setIpCidr(OFFICIAL_OFFICE_WIFI.defaultAllowedCidr);
     setGeoRadius(String(OFFICIAL_OFFICE_WIFI.geofenceRadiusM));
+    setShiftStart(OFFICIAL_OFFICE_WIFI.shiftStartGst);
+    setShiftEnd(OFFICIAL_OFFICE_WIFI.shiftEndGst);
+    setGraceMin(String(OFFICIAL_OFFICE_WIFI.graceMinutes));
     setWifiLock(true);
     setGeoLock(true);
-    setNotice('Loaded verified Betterway_Mortgage office router profile. Click Save to apply.');
+    setNotice('Loaded verified Betterway_Mortgage router & 09:25–18:30 (+5m grace) duty profile. Click Save to apply.');
   }
 
   async function saveSecurity(e: React.FormEvent) {
@@ -121,6 +126,7 @@ export default function SettingsPage() {
             hikvision_local_ip: hikIp,
             hikvision_reader_mode: hikMode,
             shift_start_gst: shiftStart,
+            shift_end_gst: shiftEnd,
             grace_minutes: Number(graceMin),
           },
         }),
@@ -299,13 +305,14 @@ export default function SettingsPage() {
                 className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
-                <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">Shift Start (GST)</label>
+                <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">Duty Start (GST)</label>
                 <input
                   disabled={!data?.canEditSecurity}
                   value={shiftStart}
                   onChange={(e) => setShiftStart(e.target.value)}
+                  placeholder="09:25"
                   className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
                 />
               </div>
@@ -316,6 +323,17 @@ export default function SettingsPage() {
                   type="number"
                   value={graceMin}
                   onChange={(e) => setGraceMin(e.target.value)}
+                  placeholder="5"
+                  className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
+                />
+              </div>
+              <div>
+                <label className="block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1">Duty End (GST)</label>
+                <input
+                  disabled={!data?.canEditSecurity}
+                  value={shiftEnd}
+                  onChange={(e) => setShiftEnd(e.target.value)}
+                  placeholder="18:30"
                   className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 font-mono-num"
                 />
               </div>
