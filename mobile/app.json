@@ -11,7 +11,7 @@
     "primaryColor": "#0e6954",
     "ios": {
       "bundleIdentifier": "com.betterwaymortgages.os",
-      "buildNumber": "46",
+      "buildNumber": "47",
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.betterwaymortgages.os",
-      "versionCode": 46,
+      "versionCode": 47,
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {

@@ -15,7 +15,10 @@ export async function GET() {
   if ('error' in auth) return auth.error;
 
   if (isDemoSandboxUser(auth.user)) {
-    return NextResponse.json({ notifications: getDemoNotifications(), isDemoAccount: true });
+    return NextResponse.json(
+      { notifications: getDemoNotifications(), isDemoAccount: true },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', Pragma: 'no-cache' } },
+    );
   }
 
   const corporateAlerts = await listCorporateNotificationsForUser(auth.user).catch(() => []);
@@ -60,7 +63,10 @@ export async function GET() {
   }
 
   merged.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-  return NextResponse.json({ notifications: merged.slice(0, 45) });
+  return NextResponse.json(
+    { notifications: merged.slice(0, 45) },
+    { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', Pragma: 'no-cache' } },
+  );
 }
 
 export async function POST() {

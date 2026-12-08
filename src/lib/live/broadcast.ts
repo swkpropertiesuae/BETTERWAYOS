@@ -42,7 +42,7 @@ type BroadcastMessage = { topic: string; event: LiveEvent; payload: Record<strin
 
 /**
  * Sends messages with Supabase's server broadcast endpoint (POST /realtime/v1/api/broadcast, a batch of
- * { topic, event, payload }). Best effort: never throws, never blocks longer than a few seconds.
+ * { topic, event, payload }). Best effort: never throws, never blocks longer than 2.5 seconds.
  */
 async function sendBroadcast(messages: BroadcastMessage[]): Promise<boolean> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -53,7 +53,7 @@ async function sendBroadcast(messages: BroadcastMessage[]): Promise<boolean> {
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages }),
-      signal: AbortSignal.timeout(4_000),
+      signal: AbortSignal.timeout(2_500),
     });
     if (!res.ok && process.env.NODE_ENV === 'production') {
       console.warn(`[live] broadcast refused: HTTP ${res.status}`);

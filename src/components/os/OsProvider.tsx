@@ -18,6 +18,7 @@ import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
 import { DocumentPreviewStudio } from './DocumentPreviewStudio';
 import { SipSoftphoneDock } from './SipSoftphoneDock';
 import { LiveKitCallOverlay } from './LiveKitCallOverlay';
+import { InsideLiveNotifier } from './InsideLiveNotifier';
 import { ScreenLockGate } from './ScreenLockGate';
 import { MobileUpdateNotifier } from './MobileUpdateNotifier';
 import { AlarmWatcher } from '@/components/office/AlarmWatcher';
@@ -343,6 +344,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       {!isClientPortalRoute && (
         <>
           <LiveBridge userId={user?.id ?? null} />
+          <InsideLiveNotifier user={user} onToast={toast} />
           <SipSoftphoneDock user={user} />
           <LiveKitCallOverlay user={user} onToast={toast} />
           <ScreenLockGate user={user} demoMode={demoMode} />

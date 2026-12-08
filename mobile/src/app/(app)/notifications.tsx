@@ -6,7 +6,9 @@ import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, 
 import { Icon } from '@/components/icon';
 import { Button, Card, EmptyState, ErrorBanner, Row, success, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
+import { useLive } from '@/lib/live';
 import {
   mapWebHrefToNativeRoute,
   registerDeviceForPushNotifications,
@@ -20,8 +22,14 @@ type FilterTab = 'all' | 'unread' | 'urgent';
 
 export default function NotificationsScreen() {
   const t = useTheme();
+  const { user } = useAuth();
   const dark = t.scheme === 'dark';
-  const { data, error, refreshing, refresh, reload } = useApi<{ notifications: NotificationItem[] }>('/notifications');
+  const { data, error, refreshing, refresh, reload } = useApi<{ notifications: NotificationItem[] }>('/notifications', {
+    pollMs: 8_000,
+  });
+  useLive((e) => {
+    if (e.event === 'chat' || e.event === 'data') reload();
+  });
   const [filter, setFilter] = useState<FilterTab>('all');
   const [pushStatus, setPushStatus] = useState('Checking push permissions…');
   const [pushGranted, setPushGranted] = useState<boolean | null>(null);
@@ -172,7 +180,7 @@ export default function NotificationsScreen() {
         return (
           <Pressable
             onPress={() => {
-              const target = mapWebHrefToNativeRoute(n.href);
+              const target = mapWebHrefToNativeRoute(n.href, user?.id);
               if (target !== '/notifications') router.push(target as never);
             }}>
             <View

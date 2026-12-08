@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 
 import { AppUpdateBanner } from '@/components/app-update-banner';
 import { Icon, type IconName } from '@/components/icon';
+import { QuickInsideHome } from '@/components/quick-inside-home';
 import { TaskRow } from '@/components/task-row';
 import {
   Avatar,
@@ -184,6 +185,8 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
 
       <Alerts data={data} />
 
+      <QuickInsideHome team={data.teamTaskSummary} />
+
       {k.pendingApprovalsCount > 0 || critical.length > 0 || k.activeFieldVisitsCount > 0 ? (
         <>
           <SectionHeader title="Needs you now" />
@@ -307,6 +310,8 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
 
       <Alerts data={data} />
 
+      <QuickInsideHome team={data.teamTaskSummary} />
+
       <Card style={{ marginTop: space.lg }}>
         <View style={{ gap: space.md }}>
           <Row style={{ alignItems: 'center' }}>
@@ -383,6 +388,7 @@ function Deadlines({ data }: { data: DashboardOverview }) {
 
 function Alerts({ data }: { data: DashboardOverview }) {
   const t = useTheme();
+  const { user } = useAuth();
   const dark = t.scheme === 'dark';
   const unreadAll = data.criticalAlerts.filter((n) => !n.is_read);
   const items = unreadAll.slice(0, 4);
@@ -447,7 +453,7 @@ function Alerts({ data }: { data: DashboardOverview }) {
         {items.map((n) => {
           const p = paletteFor(n.severity);
           const openItem = () => {
-            const target = mapWebHrefToNativeRoute(n.href);
+            const target = mapWebHrefToNativeRoute(n.href, user?.id);
             router.push((target || '/notifications') as never);
           };
           return (

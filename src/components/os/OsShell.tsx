@@ -51,6 +51,8 @@ import { LogoAmbientBackground } from './LogoAmbientBackground';
 import { formatShortDuration, LOCK_OS_EVENT, SCREEN_TIME_UPDATE_EVENT, type LiveScreenTimeState } from './ScreenLockGate';
 import { PageSections, TOGGLE_PAGE_EDIT } from '@/components/office/PageSections';
 import { StaffAvatar } from './UiKit';
+import { getLastInsideUnreadSnapshot, INSIDE_UNREAD_EVENT, type InsideUnreadSnapshot } from './InsideLiveNotifier';
+import { onLivePing } from '@/lib/live/client';
 import { useInstantApi } from '@/lib/client-cache';
 import { QUICK_CREATE, canSee, findNav, hiddenFor, launcherApps, type NavItem, type NavUser } from '@/lib/os-nav';
 
@@ -110,6 +112,25 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     refreshNotices();
   }, [refreshNotices, pathname]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const offLive = onLivePing((p) => {
+      if (p.event === 'chat' || p.event === 'data') refreshNotices();
+    });
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') refreshNotices();
+    }, 8_000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') refreshNotices();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      offLive();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [enabled, refreshNotices]);
 
   const unread = rows.filter((n) => !n.is_read).length;
   const readAll = async () => {
@@ -190,6 +211,46 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
         </div>
       )}
     </div>
+  );
+}
+
+function InsideTopButton({ enabled }: { enabled: boolean }) {
+  const pathname = usePathname();
+  const [unread, setUnread] = useState<number>(() => getLastInsideUnreadSnapshot().totalUnread);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onUnread = (e: Event) => {
+      const detail = (e as CustomEvent<InsideUnreadSnapshot>).detail;
+      if (detail) setUnread(detail.totalUnread);
+    };
+    window.addEventListener(INSIDE_UNREAD_EVENT, onUnread);
+    return () => window.removeEventListener(INSIDE_UNREAD_EVENT, onUnread);
+  }, [enabled]);
+
+  const active = Boolean(pathname?.startsWith('/os/inside'));
+  return (
+    <Link
+      href="/os/inside"
+      className={cls(
+        'swk-tbtn relative !w-auto !flex items-center px-2.5 gap-1.5 no-underline transition',
+        unread > 0
+          ? '!bg-[#0E6954] !text-white !border-[#D7B158] shadow-sm'
+          : active
+            ? '!bg-[#070E1A] !text-[#ECD9A2] !border-[#D7B158]/60'
+            : '!border-[#0E6954]/40 hover:!border-[#0E6954]',
+      )}
+      title={unread > 0 ? `Betterway Inside (${unread} unread)` : 'Betterway Inside · Team Chat'}
+      aria-label={unread > 0 ? `Betterway Inside, ${unread} unread messages` : 'Betterway Inside'}
+    >
+      <MessagesSquare size={16} className={unread > 0 ? 'text-[#ECD9A2]' : 'text-[#0E6954] dark:text-[#8adbc4]'} />
+      <span className="hidden md:inline text-[12px] font-bold">Inside</span>
+      {unread > 0 && (
+        <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-[#D7B158] text-[#070E1A] text-[10px] font-extrabold leading-none">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -845,9 +906,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <Link href="/os/meetings" className="swk-tbtn swk-hide-sm" title="Video Calls & Team Meetings (In-House, Meet & Zoom)" aria-label="Video Calls & Team Meetings">
             <Video size={17} />
           </Link>
-          <Link href="/os/inside" className="swk-tbtn swk-hide-sm" title="Betterway Inside" aria-label="Betterway Inside">
-            <MessagesSquare size={17} />
-          </Link>
+          <InsideTopButton enabled={!!user} />
           <NotificationBell enabled={!!user} />
           <span className="hidden md:inline-flex">
             <QuickCreate items={quick} />

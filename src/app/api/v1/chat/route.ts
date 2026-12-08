@@ -143,11 +143,14 @@ export async function GET(req: Request) {
     }
     after(() => ackDelivered(auth.user.id, latestIncoming));
 
-    return NextResponse.json({
-      channels: latestByChannel,
-      totalUnread: totalUnread(unread, state.muted),
-      muted: state.muted,
-    });
+    return NextResponse.json(
+      {
+        channels: latestByChannel,
+        totalUnread: totalUnread(unread, state.muted),
+        muted: state.muted,
+      },
+      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', Pragma: 'no-cache' } },
+    );
   }
 
   const channel = (url.searchParams.get('channel') || 'attendance-checkin').trim();
@@ -171,17 +174,20 @@ export async function GET(req: Request) {
     getTyping(channel, auth.user.id),
     peer ? null : getChannelCall(channel),
   ]);
-  return NextResponse.json({
-    channel,
-    messages: (data ?? []).reverse(),
-    readAt: mine.read[channel] ?? null,
-    peerReadAt: peerState?.read[channel] ?? null,
-    peerDeliveredAt: peerState?.delivered?.[channel] ?? null,
-    muted: mine.muted.includes(channel),
-    typing,
-    // A desk call in progress, for the "Join" bar.
-    activeCall: groupCall ? { id: groupCall.id, video: groupCall.video, joined: groupCall.group?.joined ?? [] } : null,
-  });
+  return NextResponse.json(
+    {
+      channel,
+      messages: (data ?? []).reverse(),
+      readAt: mine.read[channel] ?? null,
+      peerReadAt: peerState?.read[channel] ?? null,
+      peerDeliveredAt: peerState?.delivered?.[channel] ?? null,
+      muted: mine.muted.includes(channel),
+      typing,
+      // A desk call in progress, for the "Join" bar.
+      activeCall: groupCall ? { id: groupCall.id, video: groupCall.video, joined: groupCall.group?.joined ?? [] } : null,
+    },
+    { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', Pragma: 'no-cache' } },
+  );
 }
 
 export async function POST(req: Request) {
@@ -279,8 +285,12 @@ export async function POST(req: Request) {
     // Sending implies the sender has read the thread up to their own message.
     await markChannelRead(auth.user.id, channel, data.created_at).catch(() => undefined);
     await setTyping(channel, auth.user.id, auth.user.name, false).catch(() => undefined);
-    after(() => notifyNewChatMessage(data));
-    return NextResponse.json({ ok: true, message: data }, { status: 201 });
+    // Await synchronously (internally bounded to 3.2s) so AWS Amplify Lambda never drops Realtime pings, DB notifications, or Expo push.
+    await notifyNewChatMessage(data);
+    return NextResponse.json(
+      { ok: true, message: data },
+      { status: 201, headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Message send failed' }, { status: 400 });
   }
@@ -351,16 +361,14 @@ export async function PATCH(req: Request) {
 
     if (updErr) throw new Error(updErr.message);
     const channelName = String(existing.channel || '');
-    after(async () => {
-      try {
-        const { data: users } = await db.from('users').select('id,role').eq('active', true);
-        const { chatRecipients } = await import('@/lib/chat/access');
-        const recipients = chatRecipients(channelName, auth.user.id, (users ?? []) as Array<{ id: string; role: string }>);
-        await broadcastLive([...recipients, auth.user.id], 'chat', { channel: channelName });
-      } catch {
-        /* best-effort live refresh */
-      }
-    });
+    try {
+      const { data: users } = await db.from('users').select('id,role').eq('active', true);
+      const { chatRecipients } = await import('@/lib/chat/access');
+      const recipients = chatRecipients(channelName, auth.user.id, (users ?? []) as Array<{ id: string; role: string }>);
+      await broadcastLive([...recipients, auth.user.id], 'chat', { channel: channelName });
+    } catch {
+      /* best-effort live refresh */
+    }
     return NextResponse.json({ ok: true, id: existing.id, reactions: nextReactions });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Reaction failed' }, { status: 400 });

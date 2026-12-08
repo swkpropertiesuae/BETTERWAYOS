@@ -43,6 +43,7 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
+import { QuickInsideHomeWidget } from '@/components/os/QuickInsideHomeWidget';
 import { MobileAppDownloadCard } from '@/components/os/MobileAppDownloadCard';
 import { useInstantApi } from '@/lib/client-cache';
 import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
@@ -492,6 +493,9 @@ export default function OsApplicationsLauncherPage() {
               </ul>
             )}
           </SovereignWelcomeBanner>
+
+          {/* QUICK BETTERWAY INSIDE — LIVE HIGHLIGHTED TEAM CHAT & INSTANT PUSH RIGHT ON HOME */}
+          {!needle && <QuickInsideHomeWidget />}
 
           {/* START HERE — 4 SIMPLE DAILY ACTIONS TAILORED TO THIS ACCOUNT'S ROLE */}
           {!needle && (

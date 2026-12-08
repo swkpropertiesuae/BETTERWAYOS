@@ -1,4 +1,4 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { canAccessChannel, chatRecipients, dmPeer } from '@/lib/chat/access';
 import { ackDelivered } from '@/lib/chat/receipts';
@@ -19,13 +19,15 @@ export async function POST(req: Request) {
 
     if (typeof body.typing === 'boolean') {
       await setTyping(channel, auth.user.id, auth.user.name, body.typing);
-      after(async () => {
+      try {
         const peer = dmPeer(channel, auth.user.id);
         const targets = peer
           ? [peer]
           : chatRecipients(channel, auth.user.id, ((await db.from('users').select('id,role').eq('active', true)).data ?? []) as Array<{ id: string; role: string }>);
         await broadcastLive(targets, 'typing', { channel });
-      });
+      } catch {
+        /* best-effort typing broadcast */
+      }
     }
 
     let state = null;
@@ -43,14 +45,17 @@ export async function POST(req: Request) {
         if (body.read) {
           state = await markChannelRead(auth.user.id, channel, data.created_at);
           const peer = dmPeer(channel, auth.user.id);
-          if (peer) after(() => broadcastLive([peer], 'receipt', { channel }));
+          await broadcastLive(peer ? [peer, auth.user.id] : [auth.user.id], 'receipt', { channel }).catch(() => undefined);
         } else {
-          after(() => ackDelivered(auth.user.id, { [channel]: data.created_at }));
+          await ackDelivered(auth.user.id, { [channel]: data.created_at }).catch(() => undefined);
         }
       }
     }
     if (typeof body.muted === 'boolean') state = await setChannelMuted(auth.user.id, channel, body.muted);
-    return NextResponse.json({ ok: true, muted: state?.muted.includes(channel) ?? undefined });
+    return NextResponse.json(
+      { ok: true, muted: state?.muted.includes(channel) ?? undefined },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Update failed' }, { status: 400 });
   }

@@ -5,8 +5,9 @@ import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notificat
 import { Platform } from 'react-native';
 
 import { api } from './api';
-import { CALL_ANSWER, CALL_CATEGORY, CALL_DECLINE, CHAT_CATEGORY, CHAT_READ, CHAT_REPLY } from './chat-notify';
-import type { NotificationItem } from './types';
+import { CHANNELS, dmChannel } from './channels';
+import { CALL_ANSWER, CALL_CATEGORY, CALL_DECLINE, CHAT_CATEGORY, CHAT_READ, CHAT_REPLY, isActiveThread } from './chat-notify';
+import type { ChannelSummary, NotificationItem } from './types';
 
 export type NativeChannelId =
   | 'urgent-alerts'
@@ -86,10 +87,11 @@ export const NOTIFICATION_CHANNELS: readonly {
 
 let registeredExpoToken: string | null = null;
 const seenNotificationIds = new Set<string>();
+const seenChatMessageByChannel = new Map<string, string>();
 let initialSyncDone = false;
 
-/** Maps web OS hrefs (/os/coordinator, /os/approvals, /os/corner?tab=approvals, etc.) to native Expo Router paths. */
-export function mapWebHrefToNativeRoute(href: string | undefined | null): string {
+/** Maps web OS hrefs (/os/coordinator, /os/approvals, /os/inside?tab=..., etc.) to native Expo Router paths. */
+export function mapWebHrefToNativeRoute(href: string | undefined | null, currentUserId?: string): string {
   const clean = String(href || '').trim();
   if (!clean) return '/notifications';
   if (
@@ -102,7 +104,19 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null): string
   }
   if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
-  if (clean.startsWith('/os/inside') || clean.startsWith('/os/messages') || clean.startsWith('/inbox')) return '/inbox';
+  if (clean.startsWith('/os/inside') || clean.startsWith('/os/messages') || clean.startsWith('/inbox')) {
+    const queryIdx = clean.indexOf('?');
+    if (queryIdx >= 0) {
+      const params = new URLSearchParams(clean.slice(queryIdx + 1));
+      const tab = params.get('tab');
+      if (tab) return `/thread/${encodeURIComponent(tab)}`;
+      const dm = params.get('dm');
+      if (dm && currentUserId && dm !== currentUserId) {
+        return `/thread/${encodeURIComponent(dmChannel(currentUserId, dm))}`;
+      }
+    }
+    return '/inbox';
+  }
   if (
     clean.startsWith('/os/coordinator') ||
     clean.startsWith('/os/pipeline') ||
@@ -260,6 +274,7 @@ export async function registerDeviceForPushNotifications(): Promise<{
 
 export async function unregisterDevicePushToken(): Promise<void> {
   seenNotificationIds.clear();
+  seenChatMessageByChannel.clear();
   initialSyncDone = false;
   if (Platform.OS !== 'web') {
     await Notifications.setBadgeCountAsync(0).catch(() => {});
@@ -273,32 +288,88 @@ export async function unregisterDevicePushToken(): Promise<void> {
   }).catch(() => {});
 }
 
+function channelDisplayTitle(channel: string, senderName: string): string {
+  if (channel.startsWith('dm:')) return senderName;
+  const found = CHANNELS.find((c) => c.id === channel.toLowerCase());
+  return found ? found.label : channel;
+}
+
 /**
- * Syncs unread notifications from Betterway OS, updates the native app icon badge count,
- * and fires an immediate native banner (with sound) whenever a brand-new alert arrives!
+ * Syncs unread notifications & live Inside chat summaries from Betterway OS,
+ * updates the native app icon badge count, and fires an immediate native heads-up banner
+ * (with sound + inline Reply on chat messages) whenever a brand-new message or alert arrives!
  */
-export async function syncLiveNotificationsAndBadge(): Promise<number> {
+export async function syncLiveNotificationsAndBadge(currentUserId?: string): Promise<number> {
   if (Platform.OS === 'web') return 0;
   try {
     const [res, chat] = await Promise.all([
       api<{ notifications: NotificationItem[] }>('/notifications'),
-      api<{ totalUnread?: number }>('/chat?summary=1').catch(() => ({ totalUnread: 0 })),
+      api<{ totalUnread?: number; channels?: Record<string, ChannelSummary> }>('/chat?summary=1').catch(() => ({
+        totalUnread: 0,
+        channels: {} as Record<string, ChannelSummary>,
+      })),
     ]);
     const items = res.notifications ?? [];
     const unread = items.filter((n) => !n.is_read);
+    const chatChannels = chat.channels ?? {};
     const totalBadge = unread.length + (chat.totalUnread ?? 0);
     // App icon badge = unread alerts + unread chat messages (muted chats excluded server-side).
     await Notifications.setBadgeCountAsync(totalBadge).catch(() => {});
 
     if (!initialSyncDone) {
       for (const n of items) seenNotificationIds.add(n.id);
+      for (const [ch, info] of Object.entries(chatChannels)) {
+        if (info?.id) seenChatMessageByChannel.set(ch, info.id);
+      }
       initialSyncDone = true;
       return unread.length;
     }
 
+    // 1. Instant native heads-up chat push banners for every brand-new unmuted Inside message
+    const firedChatChannels = new Set<string>();
+    for (const [ch, info] of Object.entries(chatChannels)) {
+      if (!info?.id) continue;
+      const prevId = seenChatMessageByChannel.get(ch);
+      if (prevId === info.id) continue;
+      seenChatMessageByChannel.set(ch, info.id);
+
+      if (info.muted) continue;
+      if (currentUserId && info.sender_id === currentUserId) continue;
+      if (isActiveThread(ch)) continue;
+
+      firedChatChannels.add(ch);
+      const isDm = ch.startsWith('dm:');
+      const title = channelDisplayTitle(ch, info.sender_name);
+      const preview = info.body || '📎 Attachment';
+      const body = isDm ? preview : `${info.sender_name.split(' ')[0]}: ${preview}`;
+      const urgent = info.message_kind === 'ALERT' || info.message_kind === 'SOS';
+      const channelId: NativeChannelId = urgent ? 'urgent-alerts' : 'chat';
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title,
+          body,
+          sound: 'default',
+          badge: totalBadge,
+          categoryIdentifier: CHAT_CATEGORY,
+          data: {
+            url: `/thread/${encodeURIComponent(ch)}`,
+            channel: ch,
+            messageId: info.id,
+          },
+        },
+        trigger: Platform.OS === 'android' ? { channelId } : null,
+      }).catch(() => {});
+    }
+
+    // 2. Corporate & workflow notifications (skip duplicate Inside mirror rows already fired with CHAT_CATEGORY above)
     for (const n of unread) {
       if (seenNotificationIds.has(n.id)) continue;
       seenNotificationIds.add(n.id);
+      const mappedRoute = mapWebHrefToNativeRoute(n.href, currentUserId);
+      if (n.title.startsWith('Inside · ') && firedChatChannels.size > 0) {
+        continue;
+      }
       const channelId: NativeChannelId =
         n.severity === 'critical' || n.severity === 'warning' ? 'urgent-alerts' : 'case-handoffs';
       await Notifications.scheduleNotificationAsync({
@@ -309,14 +380,11 @@ export async function syncLiveNotificationsAndBadge(): Promise<number> {
           badge: totalBadge,
           categoryIdentifier: 'bw_case_action',
           data: {
-            url: mapWebHrefToNativeRoute(n.href),
+            url: mappedRoute,
             notificationId: n.id,
           },
         },
-        trigger:
-          Platform.OS === 'android'
-            ? { channelId }
-            : null,
+        trigger: Platform.OS === 'android' ? { channelId } : null,
       }).catch(() => {});
     }
     return unread.length;

@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { startLiveKitCall } from '@/components/os/LiveKitCallOverlay';
+import { BrowserPushToggleButton, emitInsideSummaryRefresh } from '@/components/os/InsideLiveNotifier';
 import { PageHeader, StaffAvatar, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { uploadFilesToScope, type AttachmentItem } from '@/lib/workspace/attachments-types';
@@ -173,7 +174,7 @@ function BetterwayInsideInner() {
   const [searchQ, setSearchQ] = useState('');
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [summaries, setSummaries] = useState<
-    Record<string, { sender_name: string; body: string; created_at: string; count: number }>
+    Record<string, { id?: string; sender_id?: string; sender_name: string; body: string; created_at: string; count: number; unread?: number; muted?: boolean }>
   >({});
   const [body, setBody] = useState('');
   const [chatFiles, setChatFiles] = useState<File[]>([]);
@@ -186,6 +187,7 @@ function BetterwayInsideInner() {
   const [pinnedThreads, setPinnedThreads] = useState<string[]>(['attendance-checkin', 'bank-desk']);
   const [mutedThreads, setMutedThreads] = useState<string[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const lastReadAckRef = useRef<string>('');
 
   const visibleChannels = useMemo(
     () => INSIDE_CHANNELS.filter((c) => !c.ownerOnly || user?.isOwner),
@@ -251,7 +253,8 @@ function BetterwayInsideInner() {
 
   const toggleMuteThread = (id: string) => {
     setMutedThreads((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      const muted = !prev.includes(id);
+      const next = muted ? [...prev, id] : prev.filter((x) => x !== id);
       if (user?.id) {
         try {
           window.localStorage.setItem(`bw_inside_mutes_v1:${user.id}`, JSON.stringify(next));
@@ -259,6 +262,13 @@ function BetterwayInsideInner() {
           /* ignore */
         }
       }
+      void fetch('/api/v1/chat/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: id, muted }),
+      })
+        .then(() => emitInsideSummaryRefresh())
+        .catch(() => {});
       return next;
     });
   };
@@ -276,7 +286,10 @@ function BetterwayInsideInner() {
       }
       if (sumRes.ok) {
         const s = await sumRes.json();
-        if (!signal?.aborted) setSummaries(s.channels ?? {});
+        if (!signal?.aborted) {
+          setSummaries(s.channels ?? {});
+          if (Array.isArray(s.muted)) setMutedThreads(s.muted);
+        }
       }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -286,17 +299,49 @@ function BetterwayInsideInner() {
   useEffect(() => {
     const controller = new AbortController();
     void loadThread(activeThread, controller.signal);
-    const id = setInterval(() => void loadThread(activeThread, controller.signal), 8000);
-    // A new message in this channel arrives instantly instead of on the next 8-second poll.
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadThread(activeThread, controller.signal);
+      }
+    }, 2_500);
+    // Any new chat or receipt ping refreshes both the open thread and left-rail unread badges immediately.
     const offLive = onLivePing((p) => {
-      if (p.event === 'chat' && (!p.channel || p.channel === activeThread)) void loadThread(activeThread, controller.signal);
+      if (p.event === 'chat' || p.event === 'receipt') void loadThread(activeThread, controller.signal);
     });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void loadThread(activeThread, controller.signal);
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       controller.abort();
       clearInterval(id);
       offLive();
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [activeThread, loadThread]);
+
+  // Mark the open thread read on the server whenever incoming messages from colleagues are viewed.
+  const newestIncomingId = useMemo(() => {
+    if (!user?.id) return null;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].sender_id !== user.id) return messages[i].id;
+    }
+    return null;
+  }, [messages, user?.id]);
+
+  useEffect(() => {
+    if (!newestIncomingId || document.visibilityState !== 'visible') return;
+    const key = `${activeThread}:${newestIncomingId}`;
+    if (lastReadAckRef.current === key) return;
+    lastReadAckRef.current = key;
+    void fetch('/api/v1/chat/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: activeThread, read: true }),
+    })
+      .then(() => emitInsideSummaryRefresh())
+      .catch(() => {});
+  }, [activeThread, newestIncomingId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -346,6 +391,7 @@ function BetterwayInsideInner() {
       setReplyTo(null);
       setShowEmojiBar(false);
       await loadThread(activeThread);
+      emitInsideSummaryRefresh();
     } finally {
       setSending(false);
     }
@@ -469,9 +515,10 @@ function BetterwayInsideInner() {
         eyebrow="Betterway Inside · Internal Messaging, Bank Desk Channels & Direct Staff Chat"
         title="Betterway"
         accent="Inside"
-        subtitle="Dedicated company channels, 1-on-1 staff direct messages, automatic Oud Metha QR check-in cards, mortgage case shares, and 1-click SIP voice calls."
+        subtitle="Dedicated company channels, 1-on-1 staff direct messages, automatic Oud Metha QR check-in cards, mortgage case shares, and 1-click SIP & LiveKit calls."
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <BrowserPushToggleButton onToast={toast} />
             <Link href="/os/sip-calls" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px]">
               <PhoneCall size={13} className="text-[var(--bw-primary-bright)]" /> Open SIP Call Desk
             </Link>
@@ -551,6 +598,7 @@ function BetterwayInsideInner() {
                 {filteredChannels.map((c) => {
                   const active = activeThread === c.id;
                   const last = summaries[c.id];
+                  const unread = last?.unread ?? 0;
                   const pinned = pinnedThreads.includes(c.id);
                   return (
                     <button
@@ -560,7 +608,9 @@ function BetterwayInsideInner() {
                       className={`w-full p-2.5 rounded-xl text-start transition cursor-pointer ${
                         active
                           ? 'bg-[var(--bw-panel)] text-white shadow-md'
-                          : 'hover:bg-[var(--bw-soft)] text-[var(--bw-ink)]'
+                          : unread > 0
+                            ? 'bg-[#0E6954]/10 border border-[#0E6954]/40 text-[var(--bw-ink)]'
+                            : 'hover:bg-[var(--bw-soft)] text-[var(--bw-ink)]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1.5">
@@ -574,16 +624,22 @@ function BetterwayInsideInner() {
                         </span>
                         <div className="flex items-center gap-1 shrink-0">
                           {pinned && <Pin size={10} className={active ? 'text-[var(--bw-gold-soft)]' : 'text-[var(--bw-gold-deep)]'} />}
-                          <span
-                            className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-                              active ? 'bg-white/12 text-[var(--bw-primary-bright)]' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'
-                            }`}
-                          >
-                            {c.badge}
-                          </span>
+                          {unread > 0 && !active ? (
+                            <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#0E6954] text-white text-[10px] font-extrabold">
+                              {unread > 99 ? '99+' : unread}
+                            </span>
+                          ) : (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
+                                active ? 'bg-white/12 text-[var(--bw-primary-bright)]' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'
+                              }`}
+                            >
+                              {c.badge}
+                            </span>
+                          )}
                         </div>
                       </div>
-                      <div className={`text-[10.5px] truncate mt-0.5 ${active ? 'text-slate-300' : 'text-[var(--bw-muted)]'}`}>
+                      <div className={`text-[10.5px] truncate mt-0.5 ${active ? 'text-slate-300' : unread > 0 ? 'font-semibold text-[var(--bw-ink)]' : 'text-[var(--bw-muted)]'}`}>
                         {last ? `${last.sender_name}: ${last.body}` : c.desc}
                       </div>
                     </button>
@@ -602,6 +658,7 @@ function BetterwayInsideInner() {
                   const dmId = user?.id ? makeDmChannelId(user.id, peer.id) : `dm:${peer.id}`;
                   const active = activeThread === dmId;
                   const last = summaries[dmId];
+                  const unread = last?.unread ?? 0;
                   const ext = BETTERWAY_EXTENSIONS.find((e) => e.userId === peer.id);
                   return (
                     <button
@@ -611,7 +668,9 @@ function BetterwayInsideInner() {
                       className={`w-full p-2.5 rounded-xl text-start transition cursor-pointer flex items-center gap-2.5 ${
                         active
                           ? 'bg-[var(--bw-panel)] text-white shadow-md'
-                          : 'hover:bg-[var(--bw-soft)] text-[var(--bw-ink)]'
+                          : unread > 0
+                            ? 'bg-[#0E6954]/10 border border-[#0E6954]/40 text-[var(--bw-ink)]'
+                            : 'hover:bg-[var(--bw-soft)] text-[var(--bw-ink)]'
                       }`}
                     >
                       <div className="relative shrink-0">
@@ -621,13 +680,17 @@ function BetterwayInsideInner() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
                           <span className="font-bold text-xs truncate">{peer.name}</span>
-                          {ext && (
+                          {unread > 0 && !active ? (
+                            <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#0E6954] text-white text-[10px] font-extrabold shrink-0">
+                              {unread > 99 ? '99+' : unread}
+                            </span>
+                          ) : ext ? (
                             <span className={`text-[9.5px] font-mono-num font-bold ${active ? 'text-[var(--bw-gold-soft)]' : 'text-[var(--bw-muted)]'}`}>
                               Ext {ext.ext}
                             </span>
-                          )}
+                          ) : null}
                         </div>
-                        <div className={`text-[10.5px] truncate ${active ? 'text-slate-300' : 'text-[var(--bw-muted)]'}`}>
+                        <div className={`text-[10.5px] truncate ${active ? 'text-slate-300' : unread > 0 ? 'font-semibold text-[var(--bw-ink)]' : 'text-[var(--bw-muted)]'}`}>
                           {last ? last.body : peer.designation}
                         </div>
                       </div>
