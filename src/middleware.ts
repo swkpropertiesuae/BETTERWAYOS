@@ -3,9 +3,13 @@ import { NextRequest, NextResponse } from 'next/server';
 // Exact public routes (no prefix matching, so `/loginx` or `/api/healthz` are never accidentally public).
 const PUBLIC_EXACT = new Set([
   '/login',
+  '/forgot-password',
+  '/reset-password',
   '/portal',
   '/api/health',
   '/api/v1/auth/login',
+  '/api/v1/auth/forgot-password',
+  '/api/v1/auth/reset-password',
   '/api/v1/auth/me',
   '/api/v1/auth/demo-account',
   '/api/v1/auth/demo-switch',

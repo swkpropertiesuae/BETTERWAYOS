@@ -250,6 +250,14 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   required
                 />
+                <div className="-mt-2 flex justify-end">
+                  <Link
+                    href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : '/forgot-password'}
+                    className="text-[12px] font-semibold text-[#0e6954] hover:underline no-underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
 
                 {error && (
                   <div
