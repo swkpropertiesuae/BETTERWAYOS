@@ -49,7 +49,6 @@ export const API_BASE_URL_CANDIDATES: string[] = Array.from(
 );
 
 let activeApiBaseUrl: string = API_BASE_URL;
-const baseUrlListeners = new Set<(url: string) => void>();
 
 export function getActiveApiBaseUrl(): string {
   return activeApiBaseUrl;
@@ -60,16 +59,8 @@ export function setActiveApiBaseUrl(url: string): string {
   if (!clean || !isTrustedApiBaseUrl(clean)) return activeApiBaseUrl;
   if (clean !== activeApiBaseUrl) {
     activeApiBaseUrl = clean;
-    for (const fn of baseUrlListeners) fn(clean);
   }
   return activeApiBaseUrl;
-}
-
-export function subscribeApiBaseUrl(fn: (url: string) => void): () => void {
-  baseUrlListeners.add(fn);
-  return () => {
-    baseUrlListeners.delete(fn);
-  };
 }
 
 export function getApiBaseUrlCandidates(): string[] {

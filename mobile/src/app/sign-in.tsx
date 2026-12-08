@@ -240,7 +240,7 @@ export default function SignIn() {
                     <Txt variant="caption" tone="muted" style={{ flex: 1 }}>
                       Quick sign-in with {biometricLabel}
                     </Txt>
-                    <Switch value={remember} onValueChange={setRemember} trackColor={{ true: t.primary }} />
+                    <Switch value={remember} onValueChange={setRemember} trackColor={{ false: t.border, true: '#0e6954' }} thumbColor="#ffffff" />
                   </View>
                 ) : null}
 
@@ -332,7 +332,7 @@ export default function SignIn() {
                             borderColor: active ? t.primary : t.border,
                           },
                         ]}>
-                        <Text style={{ fontSize: 12, fontWeight: '600', color: active ? '#fff' : t.textMuted }}>{r}</Text>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: active ? t.primaryText : t.textMuted }}>{r}</Text>
                       </Pressable>
                     );
                   })}

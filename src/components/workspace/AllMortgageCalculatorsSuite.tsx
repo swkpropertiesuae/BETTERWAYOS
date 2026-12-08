@@ -642,8 +642,8 @@ export function AllMortgageCalculatorsSuite() {
               <div className="px-4 py-3 border-b border-[var(--bw-line)] font-display text-xs font-extrabold">
                 Year-by-Year Amortization Schedule ({emiIn.tenureYears} Years)
               </div>
-              <div className="max-h-72 overflow-y-auto">
-                <table className="w-full text-xs">
+              <div className="max-h-72 overflow-auto">
+                <table className="w-full min-w-[540px] text-xs">
                   <thead className="sticky top-0 bg-[var(--bw-panel)] text-white text-[10px]">
                     <tr>
                       <th className="py-2 px-3 text-start">Yr</th>
@@ -1758,11 +1758,12 @@ export function AllMortgageCalculatorsSuite() {
             </button>
           </div>
           <div className="lg:col-span-8 bw-card overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[var(--bw-line)] flex items-center justify-between">
+            <div className="px-5 py-3.5 border-b border-[var(--bw-line)] flex flex-wrap items-center justify-between gap-2">
               <span className="font-display text-sm font-extrabold">Scenario Comparison vs Fixed EMI ({fmtAed(shockOut.fixedEmi)}/mo)</span>
               <StatusPill label={`Current Var: ${shockOut.baseVarRate}%`} tone="navy" />
             </div>
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] text-xs">
               <thead>
                 <tr className="bg-[var(--bw-panel)] text-white text-[10px]">
                   <th className="py-2.5 px-4 text-start">EIBOR Scenario</th>
@@ -1786,6 +1787,7 @@ export function AllMortgageCalculatorsSuite() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

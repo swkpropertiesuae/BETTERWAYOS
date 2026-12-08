@@ -106,13 +106,20 @@ export default function AccountsPage() {
   const load = useCallback(async () => {
     if (!canAccessAccounts) return;
     setError('');
-    const r = await fetch('/api/v1/accounts', { cache: 'no-store' });
+    const [r, matchRes] = await Promise.all([
+      fetch('/api/v1/accounts', { cache: 'no-store' }),
+      fetch('/api/v1/office/desk-state?scope=accounts_bank_reconcile', { cache: 'no-store' }).catch(() => null),
+    ]);
     const j = await r.json();
     if (!r.ok) {
       setError(j.error || 'Unable to load Accounts');
       return;
     }
     setData(j);
+    if (matchRes?.ok) {
+      const mj = (await matchRes.json().catch(() => null)) as { matched?: Record<string, boolean> } | null;
+      if (mj?.matched && typeof mj.matched === 'object') setMatchedIds(mj.matched);
+    }
     const firstBroker = (j.brokers ?? [])[0] as Record<string, unknown> | undefined;
     if (firstBroker) {
       setPayBrokerId((prev) => prev || String(firstBroker.id || ''));
@@ -384,14 +391,14 @@ export default function AccountsPage() {
                     <input type="number" value={commSplitPct} onChange={(e) => setCommSplitPct(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] font-mono-num" />
                   </div>
                 </div>
-                <div className="grid grid-cols-3 gap-2 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
                   <MetricTile label="Gross Bank DSA" value={fmtAed(grossDsa)} tone="navy" />
                   <MetricTile label={`Advisor (${commSplitPct}%)`} value={fmtAed(advisorShare)} tone="emerald" />
                   <MetricTile label={`Betterway (${100 - commSplitPct}%)`} value={fmtAed(houseShare)} tone="gold" />
                 </div>
               </div>
               <div className="lg:col-span-7 bw-card p-5 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-sm font-extrabold">Advisor DSA &amp; RERA Referral Payout Ledger</h3>
                   {user?.isOwner && (
                     <Link href="/os/place?tab=commissions" className="text-xs font-extrabold text-[var(--bw-primary)] hover:underline">
@@ -402,12 +409,12 @@ export default function AccountsPage() {
                 <p className="text-[11px] text-[var(--bw-muted)]">All external RERA partner splits require verified corporate IBAN + 2-of-2 Owner release.</p>
                 <div className="space-y-2">
                   {(data?.payouts ?? []).map((p) => (
-                    <div key={String(p.id)} className="p-3 rounded-xl border border-[var(--bw-line)] flex items-center justify-between">
-                      <div>
+                    <div key={String(p.id)} className="p-3 rounded-xl border border-[var(--bw-line)] flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
                         <div className="font-bold">{String(p.payout_code)} · {String(p.payee_name)}</div>
-                        <div className="text-[11px] text-[var(--bw-muted)] font-mono-num">{String(p.destination_iban)}</div>
+                        <div className="text-[11px] text-[var(--bw-muted)] font-mono-num break-all">{String(p.destination_iban)}</div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         <span className="font-mono-num font-bold">{fmtAed(Number(p.amount_aed))}</span>
                         <StatusPill label={String(p.status)} tone="gold" />
                       </div>
@@ -579,9 +586,27 @@ export default function AccountsPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setMatchedIds((p) => ({ ...p, [id]: !p[id] }));
-                          toast(ok ? 'Unmatched bank entry' : `Matched ${String(inv.invoice_no)} to bank feed!`);
+                        onClick={async () => {
+                          const nextVal = !ok;
+                          setMatchedIds((p) => ({ ...p, [id]: nextVal }));
+                          const res = await fetch('/api/v1/office/desk-state', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              scope: 'accounts_bank_reconcile',
+                              action: 'toggle_match',
+                              id,
+                              matched: nextVal,
+                            }),
+                          });
+                          if (!res.ok) {
+                            setMatchedIds((p) => ({ ...p, [id]: ok }));
+                            toast('Could not save bank reconciliation status', 'err');
+                            return;
+                          }
+                          const saved = (await res.json().catch(() => null)) as { matched?: Record<string, boolean> } | null;
+                          if (saved?.matched) setMatchedIds(saved.matched);
+                          toast(nextVal ? `Matched ${String(inv.invoice_no)} to bank feed!` : 'Unmatched bank entry');
                         }}
                         className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${ok ? 'bg-[var(--bw-primary)] text-white' : 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]'}`}
                       >

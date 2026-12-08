@@ -17,6 +17,7 @@ test('applies CBUAE first-home LTV caps', () => {
   assert.equal(maxLtvPct('expat', 6_000_000), 70);
   assert.equal(maxLtvPct('national', 2_500_000), 85);
   assert.equal(maxLtvPct('national', 6_000_000), 75);
+  assert.equal(maxLtvPct('non_resident', 2_500_000), 60);
 });
 
 test('stresses DBR at 6.5% and counts card limits at 5%', () => {

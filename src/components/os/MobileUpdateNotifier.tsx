@@ -180,12 +180,12 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
   if (onDashboard && popupOpen && status?.needsUpdate) {
     const downloadUrl = status.downloadUrl || release?.assets.androidApk?.url || status.releasePageUrl;
     return (
-      <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 no-print">
+      <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4 no-print">
         <div
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="bw-app-update-title"
-          className="w-full max-w-md rounded-2xl border border-[#d7b158]/50 bg-[linear-gradient(145deg,#042c22,#074637)] text-white shadow-2xl p-5"
+          className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-[#d7b158]/50 bg-[linear-gradient(145deg,#042c22,#074637)] text-white shadow-2xl p-5"
         >
           <div className="flex items-center gap-3">
             <div className="size-11 rounded-xl bg-[var(--bw-gold)]/20 border border-[var(--bw-gold)]/50 flex items-center justify-center shrink-0">
@@ -255,7 +255,7 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 start-4 z-[85] w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#d7b158]/45 bg-[linear-gradient(145deg,#042c22,#074637)]/95 text-white shadow-2xl backdrop-blur-md p-4 no-print"
+      className="fixed bottom-[calc(126px+env(safe-area-inset-bottom,0px))] min-[769px]:bottom-4 start-3 end-3 min-[769px]:start-4 min-[769px]:end-auto z-[85] min-[769px]:w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-[#d7b158]/55 bg-[linear-gradient(145deg,#042c22,#074637)]/96 text-white shadow-2xl backdrop-blur-md p-4 no-print"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">

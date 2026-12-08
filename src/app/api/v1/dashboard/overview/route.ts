@@ -9,7 +9,7 @@ import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
 import { canManageAllTasks, dubaiDateIso, dubaiDayFromIso, normalizeUnifiedTask, sortUnifiedTasks } from '@/lib/tasks/unified';
-import { dubaiDateString, listCaseLoginsForUser } from '@/lib/case-logins/store';
+import { dubaiDateString, listCaseLoginsForUser, listCorporateNotificationsForUser } from '@/lib/case-logins/store';
 import { isDocRequestForDeclinedOnlyBank } from '@/lib/case-logins/mail-analyzer';
 import type { CaseLoginRecord } from '@/lib/case-logins/types';
 import {
@@ -126,6 +126,7 @@ export async function GET() {
         approvalsRes,
         usersRes,
         eventsRes,
+        corpNotifs,
       ] = await Promise.all([
         caps.pipelineScope === 'NONE' ? Promise.resolve({ data: [] }) : casesQ,
         caps.pipelineScope === 'NONE' ? Promise.resolve({ data: [] }) : leadsQ.order('created_at', { ascending: false }).limit(250),
@@ -138,6 +139,7 @@ export async function GET() {
           : Promise.resolve({ data: [] }),
         db.from('users').select('id,emp_code,name,designation,department,role,avatar_url,portrait_url,initials').eq('active', true),
         caps.pipelineScope === 'NONE' ? Promise.resolve({ data: [] }) : eventsQ,
+        listCorporateNotificationsForUser(auth.user).catch(() => []),
       ]);
 
       cases = casesRes.data ?? [];
@@ -149,7 +151,16 @@ export async function GET() {
       myTasks = allTasks.filter((t) => t.assigned_to === auth.user.id || t.created_by === auth.user.id);
       checkedInUserIds = new Set((attendanceRes.data ?? []).filter((a: any) => a.event_kind === 'CHECK_IN').map((a: any) => a.user_id));
       activeFieldVisits = fieldRes.data ?? [];
-      criticalAlerts = notifsRes.data ?? [];
+      const seenAlertIds = new Set<string>();
+      criticalAlerts = [...corpNotifs, ...(notifsRes.data ?? [])]
+        .filter((n: any) => {
+          const id = String(n?.id || '');
+          if (!id || seenAlertIds.has(id)) return false;
+          seenAlertIds.add(id);
+          return true;
+        })
+        .sort((a: any, b: any) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        .slice(0, 30);
       pendingApprovals = approvalsRes.data ?? [];
       upcomingDeadlines = eventsRes.data ?? [];
     } catch {
@@ -164,6 +175,7 @@ export async function GET() {
         portrait_url: s.portraitUrl,
         initials: s.initials,
       }));
+      criticalAlerts = await listCorporateNotificationsForUser(auth.user).catch(() => []);
     }
   } else {
     staffList = OFFICIAL_ROSTER.map((s) => ({
@@ -177,6 +189,7 @@ export async function GET() {
       portrait_url: s.portraitUrl,
       initials: s.initials,
     }));
+    criticalAlerts = await listCorporateNotificationsForUser(auth.user).catch(() => []);
   }
 
   // Merge unified persistent leads (with permanent BW-REF, notice & cancellation reason) + legacy DB leads

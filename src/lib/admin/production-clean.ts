@@ -107,6 +107,11 @@ const OPERATIONAL_SETTING_PREFIXES = [
   'website:publish_proposal:',
   'screen_time:',
   'home_sticky:',
+  'office:desk:',
+  'office:custom_storage:',
+  'bw_lock:',
+  'auth:lockout:',
+  'office:backup:',
 ];
 
 const LOCAL_TMP_FILES = [
@@ -161,14 +166,22 @@ export async function runProductionCleanReset(): Promise<ProductionCleanReport> 
 
     // Clear operational app_settings keys in batches of 100 while keeping TRN, IBANs, EIBOR, theme & push tokens
     try {
-      const { data: settingsRows } = await db.from('app_settings').select('key').limit(10_000);
-      const keysToDelete = (settingsRows ?? [])
-        .map((r) => String(r.key))
-        .filter(
-          (k) =>
-            OPERATIONAL_SETTING_EXACT_KEYS.includes(k) ||
-            OPERATIONAL_SETTING_PREFIXES.some((p) => k.startsWith(p)),
-        );
+      const allKeys: string[] = [];
+      for (let offset = 0; offset < 50_000; offset += 1000) {
+        const { data: page } = await db
+          .from('app_settings')
+          .select('key')
+          .order('key', { ascending: true })
+          .range(offset, offset + 999);
+        if (!page || page.length === 0) break;
+        for (const r of page) allKeys.push(String(r.key));
+        if (page.length < 1000) break;
+      }
+      const keysToDelete = allKeys.filter(
+        (k) =>
+          OPERATIONAL_SETTING_EXACT_KEYS.includes(k) ||
+          OPERATIONAL_SETTING_PREFIXES.some((p) => k.startsWith(p)),
+      );
       const BATCH_SIZE = 100;
       for (let i = 0; i < keysToDelete.length; i += BATCH_SIZE) {
         const batch = keysToDelete.slice(i, i + BATCH_SIZE);

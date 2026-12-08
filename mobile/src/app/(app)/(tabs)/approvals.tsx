@@ -55,8 +55,8 @@ export default function Approvals() {
             <Card onPress={() => router.push({ pathname: '/approval/[id]', params: { id: a.id } })}>
               <Row style={{ alignItems: 'flex-start' }}>
                 <IconBubble name={kind.icon} color={a.approval_kind === 'DELETE_PURGE' ? t.danger : Brand.gold} size={40} />
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Row style={{ gap: 6 }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Row style={{ gap: 6, flexWrap: 'wrap' }}>
                     <Txt variant="label" tone="faint">
                       {kind.label}
                     </Txt>
@@ -70,12 +70,13 @@ export default function Approvals() {
                       {a.summary}
                     </Txt>
                   ) : null}
-                  <Row style={{ gap: 8, marginTop: 4 }}>
-                    {Number(a.amount_aed) > 0 ? <Txt variant="bodyStrong" tone="accent" numberOfLines={1} style={{ flexShrink: 0 }}>{aed(a.amount_aed, false)}</Txt> : null}
-                    <Txt variant="caption" tone="faint">
-                      {timeAgo(a.created_at)}
-                    </Txt>
-                    <View style={{ flex: 1 }} />
+                  <Row style={{ gap: 8, marginTop: 4, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Row style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {Number(a.amount_aed) > 0 ? <Txt variant="bodyStrong" tone="accent" numberOfLines={1} style={{ flexShrink: 0 }}>{aed(a.amount_aed, false)}</Txt> : null}
+                      <Txt variant="caption" tone="faint">
+                        {timeAgo(a.created_at)}
+                      </Txt>
+                    </Row>
                     <Badge
                       label={waiting ? 'Waiting co-owner' : a.status === 'OWNER_1_APPROVED' ? 'Needs 2nd owner' : humanize(a.status)}
                       tone={a.status === 'APPROVED' ? 'success' : a.status === 'REJECTED' ? 'danger' : waiting ? 'neutral' : 'warning'}

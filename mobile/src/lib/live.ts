@@ -16,6 +16,7 @@ export interface LiveEvent {
 const listeners = new Set<(e: LiveEvent) => void>();
 const connListeners = new Set<() => void>();
 let connected = false;
+let starting = false;
 let client: RealtimeClient | null = null;
 let channel: RealtimeChannel | null = null;
 let dataChannel: RealtimeChannel | null = null;
@@ -28,28 +29,34 @@ const setConnected = (v: boolean) => {
 
 /** Opens this user's private live topic. Without Realtime configured on the server, polling carries on alone. */
 export async function startLive(): Promise<void> {
-  if (client) return;
-  const cfg = await api<{ enabled: boolean; url?: string; anonKey?: string; topic?: string; dataTopic?: string }>('/live').catch(
-    () => null,
-  );
-  if (!cfg?.enabled || !cfg.url || !cfg.anonKey || !cfg.topic || client) return;
-  // WebSocket URL (wss://): not every platform accepts an https:// address for a socket.
-  client = new RealtimeClient(`${cfg.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: cfg.anonKey } });
-  const deliver = (msg: { event: string; payload?: unknown }) => {
-    const e = { ...((msg.payload ?? {}) as Record<string, string>), event: msg.event } as LiveEvent;
-    listeners.forEach((l) => l(e));
-  };
-  channel = client
-    .channel(cfg.topic)
-    .on('broadcast', { event: '*' }, deliver)
-    .subscribe((status) => setConnected(status === 'SUBSCRIBED'));
-  // Shared staff topic: "cases / leads / tasks changed" pings, so open screens refresh within a second.
-  if (cfg.dataTopic) {
-    dataChannel = client.channel(cfg.dataTopic).on('broadcast', { event: 'data' }, deliver).subscribe();
+  if (client || starting) return;
+  starting = true;
+  try {
+    const cfg = await api<{ enabled: boolean; url?: string; anonKey?: string; topic?: string; dataTopic?: string }>('/live').catch(
+      () => null,
+    );
+    if (!cfg?.enabled || !cfg.url || !cfg.anonKey || !cfg.topic || client) return;
+    // WebSocket URL (wss://): not every platform accepts an https:// address for a socket.
+    client = new RealtimeClient(`${cfg.url.replace(/^http/, 'ws')}/realtime/v1`, { params: { apikey: cfg.anonKey } });
+    const deliver = (msg: { event: string; payload?: unknown }) => {
+      const e = { ...((msg.payload ?? {}) as Record<string, string>), event: msg.event } as LiveEvent;
+      listeners.forEach((l) => l(e));
+    };
+    channel = client
+      .channel(cfg.topic)
+      .on('broadcast', { event: '*' }, deliver)
+      .subscribe((status) => setConnected(status === 'SUBSCRIBED'));
+    // Shared staff topic: "cases / leads / tasks changed" pings, so open screens refresh within a second.
+    if (cfg.dataTopic) {
+      dataChannel = client.channel(cfg.dataTopic).on('broadcast', { event: 'data' }, deliver).subscribe();
+    }
+  } finally {
+    starting = false;
   }
 }
 
 export function stopLive(): void {
+  starting = false;
   if (channel) void client?.removeChannel(channel);
   if (dataChannel) void client?.removeChannel(dataChannel);
   client?.disconnect();

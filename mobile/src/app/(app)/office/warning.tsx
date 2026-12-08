@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 
-import { Badge, Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { actOffice, deleteOffice, saveOffice, shareWarningPdf } from '@/lib/office';
 import { WARNING_CATEGORIES, WARNING_LEVELS, dubaiToday, newId, type BoardPayload, type WarningRecord } from '@/lib/shared/office';
@@ -11,17 +11,18 @@ import { useApi } from '@/lib/use-api';
 
 function blank(count: number): WarningRecord {
   const now = new Date().toISOString();
+  const today = dubaiToday();
   return {
     id: newId('warn'),
-    refNo: `BW-WRN-${new Date().getFullYear()}-${String(count + 1).padStart(3, '0')}`,
+    refNo: `BW-WRN-${today.slice(0, 4)}-${String(count + 1).padStart(3, '0')}`,
     employeeId: '',
     employeeName: '',
     employeeDesignation: '',
     department: '',
     level: 'Verbal warning',
     category: 'Attendance & punctuality',
-    incidentDate: dubaiToday(),
-    issuedDate: dubaiToday(),
+    incidentDate: today,
+    issuedDate: today,
     subject: '',
     details: '',
     previousWarnings: '',
@@ -47,14 +48,21 @@ export default function WarningScreen() {
   const { user } = useAuth();
   const owner = user?.role === 'OWNER';
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const listData = useApi<{ rows: WarningRecord[] }>('/office/warnings').data;
+  const { data: listData, error, reload } = useApi<{ rows: WarningRecord[] }>('/office/warnings');
   const staff = (useApi<BoardPayload>(owner ? '/office/board' : null).data?.departments ?? []).flatMap((d) => d.staff);
   const [w, setW] = useState<WarningRecord | null>(null);
   const [editing, setEditing] = useState(!id);
   const [response, setResponse] = useState('');
   const [busy, setBusy] = useState(false);
   const current = w ?? (!listData ? null : id ? listData.rows.find((r) => r.id === id) ?? null : owner ? blank(listData.rows.length) : null);
-  if (!current) return <Txt style={{ padding: space.xl }}>{listData ? 'Warning not found.' : 'Loading…'}</Txt>;
+  if (!current) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, padding: space.xl }}>
+        {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        <Txt tone="muted">{listData ? 'Warning not found.' : error ? 'Could not load warning.' : 'Loading…'}</Txt>
+      </View>
+    );
+  }
   const x = current;
   const set = <K extends keyof WarningRecord>(k: K, v: WarningRecord[K]) => setW({ ...x, [k]: v });
 
@@ -125,11 +133,11 @@ export default function WarningScreen() {
             <Chip key={c} label={c} selected={x.category === c} onPress={() => set('category', c)} />
           ))}
         </Row>
-        <Row style={{ gap: space.md }}>
-          <View style={{ flex: 1 }}>
+        <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 135 }}>
             <Field label="Incident date" value={x.incidentDate} onChangeText={(v) => set('incidentDate', v)} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 135 }}>
             <Field label="Issued date" value={x.issuedDate} onChangeText={(v) => set('issuedDate', v)} />
           </View>
         </Row>
@@ -139,11 +147,11 @@ export default function WarningScreen() {
         <Field label="Previous warnings / history" value={x.previousWarnings} onChangeText={(v) => set('previousWarnings', v)} multiline />
         <Field label="Improvement / action required" value={x.actionRequired} onChangeText={(v) => set('actionRequired', v)} multiline />
         <Field label="Consequence if repeated" value={x.consequence} onChangeText={(v) => set('consequence', v)} multiline />
-        <Row style={{ gap: space.md }}>
-          <View style={{ flex: 1 }}>
+        <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 135 }}>
             <Field label="Review date" value={x.reviewDate} onChangeText={(v) => set('reviewDate', v)} placeholder="YYYY-MM-DD" />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 135 }}>
             <Field label="Witness" value={x.witness} onChangeText={(v) => set('witness', v)} />
           </View>
         </Row>

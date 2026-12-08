@@ -121,7 +121,7 @@ export default function DedicatedSidebarPage() {
               <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)] flex items-center gap-1.5">
                 <PanelLeft size={12} /> Dedicated Sidebar Navigation
               </div>
-              <h1 className="m-0 font-display text-lg sm:text-xl font-bold text-[var(--bw-ink)] truncate">
+              <h1 className="m-0 font-display text-lg sm:text-xl font-bold text-[var(--bw-ink)] leading-snug break-words">
                 {focusedSection ? `${focusedSection.label} — Dedicated Sidebar` : 'All Workspaces & Dedicated Sidebar'}
               </h1>
             </div>

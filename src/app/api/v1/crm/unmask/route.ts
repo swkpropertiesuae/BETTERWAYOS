@@ -4,7 +4,7 @@ import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { maskPhoneNumber } from '@/lib/auth/masking';
-import { clampString } from '@/lib/security/guards';
+import { checkRateLimit, clampString } from '@/lib/security/guards';
 
 const ALLOWED_ENTITY_TYPES = new Set(['lead', 'vault_lead', 'case']);
 const ALLOWED_CHANNELS = new Set(['Call', 'WhatsApp', 'Unmask']);
@@ -15,6 +15,13 @@ export async function POST(req: Request) {
   const caps = getCapabilitiesForRole(auth.user.role);
   if (caps.pipelineScope === 'NONE') {
     return NextResponse.json({ error: 'PDPL_DENIED: Your role cannot unmask client phone numbers.' }, { status: 403 });
+  }
+  const rate = checkRateLimit(`crm-unmask:${auth.user.id}`, 60, 10 * 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'PDPL_RATE_LIMIT: Too many phone reveal requests. Please wait a few minutes.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+    );
   }
   try {
     const body = (await req.json()) as {
@@ -55,16 +62,21 @@ export async function POST(req: Request) {
           .eq('key', `bw_unified_lead:${entityId}`)
           .maybeSingle();
         const ul = (ulRow?.value ?? null) as {
+          contact_name?: string;
+          contact_phone?: string;
+          assigned_to?: string;
+          created_by_user_id?: string;
           fullName?: string;
           phone?: string;
           ownerAdvisorId?: string;
           createdByUserId?: string;
         } | null;
-        if (!ul || !ul.phone) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
-        phone = ul.phone;
-        contactName = ul.fullName || 'Client';
-        assignedTo = ul.ownerAdvisorId ?? null;
-        secondaryOwnerId = ul.createdByUserId ?? null;
+        const resolvedPhone = ul?.contact_phone || ul?.phone || '';
+        if (!ul || !resolvedPhone) return NextResponse.json({ error: 'Lead not found' }, { status: 404 });
+        phone = resolvedPhone;
+        contactName = ul.contact_name || ul.fullName || 'Client';
+        assignedTo = ul.assigned_to ?? ul.ownerAdvisorId ?? null;
+        secondaryOwnerId = ul.created_by_user_id ?? ul.createdByUserId ?? null;
       }
     } else if (entityType === 'vault_lead') {
       const { data } = await db.from('vault_leads').select('client_name,raw_phone,assigned_to').eq('id', entityId).maybeSingle();

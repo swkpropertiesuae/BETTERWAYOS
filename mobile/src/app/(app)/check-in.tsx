@@ -87,12 +87,12 @@ export default function CheckIn() {
         />
       ) : null}
 
-      <View style={[styles.top, { paddingTop: insets.top + space.md }]}>
-        <View>
-          <Txt variant="h2" tone="heroText">
+      <View style={[styles.top, { paddingTop: insets.top + space.md, gap: space.sm }]}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="h2" tone="heroText" numberOfLines={1}>
             Office Check-In
           </Txt>
-          <Txt variant="caption" style={{ color: Brand.goldGleam }}>
+          <Txt variant="caption" style={{ color: Brand.goldGleam }} numberOfLines={2}>
             Locked Wi-Fi: {office.branch?.wifi_ssid || OFFICE_WIFI_SSID} · 10.255.254.0/24
           </Txt>
         </View>
@@ -113,7 +113,9 @@ export default function CheckIn() {
               key={id}
               onPress={() => setMode(id)}
               style={[styles.modeBtn, active && { backgroundColor: Brand.gold }]}>
-              <Text style={[styles.modeBtnText, { color: active ? INK : '#E5E7EB' }]}>{label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.modeBtnText, { color: active ? INK : '#E5E7EB' }]}>
+                {label}
+              </Text>
             </Pressable>
           );
         })}

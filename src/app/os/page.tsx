@@ -219,10 +219,34 @@ export default function OsApplicationsLauncherPage() {
       };
     });
 
+    const LEGACY_TO_CANONICAL: Record<string, string> = {
+      place: 'shabib_corner',
+      corner: 'shabib_corner',
+      'command-center': 'command',
+      'master-log': 'master_log',
+      coordinator: 'pipeline',
+      crm: 'clients',
+      'mortgage-desk': 'mortgage_desk',
+      calculators: 'tools',
+      accounts: 'finance',
+      'website-studio': 'website',
+      employees: 'team',
+      inside: 'messages',
+      'sip-calls': 'phone',
+      'field-gps': 'field',
+      ai: 'ai_lab',
+      utilities: 'tools',
+      settings: 'admin',
+    };
+    const normalizeKey = (k: string) => LEGACY_TO_CANONICAL[k] ?? k;
+
     const combined = [...builtIns, ...customs].filter((a) => canCustomise || !a.isHidden);
-    const pinnedSet = new Set(uiConfig.pinnedAppKeys ?? []);
-    const customOrder = modStore.order.length > 0 ? modStore.order : (uiConfig.appOrder ?? []);
-    const orderIdx = new Map<string, number>(customOrder.map((key, idx) => [key, idx]));
+    const pinnedSet = new Set((uiConfig.pinnedAppKeys ?? []).map(normalizeKey));
+    const customOrder = (modStore.order.length > 0 ? modStore.order : (uiConfig.appOrder ?? [])).map(normalizeKey);
+    const orderIdx = new Map<string, number>();
+    customOrder.forEach((key, idx) => {
+      if (!orderIdx.has(key)) orderIdx.set(key, idx);
+    });
 
     return combined.sort((a, b) => {
       const ap = pinnedSet.has(a.key) ? 0 : 1;
@@ -353,7 +377,7 @@ export default function OsApplicationsLauncherPage() {
                       value: `${Number(k?.eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth).toFixed(4)}%`,
                       sub: 'CBUAE Daily Fixing',
                       tone: 'gold',
-                      href: '/os/mortgage-desk?tab=rates',
+                      href: user?.isOwner ? '/os/place?tab=rates' : '/os/mortgage-desk?tab=matcher',
                     },
                     {
                       label: 'Today Enquiries',

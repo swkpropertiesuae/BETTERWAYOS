@@ -1,7 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
-import { Image } from 'expo-image';
 import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Row, success, Txt } from '@/components/ui';
@@ -12,8 +11,8 @@ import { radius, space, useTheme } from '@/lib/theme';
 export default function DigitalCardScreen() {
   const t = useTheme();
   const { user } = useAuth();
-  const [qrUri, setQrUri] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const slug = (user?.name || 'betterway')
     .toLowerCase()
@@ -21,21 +20,23 @@ export default function DigitalCardScreen() {
     .replace(/^-|-$/g, '');
   const cardUrl = `${getActiveApiBaseUrl()}/card/${encodeURIComponent(slug)}`;
 
-  useEffect(() => {
-    let active = true;
-    QRCode.toDataURL(cardUrl, {
-      width: 280,
-      margin: 1,
-      color: { dark: '#101216', light: '#F7F5F0' },
-    })
-      .then((u) => {
-        if (active) setQrUri(u);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+  const qrMatrix = useMemo(() => {
+    try {
+      const qr = QRCode.create(cardUrl, { errorCorrectionLevel: 'M' });
+      return { size: qr.modules.size, data: qr.modules.data };
+    } catch {
+      return null;
+    }
   }, [cardUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const qrBox = 176;
+  const qrCell = qrMatrix ? qrBox / qrMatrix.size : 0;
 
   const onShare = async () => {
     await Share.share({
@@ -49,7 +50,8 @@ export default function DigitalCardScreen() {
     await Clipboard.setStringAsync(cardUrl);
     success();
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -58,8 +60,8 @@ export default function DigitalCardScreen() {
       contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }}>
       {/* Quiet-Luxury Matte Obsidian Physical Card Preview */}
       <View style={styles.luxuryCard}>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 160 }}>
             <Text style={styles.wordmark}>BETTERWAY</Text>
             <Text style={styles.subWordmark}>MORTGAGE BROKER L.L.C · DUBAI</Text>
           </View>
@@ -76,18 +78,35 @@ export default function DigitalCardScreen() {
         </View>
 
         <View style={styles.qrFrame}>
-          {qrUri ? (
-            <Image source={{ uri: qrUri }} style={{ width: 170, height: 170 }} contentFit="contain" />
+          {qrMatrix ? (
+            <View style={{ width: qrBox, height: qrBox }} accessibilityLabel={`QR code for ${cardUrl}`}>
+              {Array.from({ length: qrMatrix.size }, (_, y) => (
+                <View key={y} style={{ flexDirection: 'row' }}>
+                  {Array.from({ length: qrMatrix.size }, (_, x) => (
+                    <View
+                      key={x}
+                      style={{
+                        width: qrCell,
+                        height: qrCell,
+                        backgroundColor: qrMatrix.data[y * qrMatrix.size + x] ? '#101216' : '#F7F5F0',
+                      }}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
           ) : (
             <Txt variant="caption" style={{ color: '#101216' }}>
-              Generating QR…
+              QR unavailable
             </Txt>
           )}
         </View>
 
         <View style={styles.footer}>
           <Text style={styles.contactLine}>{user?.phone || COMPANY.phone}</Text>
-          <Text style={styles.contactMuted}>{user?.email || COMPANY.email}</Text>
+          <Text style={styles.contactMuted} numberOfLines={2}>
+            {user?.email || COMPANY.email}
+          </Text>
           <Text style={styles.licenceLine}>
             {COMPANY.licence} · Office 603, Umm Hurair 2, Dubai
           </Text>

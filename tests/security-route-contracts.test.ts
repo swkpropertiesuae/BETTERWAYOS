@@ -174,7 +174,7 @@ describe('Review Security & API Route Contract Regression Suite', () => {
 
     loginAs('asif@betterwaymortgages.com');
     expect((await getCompliance(new Request('http://localhost/api/v1/compliance'))).status).toBe(403);
-    expect((await getSettings()).status).toBe(403);
+    expect((await getSettings(new Request('http://localhost/api/v1/settings'))).status).toBe(403);
 
     // Office Admin cannot spoof corporate broker verification by passing ornVerified=true without a verified DB broker
     loginAs('admin@betterwaymortgages.com');

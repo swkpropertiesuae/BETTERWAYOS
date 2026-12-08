@@ -31,7 +31,7 @@ export function formatShortDuration(sec: number): string {
  * - Lets users lock the OS anytime (via top bar Lock button or idle timeout) and unlock via QR Code Scan (or password fallback).
  * - Persists every check-in, unlock, lock & screen-time total in the database across all devices.
  */
-export function ScreenLockGate({ user }: { user: SessionUser | null }) {
+export function ScreenLockGate({ user, demoMode = false }: { user: SessionUser | null; demoMode?: boolean }) {
   const pathname = usePathname() || '/os';
   const isOsWorkspace = pathname.startsWith('/os') && !pathname.startsWith('/os/qr-approve');
   const [locked, setLocked] = useState(false);
@@ -41,10 +41,20 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
   const [idleLimitMin, setIdleLimitMin] = useState<number>(30); // 0 = disabled
   const lastActivityRef = useRef<number>(Date.now());
   const lockedRef = useRef(false);
+  const metricsRef = useRef({ activeSeconds: 0, unlockCount: 1, qrScanCount: 0 });
+  const pathnameRef = useRef(pathname);
 
   useEffect(() => {
     lockedRef.current = locked;
   }, [locked]);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+
+  useEffect(() => {
+    metricsRef.current = { activeSeconds, unlockCount, qrScanCount };
+  }, [activeSeconds, unlockCount, qrScanCount]);
 
   const broadcast = useCallback((next: LiveScreenTimeState) => {
     if (typeof window === 'undefined') return;
@@ -62,6 +72,7 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       const secs = Number(data.today?.activeSeconds ?? 0);
       const unlocks = Number(data.today?.unlockCount ?? 1);
       const qrs = Number(data.today?.qrScanCount ?? 0);
+      metricsRef.current = { activeSeconds: secs, unlockCount: unlocks, qrScanCount: qrs };
       setActiveSeconds(secs);
       setUnlockCount(unlocks);
       setQrScanCount(qrs);
@@ -92,25 +103,28 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
   const triggerLock = useCallback(
     async (method: 'manual' | 'idle' = 'manual') => {
       if (!user || !isOsWorkspace || lockedRef.current) return;
+      lockedRef.current = true;
       setLocked(true);
       try {
         window.sessionStorage.setItem('bw_os_screen_locked', '1');
       } catch {
         /* ignore */
       }
-      broadcast({ activeSeconds, unlockCount, qrScanCount, locked: true });
+      const m = metricsRef.current;
+      broadcast({ activeSeconds: m.activeSeconds, unlockCount: m.unlockCount, qrScanCount: m.qrScanCount, locked: true });
       await fetch('/api/v1/attendance/screen-time', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'lock', method, page: pathname }),
+        body: JSON.stringify({ kind: 'lock', method, page: pathnameRef.current }),
       }).catch(() => undefined);
     },
-    [user, isOsWorkspace, activeSeconds, unlockCount, qrScanCount, pathname, broadcast],
+    [user, isOsWorkspace, broadcast],
   );
 
   const completeUnlock = useCallback(
     async (method: 'qr' | 'password') => {
       if (!user) return;
+      lockedRef.current = false;
       setLocked(false);
       lastActivityRef.current = Date.now();
       try {
@@ -121,22 +135,27 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       const res = await fetch('/api/v1/attendance/screen-time', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'unlock', method, page: pathname }),
+        body: JSON.stringify({ kind: 'unlock', method, page: pathnameRef.current }),
       }).catch(() => null);
+      const m = metricsRef.current;
       if (res?.ok) {
         const d = (await res.json()) as { record?: { activeSeconds?: number; unlockCount?: number; qrScanCount?: number } };
-        const secs = Number(d.record?.activeSeconds ?? activeSeconds);
-        const unlocks = Number(d.record?.unlockCount ?? unlockCount + 1);
-        const qrs = Number(d.record?.qrScanCount ?? qrScanCount);
+        const secs = Number(d.record?.activeSeconds ?? m.activeSeconds);
+        const unlocks = Number(d.record?.unlockCount ?? m.unlockCount + 1);
+        const qrs = Number(d.record?.qrScanCount ?? m.qrScanCount);
+        metricsRef.current = { activeSeconds: secs, unlockCount: unlocks, qrScanCount: qrs };
         setActiveSeconds(secs);
         setUnlockCount(unlocks);
         setQrScanCount(qrs);
         broadcast({ activeSeconds: secs, unlockCount: unlocks, qrScanCount: qrs, locked: false });
       } else {
-        broadcast({ activeSeconds, unlockCount: unlockCount + 1, qrScanCount, locked: false });
+        const nextUnlocks = m.unlockCount + 1;
+        metricsRef.current = { ...m, unlockCount: nextUnlocks };
+        setUnlockCount(nextUnlocks);
+        broadcast({ activeSeconds: m.activeSeconds, unlockCount: nextUnlocks, qrScanCount: m.qrScanCount, locked: false });
       }
     },
-    [user, pathname, activeSeconds, unlockCount, qrScanCount, broadcast],
+    [user, broadcast],
   );
 
   // Listen for manual lock button events from OsShell
@@ -157,7 +176,7 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
     return () => evs.forEach((ev) => window.removeEventListener(ev, mark));
   }, [user, isOsWorkspace]);
 
-  // 1-second local UI ticker + 60-second persisted DB heartbeat + idle check
+  // 1-second local UI ticker + 60-second persisted DB heartbeat + idle check (stable interval using refs)
   useEffect(() => {
     if (!user || !isOsWorkspace) return;
     let accumulated = 0;
@@ -171,13 +190,17 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
       }
 
       accumulated += 1;
-      setActiveSeconds((prev) => {
-        const next = prev + 1;
-        if (next % 15 === 0) {
-          broadcast({ activeSeconds: next, unlockCount, qrScanCount, locked: false });
-        }
-        return next;
-      });
+      const nextSecs = metricsRef.current.activeSeconds + 1;
+      metricsRef.current = { ...metricsRef.current, activeSeconds: nextSecs };
+      setActiveSeconds(nextSecs);
+      if (nextSecs % 15 === 0) {
+        broadcast({
+          activeSeconds: nextSecs,
+          unlockCount: metricsRef.current.unlockCount,
+          qrScanCount: metricsRef.current.qrScanCount,
+          locked: false,
+        });
+      }
 
       if (accumulated >= 60) {
         const delta = accumulated;
@@ -185,24 +208,26 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
         void fetch('/api/v1/attendance/screen-time', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'heartbeat', method: 'auto', page: pathname, deltaSec: delta }),
+          body: JSON.stringify({ kind: 'heartbeat', method: 'auto', page: pathnameRef.current, deltaSec: delta }),
         }).catch(() => undefined);
       }
     }, 1000);
     return () => clearInterval(iv);
-  }, [user, isOsWorkspace, pathname, idleLimitMin, triggerLock, broadcast, unlockCount, qrScanCount]);
+  }, [user, isOsWorkspace, idleLimitMin, triggerLock, broadcast]);
 
   if (!user || !locked || !isOsWorkspace) return null;
+
+  const allowQuickDemoUnlock = Boolean(demoMode || user.isDemoAccount);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Betterway OS Screen Lock"
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#04251d]/94 backdrop-blur-xl no-print"
+      className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-[#04251d]/94 backdrop-blur-xl overflow-y-auto no-print"
     >
       <LogoAmbientBackground variant="login" enabled />
-      <div className="relative z-10 w-full max-w-[460px] overflow-hidden rounded-[24px] border border-[#d7b158]/35 bg-white/97 dark:bg-[#0d192b]/95 backdrop-blur-2xl p-6 sm:p-7 shadow-[0_32px_76px_-24px_rgba(0,0,0,0.65)] space-y-4">
+      <div className="relative z-10 w-full max-w-[460px] max-h-[92dvh] overflow-y-auto rounded-[24px] border border-[#d7b158]/35 bg-white/97 dark:bg-[#0d192b]/95 backdrop-blur-2xl p-5 sm:p-7 shadow-[0_32px_76px_-24px_rgba(0,0,0,0.65)] space-y-4">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
@@ -214,14 +239,14 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
         />
 
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
-          <div className="flex items-center gap-2.5">
-            <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain" />
-            <div>
-              <div className="font-display text-sm font-extrabold text-[var(--bw-ink)]">Betterway OS Locked</div>
-              <div className="text-[11px] text-[var(--bw-muted)]">{user.name} · {user.designation}</div>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain shrink-0" />
+            <div className="min-w-0">
+              <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] truncate">Betterway OS Locked</div>
+              <div className="text-[11px] text-[var(--bw-muted)] truncate">{user.name} · {user.designation}</div>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-gold-tint)] border border-[var(--bw-gold-line)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--bw-gold-deep)]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--bw-gold-tint)] border border-[var(--bw-gold-line)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--bw-gold-deep)] shrink-0">
             <Lock size={11} /> Screen Paused
           </span>
         </div>
@@ -235,9 +260,13 @@ export function ScreenLockGate({ user }: { user: SessionUser | null }) {
           onQrConfirmed={() => {
             void completeUnlock('qr');
           }}
-          onQuickSelfUnlock={async () => {
-            await completeUnlock('qr');
-          }}
+          onQuickSelfUnlock={
+            allowQuickDemoUnlock
+              ? async () => {
+                  await completeUnlock('qr');
+                }
+              : undefined
+          }
           onPasswordSubmit={async (em, pw) => {
             try {
               const res = await fetch('/api/v1/auth/login', {

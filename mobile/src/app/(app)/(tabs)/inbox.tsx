@@ -51,8 +51,8 @@ export default function Inbox() {
           {last.unread ? (
             <View
               accessibilityLabel={`${last.unread} unread`}
-              style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: last.muted ? t.textFaint : t.brand }}>
-              <Txt variant="caption" style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{last.unread > 99 ? '99+' : last.unread}</Txt>
+              style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: last.muted ? t.textFaint : '#0e6954' }}>
+              <Txt variant="caption" style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>{last.unread > 99 ? '99+' : last.unread}</Txt>
             </View>
           ) : null}
         </View>

@@ -57,6 +57,9 @@ function playVerificationChime(success: boolean) {
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (success ? 0.28 : 0.32));
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      void ctx.close().catch(() => undefined);
+    };
     osc.start();
     osc.stop(ctx.currentTime + 0.34);
   } catch {

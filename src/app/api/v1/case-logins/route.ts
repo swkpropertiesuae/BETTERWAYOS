@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import {
   caseLoginErrorStatus,
   CORPORATE_PIPELINE_DESKS,
@@ -16,6 +17,9 @@ import { getDemoCaseLogins, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Case Logins are restricted to mortgage sales & operations.' }, { status: 403 });
+  }
   try {
     const records = isDemoSandboxUser(auth.user)
       ? getDemoCaseLogins()
@@ -56,6 +60,9 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Case Logins are restricted to mortgage sales & operations.' }, { status: 403 });
+  }
   if (isDemoSandboxUser(auth.user)) {
     return NextResponse.json(
       { error: 'Demo Showcase is read-only to protect live production staff records. Sign in with a staff account to log a real Case Login.' },

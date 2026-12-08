@@ -19,7 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getActiveApiBaseUrl } from '@/lib/config';
-import { Brand, fontFor, radius, space, useTheme, type Theme } from '@/lib/theme';
+import { Brand, fontFor, radius, space, useTheme } from '@/lib/theme';
 import { Icon, type IconName } from './icon';
 
 type Variant = 'display' | 'title' | 'h2' | 'body' | 'bodyStrong' | 'caption' | 'label' | 'field' | 'numeral';
@@ -134,7 +134,13 @@ export function Button({
       ) : (
         <>
           {icon ? <Icon name={icon} size={small ? 15 : 18} color={palette.fg} /> : null}
-          <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: palette.fg }]}>{title}</Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}
+            style={[styles.buttonText, small && { fontSize: 14 }, { color: palette.fg, flexShrink: 1 }]}>
+            {title}
+          </Text>
         </>
       )}
     </Pressable>
@@ -157,7 +163,9 @@ export function Chip({ label, selected, onPress, count, color }: { label: string
         styles.chip,
         { borderColor: selected ? (color ?? t.primary) : t.surfaceAlt, backgroundColor: selected ? (color ?? t.primary) : t.surfaceAlt },
       ]}>
-      <Text style={[styles.chipText, { color: selected ? (color ? '#fff' : t.primaryText) : t.text }]}>{label}</Text>
+      <Text numberOfLines={1} style={[styles.chipText, { color: selected ? (color ? '#fff' : t.primaryText) : t.text, flexShrink: 1 }]}>
+        {label}
+      </Text>
       {count !== undefined ? (
         <Text style={[styles.chipCount, { color: selected ? (color ? '#fff' : t.primaryText) : t.textMuted }]}>{count}</Text>
       ) : null}
@@ -297,7 +305,7 @@ export function ListRow({
   const body = (
     <Row style={styles.listRow}>
       {left}
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="bodyStrong" numberOfLines={1}>
           {title}
         </Txt>
@@ -346,7 +354,13 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
               onChange(o.value);
             }}
             style={[styles.segment, active && { backgroundColor: t.surface, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 }]}>
-            <Text style={{ fontFamily: fontFor(600), fontSize: 14, color: active ? t.text : t.textMuted }}>{o.label}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              style={{ fontFamily: fontFor(600), fontSize: 14, color: active ? t.text : t.textMuted }}>
+              {o.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -456,10 +470,6 @@ export function ProgressBar({ value, color }: { value: number; color?: string })
 
 export const priorityTone = (p: string): Tone => (p === 'Critical' ? 'danger' : p === 'High' ? 'warning' : p === 'Low' ? 'neutral' : 'info');
 
-export function themedStyles(t: Theme) {
-  return { screen: { flex: 1, backgroundColor: t.bg } as ViewStyle };
-}
-
 const styles = StyleSheet.create({
   card: {
     borderRadius: radius.lg,
@@ -477,17 +487,17 @@ const styles = StyleSheet.create({
   },
   buttonSmall: { minHeight: 40, paddingHorizontal: space.lg, borderRadius: radius.pill },
   buttonText: { fontSize: 16, fontFamily: fontFor(600) },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 36, borderRadius: radius.pill, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6, minHeight: 36, maxWidth: '100%', borderRadius: radius.pill, borderWidth: 1 },
   chipText: { fontSize: 14, fontWeight: '600' },
   chipCount: { fontSize: 13, fontWeight: '700' },
   badge: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: radius.pill, borderWidth: StyleSheet.hairlineWidth, alignSelf: 'flex-start' },
   badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.25 },
   header: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: space.xl, paddingBottom: space.lg, gap: space.md },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: space.xxl + 4, marginBottom: space.md },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, marginTop: space.xxl + 4, marginBottom: space.md },
   kpiIcon: { width: 34, height: 34, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   listRow: { paddingVertical: space.md, paddingHorizontal: space.lg, minHeight: 56 },
   segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4 },
-  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 36, borderRadius: radius.pill },
+  segment: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 36, paddingHorizontal: 6, borderRadius: radius.pill },
   input: { minHeight: 54, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.lg, fontSize: 16 },
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: 48, paddingHorizontal: space.xl },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },

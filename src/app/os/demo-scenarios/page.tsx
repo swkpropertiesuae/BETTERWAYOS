@@ -284,10 +284,10 @@ export default function DemoScenariosPage() {
             <span className="text-[var(--bw-muted)] inline-flex items-center gap-1.5">
               <Landmark size={13} /> Assigned Advisor: <strong>{active.advisorName}</strong> · Product: <strong>{active.productRateLabel}</strong>
             </span>
-            <div className="flex items-center gap-2">
-              <Link href="/os/leads" className="bw-btn bw-btn-outline text-xs py-1.5 px-3 no-underline">View in Leads</Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/os/crm" className="bw-btn bw-btn-outline text-xs py-1.5 px-3 no-underline">View in Leads</Link>
               <Link href="/os/pipeline" className="bw-btn bw-btn-outline text-xs py-1.5 px-3 no-underline">View in Pipeline</Link>
-              <Link href="/os/calculator" className="bw-btn bw-btn-primary text-xs py-1.5 px-3 no-underline">Run in Calculator</Link>
+              <Link href="/os/calculators" className="bw-btn bw-btn-primary text-xs py-1.5 px-3 no-underline">Run in Calculator</Link>
             </div>
           </div>
         </div>

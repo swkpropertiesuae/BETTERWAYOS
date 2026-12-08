@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ArrowRight, CursorClick, HelpCircle, Lightbulb, Play, X } from '@/components/ui/icons';
@@ -421,84 +422,86 @@ export function GuideOverlayLayer({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Step 1: Click ? → Answer Popover ("What is it?" & "Why is it used?"). Clicking the answer opens Visual Usage! */}
-      {openPopover && popoverStyle && (
-        <>
-          <div
-            data-bw-guide-ignore="1"
-            className="fixed inset-0 z-[115] no-print"
-            onClick={() => setOpenPopover(null)}
-          />
-          <div
-            role="dialog"
-            aria-label={`Explanation for ${openPopover.box.entry.title}`}
-            data-bw-guide-ignore="1"
-            style={popoverStyle}
-            className="fixed z-[120] rounded-2xl border-2 border-[#d7b158] bg-[var(--bw-card)] shadow-[0_24px_56px_-14px_rgba(7,14,26,0.45)] overflow-hidden no-print"
-          >
-            {/* Header */}
-            <div className="bg-[#070e1a] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#d7b158] text-[#070e1a] text-[11px] font-extrabold">
-                  ?
-                </span>
-                <div className="min-w-0">
-                  <div className="font-display text-[13px] font-bold truncate text-white">
-                    {openPopover.box.entry.title}
-                  </div>
-                  <div className="text-[10px] text-[#ecd9a2] truncate">
-                    Used by: {openPopover.box.entry.whoUsesIt}
+      {openPopover && popoverStyle && typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            <div
+              data-bw-guide-ignore="1"
+              className="fixed inset-0 z-[115] no-print"
+              onClick={() => setOpenPopover(null)}
+            />
+            <div
+              role="dialog"
+              aria-label={`Explanation for ${openPopover.box.entry.title}`}
+              data-bw-guide-ignore="1"
+              style={popoverStyle}
+              className="fixed z-[120] rounded-2xl border-2 border-[#d7b158] bg-[var(--bw-card)] shadow-[0_24px_56px_-14px_rgba(7,14,26,0.45)] overflow-hidden no-print"
+            >
+              {/* Header */}
+              <div className="bg-[#070e1a] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[#d7b158] text-[#070e1a] text-[11px] font-extrabold">
+                    ?
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-display text-[13px] font-bold truncate text-white">
+                      {openPopover.box.entry.title}
+                    </div>
+                    <div className="text-[10px] text-[#ecd9a2] truncate">
+                      Used by: {openPopover.box.entry.whoUsesIt}
+                    </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenPopover(null)}
+                  aria-label="Close explanation"
+                  className="grid size-6 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-white cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
               </div>
+
+              {/* Clickable Answer Area → Opens Visual Usage Walkthrough */}
               <button
                 type="button"
-                onClick={() => setOpenPopover(null)}
-                aria-label="Close explanation"
-                className="grid size-6 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-white cursor-pointer"
+                onClick={() => {
+                  const chosen = openPopover.box;
+                  setOpenPopover(null);
+                  setVisualModal({ entry: chosen.entry, targetEl: chosen.el });
+                }}
+                className="w-full text-start p-3.5 space-y-2.5 bg-transparent border-0 cursor-pointer hover:bg-[var(--bw-soft)]/70 transition block"
               >
-                <X size={12} />
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0e6954] dark:text-[#8adbc4]">
+                    What is this?
+                  </div>
+                  <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-ink)] leading-relaxed">
+                    {openPopover.box.entry.whatItIs}
+                  </p>
+                </div>
+                <div>
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#8a6518] dark:text-[#ecd9a2]">
+                    Why is it used?
+                  </div>
+                  <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-ink)] leading-relaxed">
+                    {openPopover.box.entry.whyUsed}
+                  </p>
+                </div>
+                <div className="pt-1">
+                  <span className="w-full inline-flex items-center justify-between gap-2 rounded-xl bg-[#0e6954] text-white px-3 py-2 text-[11.5px] font-bold shadow-xs">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CursorClick size={13} className="text-[#ecd9a2]" />
+                      Click to see actual visual usage &amp; steps
+                    </span>
+                    <ArrowRight size={13} />
+                  </span>
+                </div>
               </button>
             </div>
-
-            {/* Clickable Answer Area → Opens Visual Usage Walkthrough */}
-            <button
-              type="button"
-              onClick={() => {
-                const chosen = openPopover.box;
-                setOpenPopover(null);
-                setVisualModal({ entry: chosen.entry, targetEl: chosen.el });
-              }}
-              className="w-full text-start p-3.5 space-y-2.5 bg-transparent border-0 cursor-pointer hover:bg-[var(--bw-soft)]/70 transition block"
-            >
-              <div>
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#0e6954] dark:text-[#8adbc4]">
-                  What is this?
-                </div>
-                <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-ink)] leading-relaxed">
-                  {openPopover.box.entry.whatItIs}
-                </p>
-              </div>
-              <div>
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#8a6518] dark:text-[#ecd9a2]">
-                  Why is it used?
-                </div>
-                <p className="m-0 mt-0.5 text-[12px] text-[var(--bw-ink)] leading-relaxed">
-                  {openPopover.box.entry.whyUsed}
-                </p>
-              </div>
-              <div className="pt-1">
-                <span className="w-full inline-flex items-center justify-between gap-2 rounded-xl bg-[#0e6954] text-white px-3 py-2 text-[11.5px] font-bold shadow-xs">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CursorClick size={13} className="text-[#ecd9a2]" />
-                    Click to see actual visual usage &amp; steps
-                  </span>
-                  <ArrowRight size={13} />
-                </span>
-              </div>
-            </button>
-          </div>
-        </>
-      )}
+          </>,
+          document.body,
+        )}
 
       {/* Step 2: Click the Answer → Visual Usage Walkthrough Modal */}
       {visualModal && (

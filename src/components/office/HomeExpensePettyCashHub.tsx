@@ -2887,11 +2887,11 @@ export function HomeExpensePettyCashHub({
       {/* ================================================================= OWNER CLAIM REVIEW & SETTLEMENT MODAL */}
       {decidingClaim && isOwner && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
           onClick={() => setDecidingClaim(null)}
         >
           <div
-            className="w-full max-w-[520px] rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-2xl space-y-4"
+            className="w-full max-w-[520px] max-h-[90dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

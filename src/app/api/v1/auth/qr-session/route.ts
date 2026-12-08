@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { attachSessionCookie, getCurrentSessionUser, signSessionForSessionUser } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
 import { logAudit } from '@/lib/auth/approvals';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { recordScreenTimeEvent } from '@/lib/attendance/screen-time';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { checkRateLimit, extractTrustedClientIp, timingSafeStringEqual } from '@/lib/security/guards';
@@ -28,17 +28,20 @@ interface QrChallengeRecord {
 
 const KEY_PREFIX = 'auth:qr_challenge:';
 const TTL_SECONDS = 120;
+const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
 const keyFor = (id: string) => `${KEY_PREFIX}${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
 
 function getOrigin(req: Request): string {
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (envUrl && /^https?:\/\//.test(envUrl)) return envUrl.replace(/\/$/, '');
-  const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-  if (fwdHost && /^[a-z0-9.-]+(:\d{1,5})?$/i.test(fwdHost)) {
-    const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
-    const proto = fwdProto === 'http' || fwdProto === 'https' ? fwdProto : 'https';
-    return `${proto}://${fwdHost}`;
+  if (process.env.BW_TRUST_CLOUDFLARE === 'true' || process.env.BW_TRUST_PROXY === 'true') {
+    const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    if (fwdHost && /^[a-z0-9.-]+(:\d{1,5})?$/i.test(fwdHost)) {
+      const fwdProto = req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+      const proto = fwdProto === 'http' || fwdProto === 'https' ? fwdProto : 'https';
+      return `${proto}://${fwdHost}`;
+    }
   }
   try {
     return new URL(req.url).origin;
@@ -47,37 +50,36 @@ function getOrigin(req: Request): string {
   }
 }
 
-const inFlightConsumptions = new Set<string>();
-
 export async function GET(req: Request) {
+  const clientIp = extractTrustedClientIp(req);
+  const pollRate = checkRateLimit(`qr-poll:${clientIp}`, 120, 60_000);
+  if (!pollRate.allowed) {
+    return NextResponse.json(
+      { error: 'Too many QR poll requests.' },
+      { status: 429, headers: { ...NO_STORE, 'Retry-After': String(pollRate.retryAfterSec) } },
+    );
+  }
+
   const challengeId = new URL(req.url).searchParams.get('challengeId')?.trim() || '';
   if (!challengeId || !/^qr_[a-zA-Z0-9_-]{8,50}$/.test(challengeId)) {
-    return NextResponse.json({ error: 'Invalid challengeId' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid challengeId' }, { status: 400, headers: NO_STORE });
   }
 
   const rec = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
   if (!rec) {
-    return NextResponse.json({ status: 'expired' as QrChallengeStatus });
+    return NextResponse.json({ status: 'expired' as QrChallengeStatus }, { headers: NO_STORE });
   }
 
-  if (new Date(rec.expiresAt).getTime() <= Date.now() && rec.status !== 'confirmed') {
-    return NextResponse.json({ status: 'expired' as QrChallengeStatus, expiresAt: rec.expiresAt });
+  // Enforce strict expiration even after confirmation so stale QR tokens can never be redeemed late
+  if (new Date(rec.expiresAt).getTime() <= Date.now()) {
+    return NextResponse.json({ status: 'expired' as QrChallengeStatus, expiresAt: rec.expiresAt }, { headers: NO_STORE });
   }
 
   if (rec.status === 'confirmed' && rec.approvedUserId && !rec.consumed) {
-    if (inFlightConsumptions.has(challengeId)) {
-      return NextResponse.json({
-        status: 'confirmed' as QrChallengeStatus,
-        purpose: rec.purpose,
-        expiresAt: rec.expiresAt,
-        approvedUserName: rec.approvedUserName,
-      });
-    }
-    inFlightConsumptions.add(challengeId);
-    try {
+    return withSharedLock(`qr_consume_${challengeId}`, async () => {
       const fresh = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
-      if (!fresh || fresh.consumed || !fresh.approvedUserId) {
-        return NextResponse.json({ status: 'expired' as QrChallengeStatus });
+      if (!fresh || fresh.consumed || !fresh.approvedUserId || new Date(fresh.expiresAt).getTime() <= Date.now()) {
+        return NextResponse.json({ status: 'expired' as QrChallengeStatus }, { headers: NO_STORE });
       }
       const db = await getSupabaseAdmin();
       const { data: userRow } = await db
@@ -88,7 +90,7 @@ export async function GET(req: Request) {
         .maybeSingle();
 
       if (!userRow) {
-        return NextResponse.json({ status: 'expired' as QrChallengeStatus });
+        return NextResponse.json({ status: 'expired' as QrChallengeStatus }, { headers: NO_STORE });
       }
 
       const sessionUser = toSessionUser(userRow);
@@ -108,24 +110,28 @@ export async function GET(req: Request) {
       }).catch(() => {});
 
       const token = await signSessionForSessionUser(sessionUser);
-      const res = NextResponse.json({
-        ok: true,
-        status: 'confirmed' as QrChallengeStatus,
-        purpose: fresh.purpose,
-        user: sessionUser,
-      });
+      const res = NextResponse.json(
+        {
+          ok: true,
+          status: 'confirmed' as QrChallengeStatus,
+          purpose: fresh.purpose,
+          user: sessionUser,
+        },
+        { headers: NO_STORE },
+      );
       return attachSessionCookie(res, token);
-    } finally {
-      inFlightConsumptions.delete(challengeId);
-    }
+    });
   }
 
-  return NextResponse.json({
-    status: rec.status,
-    purpose: rec.purpose,
-    expiresAt: rec.expiresAt,
-    approvedUserName: rec.approvedUserName,
-  });
+  return NextResponse.json(
+    {
+      status: rec.status,
+      purpose: rec.purpose,
+      expiresAt: rec.expiresAt,
+      approvedUserName: rec.approvedUserName,
+    },
+    { headers: NO_STORE },
+  );
 }
 
 export async function POST(req: Request) {

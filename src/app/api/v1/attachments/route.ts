@@ -149,6 +149,11 @@ async function assertScopeAccess(
   // HR / Leave / Warning scopes
   if (s.startsWith('hr') || s.startsWith('leave') || s === 'office-warning') {
     if (caps.canManageHr || entityId === user.id || entityId.startsWith(`${user.id}-`)) return { ok: true };
+    if (s === 'office-warning') {
+      const warning = await readRecord('warnings', entityId).catch(() => null);
+      if (warning && canRead('warnings', user, warning)) return { ok: true };
+      return { error: NextResponse.json({ error: 'FORBIDDEN: Warning attachments restricted.' }, { status: 403 }) };
+    }
     const { data: leave } = await db.from('hr_leave_requests').select('user_id').eq('id', entityId).maybeSingle();
     if (leave && leave.user_id === user.id) return { ok: true };
     return { error: NextResponse.json({ error: 'FORBIDDEN: HR attachments restricted.' }, { status: 403 }) };
@@ -192,15 +197,29 @@ async function assertScopeAccess(
       return { error: NextResponse.json({ error: 'FORBIDDEN: Pipeline attachments restricted from your role.' }, { status: 403 }) };
     }
     if (caps.pipelineScope === 'OWN') {
+      const ownsUnified = (
+        ul: { assigned_to?: string; created_by_user_id?: string; ownerAdvisorId?: string; createdByUserId?: string } | null,
+      ) =>
+        Boolean(
+          ul &&
+            (ul.assigned_to === user.id ||
+              ul.created_by_user_id === user.id ||
+              ul.ownerAdvisorId === user.id ||
+              ul.createdByUserId === user.id),
+        );
+
       if (s === 'lead') {
         const [{ data: lead }, { data: ulRow }] = await Promise.all([
           db.from('leads').select('assigned_to').eq('id', entityId).maybeSingle(),
           db.from('app_settings').select('value').eq('key', `bw_unified_lead:${entityId}`).maybeSingle(),
         ]);
-        const ul = (ulRow?.value ?? null) as { ownerAdvisorId?: string; createdByUserId?: string } | null;
-        const ownsLead =
-          (lead && lead.assigned_to === user.id) ||
-          (ul && (ul.ownerAdvisorId === user.id || ul.createdByUserId === user.id));
+        const ul = (ulRow?.value ?? null) as {
+          assigned_to?: string;
+          created_by_user_id?: string;
+          ownerAdvisorId?: string;
+          createdByUserId?: string;
+        } | null;
+        const ownsLead = (lead && lead.assigned_to === user.id) || ownsUnified(ul);
         if (!ownsLead) {
           return { error: NextResponse.json({ error: 'FORBIDDEN: Lead belongs to another advisor.' }, { status: 403 }) };
         }
@@ -229,12 +248,17 @@ async function assertScopeAccess(
           db.from('app_settings').select('value').eq('key', `bw_unified_lead:${entityId}`).maybeSingle(),
         ]);
         const loginVal = (loginRow?.value ?? null) as { createdByUserId?: string } | null;
-        const ul = (ulRow?.value ?? null) as { ownerAdvisorId?: string; createdByUserId?: string } | null;
+        const ul = (ulRow?.value ?? null) as {
+          assigned_to?: string;
+          created_by_user_id?: string;
+          ownerAdvisorId?: string;
+          createdByUserId?: string;
+        } | null;
         if (
           (lead && lead.assigned_to !== user.id) ||
           (kase && kase.advisor_id !== user.id) ||
           (loginVal && loginVal.createdByUserId && loginVal.createdByUserId !== user.id) ||
-          (ul && ul.ownerAdvisorId !== user.id && ul.createdByUserId !== user.id)
+          (ul && !ownsUnified(ul))
         ) {
           return { error: NextResponse.json({ error: 'FORBIDDEN: Record belongs to another advisor.' }, { status: 403 }) };
         }
@@ -242,7 +266,7 @@ async function assertScopeAccess(
           Boolean(lead && lead.assigned_to === user.id) ||
           Boolean(kase && kase.advisor_id === user.id) ||
           Boolean(loginVal && loginVal.createdByUserId === user.id) ||
-          Boolean(ul && (ul.ownerAdvisorId === user.id || ul.createdByUserId === user.id));
+          ownsUnified(ul);
         if (!matchedKnownMine) {
           const existingAtts = await listScopeAttachments(db, scope, entityId);
           if (existingAtts.length > 0 && !existingAtts.some((a) => a.uploadedBy === user.id)) {
@@ -256,7 +280,11 @@ async function assertScopeAccess(
 
   // Task scope — verify task membership (uses unified supervisor rule)
   if (s === 'task') {
-    const isSupervisor = user.role === 'OFFICE_ADMIN' || user.role === 'TEAM_MANAGER' || user.role === 'OPERATIONS_MANAGER' || user.role === 'HR_MANAGER';
+    const isSupervisor =
+      user.role === 'OFFICE_ADMIN' ||
+      user.role === 'TEAM_MANAGER' ||
+      user.role === 'OPERATIONS_MANAGER' ||
+      user.role === 'HR_MANAGER';
     if (!isSupervisor) {
       const { data: task } = await db.from('tasks').select('assigned_to,created_by').eq('id', entityId).maybeSingle();
       if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
@@ -300,6 +328,14 @@ async function assertScopeAccess(
         const existingAtts = await listScopeAttachments(db, scope, entityId);
         if (existingAtts.length > 0 && !existingAtts.some((a) => a.uploadedBy === user.id)) {
           return { error: NextResponse.json({ error: 'FORBIDDEN: Private note draft attachment.' }, { status: 403 }) };
+        }
+      }
+    }
+    if (s === 'general' && entityId !== 'default' && !user.isOwner && user.role !== 'OFFICE_ADMIN') {
+      if (entityId !== user.id && !entityId.startsWith(`${user.id}-`)) {
+        const existingAtts = await listScopeAttachments(db, scope, entityId);
+        if (existingAtts.length > 0 && !existingAtts.some((a) => a.uploadedBy === user.id)) {
+          return { error: NextResponse.json({ error: 'FORBIDDEN: General attachment belongs to another user.' }, { status: 403 }) };
         }
       }
     }

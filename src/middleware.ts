@@ -11,6 +11,7 @@ const PUBLIC_EXACT = new Set([
   '/api/v1/auth/demo-switch',
   '/api/v1/auth/qr-session',
   '/api/v1/attendance/hikvision',
+  '/api/v1/case-logins/bank-mail-webhook',
   '/api/v1/utilities/daily-backup',
   '/api/v1/rates/cron-sync',
   '/manifest.webmanifest',
@@ -261,7 +262,11 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  const res = NextResponse.next();
+  if (pathname.startsWith('/api/')) {
+    res.headers.set('Cache-Control', 'private, no-store');
+  }
+  return res;
 }
 
 export const config = {

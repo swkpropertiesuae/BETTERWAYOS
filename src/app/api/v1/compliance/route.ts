@@ -91,12 +91,19 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Provide at least one watchlist entry to import.' }, { status: 400 });
       }
       const source = clampString(body.source || 'UAE EOCN / UN', 120);
-      const { data: existingEntries } = await db
-        .from('sanctions_entries')
-        .select('full_name')
-        .eq('list_source', source)
-        .limit(10000);
-      const seenNames = new Set((existingEntries ?? []).map((e) => String(e.full_name || '').trim().toLowerCase()));
+      const existingEntries: Array<{ full_name?: string }> = [];
+      for (let offset = 0; offset < 25_000; offset += 1000) {
+        const { data: page } = await db
+          .from('sanctions_entries')
+          .select('full_name')
+          .eq('list_source', source)
+          .order('id', { ascending: true })
+          .range(offset, offset + 999);
+        if (!page || page.length === 0) break;
+        existingEntries.push(...page);
+        if (page.length < 1000) break;
+      }
+      const seenNames = new Set(existingEntries.map((e) => String(e.full_name || '').trim().toLowerCase()));
       const names: string[] = [];
       for (const n of rawNames) {
         const key = n.toLowerCase();
@@ -182,14 +189,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, deleteRequest: delReq, approval }, { status: 201 });
     }
 
-    // Screen subject against imported sanctions list
+    // Screen subject against imported sanctions list (paginated past PostgREST 1,000-row cap)
     const cleanSubject = clampString(body.subjectName, 180);
     if (cleanSubject.length < 2) {
       return NextResponse.json({ error: 'Subject name must be at least 2 characters.' }, { status: 400 });
     }
-    const { data: list } = await db.from('sanctions_entries').select('full_name').limit(5000);
     const q = cleanSubject.toLowerCase();
-    const hit = (list ?? []).find((s) => s.full_name.toLowerCase().includes(q) || q.includes(s.full_name.toLowerCase()));
+    let hit: { full_name: string } | undefined;
+    for (let offset = 0; offset < 25_000; offset += 1000) {
+      const { data: page } = await db
+        .from('sanctions_entries')
+        .select('full_name')
+        .order('id', { ascending: true })
+        .range(offset, offset + 999);
+      if (!page || page.length === 0) break;
+      hit = page.find((s) => s.full_name.toLowerCase().includes(q) || q.includes(s.full_name.toLowerCase()));
+      if (hit || page.length < 1000) break;
+    }
     const allowedTypes = new Set(['KFS_SIGN', 'SANCTIONS_SCREEN', 'PDPL_CONSENT', 'GOAML_STR']);
     const safeType = allowedTypes.has(String(body.checkType)) ? String(body.checkType) : 'SANCTIONS_SCREEN';
     const { data: chk, error } = await db

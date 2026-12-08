@@ -104,8 +104,8 @@ export default function FieldDuty() {
           {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
           {mine ? (
             <Card style={{ gap: space.md, borderColor: mine.status === 'SOS' ? t.danger : t.primary }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Txt variant="h2">{mine.purpose}</Txt>
+              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.xs }}>
+                <Txt variant="h2" style={{ flex: 1, minWidth: 160 }}>{mine.purpose}</Txt>
                 <Badge label={mine.status === 'SOS' ? 'SOS sent' : 'On visit'} tone={mine.status === 'SOS' ? 'danger' : 'success'} />
               </Row>
               <Txt tone="muted">
@@ -113,9 +113,9 @@ export default function FieldDuty() {
                 {distanceMeters({ latitude: mine.start_lat, longitude: mine.start_lng }, { latitude: mine.last_lat, longitude: mine.last_lng })} m from start
               </Txt>
               <Field label="Outcome notes" value={notes} onChangeText={setNotes} multiline maxLength={2000} placeholder="e.g. FOL signed, valuer met, NOC collected" />
-              <Row style={{ gap: space.sm }}>
-                <Button small kind="secondary" icon="pin" title="Pin location" style={{ flex: 1 }} loading={busy === 'pin'} onPress={pin} />
-                <Button small icon="checkCircle" title="End visit" style={{ flex: 1 }} loading={busy === 'end'} onPress={end} />
+              <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
+                <Button small kind="secondary" icon="pin" title="Pin location" style={{ flex: 1, minWidth: 130 }} loading={busy === 'pin'} onPress={pin} />
+                <Button small icon="checkCircle" title="End visit" style={{ flex: 1, minWidth: 130 }} loading={busy === 'end'} onPress={end} />
               </Row>
               <Button kind="danger" icon="warning" title="SOS" loading={busy === 'sos'} onPress={sos} />
             </Card>
@@ -142,7 +142,7 @@ export default function FieldDuty() {
       renderItem={({ item: v }) => (
         <Card onPress={() => void Linking.openURL(`https://maps.google.com/?q=${v.last_lat},${v.last_lng}`)}>
           <Row style={{ alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Txt variant="bodyStrong">
                 {v.user_name} · {v.purpose}
               </Txt>

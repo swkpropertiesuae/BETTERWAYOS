@@ -689,7 +689,7 @@ export default function BetterwaySipCallsPage() {
                     </button>
                     <Link
                       href={`/os/inside?dm=${encodeURIComponent(ext.userId)}`}
-                      className="size-8 rounded-full border border-[var(--bw-line)] bg-white hover:border-[var(--bw-primary)] flex items-center justify-center text-[var(--bw-ink)]"
+                      className="size-8 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] hover:border-[var(--bw-primary)] flex items-center justify-center text-[var(--bw-ink)]"
                       title={`Message ${ext.name} in Betterway Inside`}
                     >
                       <MessagesSquare size={12} />

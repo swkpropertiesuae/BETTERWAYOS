@@ -249,8 +249,8 @@ export function LegalFormsStudioTab() {
 
         {/* Right: Live Betterway Letterhead Document Preview */}
         <div className="lg:col-span-7 bw-card p-6 space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white text-[var(--bw-ink)] overflow-hidden shadow-sm">
-            <div className="bg-[var(--bw-primary-hover)] text-white px-6 py-4 border-b-4 border-[var(--bw-gold)] flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-slate-200 bg-white text-[#070E1A] overflow-hidden shadow-sm">
+            <div className="bg-[var(--bw-primary-hover)] text-white px-6 py-4 border-b-4 border-[var(--bw-gold)] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <img src="/brand/logo-horizontal-dark.png" alt="Betterway Mortgages" className="h-7 mb-1.5" />
                 <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--bw-gold-bright)]">{selectedCode} · {category}</div>
@@ -261,7 +261,7 @@ export function LegalFormsStudioTab() {
               </div>
             </div>
             <div className="p-6 space-y-4">
-              <h3 className="text-base font-extrabold text-[var(--bw-ink)] border-b border-slate-200 pb-2">{title}</h3>
+              <h3 className="text-base font-extrabold text-[#070E1A] border-b border-slate-200 pb-2">{title}</h3>
               <pre className="whitespace-pre-wrap font-serif text-xs leading-relaxed text-slate-800">{renderedBody}</pre>
               {user?.isOwner && (
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-[var(--bw-gold)] bg-[var(--bw-gold-tint)] text-[11px] font-bold text-[var(--bw-primary-hover)]">

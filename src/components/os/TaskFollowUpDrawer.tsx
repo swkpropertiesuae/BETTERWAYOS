@@ -288,12 +288,12 @@ export function TaskFollowUpDrawer({
         </div>
       }
       subHeader={
-        <div className="grid grid-cols-2 gap-1.5 p-2.5 bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-xs font-extrabold">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-2.5 bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-xs font-extrabold">
           <button
             type="button"
             onClick={() => setTab('followup')}
             className={`py-2 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === 'followup' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
+              tab === 'followup' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-[var(--bw-card)] dark:hover:bg-white/10'
             }`}
           >
             <History size={13} /> Follow-Up &amp; Timeline ({followUps.length})
@@ -302,7 +302,7 @@ export function TaskFollowUpDrawer({
             type="button"
             onClick={() => setTab('files')}
             className={`py-2 px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              tab === 'files' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-white dark:hover:bg-white/10'
+              tab === 'files' ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]' : 'text-[var(--bw-body)] hover:bg-[var(--bw-card)] dark:hover:bg-white/10'
             }`}
           >
             <Paperclip size={13} /> Attachments ({taskAttachments.length})
@@ -445,7 +445,7 @@ export function TaskFollowUpDrawer({
 
                 {nextStage !== 'Done' && (
                   <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
                         <label className="block text-[10.5px] font-bold text-[var(--bw-muted)] mb-1">Next Follow-Up Date</label>
                         <input

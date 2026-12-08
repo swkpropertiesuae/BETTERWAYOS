@@ -2,10 +2,18 @@ import * as Calls from 'expo-callkit-telecom';
 import { router } from 'expo-router';
 import { useEffect } from 'react';
 
-import { api } from '../api';
+import { api, getAuthToken, hydratePreferredServerUrl, setAuthToken } from '../api';
 import { onLive } from '../live';
+import { secure } from '../secure';
 import type { CallRecord } from './types';
 import { isTerminalCall } from './types';
+
+async function ensureColdStartAuth(): Promise<void> {
+  if (getAuthToken()) return;
+  await hydratePreferredServerUrl().catch(() => {});
+  const tok = await secure.get('bw.token').catch(() => null);
+  if (tok) setAuthToken(tok);
+}
 
 /**
  * The phone's own call UI (CallKit on iOS, Core-Telecom on Android), driven by VoIP pushes from the
@@ -40,11 +48,16 @@ export const nativeRingReady = () => tokenSynced;
 /** Watches a ringing call so the system ring stops when the caller hangs up (the woken app does this on iOS). */
 function watchRinging(callId: string, sessionId: string) {
   const check = async () => {
+    await ensureColdStartAuth();
     const res = await api<{ call: CallRecord }>(`/calls?id=${encodeURIComponent(callId)}`).catch(() => null);
     const n = byCall.get(callId);
     if (!res || !n || n.answered) return;
     const mine = res.call.group ? !res.call.group.joined.length || isTerminalCall(res.call.status) : isTerminalCall(res.call.status);
-    if (mine) void Calls.reportCallEnded(sessionId, res.call.status === 'missed' ? 'unanswered' : 'remoteEnded');
+    if (mine) {
+      n.stopWatch?.();
+      byCall.delete(callId);
+      void Calls.reportCallEnded(sessionId, res.call.status === 'missed' ? 'unanswered' : 'remoteEnded');
+    }
   };
   const offLive = onLive((e) => e.event === 'call' && e.callId === callId && void check());
   const timer = setInterval(check, 4_000);
@@ -94,7 +107,10 @@ export function initNativeRing() {
     entry?.[1].stopWatch?.();
     byCall.delete(callId);
     // Declined or hung up on the system screen (or lock screen): tell the server. Idempotent if we started it.
-    void api('/calls', { body: { action: entry?.[1].answered || session.origin !== 'incoming' ? 'end' : 'decline', callId } }).catch(() => {});
+    const action = entry?.[1].answered || session.origin !== 'incoming' ? 'end' : 'decline';
+    void ensureColdStartAuth()
+      .then(() => api('/calls', { body: { action, callId } }))
+      .catch(() => {});
   });
 
   Calls.addSetMutedActionListener(({ isMuted }) => muteHandler?.(isMuted));

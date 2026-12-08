@@ -826,14 +826,14 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
 
       {/* Bulk Paste Modal */}
       {bulkOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4" onClick={() => setBulkOpen(false)}>
+        <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 p-4" onClick={() => setBulkOpen(false)}>
           <div
-            className="w-full max-w-[560px] rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
+            className="w-full max-w-[560px] max-h-[90dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="m-0 font-display text-[17px] font-bold text-[var(--bw-ink)]">Bulk Paste Cold Calling Numbers &amp; Remarks</h3>
-              <button type="button" onClick={() => setBulkOpen(false)} className="grid size-8 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer">
+              <button type="button" onClick={() => setBulkOpen(false)} className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer">
                 <X size={14} />
               </button>
             </div>
@@ -853,7 +853,7 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
               placeholder={'+971 50 111 2233 | Ahmed Saleh | Interested in Dubai Hills villa\n+971 55 999 4411 | Priya Nair | Wants buyout from 5.6% variable rate'}
               className="w-full rounded-[12px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-3 font-mono text-[12px] text-[var(--bw-ink)]"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => setBulkOpen(false)} className="btn outline sm cursor-pointer">
                 Cancel
               </button>
@@ -867,24 +867,24 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
 
       {/* Schedule Follow-Up Modal */}
       {schedulingRow && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4" onClick={() => setSchedulingRow(null)}>
+        <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 p-4" onClick={() => setSchedulingRow(null)}>
           <form
             onSubmit={saveFollowUp}
-            className="w-full max-w-[480px] rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
+            className="w-full max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
                 <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#8a6518]">Send to Separate Follow-Up Page</div>
                 <h3 className="m-0 font-display text-[17px] font-bold text-[var(--bw-ink)]">
                   {schedulingRow.contactName} · {schedulingRow.phoneNumber}
                 </h3>
               </div>
-              <button type="button" onClick={() => setSchedulingRow(null)} className="grid size-8 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer">
+              <button type="button" onClick={() => setSchedulingRow(null)} className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer">
                 <X size={14} />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label className="space-y-1">
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Follow-Up Date</span>
                 <input type="date" required value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className={inputCls} />
@@ -907,7 +907,7 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
                 className="w-full rounded-[10px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-2.5 text-[12px] text-[var(--bw-ink)]"
               />
             </label>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button type="button" onClick={() => setSchedulingRow(null)} className="btn outline sm cursor-pointer">Cancel</button>
               <button type="submit" disabled={busy} className="bw-btn bw-btn-primary text-xs cursor-pointer">Save Follow-Up</button>
             </div>
@@ -917,14 +917,14 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
 
       {/* Convert Cold Call -> Permanent Ref # Lead Modal */}
       {convertingRow && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4" onClick={() => setConvertingRow(null)}>
+        <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 p-4" onClick={() => setConvertingRow(null)}>
           <form
             onSubmit={runConvertToLead}
-            className="w-full max-w-[520px] rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
+            className="w-full max-w-[520px] max-h-[90dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
                 <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#047857]">
                   Generate Permanent Lead Ref # (BW-REF)
                 </div>
@@ -932,14 +932,14 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
                   Convert Cold Call ({convertingRow.phoneNumber}) to Lead
                 </h3>
               </div>
-              <button type="button" onClick={() => setConvertingRow(null)} className="grid size-8 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer">
+              <button type="button" onClick={() => setConvertingRow(null)} className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-ink)] cursor-pointer">
                 <X size={14} />
               </button>
             </div>
             <p className="m-0 text-[12px] text-[var(--bw-muted)]">
               Creates a Lead on the Leads page with a <b>Permanent Reference Number</b> that carries automatically into Enquiry and Case Login.
             </p>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label className="space-y-1">
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Client Full Name *</span>
                 <input required value={convName} onChange={(e) => setConvName(e.target.value)} placeholder="Full legal name" className={inputCls} />
@@ -956,7 +956,7 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Property Value (AED)</span>
                 <input type="number" value={convPrice} onChange={(e) => setConvPrice(e.target.value)} className={`${inputCls} font-mono-num`} />
               </label>
-              <label className="space-y-1 col-span-2">
+              <label className="space-y-1 sm:col-span-2">
                 <span className="block text-[11px] font-bold text-[var(--bw-muted)]">Monthly Income (AED)</span>
                 <input type="number" value={convIncome} onChange={(e) => setConvIncome(e.target.value)} className={`${inputCls} font-mono-num`} />
               </label>

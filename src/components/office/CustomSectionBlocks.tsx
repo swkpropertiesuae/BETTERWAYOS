@@ -290,7 +290,11 @@ function SpreadsheetEditor({
   };
 
   const exportCsv = () => {
-    const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const esc = (v: string) => {
+      const s = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const lines = [
       sheet.columns.map(esc).join(','),
       ...sheet.rows.map((row) => row.map((v) => esc(evaluateSpreadsheetCell(v, sheet.rows))).join(',')),

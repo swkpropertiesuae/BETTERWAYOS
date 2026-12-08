@@ -4,6 +4,7 @@
 import { loadHeaderLinePrefs } from '@/lib/workspace/exporters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   AlertTriangle,
   ArrowRight,
@@ -198,7 +199,7 @@ export function StaffHrMasterClient() {
     department: 'Sales & Business Development',
     reportingManager: 'Daniel Xavier',
     nationality: 'UAE Resident',
-    joinDate: new Date().toISOString().slice(0, 10),
+    joinDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()),
     basicSalaryAed: 10_000,
     housingAllowanceAed: 2_500,
     transportAllowanceAed: 1_200,
@@ -210,8 +211,13 @@ export function StaffHrMasterClient() {
     iban: '',
   });
 
-  // Selected Staff 360° Dossier Drawer
+  const pathname = usePathname() || '/os/staff-master';
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Selected Staff 360° Dossier Drawer / Separate Page mode
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [staffPageMode, setStaffPageMode] = useState(false);
   const [activeTab, setActiveTab] = useState<DossierTab>('identity');
   const [saving, setSaving] = useState(false);
 
@@ -224,11 +230,11 @@ export function StaffHrMasterClient() {
     item: '',
     category: 'Laptop / IT' as 'Laptop / IT' | 'Mobile / SIM' | 'Access Card' | 'Parking / Vehicle' | 'Other',
     serialOrTag: '',
-    issuedDate: new Date().toISOString().slice(0, 10),
+    issuedDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()),
     condition: 'New' as 'Good' | 'New' | 'Needs Service' | 'Returned',
   });
   const [appraisalForm, setAppraisalForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
+    date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()),
     period: 'FY 2026 Review',
     rating: 'Exceeds Expectations' as 'Exceeds Expectations' | 'Meets Expectations' | 'Developing' | 'Needs Improvement',
     summary: '',
@@ -262,17 +268,21 @@ export function StaffHrMasterClient() {
     void loadAll();
   }, [loadAll]);
 
-  // URL deep-link support (?staffId=...&tab=...)
+  // URL deep-link support (?staffId=...&tab=...&view=page)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const sp = new URLSearchParams(window.location.search);
-    const sid = sp.get('staffId');
-    const tb = sp.get('tab') as DossierTab | null;
-    if (sid) setSelectedId(sid);
+    const sid = searchParams?.get('staffId');
+    const tb = searchParams?.get('tab') as DossierTab | null;
+    const qView = searchParams?.get('view');
+    if (sid) {
+      setSelectedId(sid);
+      setStaffPageMode(qView === 'page');
+    } else if (qView !== 'page') {
+      setStaffPageMode(false);
+    }
     if (tb && ['identity', 'immigration', 'compensation', 'leaves', 'documents', 'assets_log', 'access'].includes(tb)) {
       setActiveTab(tb);
     }
-  }, []);
+  }, [searchParams]);
 
   const selected = useMemo(
     () => (data?.staff ?? []).find((s) => s.id === selectedId) ?? null,
@@ -406,8 +416,19 @@ export function StaffHrMasterClient() {
   const canViewSalaries = Boolean(data?.canViewSalaries);
   const sum = data?.summary;
 
+  const isStaffSeparatePage = Boolean(staffPageMode && selected && draft);
+  const closeStaffView = () => {
+    setSelectedId(null);
+    if (staffPageMode) {
+      setStaffPageMode(false);
+      router.replace(pathname);
+    }
+  };
+
   return (
     <div className="space-y-5">
+      {!isStaffSeparatePage && (
+      <>
       <PageHeader
         eyebrow="Dedicated Staff Master Directory · Complete UAE HR Dossier · Role & Access Checklist"
         title="Staff Master List &"
@@ -747,11 +768,25 @@ export function StaffHrMasterClient() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
-      {/* 360° Complete Staff HR Dossier & Individual Role Access Drawer */}
+      {/* 360° Complete Staff HR Dossier & Individual Role Access Drawer / Separate Page */}
       <ResponsiveSidebarDrawer
         open={Boolean(selected && draft)}
-        onClose={() => setSelectedId(null)}
+        onClose={closeStaffView}
+        mode={isStaffSeparatePage ? 'page' : 'drawer'}
+        onSwitchToDrawer={() => {
+          setStaffPageMode(false);
+          router.replace(pathname);
+        }}
+        dedicatedHref={
+          selected
+            ? `${pathname}?staffId=${encodeURIComponent(selected.id)}&tab=${encodeURIComponent(activeTab)}&view=page`
+            : undefined
+        }
+        dedicatedLabel="Separate Page"
+        backLabel={isStaffSeparatePage ? 'Back to Staff List' : 'Back'}
         ariaLabel="Staff Complete HR Dossier & Access Checklist"
         maxWidthClass="max-w-4xl"
         zIndexClass="z-[115]"
@@ -767,49 +802,54 @@ export function StaffHrMasterClient() {
           ) : null
         }
         title={selected ? `${selected.fullName} (${selected.nameAr})` : ''}
+        headerActions={
+          selected ? (
+            <button
+              type="button"
+              onClick={() => printStaffDossierPdf(selected)}
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-white px-2.5 h-8 text-[11px] font-bold cursor-pointer shrink-0 transition whitespace-nowrap"
+            >
+              <Printer size={12} /> <span className="hidden sm:inline">Print PDF</span>
+            </button>
+          ) : undefined
+        }
+        subHeader={
+          selected && draft ? (
+            <div className="px-3.5 sm:px-5 py-2.5 bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'identity' as const, label: '1. Identity & Employment', icon: UserCheck },
+                  { id: 'immigration' as const, label: '2. Visa, EID & MOHRE', icon: FileBadge2 },
+                  { id: 'compensation' as const, label: '3. Salary, WPS & EOSB', icon: Banknote },
+                  { id: 'leaves' as const, label: '4. Leave & Shift', icon: Plane },
+                  { id: 'documents' as const, label: `5. HR Docs (${selected.hrDocVerifiedCount}/${selected.hrDocApplicableCount})`, icon: ClipboardCheck },
+                  { id: 'assets_log' as const, label: '6. Emergency, Assets & Log', icon: Laptop },
+                  { id: 'access' as const, label: `7. Access Checklist (${selected.grantedPermissionsCount}/${selected.totalPermissionsCount})`, icon: ShieldCheck },
+                ] as const
+              ).map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id)}
+                    className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer transition ${
+                      active
+                        ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
+                        : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                    }`}
+                  >
+                    <Icon size={12} /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : undefined
+        }
       >
         {selected && draft && (
           <div className="p-4 sm:p-5 space-y-4 text-xs">
-            {/* Top Action Strip + 7-Tab Navigation */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--bw-line)]">
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    { id: 'identity' as const, label: '1. Identity & Employment', icon: UserCheck },
-                    { id: 'immigration' as const, label: '2. Visa, EID & MOHRE', icon: FileBadge2 },
-                    { id: 'compensation' as const, label: '3. Salary, WPS & EOSB', icon: Banknote },
-                    { id: 'leaves' as const, label: '4. Leave & Shift', icon: Plane },
-                    { id: 'documents' as const, label: `5. HR Docs (${selected.hrDocVerifiedCount}/${selected.hrDocApplicableCount})`, icon: ClipboardCheck },
-                    { id: 'assets_log' as const, label: '6. Emergency, Assets & Log', icon: Laptop },
-                    { id: 'access' as const, label: `7. Access Checklist (${selected.grantedPermissionsCount}/${selected.totalPermissionsCount})`, icon: ShieldCheck },
-                  ] as const
-                ).map((t) => {
-                  const Icon = t.icon;
-                  const active = activeTab === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => setActiveTab(t.id)}
-                      className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1 cursor-pointer transition ${
-                        active
-                          ? 'bg-[#070e1a] text-[#ecd9a2] border-[#d7b158]'
-                          : 'bg-[var(--bw-soft)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
-                      }`}
-                    >
-                      <Icon size={12} /> {t.label}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={() => printStaffDossierPdf(selected)}
-                className="bw-btn bw-btn-outline text-[11px] min-h-[30px] px-3 py-1"
-              >
-                <Printer size={12} /> Print HR Dossier PDF
-              </button>
-            </div>
 
             {/* ==================== TAB 1: IDENTITY & EMPLOYMENT ==================== */}
             {activeTab === 'identity' && (
@@ -947,15 +987,15 @@ export function StaffHrMasterClient() {
                       key={al.field}
                       className={`rounded-xl border p-2.5 ${
                         al.severity === 'EXPIRED'
-                          ? 'border-red-400 bg-red-50/80 dark:bg-red-950/30'
+                          ? 'border-red-400 bg-red-50/80 dark:bg-red-950/35'
                           : al.severity === 'EXPIRING_30D' || al.severity === 'EXPIRING_60D'
-                            ? 'border-[#d7b158] bg-[#faf5e8]'
+                            ? 'border-[#d7b158] bg-[#faf5e8] dark:bg-[rgba(215,177,88,0.16)]'
                             : 'border-[var(--bw-line)] bg-[var(--bw-soft)]/60'
                       }`}
                     >
                       <div className="text-[10px] font-bold uppercase text-[var(--bw-muted)]">{al.label}</div>
                       <div className="font-mono-num font-extrabold text-[var(--bw-ink)] mt-0.5">{al.expiryDate}</div>
-                      <div className={`text-[10px] font-bold ${al.severity === 'EXPIRED' ? 'text-red-700' : al.severity === 'VALID' ? 'text-[var(--bw-primary)]' : 'text-[#8a6518]'}`}>
+                      <div className={`text-[10px] font-bold ${al.severity === 'EXPIRED' ? 'text-red-700 dark:text-red-300' : al.severity === 'VALID' ? 'text-[var(--bw-primary)]' : 'text-[#8a6518] dark:text-[#ecd9a2]'}`}>
                         {al.severity === 'EXPIRED' ? 'EXPIRED' : al.daysRemaining !== null ? `${al.daysRemaining} days left` : al.severity}
                       </div>
                     </div>
@@ -1423,8 +1463,8 @@ export function StaffHrMasterClient() {
                     </div>
                     {canManageHr && (
                       <div className="space-y-2 pt-2 border-t border-[var(--bw-line)]">
-                        <div className="flex gap-2">
-                          <select value={hrNoteForm.kind} onChange={(e) => setHrNoteForm({ ...hrNoteForm, kind: e.target.value as typeof hrNoteForm.kind })} className={`${inp} !w-36`}>
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <select value={hrNoteForm.kind} onChange={(e) => setHrNoteForm({ ...hrNoteForm, kind: e.target.value as typeof hrNoteForm.kind })} className={`${inp} sm:!w-36`}>
                             <option>Appreciation</option><option>Promotion</option><option>Coaching</option><option>Warning</option><option>General</option>
                           </select>
                           <input value={hrNoteForm.note} onChange={(e) => setHrNoteForm({ ...hrNoteForm, note: e.target.value })} placeholder="Add HR log note..." className={`${inp} flex-1`} />
@@ -1434,7 +1474,7 @@ export function StaffHrMasterClient() {
                           onClick={async () => {
                             if (!hrNoteForm.note.trim()) return;
                             const ok = await patchStaff(
-                              { addHrNote: { date: new Date().toISOString().slice(0, 10), kind: hrNoteForm.kind, issuedBy: 'HR / Owner', note: hrNoteForm.note } },
+                              { addHrNote: { date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()), kind: hrNoteForm.kind, issuedBy: 'HR / Owner', note: hrNoteForm.note } },
                               'HR note logged!',
                             );
                             if (ok) setHrNoteForm((p) => ({ ...p, note: '' }));

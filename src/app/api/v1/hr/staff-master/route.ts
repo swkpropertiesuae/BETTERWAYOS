@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     if (url.searchParams.get('format') === 'csv') {
       const csv = await exportStaffHrMasterCsv(auth.user);
-      const stamp = new Date().toISOString().slice(0, 10);
+      const stamp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
       return new NextResponse(csv, {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',

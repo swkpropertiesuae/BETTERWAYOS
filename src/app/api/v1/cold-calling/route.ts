@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
+import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import {
   addColdCallRow,
   bulkAddColdCallRows,
@@ -15,6 +16,9 @@ import { getDemoColdCalls, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Cold calling sheet is restricted to mortgage sales & operations.' }, { status: 403 });
+  }
 
   const url = new URL(req.url);
   const onlyFollowUps = url.searchParams.get('followups') === '1';
@@ -45,6 +49,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Cold calling sheet is restricted to mortgage sales & operations.' }, { status: 403 });
+  }
   if (isDemoSandboxUser(auth.user)) {
     return NextResponse.json({ error: 'Demo Showcase is isolated & read-only.' }, { status: 403 });
   }
@@ -116,6 +123,12 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Cold calling sheet is restricted to mortgage sales & operations.' }, { status: 403 });
+  }
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is isolated & read-only.' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -135,6 +148,12 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (getCapabilitiesForRole(auth.user.role).pipelineScope === 'NONE') {
+    return NextResponse.json({ error: 'FORBIDDEN: Cold calling sheet is restricted to mortgage sales & operations.' }, { status: 403 });
+  }
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is isolated & read-only.' }, { status: 403 });
+  }
 
   const url = new URL(req.url);
   const id = url.searchParams.get('id') ?? '';

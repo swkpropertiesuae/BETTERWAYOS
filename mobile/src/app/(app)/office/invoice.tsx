@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
+import { Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
 import { deleteOffice, saveOffice, shareInvoicePdf } from '@/lib/office';
 import {
   UAE_VAT_PCT,
@@ -33,13 +33,14 @@ const CURRENCIES = ['AED', 'USD', 'EUR', 'GBP', 'INR', 'SAR'];
 function blank(existing: Invoice[]): Invoice {
   const last = existing[0];
   const today = dubaiToday();
+  const dueDubai = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date(Date.now() + 30 * 86_400_000));
   return {
     id: newId('inv'),
     kind: 'Tax Invoice',
     number: nextInvoiceNumber(existing),
     issueDate: today,
     supplyDate: today,
-    dueDate: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
+    dueDate: dueDubai,
     currency: 'AED',
     status: 'Draft',
     seller: last?.seller ?? { ...emptyParty(), name: 'Betterway Mortgages LLC', company: 'Betterway Mortgages LLC', address: 'Al Nasr Plaza, Oud Metha, Dubai, UAE' },
@@ -60,13 +61,21 @@ function blank(existing: Invoice[]): Invoice {
 export default function InvoiceEditor() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const listData = useApi<{ rows: Invoice[] }>('/office/invoices').data;
+  const { data: listData, error, reload } = useApi<{ rows: Invoice[] }>('/office/invoices');
   const [inv, setInv] = useState<Invoice | null>(null);
+  const [lineDrafts, setLineDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   // wait for the list so a new invoice gets the next free number
   const list = listData?.rows ?? [];
   const current = inv ?? (!listData ? null : id ? list.find((r) => r.id === id) ?? null : blank(list));
-  if (!current) return <Txt style={{ padding: space.xl }}>{listData ? 'Invoice not found.' : 'Loading…'}</Txt>;
+  if (!current) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, padding: space.xl }}>
+        {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        <Txt tone="muted">{listData ? 'Invoice not found.' : error ? 'Could not load invoice.' : 'Loading…'}</Txt>
+      </View>
+    );
+  }
   const i = current;
   const set = <K extends keyof Invoice>(k: K, v: Invoice[K]) => setInv({ ...i, [k]: v });
   const party = (k: 'client' | 'seller', f: keyof InvoiceParty) => (v: string) => set(k, { ...i[k], [f]: v });
@@ -82,6 +91,7 @@ export default function InvoiceEditor() {
     try {
       const rec = await saveOffice<Invoice>('invoices', i);
       setInv(rec);
+      setLineDrafts({});
       success();
       if (andShare) await shareInvoicePdf(rec);
     } catch (err) {
@@ -113,19 +123,19 @@ export default function InvoiceEditor() {
           <Chip key={k} label={k} selected={i.kind === k} onPress={() => set('kind', k)} />
         ))}
       </Row>
-      <Row style={{ gap: space.md }}>
-        <View style={{ flex: 1 }}>
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Invoice no." value={i.number} onChangeText={(v) => set('number', v)} />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Date" value={i.issueDate} onChangeText={(v) => set('issueDate', v)} />
         </View>
       </Row>
-      <Row style={{ gap: space.md }}>
-        <View style={{ flex: 1 }}>
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Due date" value={i.dueDate} onChangeText={(v) => set('dueDate', v)} />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
           <Field label="Currency" value={i.currency} onChangeText={(v) => set('currency', v.toUpperCase().slice(0, 3))} placeholder={CURRENCIES.join(' / ')} />
         </View>
       </Row>
@@ -144,12 +154,14 @@ export default function InvoiceEditor() {
       <Field label="Email" value={i.client.email} onChangeText={party('client', 'email')} keyboardType="email-address" autoCapitalize="none" />
       <Field label="Address" value={i.client.address} onChangeText={party('client', 'address')} multiline />
 
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }}>
         <Txt variant="h2">Line items</Txt>
         <Button title="Add row" icon="plus" small kind="secondary" onPress={() => set('lines', [...i.lines, { id: newId('ln'), description: '', qty: 1, rate: 0, vatPct: UAE_VAT_PCT }])} />
       </Row>
       {i.lines.map((l, idx) => {
         const upd = (patch: Partial<typeof l>) => set('lines', i.lines.map((x) => (x.id === l.id ? { ...x, ...patch } : x)));
+        const qKey = `${l.id}:qty`;
+        const rKey = `${l.id}:rate`;
         return (
           <Card key={l.id} style={{ gap: space.sm }}>
             <Row style={{ justifyContent: 'space-between' }}>
@@ -161,15 +173,31 @@ export default function InvoiceEditor() {
               </Pressable>
             </Row>
             <Field label="Description" value={l.description} onChangeText={(v) => upd({ description: v })} />
-            <Row style={{ gap: space.md }}>
-              <View style={{ flex: 1 }}>
-                <Field label="Qty" value={String(l.qty)} onChangeText={(v) => upd({ qty: Number(v) || 0 })} keyboardType="decimal-pad" />
+            <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+              <View style={{ flex: 1, minWidth: 96 }}>
+                <Field
+                  label="Qty"
+                  value={lineDrafts[qKey] !== undefined ? lineDrafts[qKey] : String(l.qty)}
+                  onChangeText={(v) => {
+                    setLineDrafts((p) => ({ ...p, [qKey]: v }));
+                    upd({ qty: Number(v.replace(/,/g, '')) || 0 });
+                  }}
+                  keyboardType="decimal-pad"
+                />
               </View>
-              <View style={{ flex: 2 }}>
-                <Field label="Rate (excl. VAT)" value={String(l.rate)} onChangeText={(v) => upd({ rate: Number(v) || 0 })} keyboardType="decimal-pad" />
+              <View style={{ flex: 2, minWidth: 140 }}>
+                <Field
+                  label="Rate (excl. VAT)"
+                  value={lineDrafts[rKey] !== undefined ? lineDrafts[rKey] : String(l.rate)}
+                  onChangeText={(v) => {
+                    setLineDrafts((p) => ({ ...p, [rKey]: v }));
+                    upd({ rate: Number(v.replace(/,/g, '')) || 0 });
+                  }}
+                  keyboardType="decimal-pad"
+                />
               </View>
             </Row>
-            <Row style={{ gap: space.sm }}>
+            <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Chip label="VAT 5%" selected={l.vatPct === 5} onPress={() => upd({ vatPct: 5 })} />
               <Chip label="0% / exempt" selected={l.vatPct === 0} onPress={() => upd({ vatPct: 0 })} />
             </Row>
@@ -177,15 +205,15 @@ export default function InvoiceEditor() {
         );
       })}
       <Card style={{ gap: 4 }}>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
           <Txt>Subtotal</Txt>
           <Txt variant="bodyStrong">{i.currency} {tot.subtotal.toFixed(2)}</Txt>
         </Row>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
           <Txt>VAT</Txt>
           <Txt variant="bodyStrong">{i.currency} {tot.vat.toFixed(2)}</Txt>
         </Row>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
           <Txt variant="h2">Total</Txt>
           <Txt variant="h2">{i.currency} {tot.total.toFixed(2)}</Txt>
         </Row>

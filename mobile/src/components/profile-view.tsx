@@ -77,7 +77,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
             left={<IconBubble name="pin" color={t.info} />}
             title="Office arrival reminders"
             subtitle={`Geofence alert when you reach or leave ${office?.name ?? 'the office'}`}
-            right={<Switch value={reminders} onValueChange={(v) => void toggleReminders(v)} />}
+            right={<Switch value={reminders} onValueChange={(v) => void toggleReminders(v)} trackColor={{ false: t.border, true: '#0e6954' }} thumbColor="#ffffff" />}
             chevron={false}
           />
         </Card>
@@ -89,7 +89,7 @@ export function ProfileView({ showHeader }: { showHeader: boolean }) {
               left={<IconBubble name="faceid" color={t.success} />}
               title={`Unlock with ${biometricLabel}`}
               subtitle="Locks after 5 minutes away. Required for owner approvals."
-              right={<Switch value={biometricEnabled} disabled={bioBusy} onValueChange={toggleBio} />}
+              right={<Switch value={biometricEnabled} disabled={bioBusy} onValueChange={toggleBio} trackColor={{ false: t.border, true: '#0e6954' }} thumbColor="#ffffff" />}
               chevron={false}
             />
           ) : (

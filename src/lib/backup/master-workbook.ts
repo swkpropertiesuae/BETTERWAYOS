@@ -66,7 +66,12 @@ async function runPaginatedQuery(buildQuery: () => unknown, limit = 10_000): Pro
 }
 
 async function safeSelect(db: SupabaseClient, table: string, selectCols = '*', limit = 10_000): Promise<any[]> {
-  return runPaginatedQuery(() => db.from(table).select(selectCols), limit);
+  return runPaginatedQuery(() => {
+    const q = db.from(table).select(selectCols) as unknown as {
+      order?: (col: string, opts?: { ascending?: boolean }) => unknown;
+    };
+    return typeof q.order === 'function' ? q.order('id', { ascending: true }) : q;
+  }, limit);
 }
 
 export interface MasterBackupResult {
@@ -194,7 +199,7 @@ export async function buildMasterBackupWorkbook(
     canReadPipeline ? listCaseLoginsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
     canReadPipeline ? listUnifiedLeadsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
     canReadPipeline ? listColdCallsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
-    isOwnerOrAdmin ? listSettings<StaffExpenseClaim>('office:exp_claim:').catch(() => ({})) : Promise.resolve({}),
+    isOwner ? listSettings<StaffExpenseClaim>('office:exp_claim:').catch(() => ({})) : Promise.resolve({}),
     isOwnerOrAdmin ? listSettings<CompanyExpenseRecord>('office:cmp_expense:').catch(() => ({})) : Promise.resolve({}),
     isOwnerOrAdmin ? listSettings<PettyCashEntry>('office:petty_cash:').catch(() => ({})) : Promise.resolve({}),
     isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('invoices').catch(() => []) : Promise.resolve([]),

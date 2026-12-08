@@ -118,19 +118,19 @@ export default async function PublicStaffNfcCardPage({
             </a>
           </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[#9CA3AF] text-[11px] uppercase tracking-wider">Email</span>
-            <a href={`mailto:${staff.email}`} className="text-[#F5F3EE] truncate no-underline">
+            <span className="text-[#9CA3AF] text-[11px] uppercase tracking-wider shrink-0">Email</span>
+            <a href={`mailto:${staff.email}`} className="text-[#F5F3EE] min-w-0 truncate text-right no-underline">
               {staff.email}
             </a>
           </div>
           {staff.linkedin && (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[#9CA3AF] text-[11px] uppercase tracking-wider">LinkedIn</span>
+              <span className="text-[#9CA3AF] text-[11px] uppercase tracking-wider shrink-0">LinkedIn</span>
               <a
                 href={staff.linkedin}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#C7A96B] no-underline hover:underline"
+                className="text-[#C7A96B] no-underline hover:underline text-right"
               >
                 View Executive Profile →
               </a>
@@ -145,7 +145,7 @@ export default async function PublicStaffNfcCardPage({
         </div>
 
         {/* Regulatory Footer */}
-        <footer className="px-7 py-4 border-t border-white/8 bg-black/25 flex items-center justify-between text-[10.5px] text-[#9CA3AF]">
+        <footer className="px-7 py-4 border-t border-white/8 bg-black/25 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#9CA3AF]">
           <span>
             DET #{BETTERWAY_WEBSITE_CORP_DATA.detLicence} · DUL {BETTERWAY_WEBSITE_CORP_DATA.dulNumber}
           </span>

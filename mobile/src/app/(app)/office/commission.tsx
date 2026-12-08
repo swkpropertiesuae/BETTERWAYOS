@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Button, Card, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
+import { Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { aed } from '@/lib/format';
 import { deleteOffice, saveOffice, shareCommissionPdf } from '@/lib/office';
@@ -63,17 +63,30 @@ export default function CommissionScreen() {
   const { user } = useAuth();
   const admin = !!user && ADMIN_ROLES.has(user.role);
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const listData = useApi<{ rows: AgentCommission[] }>('/office/commissions').data;
+  const { data: listData, error, reload } = useApi<{ rows: AgentCommission[] }>('/office/commissions');
   const [c, setC] = useState<AgentCommission | null>(null);
+  const [numDrafts, setNumDrafts] = useState<Record<string, string>>({});
   const [pay, setPay] = useState({ amount: '', method: 'Bank transfer' as PaymentMethod, reference: '', date: dubaiToday() });
   const [busy, setBusy] = useState(false);
   const current = c ?? (!listData ? null : id ? listData.rows.find((r) => r.id === id) ?? null : admin ? blank() : null);
-  if (!current) return <Txt style={{ padding: space.xl }}>{listData ? 'Commission not found.' : 'Loading…'}</Txt>;
+  if (!current) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, padding: space.xl }}>
+        {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        <Txt tone="muted">{listData ? 'Commission not found.' : error ? 'Could not load commission.' : 'Loading…'}</Txt>
+      </View>
+    );
+  }
   const x = current;
   const f = commissionFigures(x);
   const set = <K extends keyof AgentCommission>(k: K, v: AgentCommission[K]) => setC({ ...x, [k]: v });
   const setBank = (k: keyof AgentCommission['agentBank'], v: string) => set('agentBank', { ...x.agentBank, [k]: ['iban', 'swift', 'ifsc'].includes(k) ? v.toUpperCase() : v });
   const num = (v: string) => Number(v.replace(/,/g, '')) || 0;
+  const numVal = (k: 'loanAmount' | 'commissionPct' | 'commissionAmount') => (numDrafts[k] !== undefined ? numDrafts[k] : String(x[k]));
+  const onNumChange = (k: 'loanAmount' | 'commissionPct' | 'commissionAmount', raw: string) => {
+    setNumDrafts((prev) => ({ ...prev, [k]: raw }));
+    set(k, num(raw));
+  };
 
   const save = async (rec: AgentCommission) => {
     if (!rec.agentName.trim()) {
@@ -83,6 +96,7 @@ export default function CommissionScreen() {
     setBusy(true);
     try {
       setC(await saveOffice<AgentCommission>('commissions', rec));
+      setNumDrafts({});
       success();
     } catch (err) {
       warn();
@@ -130,13 +144,13 @@ export default function CommissionScreen() {
       <Field label="Case / file ref" value={x.caseRef} onChangeText={(v) => set('caseRef', v)} editable={!ro} />
       <Field label="Bank" value={x.bank} onChangeText={(v) => set('bank', v)} editable={!ro} />
       <Field label="Deal date" value={x.dealDate} onChangeText={(v) => set('dealDate', v)} editable={!ro} />
-      <Field label="Loan amount (AED)" value={String(x.loanAmount)} onChangeText={(v) => set('loanAmount', num(v))} keyboardType="decimal-pad" editable={!ro} />
-      <Row style={{ gap: space.md }}>
-        <View style={{ flex: 1 }}>
-          <Field label="Commission % of loan" value={String(x.commissionPct)} onChangeText={(v) => set('commissionPct', num(v))} keyboardType="decimal-pad" editable={!ro} />
+      <Field label="Loan amount (AED)" value={numVal('loanAmount')} onChangeText={(v) => onNumChange('loanAmount', v)} keyboardType="decimal-pad" editable={!ro} />
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 135 }}>
+          <Field label="Commission % of loan" value={numVal('commissionPct')} onChangeText={(v) => onNumChange('commissionPct', v)} keyboardType="decimal-pad" editable={!ro} />
         </View>
-        <View style={{ flex: 1 }}>
-          <Field label="Or fixed (excl. VAT)" value={String(x.commissionAmount)} onChangeText={(v) => set('commissionAmount', num(v))} keyboardType="decimal-pad" editable={!ro} />
+        <View style={{ flex: 1, minWidth: 135 }}>
+          <Field label="Or fixed (excl. VAT)" value={numVal('commissionAmount')} onChangeText={(v) => onNumChange('commissionAmount', v)} keyboardType="decimal-pad" editable={!ro} />
         </View>
       </Row>
       {admin ? (

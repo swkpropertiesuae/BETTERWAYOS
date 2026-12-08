@@ -12,6 +12,7 @@ import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { markLeadCaseLoggedIn } from '@/lib/leads/store';
 import { assertSingleClientAccess, sanitizeCaseLoginForClient, type ClientPortalSession } from './portal-auth';
+import { removeClientFile } from './client-files';
 import {
   buildInformationSheet,
   CORPORATE_PIPELINE_DESKS,
@@ -781,11 +782,11 @@ async function readCaseLoginByIdRaw(id: string): Promise<CaseLoginRecord | null>
   if (isSupabaseConfigured()) {
     try {
       const row = await readSetting<CaseLoginRecord | null>(`${SETTING_PREFIX}${id}`, null);
-      if (row) return hydrateCorporatePipeline(row);
+      return row ? hydrateCorporatePipeline(row) : null;
     } catch (err) {
       // Never show or save over local stand-in data on the live server: report the database error instead.
       if (process.env.NODE_ENV === 'production') throw err;
-      /* fallback */
+      /* fallback in offline dev only */
     }
   }
   const hit = readLocalStore().find((r) => r.id === id) ?? null;
@@ -965,7 +966,7 @@ function sanitizeApplicant(raw: Partial<ApplicantProfile>, label: string): Appli
   };
 }
 
-export async function createCaseLogin(
+async function createCaseLoginUnlocked(
   actor: SessionUser,
   input: CreateCaseLoginInput,
 ): Promise<{
@@ -1168,6 +1169,16 @@ export async function createCaseLogin(
       portalUrl: '/portal',
     },
   };
+}
+
+export async function createCaseLogin(
+  actor: SessionUser,
+  input: CreateCaseLoginInput,
+): Promise<{
+  record: CaseLoginRecord;
+  clientPortalProvisioned: { refId: string; tempPassword: string; portalUrl: string };
+}> {
+  return withSharedLock('case_login_create', () => createCaseLoginUnlocked(actor, input));
 }
 
 async function applyInboundBankRevertInternal(
@@ -2486,7 +2497,15 @@ export async function listCorporateNotificationsForUser(user: SessionUser): Prom
 
 export async function markCorporateNotificationsReadForUser(user: SessionUser): Promise<void> {
   const visible = await listCaseLoginsForUser(user);
-  for (const rec of visible) {
+  const isOps = isOperationsTeamReviewer(user);
+  const needsUpdate = visible.filter((rec) => {
+    const hasUnreadAlert = (rec.handoffAlerts ?? []).some(
+      (a) => alertMatchesUser(a, user) && !isAlertReadByUser(a, user.id),
+    );
+    const hasOpsUnread = isOps && Boolean(rec.opsHandoff?.unreadByOps);
+    return hasUnreadAlert || hasOpsUnread;
+  });
+  for (const rec of needsUpdate) {
     await withCaseLoginLock(rec.id, async () => {
       const fresh = (await readCaseLoginByIdRaw(rec.id)) ?? rec;
       let changed = false;
@@ -2497,7 +2516,7 @@ export async function markCorporateNotificationsReadForUser(user: SessionUser): 
         }
         return a;
       });
-      const clearOps = isOperationsTeamReviewer(user) && Boolean(fresh.opsHandoff?.unreadByOps);
+      const clearOps = isOps && Boolean(fresh.opsHandoff?.unreadByOps);
       if (!changed && !clearOps) return;
       const updated: CaseLoginRecord = {
         ...fresh,
@@ -2644,7 +2663,8 @@ export async function uploadDocumentFromClientPortal(
     throw new Error('BAD_REQUEST: File type not permitted. Please upload PDF, JPG, PNG, DOC, DOCX, or XLS/XLSX.');
   }
 
-  return withCaseLoginLock(session.caseLoginId, async () => {
+  let supersededStoragePath: string | null = null;
+  const view = await withCaseLoginLock(session.caseLoginId, async () => {
     const rec = await readCaseLoginByIdRaw(session.caseLoginId);
     if (!rec) throw new Error('NOT_FOUND: Application record not found.');
     assertSingleClientAccess(session, rec.id, rec.refId);
@@ -2661,8 +2681,9 @@ export async function uploadDocumentFromClientPortal(
       throw new Error('CONFLICT: This document has already been verified by Operations and cannot be overwritten.');
     }
 
-    // Deduplicate rapid double-click uploads of the exact same file within 60 seconds
+    // Deduplicate rapid double-click uploads of the exact same file within 60 seconds (only when not replacing with a new stored object)
     if (
+      !payload.storagePath &&
       targetDoc.status === 'uploaded' &&
       targetDoc.fileName === cleanFileName &&
       targetDoc.uploadedAt &&
@@ -2671,13 +2692,18 @@ export async function uploadDocumentFromClientPortal(
       return sanitizeCaseLoginForClient(rec);
     }
 
+    const previousStoragePath = targetDoc.storagePath;
+    if (payload.storagePath && previousStoragePath && previousStoragePath !== payload.storagePath) {
+      supersededStoragePath = previousStoragePath;
+    }
+
     targetDoc.status = 'uploaded';
     targetDoc.fileName = cleanFileName;
     targetDoc.fileSizeBytes = parseFiniteNumber(payload.fileSizeBytes, { fallback: 0, min: 0, max: 25_000_000 });
     targetDoc.mimeType = clampString(payload.mimeType, 100) || 'application/pdf';
     targetDoc.uploadedAt = nowIso;
     targetDoc.uploadedBy = 'client';
-    targetDoc.storagePath = payload.storagePath || undefined;
+    targetDoc.storagePath = payload.storagePath ?? previousStoragePath;
     if (payload.notes) targetDoc.notes = clampString(payload.notes, 400);
 
     const docStats = summarizeDocuments(docs);
@@ -2735,6 +2761,10 @@ export async function uploadDocumentFromClientPortal(
     });
     return sanitizeCaseLoginForClient(updated);
   });
+  if (supersededStoragePath) {
+    await removeClientFile(supersededStoragePath);
+  }
+  return view;
 }
 
 export async function addNoteFromClientPortal(

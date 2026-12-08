@@ -58,17 +58,22 @@ export function computeUpdateStatus(
   release: Pick<MobileReleaseInfo, 'buildNumber' | 'version' | 'assets' | 'releaseUrl' | 'publishedAt'>,
   myBuild: number | null,
   hasPhoneDevice: boolean,
+  platform: 'android' | 'ios' = 'android',
 ): UpdateStatus {
   const latestBuild = release.buildNumber && release.buildNumber > 0 ? release.buildNumber : null;
   const hasApp = myBuild !== null || hasPhoneDevice;
   const needsUpdate = latestBuild !== null && hasApp && (myBuild === null || myBuild < latestBuild);
+  const downloadUrl =
+    platform === 'ios'
+      ? release.assets?.iosIpa?.url ?? release.releaseUrl ?? null
+      : release.assets?.androidApk?.url ?? null;
   return {
     latestBuild,
     latestVersion: release.version,
     myBuild,
     hasApp,
     needsUpdate,
-    downloadUrl: release.assets?.androidApk?.url ?? null,
+    downloadUrl,
     releasePageUrl: release.releaseUrl,
     publishedAt: release.publishedAt,
   };
@@ -83,5 +88,11 @@ export async function getUpdateStatusForUser(userId: string, headers: Headers): 
   ]);
   const myBuild = fromHeaders?.build ?? stored?.build ?? null;
   const hasPhoneDevice = push.devices.some((d) => d.platform === 'android' || d.platform === 'ios');
-  return computeUpdateStatus(release, myBuild, hasPhoneDevice);
+  const inferredPlatform: 'android' | 'ios' =
+    fromHeaders?.platform ??
+    stored?.platform ??
+    (push.devices.some((d) => d.platform === 'ios') && !push.devices.some((d) => d.platform === 'android')
+      ? 'ios'
+      : 'android');
+  return computeUpdateStatus(release, myBuild, hasPhoneDevice, inferredPlatform);
 }

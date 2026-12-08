@@ -25,6 +25,7 @@ import {
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { aed, eventTime, firstName, greeting, humanize, timeAgo } from '@/lib/format';
+import { mapWebHrefToNativeRoute } from '@/lib/notifications-engine';
 import { Brand, radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { syncAlarmNotifications } from '@/lib/office';
@@ -73,6 +74,10 @@ export default function Home() {
         { icon: 'bolt', label: 'Utilities', onPress: () => router.push('/utilities') },
       ];
 
+  const bellBg = unread > 0 ? (t.scheme === 'dark' ? '#3b1114' : '#fef2f2') : t.surfaceAlt;
+  const bellBorder = unread > 0 ? '#dc2626' : t.border;
+  const bellIconColor = unread > 0 ? (t.scheme === 'dark' ? '#fca5a5' : '#b91c1c') : t.text;
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: t.bg }}
@@ -82,15 +87,19 @@ export default function Home() {
         subtitle={`${greeting()} · ${new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short' })}`}
         title={firstName(user?.name) || 'Betterway'}
         right={
-          <Row style={{ gap: space.md }}>
+          <Row style={{ gap: space.sm }}>
             <Pressable
               onPress={() => router.push('/notifications')}
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={`Notifications, ${unread} unread`}
-              style={[styles.roundBtn, { backgroundColor: t.surfaceAlt }]}>
-              <Icon name="bell" size={20} color={t.text} />
-              {unread > 0 ? <View style={[styles.dot, { backgroundColor: t.danger, borderColor: t.bg }]} /> : null}
+              style={[styles.roundBtn, { backgroundColor: bellBg, borderWidth: 1.5, borderColor: bellBorder }]}>
+              <Icon name="bell" size={20} color={bellIconColor} />
+              {unread > 0 ? (
+                <View style={[styles.bellBadge, { borderColor: t.bg }]}>
+                  <Txt style={styles.bellBadgeText}>{unread > 99 ? '99+' : String(unread)}</Txt>
+                </View>
+              ) : null}
             </Pressable>
             <Pressable onPress={() => router.push('/profile')} accessibilityLabel="Profile">
               <Avatar name={user?.name} initials={user?.initials} url={user?.avatarUrl} size={36} />
@@ -131,7 +140,9 @@ function Hero({ eyebrow, value, caption, chips }: { eyebrow: string; value: stri
       <Txt variant="label" style={{ color: Brand.goldGleam }}>
         {eyebrow}
       </Txt>
-      <Txt style={styles.heroValue}>{value}</Txt>
+      <Txt style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Txt>
       <Txt variant="caption" tone="heroMuted">
         {caption}
       </Txt>
@@ -171,6 +182,8 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
         ]}
       />
 
+      <Alerts data={data} />
+
       {k.pendingApprovalsCount > 0 || critical.length > 0 || k.activeFieldVisitsCount > 0 ? (
         <>
           <SectionHeader title="Needs you now" />
@@ -196,7 +209,7 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
             ) : null}
             {k.activeFieldVisitsCount > 0 ? (
               <>
-                <Divider inset={64} />
+                {k.pendingApprovalsCount > 0 || critical.length > 0 ? <Divider inset={64} /> : null}
                 <ListRow
                   left={<IconBubble name="pin" color={t.info} />}
                   title={`${k.activeFieldVisitsCount} team member${k.activeFieldVisitsCount > 1 ? 's' : ''} in the field`}
@@ -210,7 +223,7 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
       ) : null}
 
       <View style={styles.grid}>
-        <KpiTile icon="bolt" label="New enquiries today" value={String(k.todayEnquiriesCount)} onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })} />
+        <KpiTile icon="bolt" label="Enquiries today" value={String(k.todayEnquiriesCount)} onPress={() => router.navigate({ pathname: '/pipeline', params: { view: 'leads' } })} />
         <KpiTile icon="money" label="Expected DSA" value={aed(k.expectedDsaAed)} tone={t.accent} />
         <KpiTile icon="pipeline" label="Active cases" value={String(k.activeCasesCount)} onPress={() => router.navigate('/pipeline')} />
         <KpiTile icon="team" label="Team in office" value={`${k.checkedInCount}/${k.totalStaffCount}`} tone={t.info} onPress={() => router.navigate('/team')} />
@@ -220,16 +233,16 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
       <Card>
         {data.stageCounts.map((s) => (
           <Pressable key={s.code} onPress={() => router.navigate({ pathname: '/pipeline', params: { stage: s.code } })} style={styles.funnelRow}>
-            <Txt variant="caption" tone="muted" style={{ width: 92 }} numberOfLines={1}>
+            <Txt variant="caption" tone="muted" style={{ width: 82 }} numberOfLines={1}>
               {s.shortLabel.replace(/^\d+\s/, '')}
             </Txt>
             <View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: t.surfaceAlt, overflow: 'hidden' }}>
               <View style={{ width: `${(s.count / maxStage) * 100}%`, minWidth: s.count ? 6 : 0, height: 10, borderRadius: 5, backgroundColor: s.accentHex }} />
             </View>
-            <Txt variant="bodyStrong" style={{ width: 28, textAlign: 'right' }}>
+            <Txt variant="bodyStrong" style={{ width: 26, textAlign: 'right' }}>
               {s.count}
             </Txt>
-            <Txt variant="caption" tone="faint" style={{ width: 64, textAlign: 'right' }}>
+            <Txt variant="caption" tone="faint" style={{ width: 58, textAlign: 'right' }} numberOfLines={1}>
               {s.loanVolumeAed ? aed(s.loanVolumeAed).replace('AED ', '') : '—'}
             </Txt>
           </Pressable>
@@ -262,7 +275,6 @@ function OwnerHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
       </ScrollView>
 
       <Deadlines data={data} />
-      <Alerts data={data} />
       <MyTasks data={data} onTask={onTask} />
     </View>
   );
@@ -293,17 +305,21 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
         </View>
       ) : null}
 
+      <Alerts data={data} />
+
       <Card style={{ marginTop: space.lg }}>
-        <Row>
-          <IconBubble name={me?.checkedInToday ? 'checkCircle' : 'qr'} color={me?.checkedInToday ? t.success : t.accent} />
-          <View style={{ flex: 1 }}>
-            <Txt variant="bodyStrong">{me?.checkedInToday ? 'Checked in at the office' : 'Not checked in yet'}</Txt>
-            <Txt variant="caption" tone="muted">
-              {me?.checkedInToday ? 'Submit your daily close before you leave.' : 'Scan the reception QR to start your day.'}
-            </Txt>
-          </View>
+        <View style={{ gap: space.md }}>
+          <Row style={{ alignItems: 'center' }}>
+            <IconBubble name={me?.checkedInToday ? 'checkCircle' : 'qr'} color={me?.checkedInToday ? t.success : t.accent} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt variant="bodyStrong">{me?.checkedInToday ? 'Checked in at the office' : 'Not checked in yet'}</Txt>
+              <Txt variant="caption" tone="muted">
+                {me?.checkedInToday ? 'Submit your daily close before you leave.' : 'Scan the reception QR to start your day.'}
+              </Txt>
+            </View>
+          </Row>
           <Button small title={me?.checkedInToday ? 'Close day' : 'Check in'} kind={me?.checkedInToday ? 'secondary' : 'primary'} onPress={() => router.push(me?.checkedInToday ? '/day-close' : '/check-in')} />
-        </Row>
+        </View>
       </Card>
 
       <MyTasks data={data} onTask={onTask} />
@@ -323,7 +339,6 @@ function StaffHome({ data, onTask }: { data: DashboardOverview; onTask: (t: Task
       ) : null}
 
       <Deadlines data={data} />
-      <Alerts data={data} />
     </View>
   );
 }
@@ -368,25 +383,110 @@ function Deadlines({ data }: { data: DashboardOverview }) {
 
 function Alerts({ data }: { data: DashboardOverview }) {
   const t = useTheme();
-  const items = data.criticalAlerts.filter((n) => !n.is_read).slice(0, 3);
+  const dark = t.scheme === 'dark';
+  const unreadAll = data.criticalAlerts.filter((n) => !n.is_read);
+  const items = unreadAll.slice(0, 4);
   if (!items.length) return null;
+
+  const paletteFor = (severity: 'info' | 'warning' | 'critical') => {
+    if (severity === 'critical') {
+      return {
+        bg: dark ? '#2a1215' : '#fef2f2',
+        border: dark ? '#991b1b' : '#f87171',
+        accent: dark ? '#f87171' : '#dc2626',
+        pillBg: '#dc2626',
+        pillFg: '#ffffff',
+        label: 'URGENT',
+        title: dark ? '#ffffff' : '#7f1d1d',
+        body: dark ? '#fecaca' : '#450a0a',
+        time: dark ? '#fca5a5' : '#991b1b',
+      };
+    }
+    if (severity === 'warning') {
+      return {
+        bg: dark ? '#291e0b' : '#fffbeb',
+        border: dark ? '#b45309' : '#f59e0b',
+        accent: dark ? '#fbbf24' : '#b45309',
+        pillBg: '#b45309',
+        pillFg: '#ffffff',
+        label: 'ACTION',
+        title: dark ? '#ffffff' : '#78350f',
+        body: dark ? '#fde68a' : '#451a03',
+        time: dark ? '#fcd34d' : '#92400e',
+      };
+    }
+    return {
+      bg: dark ? '#0d2820' : '#edf7f4',
+      border: dark ? '#179373' : '#0e6954',
+      accent: dark ? '#3fc79e' : '#0e6954',
+      pillBg: '#0e6954',
+      pillFg: '#ffffff',
+      label: 'UPDATE',
+      title: dark ? '#ffffff' : '#072a21',
+      body: dark ? '#d1fae5' : '#1e3a32',
+      time: dark ? '#6ee7b7' : '#0e6954',
+    };
+  };
+
   return (
-    <>
-      <SectionHeader title="Alerts" action="All" onAction={() => router.push('/notifications')} />
-      <Card padded={false}>
-        {items.map((n, i) => (
-          <View key={n.id}>
-            {i ? <Divider inset={64} /> : null}
-            <ListRow
-              left={<IconBubble name={n.severity === 'info' ? 'bell' : 'warning'} color={n.severity === 'critical' ? t.danger : n.severity === 'warning' ? t.warning : t.info} />}
-              title={n.title}
-              subtitle={`${n.body} · ${timeAgo(n.created_at)}`}
-              chevron={false}
-            />
+    <View style={{ marginTop: space.lg }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: space.sm }}>
+        <Row style={{ gap: 8, alignItems: 'center' }}>
+          <Txt variant="h2">Notifications</Txt>
+          <View style={styles.unreadCountPill}>
+            <Txt style={styles.unreadCountText}>{unreadAll.length > 99 ? '99+' : String(unreadAll.length)} new</Txt>
           </View>
-        ))}
-      </Card>
-    </>
+        </Row>
+        <Pressable hitSlop={10} onPress={() => router.push('/notifications')}>
+          <Txt variant="caption" tone="primary" style={{ fontWeight: '700' }}>
+            View all →
+          </Txt>
+        </Pressable>
+      </Row>
+      <View style={{ gap: space.sm }}>
+        {items.map((n) => {
+          const p = paletteFor(n.severity);
+          const openItem = () => {
+            const target = mapWebHrefToNativeRoute(n.href);
+            router.push((target || '/notifications') as never);
+          };
+          return (
+            <Pressable
+              key={n.id}
+              onPress={openItem}
+              accessibilityRole="button"
+              accessibilityLabel={`${p.label} notification: ${n.title}`}
+              style={({ pressed }) => [
+                styles.alertCard,
+                { backgroundColor: p.bg, borderColor: p.border, borderLeftColor: p.accent, opacity: pressed ? 0.88 : 1 },
+              ]}>
+              <View style={[styles.alertIconWrap, { backgroundColor: p.pillBg }]}>
+                <Icon name={n.severity === 'info' ? 'bell' : 'warning'} size={16} color={p.pillFg} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <View style={[styles.alertSeverityPill, { backgroundColor: p.pillBg }]}>
+                    <Txt style={{ color: p.pillFg, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 }}>{p.label}</Txt>
+                  </View>
+                  <Txt variant="caption" style={{ color: p.time, fontWeight: '600', flexShrink: 0 }}>
+                    {timeAgo(n.created_at)}
+                  </Txt>
+                </Row>
+                <Txt variant="bodyStrong" style={{ color: p.title }} numberOfLines={2}>
+                  {n.title}
+                </Txt>
+                {n.body ? (
+                  <Txt variant="caption" style={{ color: p.body }} numberOfLines={2}>
+                    {n.body}
+                  </Txt>
+                ) : null}
+              </View>
+              <Icon name="chevron" size={15} color={p.accent} />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -437,8 +537,8 @@ function Suggestions({ items }: { items: Suggestion[] }) {
             <View style={[styles.tile, { backgroundColor: t.surfaceAlt, borderRadius: t.cardRadius }]}>
               <Icon name={it.icon} size={26} color={t.text} />
               {it.badge ? (
-                <View style={[styles.tileBadge, { backgroundColor: t.brand }]}>
-                  <Txt style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Txt>
+                <View style={[styles.tileBadge, { backgroundColor: '#0e6954' }]}>
+                  <Txt style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Txt>
                 </View>
               ) : null}
             </View>
@@ -456,18 +556,70 @@ const styles = StyleSheet.create({
   hero: { padding: space.xl, overflow: 'hidden' },
   heroMark: { position: 'absolute', right: -18, top: -10, width: 150, height: 165, opacity: 0.08 },
   heroBar: { width: 28, height: 4, borderRadius: 2, marginBottom: space.md },
-  roundBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  roundBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    backgroundColor: '#dc2626',
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: { color: '#ffffff', fontSize: 10, fontWeight: '800', lineHeight: 12 },
+  unreadCountPill: {
+    backgroundColor: '#dc2626',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+  },
+  unreadCountText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  alertCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    borderRadius: radius.lg,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md,
+  },
+  alertIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  alertSeverityPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.md, height: 58, borderRadius: radius.pill, paddingLeft: space.xl, paddingRight: 8 },
   searchChip: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 42, paddingHorizontal: 14, borderRadius: radius.pill },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, justifyContent: 'space-between' },
   tileWrap: { width: '23%', alignItems: 'center' },
   tile: { width: '100%', aspectRatio: 1.1, alignItems: 'center', justifyContent: 'center' },
   tileBadge: { position: 'absolute', top: 6, right: 6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  heroValue: { color: '#fff', fontSize: 38, lineHeight: 46, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
+  heroValue: { color: '#fff', fontSize: 36, lineHeight: 44, fontWeight: '800', letterSpacing: -1, marginTop: space.xs, fontVariant: ['tabular-nums'] },
   heroChip: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.md, backgroundColor: 'rgba(255,255,255,0.08)' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.lg },
   funnelRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 7 },
-  dot: { position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  deskAlertBadge: {
+    minWidth: 24,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    backgroundColor: '#dc2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 
 /** Home board, notes & alarms and invoices (same records as the web OS). Keeps phone alarms in sync. */
@@ -479,7 +631,9 @@ function OfficeDesk() {
     if (data && user) void syncAlarmNotifications(data.rows, user.id).catch(() => {});
   }, [data, user]);
   const open = (data?.rows ?? []).filter((n) => !n.done);
-  const alerts = open.filter((n) => n.kind === 'alert' && n.createdBy !== user?.id && !n.dismissedBy.includes(user?.id ?? '')).length;
+  const alerts = open.filter(
+    (n) => n.kind === 'alert' && n.createdBy !== user?.id && !(n.dismissedBy ?? []).includes(user?.id ?? ''),
+  ).length;
   const alarms = open.filter((n) => n.kind === 'alarm').length;
   const admin = !!user && ADMIN_ROLES.has(user.role);
   return (
@@ -491,7 +645,14 @@ function OfficeDesk() {
         <ListRow
           title="Notes & alarms"
           subtitle={`${open.length} open${alerts ? ` · ${alerts} new alert${alerts > 1 ? 's' : ''}` : ''}${alarms ? ` · ${alarms} alarm${alarms > 1 ? 's' : ''}` : ''}`}
-          left={<IconBubble name="bell" color={alerts ? t.danger : t.accent} />}
+          left={<IconBubble name="bell" color={alerts ? '#dc2626' : t.accent} />}
+          right={
+            alerts > 0 ? (
+              <View style={styles.deskAlertBadge}>
+                <Txt style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>{alerts > 99 ? '99+' : String(alerts)}</Txt>
+              </View>
+            ) : undefined
+          }
           onPress={() => router.push('/office/notes')}
         />
         {admin ? (

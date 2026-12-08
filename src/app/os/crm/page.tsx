@@ -124,18 +124,9 @@ export default function CrmPage() {
   const [quickFuTitle, setQuickFuTitle] = useState('');
   const [quickFuDue, setQuickFuDue] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()));
   const [quickFuFiles, setQuickFuFiles] = useState<File[]>([]);
-  const [emailLog, setEmailLog] = useState<Array<{ id: string; to: string; subject: string; status: string; time: string; attachments?: AttachmentItem[] }>>([
-    { id: 'EM-1', to: 'mortgages@emiratesnbd.com', subject: 'STL Pre-Approval Pack — Dubai Hills Villa (AED 3.8M)', status: 'Sent', time: '09:42 GST' },
-    { id: 'EM-2', to: 'client.advisory@domain.ae', subject: 'Betterway 3-Bank Auto-Eco Mortgage Proposal (ENBD / ADIB / CBD)', status: 'Replied', time: '10:15 GST' },
-    { id: 'EM-3', to: 'valuations@cbre.ae', subject: 'Valuation Access Confirmation — Palm Jumeirah Apartment', status: 'Pending', time: '11:05 GST' },
-  ]);
+  const [emailLog, setEmailLog] = useState<Array<{ id: string; to: string; subject: string; status: string; time: string; attachments?: AttachmentItem[] }>>([]);
   const [emailDraft, setEmailDraft] = useState({ to: '', subject: 'Betterway UAE Mortgage Comparison Proposal' });
-  const [routingRules, setRoutingRules] = useState([
-    { id: 'R-01', name: 'AED 5M+ Private HNW & Golden Visa', channel: 'All Channels', assignee: 'Warda Kapadia & Shabib Siraj', slaMin: 5, active: true },
-    { id: 'R-02', name: 'Website & WhatsApp Dubai Resident', channel: 'Website / WhatsApp', assignee: 'Daniel Xavier (Round-Robin)', slaMin: 5, active: true },
-    { id: 'R-03', name: 'Buyout & Rate-Reset Refinance', channel: 'Referral / Direct Call', assignee: 'Asif Khan', slaMin: 10, active: true },
-    { id: 'R-04', name: 'First-Home Eligibility & Non-Resident', channel: 'Portal / Chat', assignee: 'Reshma', slaMin: 10, active: true },
-  ]);
+  const [routingRules, setRoutingRules] = useState<Array<{ id: string; dbId?: string; name: string; channel: string; assignee: string; slaMin: number; active: boolean }>>([]);
 
   const [form, setForm] = useState({
     contactName: '',
@@ -153,10 +144,12 @@ export default function CrmPage() {
   const load = useCallback(async () => {
     if (!canAccessPipeline) return;
     const q = dateFilter ? `?date=${encodeURIComponent(dateFilter)}` : '';
-    const [leadRes, caseRes, taskRes] = await Promise.all([
+    const [leadRes, caseRes, taskRes, emailRes, rulesRes] = await Promise.all([
       fetch(`/api/v1/crm/leads${q}`),
       fetch('/api/v1/pipeline/cases').catch(() => null),
       fetch('/api/v1/tasks').catch(() => null),
+      fetch('/api/v1/office/desk-state?scope=crm_email_log', { cache: 'no-store' }).catch(() => null),
+      fetch('/api/v1/masters/lead_routing_rules', { cache: 'no-store' }).catch(() => null),
     ]);
     if (leadRes.ok) setData(await leadRes.json());
     if (caseRes && caseRes.ok) {
@@ -166,6 +159,26 @@ export default function CrmPage() {
     if (taskRes && taskRes.ok) {
       const t = await taskRes.json();
       setFollowUpTasks(t.tasks ?? []);
+    }
+    if (emailRes && emailRes.ok) {
+      const ej = (await emailRes.json().catch(() => null)) as { items?: Array<{ id: string; to: string; subject: string; status: string; time: string; attachments?: AttachmentItem[] }> } | null;
+      if (Array.isArray(ej?.items)) setEmailLog(ej.items);
+    }
+    if (rulesRes && rulesRes.ok) {
+      const rj = (await rulesRes.json().catch(() => null)) as { rows?: Array<Record<string, unknown>> } | null;
+      if (Array.isArray(rj?.rows)) {
+        setRoutingRules(
+          rj.rows.map((r) => ({
+            id: String(r.code || r.id || ''),
+            dbId: String(r.id || ''),
+            name: String(r.name || 'Routing Rule'),
+            channel: String(r.source_channel || 'All Channels'),
+            assignee: String(r.emirate || 'Dubai Mortgage Desk'),
+            slaMin: Number(r.priority || 5),
+            active: r.active !== false,
+          })),
+        );
+      }
     }
   }, [dateFilter, canAccessPipeline]);
   useLiveRefresh(load, ['leads', 'cases']);
@@ -696,12 +709,12 @@ export default function CrmPage() {
       {/* Cancel / Lost Notice & Reason Modal */}
       {cancelModalLead && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 p-4"
+          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 p-4"
           onClick={() => setCancelModalLead(null)}
         >
           <form
             onSubmit={submitCancelOrLost}
-            className="w-full max-w-[480px] rounded-[22px] border border-red-400/60 bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
+            className="w-full max-w-[480px] max-h-[90dvh] overflow-y-auto rounded-[22px] border border-red-400/60 bg-[var(--bw-card)] p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -922,11 +935,31 @@ export default function CrmPage() {
               if (emailFiles.length > 0) {
                 void uploadFilesToScope(emailFiles, 'crm-email', emailId).catch(() => null);
               }
-              setEmailLog((prev) => [
-                { id: emailId, to: emailDraft.to, subject: emailDraft.subject, status: 'Sent', time: 'Just now', attachments: atts },
-                ...prev,
-              ]);
-              toast(`Logged mortgage email to ${emailDraft.to}${atts.length > 0 ? ` (${atts.length} attachment)` : ''}`);
+              const dubaiTime = `${new Intl.DateTimeFormat('en-GB', {
+                timeZone: 'Asia/Dubai',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              }).format(new Date())} GST`;
+              const entry = {
+                id: emailId,
+                to: emailDraft.to.trim(),
+                subject: emailDraft.subject.trim(),
+                status: 'Sent',
+                time: dubaiTime,
+                attachments: atts,
+              };
+              const res = await fetch('/api/v1/office/desk-state', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ scope: 'crm_email_log', action: 'upsert', item: entry }),
+              });
+              if (!res.ok) {
+                toast('Could not save email log entry', 'err');
+                return;
+              }
+              setEmailLog((prev) => [entry, ...prev]);
+              toast(`Saved mortgage email log to ${entry.to}${atts.length > 0 ? ` (${atts.length} attachment)` : ''}`);
               setEmailDraft({ to: '', subject: 'Betterway UAE Mortgage Comparison Proposal' });
               setEmailFiles([]);
             }}
@@ -940,18 +973,22 @@ export default function CrmPage() {
           </form>
           <div className="lg:col-span-7 bw-card p-5 space-y-3">
             <h3 className="font-display text-sm font-extrabold">Recent Mortgage Email Threads ({emailLog.length})</h3>
-            {emailLog.map((em) => (
-              <div key={em.id} className="p-3 rounded-xl border border-[var(--bw-line)] space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-bold">{em.subject}</div>
-                    <div className="text-[11px] text-[var(--bw-muted)]">{em.to} · {em.time}</div>
+            {emailLog.length === 0 ? (
+              <div className="py-8 text-center text-[var(--bw-muted)]">No correspondence logged yet. Use the composer to log a borrower or bank RM email.</div>
+            ) : (
+              emailLog.map((em) => (
+                <div key={em.id} className="p-3 rounded-xl border border-[var(--bw-line)] space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold">{em.subject}</div>
+                      <div className="text-[11px] text-[var(--bw-muted)]">{em.to} · {em.time}</div>
+                    </div>
+                    <StatusPill label={em.status} tone={em.status === 'Replied' ? 'emerald' : 'gold'} />
                   </div>
-                  <StatusPill label={em.status} tone={em.status === 'Replied' ? 'emerald' : 'gold'} />
+                  {em.attachments && em.attachments.length > 0 && <AttachmentChips attachments={em.attachments} compact />}
                 </div>
-                {em.attachments && em.attachments.length > 0 && <AttachmentChips attachments={em.attachments} compact />}
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}
@@ -1034,7 +1071,7 @@ export default function CrmPage() {
           </div>
 
           <div className="lg:col-span-6 bw-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-extrabold">Scheduled Borrower Callbacks &amp; SIP Queue</h2>
               <Link href="/os/sip-calls" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open Full SIP Call Desk →</Link>
             </div>
@@ -1046,7 +1083,7 @@ export default function CrmPage() {
                     <div className="text-[11px] text-[var(--bw-muted)]">{l.community || 'Dubai'} · SLA 5-min callback · {l.contact_phone_masked}</div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={() => void scheduleLeadFollowUp(l)} className="px-3 py-1.5 rounded-full border border-[var(--bw-line-strong)] bg-white font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary)]">
+                    <button type="button" onClick={() => void scheduleLeadFollowUp(l)} className="px-3 py-1.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] font-bold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--bw-primary)]">
                       <MessageSquarePlus size={12} className="text-[var(--bw-primary)]" /> Follow Up
                     </button>
                     <button type="button" onClick={() => void outreach('lead', l.id, 'Call', l.contact_name)} className="px-3 py-1.5 rounded-full bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
@@ -1071,16 +1108,16 @@ export default function CrmPage() {
               const estDsa = Math.round(estLoan * 0.0085);
               return (
                 <div key={l.id} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-extrabold text-sm">{l.contact_name}</span>
                     <StatusPill label={l.source_channel} tone="blue" />
                   </div>
                   <div className="grid grid-cols-2 gap-2 pt-1 font-mono-num">
-                    <div className="p-2 rounded-xl bg-white border border-[var(--bw-line)]">
+                    <div className="p-2 rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)]">
                       <div className="text-[9.5px] text-[var(--bw-muted)]">Est. Loan (80%)</div>
                       <div className="font-extrabold">{fmtAed(estLoan, true)}</div>
                     </div>
-                    <div className="p-2 rounded-xl bg-white border border-[var(--bw-line)]">
+                    <div className="p-2 rounded-xl bg-[var(--bw-card)] border border-[var(--bw-line)]">
                       <div className="text-[9.5px] text-[var(--bw-muted)]">Est. Bank DSA</div>
                       <div className="font-extrabold text-[var(--bw-primary)]">{fmtAed(estDsa, true)}</div>
                     </div>
@@ -1095,32 +1132,60 @@ export default function CrmPage() {
       {/* 09 ROUTING RULES */}
       {subTab === 'routing' && (
         <div className="bw-card p-5 space-y-4 text-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-sm font-extrabold">Lead Auto-Routing &amp; 5-Minute SLA Assignment Rules</h2>
-              <p className="text-[11px] text-[var(--bw-muted)]">Active across {OFFICIAL_ROSTER.length - 1} Betterway Dubai mortgage seats.</p>
+              <p className="text-[11px] text-[var(--bw-muted)]">Synced live with Master Registry (`lead_routing_rules`) across {OFFICIAL_ROSTER.length - 1} Betterway Dubai mortgage seats.</p>
             </div>
-            <StatusPill label="Round-Robin Active" tone="emerald" />
+            <StatusPill label={`${routingRules.filter((r) => r.active).length} Active`} tone="emerald" />
           </div>
           <div className="space-y-2.5">
-            {routingRules.map((rule) => (
-              <div key={rule.id} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="font-extrabold text-sm">{rule.id} · {rule.name}</div>
-                  <div className="text-[11px] text-[var(--bw-muted)]">Source: {rule.channel} · Assigned to: <strong>{rule.assignee}</strong> · SLA: {rule.slaMin} mins</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRoutingRules((prev) => prev.map((r) => (r.id === rule.id ? { ...r, active: !r.active } : r)));
-                    toast(`Updated routing rule ${rule.id}`);
-                  }}
-                  className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${rule.active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]' : 'bg-slate-200 text-slate-600'}`}
-                >
-                  {rule.active ? 'Active' : 'Paused'}
-                </button>
+            {routingRules.length === 0 ? (
+              <div className="py-8 text-center text-[var(--bw-muted)]">
+                No lead routing rules configured yet. Owners &amp; Admins can add rules in Master Data → Lead Routing Rules.
               </div>
-            ))}
+            ) : (
+              routingRules.map((rule) => (
+                <div key={rule.dbId || rule.id} className="p-4 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-soft)]/50 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-extrabold text-sm">{rule.id} · {rule.name}</div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">Source: {rule.channel} · Scope: <strong>{rule.assignee}</strong> · Priority: {rule.slaMin}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!rule.dbId) {
+                        toast('Manage routing rules in Master Data', 'err');
+                        return;
+                      }
+                      const nextActive = !rule.active;
+                      const res = await fetch(`/api/v1/masters/lead_routing_rules/${encodeURIComponent(rule.dbId)}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          payload: { active: nextActive },
+                          reason: `${nextActive ? 'Enable' : 'Pause'} lead routing rule ${rule.id}`,
+                        }),
+                      });
+                      const out = (await res.json().catch(() => null)) as { mode?: string; error?: string } | null;
+                      if (!res.ok) {
+                        toast(out?.error || 'Could not update routing rule', 'err');
+                        return;
+                      }
+                      if (out?.mode === 'COMMITTED') {
+                        setRoutingRules((prev) => prev.map((r) => (r.dbId === rule.dbId ? { ...r, active: nextActive } : r)));
+                        toast(`Routing rule ${rule.id} ${nextActive ? 'activated' : 'paused'}`);
+                      } else {
+                        toast(`Change request queued for Owner approval (${rule.id})`);
+                      }
+                    }}
+                    className={`px-3.5 py-1.5 rounded-full font-extrabold cursor-pointer ${rule.active ? 'bg-[var(--bw-panel)] text-[var(--bw-primary-bright)]' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)] border border-[var(--bw-line-strong)]'}`}
+                  >
+                    {rule.active ? 'Active' : 'Paused'}
+                  </button>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

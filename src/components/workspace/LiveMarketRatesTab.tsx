@@ -990,8 +990,8 @@ export function LiveMarketRatesTab() {
               )}
 
               {sheetPreview.diffs.length > 0 ? (
-                <div className="max-h-56 overflow-y-auto rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)]">
-                  <table className="w-full text-[11px]">
+                <div className="max-h-56 overflow-auto rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)]">
+                  <table className="w-full min-w-[540px] text-[11px]">
                     <thead>
                       <tr className="border-b border-[var(--bw-line)] bg-[var(--bw-soft)] text-[var(--bw-muted)]">
                         <th className="py-1.5 px-3 text-start">Bank · Profile</th>

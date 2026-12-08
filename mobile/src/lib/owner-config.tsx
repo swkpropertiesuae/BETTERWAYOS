@@ -19,12 +19,12 @@ export interface OwnerUiConfig {
 }
 
 export const DEFAULT_OWNER_UI_CONFIG: OwnerUiConfig = {
-  bgColor: '#edf5f2',
+  bgColor: '#f1efe9',
   cardBgColor: '#ffffff',
-  heroBgColor: '#165a48',
-  highlightColor: '#1b9474',
-  goldColor: '#c69f42',
-  cardRadiusPx: 22,
+  heroBgColor: '#070e1a',
+  highlightColor: '#0e6954',
+  goldColor: '#d7b158',
+  cardRadiusPx: 18,
   hiddenNav: [],
 };
 
@@ -90,17 +90,19 @@ export function OwnerConfigProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status !== 'signedIn') return;
-    let alive = true;
+    let cancelled = false;
     api<{ config?: unknown }>('/office/ui-config')
       .then((res) => {
-        if (!alive || !res?.config) return;
+        if (cancelled || !res?.config) return;
         const clean = sanitizeOwnerUi(res.config);
         setConfig(clean);
         void secure.set(K_OWNER_UI, JSON.stringify(clean)).catch(() => {});
       })
-      .catch(() => {});
+      .catch(() => {
+        /* offline — keep cached owner config */
+      });
     return () => {
-      alive = false;
+      cancelled = true;
     };
   }, [status]);
 

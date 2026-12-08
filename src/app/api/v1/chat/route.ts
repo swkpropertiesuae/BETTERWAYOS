@@ -138,6 +138,7 @@ export async function GET(req: Request) {
     const latestIncoming: Record<string, string> = {};
     for (const row of data ?? []) {
       const ch = String(row.channel || 'general');
+      if (!canAccessChannel(ch, auth.user).ok) continue;
       if (row.sender_id !== auth.user.id && !latestIncoming[ch]) latestIncoming[ch] = row.created_at;
     }
     after(() => ackDelivered(auth.user.id, latestIncoming));
@@ -349,6 +350,17 @@ export async function PATCH(req: Request) {
       .eq('id', messageId);
 
     if (updErr) throw new Error(updErr.message);
+    const channelName = String(existing.channel || '');
+    after(async () => {
+      try {
+        const { data: users } = await db.from('users').select('id,role').eq('active', true);
+        const { chatRecipients } = await import('@/lib/chat/access');
+        const recipients = chatRecipients(channelName, auth.user.id, (users ?? []) as Array<{ id: string; role: string }>);
+        await broadcastLive([...recipients, auth.user.id], 'chat', { channel: channelName });
+      } catch {
+        /* best-effort live refresh */
+      }
+    });
     return NextResponse.json({ ok: true, id: existing.id, reactions: nextReactions });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Reaction failed' }, { status: 400 });

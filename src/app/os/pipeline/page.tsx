@@ -2,6 +2,7 @@
 
 import { useLiveRefresh } from '@/lib/live/client';
 import React, { useCallback, useEffect, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Building2, CheckCircle2, Plus, X } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { fmtAed, PageHeader, StatusPill } from '@/components/os/UiKit';
@@ -32,11 +33,15 @@ const PIPELINE_BUILTINS = [
 
 export default function PipelinePage() {
   const { toast } = useOs();
+  const pathname = usePathname() || '/os/pipeline';
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [cases, setCases] = useState<any[]>([]);
   const cc = useCustomRecords('page:pipeline_cases');
   const [view, setView] = useState<'kanban' | 'table'>('kanban');
   const [newOpen, setNewOpen] = useState(false);
   const [selected, setSelected] = useState<any>(null);
+  const [dealPageMode, setDealPageMode] = useState(false);
   const [evidence, setEvidence] = useState('');
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [caseFiles, setCaseFiles] = useState<File[]>([]);
@@ -68,6 +73,21 @@ export default function PipelinePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Deep-link support for Separate Page Deal 360 (?dealId=...&view=page)
+  useEffect(() => {
+    const qDealId = searchParams?.get('dealId');
+    const qView = searchParams?.get('view');
+    if (qDealId && cases.length > 0) {
+      const match = cases.find((c) => String(c.id) === qDealId);
+      if (match) {
+        setSelected(match);
+        setDealPageMode(qView === 'page');
+      }
+    } else if (qView !== 'page') {
+      setDealPageMode(false);
+    }
+  }, [searchParams, cases]);
 
   const createCase = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,8 +146,19 @@ export default function PipelinePage() {
     }
   };
 
+  const isDealSeparatePage = Boolean(dealPageMode && selected);
+  const closeDealView = () => {
+    setSelected(null);
+    if (dealPageMode) {
+      setDealPageMode(false);
+      router.replace(pathname);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {!isDealSeparatePage && (
+      <>
       <PageHeader
         eyebrow="Corporate Mortgage Pipeline · Team Manager → Operations Manager (Elton) → Bank Login via Mail → Owner Intelligence"
         title="12-Step Mortgage"
@@ -274,11 +305,21 @@ export default function PipelinePage() {
           </table>
         </div>
       )}
+      </>
+      )}
 
-      {/* Case 360° Drawer */}
+      {/* Case 360° Drawer / Separate Page */}
       <ResponsiveSidebarDrawer
         open={Boolean(selected)}
-        onClose={() => setSelected(null)}
+        onClose={closeDealView}
+        mode={isDealSeparatePage ? 'page' : 'drawer'}
+        onSwitchToDrawer={() => {
+          setDealPageMode(false);
+          router.replace(pathname);
+        }}
+        dedicatedHref={selected ? `${pathname}?dealId=${encodeURIComponent(String(selected.id))}&view=page` : undefined}
+        dedicatedLabel="Separate Page"
+        backLabel={isDealSeparatePage ? 'Back to Pipeline' : 'Back'}
         ariaLabel="Mortgage Case 360 Drawer"
         maxWidthClass="max-w-lg"
         zIndexClass="z-[105]"
@@ -290,7 +331,7 @@ export default function PipelinePage() {
           <div className="p-4 sm:p-5 space-y-5">
             <ExtraChips c={cc} id={String(selected.id)} />
 
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-[var(--bw-bg)]">
                 <div className="text-[10px] text-[var(--bw-muted)] uppercase font-bold">Loan</div>
                 <div className="font-mono-num font-extrabold">{fmtAed(selected.requested_loan_aed, true)}</div>
@@ -310,11 +351,11 @@ export default function PipelinePage() {
               <div className="font-extrabold flex items-center gap-1.5">
                 <Building2 size={14} className="text-[var(--bw-primary-hover)]" /> Parallel Bank Submissions ({(selected.bank_submissions ?? []).length})
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <select
                   value={subBank}
                   onChange={(e) => setSubBank(e.target.value)}
-                  className="flex-1 h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]"
                 >
                   {UAE_BANKS.map((b) => (
                     <option key={b.key} value={b.key}>
@@ -325,14 +366,14 @@ export default function PipelinePage() {
                 <button
                   type="button"
                   onClick={() => void submitBank(selected)}
-                  className="px-3.5 rounded-xl bg-[var(--bw-primary-hover)] text-white font-bold cursor-pointer"
+                  className="h-9 px-4 rounded-xl bg-[var(--bw-primary-hover)] text-white font-bold cursor-pointer shrink-0"
                 >
                   Submit
                 </button>
               </div>
               {(selected.bank_submissions ?? []).map((s: any) => (
-                <div key={s.id} className="flex items-center justify-between p-2 rounded-lg bg-[var(--bw-bg)]">
-                  <span className="font-bold">{s.bank_name} · {s.lender_ref}</span>
+                <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-[var(--bw-bg)]">
+                  <span className="font-bold break-words">{s.bank_name} · {s.lender_ref}</span>
                   <StatusPill label={s.status} tone="emerald" />
                 </div>
               ))}
@@ -348,7 +389,7 @@ export default function PipelinePage() {
                 className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)]"
               />
               <AttachmentPicker files={evidenceFiles} onChange={setEvidenceFiles} label="Attach Stage Evidence (Pre-Approval / Valuation / FOL)" compact />
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {PIPELINE_STAGES.map((st) => (
                   <button
                     key={st.code}
@@ -386,8 +427,8 @@ export default function PipelinePage() {
 
       {/* New Case Modal */}
       {newOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={createCase} className="w-full max-w-xl bw-card p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[125] bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 no-print">
+          <form onSubmit={createCase} className="w-full max-w-xl bw-card p-5 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-[var(--bw-line)] pb-3">
               <h3 className="text-base font-extrabold">Open 12-Step Mortgage Case (Auto-Spawns Client Vault)</h3>
 

@@ -343,11 +343,12 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         <>
           <LiveBridge userId={user?.id ?? null} />
           <SipSoftphoneDock user={user} />
-          <ScreenLockGate user={user} />
+          <ScreenLockGate user={user} demoMode={demoMode} />
           <MobileUpdateNotifier user={user} />
           {user && <AlarmWatcher userId={user.id} />}
           <FloatingPinnedDock
             config={uiConfig}
+            canCustomise={canCustomise}
             onChange={setUiConfig}
             onOpenCustomizer={() => setCustomizerOpen(true)}
           />
@@ -364,11 +365,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
           <DocumentPreviewStudio onToast={toast} />
         </>
       )}
-      <div className="fixed bottom-28 sm:bottom-14 end-5 z-[90] flex flex-col gap-2 max-w-sm no-print">
+      <div className="fixed top-[64px] end-3 sm:end-5 z-[140] flex flex-col items-end gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-sm pointer-events-none no-print">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`px-4 py-2.5 rounded-full text-xs font-bold shadow-xl border backdrop-blur-md ${
+            className={`pointer-events-auto px-4 py-2.5 rounded-2xl text-xs font-bold shadow-xl border backdrop-blur-md break-words ${
               t.tone === 'err'
                 ? 'bg-[var(--bw-danger)] text-white border-[var(--bw-danger)]'
                 : t.tone === 'info'

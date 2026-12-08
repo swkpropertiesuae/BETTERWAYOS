@@ -82,9 +82,11 @@ export default function Tool() {
             </Row>
           </View>
         ) : f.kind === 'toggle' ? (
-          <Row key={f.key} style={{ justifyContent: 'space-between' }}>
-            <Txt variant="bodyStrong">{f.label}</Txt>
-            <Switch value={Boolean(values[f.key])} onValueChange={(v) => set(f.key, v)} />
+          <Row key={f.key} style={{ justifyContent: 'space-between', alignItems: 'center', gap: space.sm }}>
+            <Txt variant="bodyStrong" style={{ flex: 1 }}>
+              {f.label}
+            </Txt>
+            <Switch value={Boolean(values[f.key])} onValueChange={(v) => set(f.key, v)} trackColor={{ false: t.border, true: '#0e6954' }} thumbColor="#ffffff" />
           </Row>
         ) : null,
       )}
@@ -92,7 +94,7 @@ export default function Tool() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {def.fields.map((f) =>
           f.kind === 'num' ? (
-            <View key={f.key} style={{ width: '47.5%' }}>
+            <View key={f.key} style={{ flexGrow: 1, flexBasis: '45%', minWidth: 138 }}>
               <Field label={f.suffix ? `${f.label} (${f.suffix})` : f.label} value={String(values[f.key])} onChangeText={(s) => set(f.key, s)} keyboardType="decimal-pad" />
             </View>
           ) : null,

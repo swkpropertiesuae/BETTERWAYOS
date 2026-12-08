@@ -404,8 +404,16 @@ export default function SalesAndServicesPage() {
               data.brokers.map((b) => (
                 <div key={b.id} className="p-3 rounded-xl border border-[var(--bw-line)] flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-bold">{b.agency_name} · {b.broker_name}</div>
-                    <div className="text-[var(--bw-muted)]">ORN {b.orn_number} · BRN {b.brn_number} · Split {b.commission_split_pct}%</div>
+                    <div className="font-bold">{[b.agency_name, b.broker_name].filter(Boolean).join(' · ') || 'Registered Agency'}</div>
+                    <div className="text-[var(--bw-muted)]">
+                      {[
+                        b.orn_number ? `ORN ${b.orn_number}` : null,
+                        b.brn_number ? `BRN ${b.brn_number}` : null,
+                        `Split ${Number(b.commission_split_pct ?? 0)}%`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
                   </div>
                   <StatusPill label={b.corporate_bank_verified ? 'Corporate IBAN Verified' : 'Needs Bank Letter'} tone={b.corporate_bank_verified ? 'emerald' : 'gold'} />
                 </div>

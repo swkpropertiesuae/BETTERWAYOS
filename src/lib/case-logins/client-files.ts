@@ -58,3 +58,14 @@ export async function signedClientFileUrl(path: string, seconds = 120): Promise<
   if (error || !data?.signedUrl) throw new Error(`STORAGE_FAILED: ${error?.message ?? 'no URL'}`);
   return data.signedUrl;
 }
+
+/** Best-effort cleanup of a replaced private file in Supabase Storage. */
+export async function removeClientFile(path: string): Promise<void> {
+  if (!path || !isDocumentStorageConfigured()) return;
+  try {
+    const db = await getSupabaseAdmin();
+    await db.storage.from(CLIENT_VAULT_BUCKET).remove([path]);
+  } catch {
+    /* best-effort cleanup */
+  }
+}

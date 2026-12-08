@@ -14,12 +14,3 @@ export const dmChannel = (a: string, b: string) => {
   const [first, second] = [a, b].sort();
   return `dm:${first}:${second}`;
 };
-
-export function channelTitle(channel: string, meId: string | undefined, nameOf: (id: string) => string | undefined): string {
-  if (channel.startsWith('dm:')) {
-    const [, x, y] = channel.split(':');
-    const peer = x === meId ? y : x;
-    return nameOf(peer) ?? 'Direct message';
-  }
-  return CHANNELS.find((c) => c.id === channel)?.label ?? channel;
-}

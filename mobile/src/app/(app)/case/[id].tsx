@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Linking, ScrollView, View } from 'react-native';
 
-import { Badge, Button, Card, Divider, EmptyState, ListRow, Row, SectionHeader, Txt } from '@/components/ui';
+import { Badge, Button, Card, Divider, EmptyState, ErrorBanner, ListRow, Row, SectionHeader, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { aed, humanize, timeAgo } from '@/lib/format';
 import { nextStageOf, STAGES, stageOf } from '@/lib/stages';
@@ -12,9 +12,16 @@ import type { MortgageCase } from '@/lib/types';
 export default function CaseDetail() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases');
+  const { data, error, reload } = useApi<{ cases: MortgageCase[] }>('/pipeline/cases');
   const c = data?.cases.find((x) => x.id === id);
-  if (!c) return <EmptyState icon="pipeline" title={data ? 'Case not found' : 'Loading case…'} />;
+  if (!c) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, padding: space.xl, justifyContent: 'center' }}>
+        {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
+        <EmptyState icon="pipeline" title={data ? 'Case not found' : error ? 'Could not load case' : 'Loading case…'} />
+      </View>
+    );
+  }
 
   const st = stageOf(c.stage_code);
   const next = nextStageOf(c.stage_code);
@@ -33,8 +40,8 @@ export default function CaseDetail() {
       </Txt>
 
       <Card style={{ marginTop: space.lg }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <View>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ flex: 1, minWidth: 160 }}>
             <Txt variant="label" tone="faint">
               Stage {st.order} of 12
             </Txt>
@@ -73,19 +80,19 @@ export default function CaseDetail() {
             <Txt variant="caption" tone="muted">
               {k}
             </Txt>
-            <Txt variant="numeral" tone={k === 'DBR' && Number(c.dbr_pct) > 50 ? 'danger' : 'text'}>
+            <Txt variant="numeral" tone={k === 'DBR' && Number(c.dbr_pct) > 50 ? 'danger' : 'text'} numberOfLines={1} adjustsFontSizeToFit>
               {v}
             </Txt>
           </Card>
         ))}
       </View>
 
-      <Row style={{ gap: space.md, marginTop: space.md }}>
-        <Button small kind="secondary" icon="plus" title="Task" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/new-task', params: { caseId: c.id, caseLabel: `${c.case_code} · ${c.borrower_name}` } })} />
+      <Row style={{ gap: space.sm, marginTop: space.md, flexWrap: 'wrap' }}>
+        <Button small kind="secondary" icon="plus" title="Task" style={{ flexGrow: 1, minWidth: 96 }} onPress={() => router.push({ pathname: '/new-task', params: { caseId: c.id, caseLabel: `${c.case_code} · ${c.borrower_name}` } })} />
         {phoneUsable ? (
           <>
-            <Button small kind="secondary" icon="call" title="Call" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${c.borrower_phone}`)} />
-            <Button small kind="secondary" icon="chat" title="WhatsApp" style={{ flex: 1 }} onPress={() => Linking.openURL(`https://wa.me/${digits}`)} />
+            <Button small kind="secondary" icon="call" title="Call" style={{ flexGrow: 1, minWidth: 96 }} onPress={() => Linking.openURL(`tel:${c.borrower_phone}`)} />
+            <Button small kind="secondary" icon="chat" title="WhatsApp" style={{ flexGrow: 1, minWidth: 112 }} onPress={() => Linking.openURL(`https://wa.me/${digits}`)} />
           </>
         ) : null}
       </Row>

@@ -39,6 +39,7 @@ export default function CallScreen() {
   const [now, setNow] = useState(() => Date.now());
   const engine = useRef<CallMedia | null>(null);
   const closing = useRef(false);
+  const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rang = useRef(false); // status polls re-run effects; ring and auto-answer only once
 
   const isCaller = !!call && call.callerId === user?.id;
@@ -124,7 +125,7 @@ export default function CallScreen() {
       engine.current = null;
       if (!closing.current) {
         closing.current = true;
-        setTimeout(() => router.canGoBack() && router.back(), 1_400);
+        backTimer.current = setTimeout(() => router.canGoBack() && router.back(), 1_400);
       }
       return;
     }
@@ -147,6 +148,7 @@ export default function CallScreen() {
   // Leaving the screen any other way hangs up.
   useEffect(
     () => () => {
+      if (backTimer.current) clearTimeout(backTimer.current);
       ringtone.stop();
       if (engine.current) {
         void engine.current.stop();
@@ -316,6 +318,6 @@ const styles = StyleSheet.create({
   pip: { position: 'absolute', right: 16, width: 108, height: 160, borderRadius: 14, overflow: 'hidden', backgroundColor: '#222', zIndex: 2 },
   pipLarge: { width: 132, height: 196 },
   answerRow: { flexDirection: 'row', justifyContent: 'space-around', alignSelf: 'stretch', paddingHorizontal: 32 },
-  controls: { alignItems: 'center', gap: 28 },
-  controlRow: { flexDirection: 'row', gap: 22 },
+  controls: { alignItems: 'center', gap: 24, alignSelf: 'stretch' },
+  controlRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, paddingHorizontal: 16 },
 });

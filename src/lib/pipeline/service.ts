@@ -264,7 +264,8 @@ export async function createMortgageCaseWithVault(
     requestedLoanAed,
   });
 
-  const caseCode = `BW-${new Date().getFullYear()}-M${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+  const dubaiYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
+  const caseCode = `BW-${dubaiYear}-M${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
   const { data: mortgageCase, error } = await db
     .from('mortgage_cases')
     .insert({

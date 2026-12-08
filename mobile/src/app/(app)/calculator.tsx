@@ -92,7 +92,7 @@ export default function Calculator() {
     >
       {/* Live CBUAE EIBOR Benchmark Strip */}
       <Card>
-        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }}>
           <View>
             <Txt variant="label" tone="faint">
               LIVE CBUAE 3M EIBOR
@@ -101,7 +101,7 @@ export default function Calculator() {
               {eibor ? `${eibor.threeMonth.toFixed(4)}%` : '4.4922%'}
             </Txt>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ alignItems: 'flex-start' }}>
             <Txt variant="caption" tone="muted">
               1M: {eibor ? `${eibor.oneMonth.toFixed(3)}%` : '4.316%'} · 6M: {eibor ? `${eibor.sixMonth.toFixed(3)}%` : '4.739%'}
             </Txt>
@@ -165,7 +165,7 @@ export default function Calculator() {
         <Txt variant="label" tone="faint">
           Monthly instalment
         </Txt>
-        <Txt variant="display" tone="primary">
+        <Txt variant="display" tone="primary" numberOfLines={1} adjustsFontSizeToFit>
           {aed(r.emi, false)}
         </Txt>
         <Divider />
@@ -174,9 +174,9 @@ export default function Calculator() {
           ['DBR at 6.5% stress', `${r.dbr.toFixed(1)}% ${r.dbr > 50 ? '· over 50% cap' : '· within cap'}`],
           ['Cash to close (Dubai)', aed(r.cash, false)],
         ].map(([k, v]) => (
-          <Row key={k} style={{ justifyContent: 'space-between', paddingVertical: space.sm }}>
+          <Row key={k} style={{ justifyContent: 'space-between', paddingVertical: space.sm, flexWrap: 'wrap', gap: 6 }}>
             <Txt tone="muted">{k}</Txt>
-            <Txt variant="bodyStrong" tone={k.startsWith('DBR') && r.dbr > 50 ? 'danger' : 'text'}>
+            <Txt variant="bodyStrong" tone={k.startsWith('DBR') && r.dbr > 50 ? 'danger' : 'text'} style={{ flexShrink: 1 }}>
               {v}
             </Txt>
           </Row>

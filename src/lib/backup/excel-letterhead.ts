@@ -50,13 +50,17 @@ function getDubaiTimestamp(): string {
   return new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai' });
 }
 
+function getDubaiYear(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
+}
+
 /**
  * Applies corporate Betterway Mortgages LLC print header, watermark banner text,
  * statutory UAE corporate footer, and A4 fit-to-width page setup to ANY worksheet
  * (safe even for row-count-sensitive schedule sheets).
  */
 export function applyExcelPrintHeaderFooter(ws: ExcelJS.Worksheet, opts: ExcelLetterheadOptions): void {
-  const ref = opts.referenceCode || `BW-${new Date().getFullYear()}`;
+  const ref = opts.referenceCode || `BW-${getDubaiYear()}`;
   const wm = opts.watermarkText || 'BETTERWAY MORTGAGES LLC — CONFIDENTIAL';
   const footerText =
     opts.footerNote ||
@@ -98,7 +102,7 @@ export function applyExcelCorporateHeader(
   opts: ExcelLetterheadOptions,
 ): number {
   const cols = Math.max(2, opts.colCount);
-  const ref = opts.referenceCode || `BW-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+  const ref = opts.referenceCode || `BW-${getDubaiYear()}-${String(Date.now()).slice(-4)}`;
   const dateStr = getDubaiDate();
 
   // Row 1: Top emerald accent ribbon
@@ -230,7 +234,7 @@ export function appendExcelCorporateFooter(ws: ExcelJS.Worksheet, opts: ExcelLet
   f2.height = 17;
   ws.mergeCells(f2.number, 1, f2.number, cols);
   const c2 = f2.getCell(1);
-  c2.value = `Generated ${getDubaiTimestamp()} GST · Ref: ${opts.referenceCode || `BW-${new Date().getFullYear()}`} · Al Nasr Plaza, Oud Metha, Dubai, United Arab Emirates · betterwaymortgages.ae`;
+  c2.value = `Generated ${getDubaiTimestamp()} GST · Ref: ${opts.referenceCode || `BW-${getDubaiYear()}`} · Al Nasr Plaza, Oud Metha, Dubai, United Arab Emirates · betterwaymortgages.ae`;
   c2.font = { name: 'Calibri', italic: true, size: 8.5, color: { argb: BRAND_MUTED } };
   c2.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BRAND_MINT_BG } };
   c2.alignment = { vertical: 'middle', horizontal: 'left' };

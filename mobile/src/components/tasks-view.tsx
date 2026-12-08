@@ -43,10 +43,11 @@ export function TasksView({ initialScope = 'mine', showHeader = true }: { initia
 
     const open = filtered.filter((x) => x.status !== 'Done');
     const done = filtered.filter((x) => x.status === 'Done');
+    const dueOf = (x: Task) => (x.due_date || x.dueDate || '').trim();
     const groups = [
-      { title: 'Overdue', data: open.filter((x) => (x.due_date || x.dueDate || '') < today) },
-      { title: 'Today', data: open.filter((x) => (x.due_date || x.dueDate || '') === today) },
-      { title: 'Upcoming', data: open.filter((x) => (x.due_date || x.dueDate || '') > today) },
+      { title: 'Overdue', data: open.filter((x) => { const d = dueOf(x); return d !== '' && d < today; }) },
+      { title: 'Today', data: open.filter((x) => dueOf(x) === today) },
+      { title: 'Upcoming', data: open.filter((x) => { const d = dueOf(x); return d === '' || d > today; }) },
     ];
     if (filter === 'all' || filter === 'to-me' || filter === 'by-me') {
       if (done.length) groups.push({ title: 'Done', data: done.slice(0, 30) });

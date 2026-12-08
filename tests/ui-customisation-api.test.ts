@@ -27,6 +27,7 @@ vi.mock('@/lib/office/store', () => ({
   writeSetting: vi.fn(async (key: string, value: unknown) => {
     memSettings.set(key, value);
   }),
+  withSharedLock: vi.fn(async <T,>(_key: string, fn: () => Promise<T>): Promise<T> => fn()),
 }));
 
 function userByEmail(email: string): SessionUser {

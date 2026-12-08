@@ -80,7 +80,7 @@ Repository → Settings → Secrets and variables → Actions → **New reposito
 - `CRON_SECRET` (same value as in step 2; runs the weekday rates sync)
 - Optional, to purge Cloudflare's cache after each deploy: `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN` (permission: Zone → Cache Purge).
 
-Then Actions → **Deploy Betterway OS to AWS (Cloudflare Edge)** → **Run workflow** on `main`. This pushes the first image.
+Then build and push the container image to ECR (`docker build` + `docker push` to `:latest`) and update the ECS service (or add a GitHub Actions workflow using `AWS_ROLE_TO_ASSUME`). Note that primary production hosting runs automatically via AWS Amplify on every push to `main` using `amplify.jsonc`.
 
 ## 5. Start the service and point Cloudflare at it
 

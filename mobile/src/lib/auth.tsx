@@ -11,9 +11,19 @@ import type { Capabilities, SessionUser } from './types';
 
 const K_TOKEN = 'bw.token';
 const K_USER = 'bw.user';
+const K_CAPS = 'bw.capabilities';
 const K_CREDS = 'bw.creds'; // biometric-gated email+password, opt-in
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 const K_CREDS_FLAG = 'bw.creds.flag'; // non-biometric marker so boot can check without a prompt
+
+function safeJsonParse<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -69,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearApiCache();
     await secure.del(K_TOKEN);
     await secure.del(K_USER);
+    await secure.del(K_CAPS);
     setUser(null);
     setCapabilities(null);
     setLocked(false);
@@ -82,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await secure.set(K_TOKEN, res.token);
     const me = await api<{ user: SessionUser; capabilities: Capabilities }>('/auth/me');
     await secure.set(K_USER, JSON.stringify(me.user));
+    if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
     setUser(me.user);
     setCapabilities(me.capabilities);
     setLocked(false);
@@ -91,9 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithBiometrics = useCallback(async () => {
     try {
       const raw = await secure.get(K_CREDS, true); // OS shows Face ID / fingerprint prompt
-      if (!raw) return false;
-      const { email, password } = JSON.parse(raw) as { email: string; password: string };
-      await loginRequest(email, password);
+      const parsed = safeJsonParse<{ email?: string; password?: string }>(raw);
+      if (!parsed?.email || !parsed?.password) return false;
+      await loginRequest(parsed.email, parsed.password);
       return true;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -119,7 +131,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setBioEnabled(hasCreds);
 
       const token = await secure.get(K_TOKEN).catch(() => null);
-      const cachedUser = await secure.get(K_USER).catch(() => null);
+      const cachedUser = safeJsonParse<SessionUser>(await secure.get(K_USER).catch(() => null));
+      const cachedCaps = safeJsonParse<Capabilities>(await secure.get(K_CAPS).catch(() => null));
       if (token) {
         setAuthToken(token);
         try {
@@ -127,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (me.authenticated && me.user) {
             await adoptRefreshedToken(me);
             await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
+            if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
             setUser(me.user);
             setCapabilities(me.capabilities);
             if (hasCreds) setLocked(true);
@@ -135,8 +149,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (err) {
           if (err instanceof ApiError && err.status === 0 && cachedUser) {
-            // Offline: open with the cached profile; screens show cached data and retry.
-            setUser(JSON.parse(cachedUser) as SessionUser);
+            // Offline: open with the cached profile & capabilities; screens show cached data and retry.
+            setUser(cachedUser);
+            setCapabilities(cachedCaps);
             if (hasCreds) setLocked(true);
             setStatus('signedIn');
             return;
@@ -171,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(me.user);
           setCapabilities(me.capabilities);
           await secure.set(K_USER, JSON.stringify(me.user)).catch(() => undefined);
+          if (me.capabilities) await secure.set(K_CAPS, JSON.stringify(me.capabilities)).catch(() => undefined);
         } else {
           await clearSession(); // signed out elsewhere (password changed, account switched off)
         }

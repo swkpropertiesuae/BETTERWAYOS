@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { broadcastDataChanged } from './broadcast';
 
 /*
@@ -42,6 +43,7 @@ const QUIET_TABLES = new Set(['audit_events', 'chat_messages', 'user_sessions'])
 const SETTING_AREAS: Array<[prefix: string, area: string | null]> = [
   // housekeeping and per-person state: no ping
   ['lock:', null],
+  ['bw_lock:', null],
   ['login_fail:', null],
   ['chat_', null],
   ['push_devices:', null],
@@ -92,16 +94,12 @@ async function flush() {
 function schedule() {
   if (flushScheduled) return;
   flushScheduled = true;
-  // After the response when inside a request (keeps saves fast); otherwise on the next tick.
-  import('next/server')
-    .then(({ after }) => {
-      try {
-        after(flush);
-      } catch {
-        setTimeout(() => void flush(), 0);
-      }
-    })
-    .catch(() => setTimeout(() => void flush(), 0));
+  // Register synchronously inside the Next.js request context so serverless Lambdas stay alive until flush completes.
+  try {
+    after(flush);
+  } catch {
+    setTimeout(() => void flush(), 0);
+  }
 }
 
 /** Records that `table` was written; for app_settings pass the row(s) or key so the area is known. */

@@ -202,7 +202,8 @@ export async function POST(req: Request) {
       }
     }
 
-    const dossierNo = `MCF-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const dubaiYear2 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(2, 4);
+    const dossierNo = `MCF-${dubaiYear2}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
     const defaultStages = buildDefaultStagesForTrack(track);
 
     const agencyComm = parseFiniteNumber(body.agencyCommissionAed, { fallback: 0, min: 0, max: 50_000_000 });

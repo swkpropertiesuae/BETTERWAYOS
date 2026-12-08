@@ -683,7 +683,7 @@ export default function EmployeesPage() {
               <h3 className="text-sm font-extrabold flex items-center gap-1.5"><ClipboardCheck size={15} className="text-[var(--bw-primary)]" /> Mandatory Daily Close</h3>
               <StatusPill label="Before Check-Out" tone="gold" />
             </div>
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
               <div><label className="text-[10px] font-bold uppercase text-[var(--bw-muted)]">Calls</label><input type="number" value={callsMade} onChange={(e) => setCallsMade(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-2.5 py-1.5" /></div>
               <div><label className="text-[10px] font-bold uppercase text-[var(--bw-muted)]">Enquiries</label><input type="number" value={enquiriesLogged} onChange={(e) => setEnquiriesLogged(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-2.5 py-1.5" /></div>
               <div><label className="text-[10px] font-bold uppercase text-[var(--bw-muted)]">Progressed</label><input type="number" value={casesProgressed} onChange={(e) => setCasesProgressed(e.target.value)} className="w-full rounded-xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-2.5 py-1.5" /></div>

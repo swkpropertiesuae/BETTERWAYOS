@@ -222,7 +222,11 @@ export default function WebsiteStudioPage() {
       'Advisor',
       'Status',
     ];
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const esc = (v: unknown) => {
+      const s = String(v ?? '');
+      const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
     const csv = [
       header.join(','),
       ...rows.map((r) =>
@@ -250,7 +254,8 @@ export default function WebsiteStudioPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `betterway-website-forms-${new Date().toISOString().slice(0, 10)}.csv`;
+    const dubaiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+    a.download = `betterway-website-forms-${dubaiToday}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -800,7 +805,7 @@ export default function WebsiteStudioPage() {
             <input value={rateBankKey} onChange={(e) => setRateBankKey(e.target.value)} placeholder="Bank Slug (e.g. emirates-nbd)" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs font-mono-num" required />
             <input value={rateBankName} onChange={(e) => setRateBankName(e.target.value)} placeholder="Bank Name" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
             <input value={rateProduct} onChange={(e) => setRateProduct(e.target.value)} placeholder="Product Name" className="w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input type="number" step="0.01" value={ratePct} onChange={(e) => setRatePct(e.target.value)} placeholder="Rate %" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono-num" required />
               <input type="number" step="0.01" value={rateRevert} onChange={(e) => setRateRevert(e.target.value)} placeholder="Revert +" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono-num" />
               <input type="number" value={rateLtv} onChange={(e) => setRateLtv(e.target.value)} placeholder="Max LTV" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-2.5 py-2 text-xs font-mono-num" />

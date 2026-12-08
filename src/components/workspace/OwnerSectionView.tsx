@@ -752,8 +752,8 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
 
       {/* Printable Private Tax Invoice Modal */}
       {printInvoice && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl bg-white text-[var(--bw-ink)] rounded-3xl p-8 space-y-5 shadow-2xl">
+        <div className="fixed inset-0 z-[125] bg-black/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-white text-[#070E1A] rounded-3xl p-5 sm:p-8 space-y-5 shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-200 pb-4">
               <div>
                 <img src="/brand/betterway-logo-horizontal-light-transparent.svg" alt="Betterway Mortgages" className="h-9 mb-2" />

@@ -1,9 +1,8 @@
-import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { requireOwner, requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
-import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
 import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 
 const SAFE_READABLE_SETTINGS = new Set([
@@ -42,7 +41,7 @@ function isValidCidrList(raw: string): boolean {
   return true;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
@@ -51,12 +50,7 @@ export async function GET() {
       { status: 403 },
     );
   }
-  const h = await headers();
-  const detectedClientIp =
-    h.get('cf-connecting-ip')?.trim() ||
-    h.get('x-real-ip')?.trim() ||
-    h.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    '127.0.0.1';
+  const detectedClientIp = extractTrustedClientIp(req);
   let branch: Record<string, unknown> | null = null;
   let settingsRows: Array<{ key: string; value: unknown }> = [];
   if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
@@ -71,7 +65,7 @@ export async function GET() {
         const { normalized, upgraded } = normalizeOfficeBranchWifi(rawBranch);
         branch = normalized;
         if (upgraded) {
-          void db
+          await db
             .from('office_branches')
             .update({
               wifi_ssid: normalized.wifi_ssid,

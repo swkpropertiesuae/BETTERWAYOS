@@ -2,21 +2,38 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
-import { api, getAuthToken } from './api';
+import { api, getAuthToken, nativeClientHeaders } from './api';
 import { getActiveApiBaseUrl } from './config';
+
+function safeDownloadName(raw: string): string {
+  const cleaned = String(raw || 'document')
+    .replace(/[/\\:*?"<>|\r\n]+/g, '_')
+    .replace(/^\.+/, '')
+    .trim()
+    .slice(0, 120);
+  return cleaned || 'document';
+}
+
+async function safeShareFile(uri: string, opts: { mimeType: string; UTI?: string; dialogTitle: string }) {
+  if (!(await Sharing.isAvailableAsync())) {
+    throw new Error('Sharing is not available on this device.');
+  }
+  await Sharing.shareAsync(uri, opts);
+}
 
 /** Download an authenticated /api/v1 file (Excel etc.) and open the share sheet. */
 export async function downloadAndShare(path: string, filename: string, mimeType: string) {
   const dir = new Directory(Paths.cache, 'downloads');
   if (!dir.exists) dir.create();
-  const target = new File(dir, filename);
+  const safeName = safeDownloadName(filename);
+  const target = new File(dir, safeName);
   if (target.exists) target.delete();
   const token = getAuthToken();
   const baseUrl = getActiveApiBaseUrl();
   const file = await File.downloadFileAsync(`${baseUrl}/api/v1${path}`, target, {
-    headers: { 'X-BW-Client': 'native', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { ...nativeClientHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
-  await Sharing.shareAsync(file.uri, { mimeType, dialogTitle: filename });
+  await safeShareFile(file.uri, { mimeType, dialogTitle: safeName });
 }
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -57,7 +74,7 @@ export async function shareLetterheadPdf(title: string, bodyHtml: string, opts: 
   const lh = await companyLetterhead();
   const baseUrl = getActiveApiBaseUrl();
   const contact = [lh.phone && `Tel ${lh.phone}`, lh.email, lh.web].filter(Boolean).join(' · ');
-  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
+  const date = new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: '2-digit', month: 'long', year: 'numeric' });
   const html = `<html><head><meta charset="utf-8"/><style>
     @page{size:A4;margin:16mm 16mm 18mm}
     body{font-family:-apple-system,Roboto,'Noto Naskh Arabic',sans-serif;color:#131a15;margin:0;${opts.rtl ? 'direction:rtl;' : ''}}
@@ -81,7 +98,7 @@ export async function shareLetterheadPdf(title: string, bodyHtml: string, opts: 
   <div class="foot">${esc(lh.company)} · ${esc(lh.address)}${lh.web ? ` · ${esc(lh.web)}` : ''}<br/>Confidential. Prepared for the named recipient only.</div>
   </body></html>`;
   const { uri } = await Print.printToFileAsync({ html });
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
+  await safeShareFile(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
 }
 
 /** Corporate A4 PDF from plain text (letters, translations). */
@@ -95,5 +112,5 @@ export async function sharePhotosAsPdf(title: string, base64Jpegs: string[]) {
     .map((b) => `<div style="page-break-after:always;text-align:center"><img src="data:image/jpeg;base64,${b}" style="max-width:100%;max-height:100vh"/></div>`)
     .join('');
   const { uri } = await Print.printToFileAsync({ html: `<html><body style="margin:0">${pages}</body></html>` });
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
+  await safeShareFile(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: title });
 }

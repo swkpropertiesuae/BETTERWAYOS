@@ -45,7 +45,10 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
   const [dialInput, setDialInput] = useState('');
   const [showDtmf, setShowDtmf] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const [transferExt, setTransferExt] = useState('104');
+  const [transferExt, setTransferExt] = useState(() => {
+    const first = BETTERWAY_EXTENSIONS.find((e) => e.ext === '104') ?? BETTERWAY_EXTENSIONS[0];
+    return first ? `Ext ${first.ext} (${first.name})` : '104';
+  });
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const myExt = getExtensionForEmail(user?.email);
@@ -63,14 +66,14 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
 
   if (!user || pathname === '/login' || pathname?.startsWith('/portal')) return null;
 
-  // Compact docked pill when minimized & idle (anchored bottom-right so left rails & lists stay 100% unobstructed)
+  // Compact docked pill when minimized & idle (clears mobile bottom tab bar up to 768px and leaves bottom content accessible)
   if (!dockExpanded && !activeCall) {
     return (
-      <div className="fixed bottom-20 sm:bottom-5 end-5 z-[70] no-print flex items-center gap-1.5">
+      <div className="fixed bottom-[calc(74px+env(safe-area-inset-bottom,0px))] min-[769px]:bottom-5 end-3 min-[769px]:end-5 z-[70] no-print flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => setSipDockExpanded(true)}
-          className="h-9.5 px-3.5 rounded-lg bg-[var(--bw-panel)] hover:bg-[var(--bw-panel-raised)] text-white border border-[var(--bw-panel-line)] hover:border-[var(--bw-gold)] shadow-[var(--bw-shadow-floating)] inline-flex items-center gap-2 text-[11.5px] font-bold cursor-pointer transition"
+          className="h-9.5 px-3.5 rounded-full bg-[var(--bw-panel)] hover:bg-[var(--bw-panel-raised)] text-white border border-[var(--bw-gold)]/45 hover:border-[var(--bw-gold)] shadow-[var(--bw-shadow-floating)] inline-flex items-center gap-2 text-[11.5px] font-bold cursor-pointer transition"
           title="Open Betterway SIP Softphone"
         >
           <span className="size-2 rounded-full bg-[var(--bw-primary-bright)]" />
@@ -85,10 +88,10 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
   return (
     <aside
       aria-label="Betterway SIP Softphone Dock"
-      className="fixed bottom-20 sm:bottom-5 end-5 z-[75] w-[324px] max-w-[calc(100vw-2rem)] rounded-[10px] bg-[var(--bw-panel)] text-white border border-[var(--bw-panel-line)] border-t-2 border-t-[var(--bw-gold)] shadow-[var(--bw-shadow-floating)] overflow-hidden no-print"
+      className="fixed bottom-[calc(74px+env(safe-area-inset-bottom,0px))] min-[769px]:bottom-5 end-3 min-[769px]:end-5 z-[75] w-[324px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-146px)] min-[769px]:max-h-[calc(100dvh-88px)] flex flex-col rounded-[14px] bg-[var(--bw-panel)] text-white border border-[var(--bw-panel-line)] border-t-2 border-t-[var(--bw-gold)] shadow-[var(--bw-shadow-floating)] overflow-hidden no-print"
     >
       {/* Top Bar */}
-      <div className="px-4 py-3 bg-[var(--bw-panel-deep)] border-b border-white/10 flex items-center justify-between gap-2">
+      <div className="shrink-0 px-4 py-3 bg-[var(--bw-panel-deep)] border-b border-white/10 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
             className={`size-2 rounded-full shrink-0 ${
@@ -125,6 +128,7 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
         </div>
       </div>
 
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       {activeCall ? (
         <div className="p-4 space-y-3.5">
           {/* Active Call Banner */}
@@ -350,6 +354,7 @@ export function SipSoftphoneDock({ user }: { user: SessionUser | null }) {
           </div>
         </div>
       )}
+      </div>
     </aside>
   );
 }

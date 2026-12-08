@@ -4,12 +4,16 @@ const isDev = process.env.NODE_ENV !== 'production';
 
 const cspDirectives = [
   "default-src 'self'",
-  isDev ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'" : "script-src 'self' 'unsafe-inline'",
+  isDev
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'"
+    : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co",
   "font-src 'self' data:",
+  "worker-src 'self' blob:",
   // SIP softphone endpoints listen on non-default ports (8089 / 5001); CSP host-sources without a port only match 443.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://*.betterwaymortgages.com wss://*.betterwaymortgages.com:* wss://betterway.3cx.ae:* https://betterwaymortgages.ae https://*.betterwaymortgages.com wss://*.betterwaymortgages.ae wss://*.betterwaymortgages.ae:* https://*.betterwaymortgages.ae",
+  // HuggingFace model hubs included for optional local WebGPU/WebLLM advisor runtime.
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://*.betterwaymortgages.com wss://*.betterwaymortgages.com:* wss://betterway.3cx.ae:* https://betterwaymortgages.ae https://*.betterwaymortgages.com wss://*.betterwaymortgages.ae wss://*.betterwaymortgages.ae:* https://*.betterwaymortgages.ae https://huggingface.co https://*.huggingface.co https://cdn-lfs.hf.co https://cdn-lfs-us-1.hf.co https://raw.githubusercontent.com",
   "media-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -18,8 +22,11 @@ const cspDirectives = [
 ].join('; ');
 
 const nextConfig: NextConfig = {
-  // Produces a lean self-contained `.next/standalone/server.js` bundle for AWS ECS / App Runner / EC2 Docker deployments.
+  // Produces a lean self-contained `.next/standalone/server.js` bundle for AWS Amplify / ECS / App Runner deployments.
   output: 'standalone',
+  outputFileTracingIncludes: {
+    '/api/**': ['./public/brand/logo-horizontal-light.png'],
+  },
   poweredByHeader: false,
   images: {
     unoptimized: true,

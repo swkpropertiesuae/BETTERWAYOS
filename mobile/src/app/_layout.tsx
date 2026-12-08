@@ -55,6 +55,7 @@ function Gate() {
 
   // Register Expo Push token, native channels & interactive categories on sign-in, and keep badge live
   useEffect(() => {
+    if (status === 'loading') return;
     if (status !== 'signedIn') {
       void unregisterDevicePushToken();
       void unregisterVoipToken();
@@ -71,6 +72,7 @@ function Gate() {
 
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
+        void startLive();
         void syncLiveNotificationsAndBadge();
       }
     });

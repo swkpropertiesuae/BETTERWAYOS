@@ -36,12 +36,6 @@ export interface LiveKitJoin {
   token: string;
 }
 
-export interface IceServer {
-  urls: string;
-  username?: string;
-  credential?: string;
-}
-
 export type MediaState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'failed';
 
 export interface CallMediaHandlers {

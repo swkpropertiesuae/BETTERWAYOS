@@ -473,18 +473,18 @@ function BetterwayInsideInner() {
       {/* Main Split Messaging Studio */}
       <div className="grid lg:grid-cols-12 gap-4 items-stretch">
         {/* LEFT RAIL: Search, Tabs, Channels & Direct Messages */}
-        <aside className="lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex flex-col gap-3 min-h-[380px] lg:min-h-[520px] max-h-[calc(100dvh-180px)]">
+        <aside className="lg:col-span-4 xl:col-span-3 bw-card p-3.5 flex flex-col gap-3 min-h-[260px] max-h-[380px] lg:min-h-[520px] lg:max-h-[calc(100dvh-180px)]">
           <label className="flex items-center gap-2 px-3 h-9 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line)] focus-within:border-[var(--bw-primary)]">
             <Search size={13} className="text-[var(--bw-muted)] shrink-0" />
             <input
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               placeholder="Search channels or team..."
-              className="flex-1 bg-transparent outline-none text-xs"
+              className="flex-1 min-w-0 bg-transparent outline-none text-xs"
             />
           </label>
 
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--bw-soft)] text-[10.5px] font-extrabold">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--bw-soft)] text-[10.5px] font-extrabold">
             {(
               [
                 ['all', 'All'],
@@ -608,10 +608,10 @@ function BetterwayInsideInner() {
         <section
           className={`${
             showInfo ? 'lg:col-span-5 xl:col-span-6' : 'lg:col-span-8 xl:col-span-9'
-          } bw-card flex flex-col overflow-hidden min-h-[600px] max-h-[720px]`}
+          } bw-card flex flex-col overflow-hidden min-h-[460px] lg:min-h-[600px] max-h-[75dvh] lg:max-h-[720px]`}
         >
           {/* Glossy Black Thread Header */}
-          <div className="px-5 py-3.5 bg-[var(--bw-panel)] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-3.5 bg-[var(--bw-panel)] text-white border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               {activeDmPeer ? (
                 <StaffAvatar
@@ -738,7 +738,7 @@ function BetterwayInsideInner() {
                           initials={m.sender_name.slice(0, 2).toUpperCase()}
                           size="sm"
                         />
-                        <div className={`max-w-[78%] space-y-1 ${isMine ? 'items-end flex flex-col' : ''}`}>
+                        <div className={`max-w-[85%] sm:max-w-[78%] space-y-1 ${isMine ? 'items-end flex flex-col' : ''}`}>
                           <div
                             className={`rounded-2xl px-4 py-3 border text-xs shadow-xs group relative ${
                               m.message_kind === 'SOS'
@@ -908,14 +908,14 @@ function BetterwayInsideInner() {
                   className="h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)] font-mono-num"
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <input
                   value={caseDraft.note}
                   onChange={(e) => setCaseDraft({ ...caseDraft, note: e.target.value })}
                   placeholder="Status milestone note..."
-                  className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)]"
+                  className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-[var(--bw-line)] bg-white dark:bg-[var(--bw-card)]"
                 />
-                <button type="submit" className="px-4 h-8 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-extrabold cursor-pointer">
+                <button type="submit" className="px-4 h-8 shrink-0 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-extrabold cursor-pointer">
                   Post Card
                 </button>
               </div>
@@ -1000,12 +1000,12 @@ function BetterwayInsideInner() {
                     ? `Direct message ${activeDmPeer.name}...`
                     : `Message #${activeChannelDef?.label || activeThread}...`
                 }
-                className="flex-1 h-9 px-3.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-xs outline-none focus:border-[var(--bw-primary)]"
+                className="flex-1 min-w-0 h-9 px-3.5 rounded-lg border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-xs outline-none focus:border-[var(--bw-primary)]"
               />
               <button
                 type="submit"
                 disabled={sending || (!body.trim() && chatFiles.length === 0)}
-                className="bw-btn bw-btn-obsidian h-9 px-4 text-xs disabled:opacity-50"
+                className="bw-btn bw-btn-obsidian h-9 px-3.5 sm:px-4 shrink-0 text-xs disabled:opacity-50"
               >
                 <Send size={13} className="text-[var(--bw-primary-bright)]" /> Send
               </button>

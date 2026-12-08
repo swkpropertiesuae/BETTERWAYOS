@@ -781,16 +781,16 @@ export default function MeetingsPage() {
                   <div className="text-center text-[11px] text-white/50 py-8">No messages yet.</div>
                 )}
               </div>
-              <form onSubmit={sendRoomChat} className="flex gap-1.5 pt-2 border-t border-white/10">
+              <form onSubmit={sendRoomChat} className="flex items-center gap-1.5 pt-2 border-t border-white/10">
                 <input
                   value={chatText}
                   onChange={(e) => setChatText(e.target.value)}
                   placeholder="Message room…"
-                  className="flex-1 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 outline-none"
+                  className="flex-1 min-w-0 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/50 outline-none"
                 />
                 <button
                   type="submit"
-                  className="grid size-8 place-items-center rounded-full bg-[#119C78] text-white cursor-pointer border-0"
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-[#119C78] text-white cursor-pointer border-0"
                   aria-label="Send chat"
                 >
                   <Send size={13} />

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   ArrowDown,
@@ -54,7 +55,6 @@ import { Area, Btn, Field, Modal, Pick, Text } from './ui';
 const SECTION_SEL = '[data-bw-section], .bw-card, .swk-tint-panel, .swk-tint-card, .bw-glossy-black, section';
 export const TOGGLE_PAGE_EDIT = 'bw:toggle-page-edit';
 export const PAGE_EDIT_STATE_EVENT = 'bw:page-edit-state';
-export const STICKY_BOARD_UPDATED = 'bw:sticky-board-updated';
 
 const EMPTY: PageLayout = {
   hidden: [],
@@ -437,7 +437,6 @@ export function PageSections({ children }: { children: React.ReactNode }) {
         toast(errBody.error || `Could not save page customisation (${r?.status ?? 'network'})`, 'err');
       } else {
         setSavingState('saved');
-        window.dispatchEvent(new Event(STICKY_BOARD_UPDATED));
         setTimeout(() => setSavingState('idle'), 1800);
       }
     },
@@ -562,7 +561,6 @@ export function PageSections({ children }: { children: React.ReactNode }) {
       }),
     }).catch(() => null);
     if (r?.ok) {
-      window.dispatchEvent(new Event(STICKY_BOARD_UPDATED));
       toast('Sticky note moved to the Home 3-Sticky-Note Board!');
     } else {
       toast('Could not move sticky note', 'err');
@@ -1305,115 +1303,117 @@ export function PageSections({ children }: { children: React.ReactNode }) {
         );
       })}
 
-      {editing && (
-        <>
-          {inspectMode === 'sections' && (
-            <div className="pointer-events-none fixed inset-0 z-[80] no-print" aria-hidden>
-              {found.map((f) => {
-                const r = rects[f.key];
-                if (!r || r.width < 40 || r.height < 24 || r.bottom < 0 || r.top > window.innerHeight) return null;
-                const off = layout.hidden.includes(f.key);
-                const renamedTitle = layout.renamed?.[f.key]?.title;
-                return (
-                  <div
-                    key={f.key}
-                    className="absolute rounded-[12px] border-2 border-dashed"
-                    style={{ left: r.left, top: r.top, width: r.width, height: r.height, borderColor: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
-                  >
-                    <div className="pointer-events-auto absolute end-1 top-1 flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setStylingSection({
-                            found: f,
-                            heading: renamedTitle || f.label,
-                            style: { ...(layout.sectionStyles?.[f.key] ?? {}) },
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-full border-0 bg-[#070e1a] px-2.5 py-1 text-[11px] font-semibold text-[#ecd9a2] shadow cursor-pointer"
-                        title="Edit heading, colors, border, radius & 21st.dev accent"
-                      >
-                        <Edit3 size={11} /> Style &amp; Rename
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggle(f.key)}
-                        className="inline-flex max-w-[200px] items-center gap-1 truncate rounded-full border-0 px-2.5 py-1 text-[11px] font-semibold text-white shadow cursor-pointer"
-                        style={{ background: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
-                        title={off ? 'Hidden for everyone — click to show' : 'Click to hide for everyone'}
-                      >
-                        {off ? <EyeOff size={12} /> : <Eye size={12} />} {off ? 'Show' : 'Hide'} · {renamedTitle || f.label}
-                      </button>
+      {editing && typeof document !== 'undefined' &&
+        createPortal(
+          <>
+            {inspectMode === 'sections' && (
+              <div className="pointer-events-none fixed inset-0 z-[108] no-print" aria-hidden>
+                {found.map((f) => {
+                  const r = rects[f.key];
+                  if (!r || r.width < 40 || r.height < 24 || r.bottom < 0 || r.top > window.innerHeight) return null;
+                  const off = layout.hidden.includes(f.key);
+                  const renamedTitle = layout.renamed?.[f.key]?.title;
+                  return (
+                    <div
+                      key={f.key}
+                      className="absolute rounded-[12px] border-2 border-dashed"
+                      style={{ left: r.left, top: r.top, width: r.width, height: r.height, borderColor: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
+                    >
+                      <div className="pointer-events-auto absolute end-1 top-1 flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setStylingSection({
+                              found: f,
+                              heading: renamedTitle || f.label,
+                              style: { ...(layout.sectionStyles?.[f.key] ?? {}) },
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border-0 bg-[#070e1a] px-2.5 py-1 text-[11px] font-semibold text-[#ecd9a2] shadow cursor-pointer"
+                          title="Edit heading, colors, border, radius & 21st.dev accent"
+                        >
+                          <Edit3 size={11} /> Style &amp; Rename
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggle(f.key)}
+                          className="inline-flex max-w-[200px] items-center gap-1 truncate rounded-full border-0 px-2.5 py-1 text-[11px] font-semibold text-white shadow cursor-pointer"
+                          style={{ background: off ? 'var(--bw-danger)' : 'var(--bw-primary)' }}
+                          title={off ? 'Hidden for everyone — click to show' : 'Click to hide for everyone'}
+                        >
+                          {off ? <EyeOff size={12} /> : <Eye size={12} />} {off ? 'Show' : 'Hide'} · {renamedTitle || f.label}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Floating Edit UI Command Bar */}
-          <div className="fixed bottom-5 left-1/2 z-[85] flex -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full bg-[#070e1a] border border-[#d7b158]/40 px-4 py-2 text-[11.5px] font-semibold text-white shadow-2xl no-print max-w-[96vw]">
-            <span className="text-[#ecd9a2] font-bold">Edit UI ({page})</span>
-            <div className="inline-flex rounded-full bg-white/10 p-0.5">
-              <button
-                type="button"
-                onClick={() => setInspectMode('elements')}
-                className={`rounded-full border-0 px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                  inspectMode === 'elements' ? 'bg-[#d7b158] text-[#070e1a]' : 'bg-transparent text-slate-200'
-                }`}
-              >
-                Click Any Element
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectMode('sections')}
-                className={`rounded-full border-0 px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                  inspectMode === 'sections' ? 'bg-[#d7b158] text-[#070e1a]' : 'bg-transparent text-slate-200'
-                }`}
-              >
-                Sections ({found.length})
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={() => openNewSectionModal('top')}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#0e6954] px-3 py-1 text-white font-bold cursor-pointer"
-            >
-              <Plus size={12} /> Add Section
-            </button>
-            <button
-              type="button"
-              onClick={pasteFreeStickyAnywhere}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-[#ecd9a2] px-3 py-1 text-[#070e1a] font-bold cursor-pointer"
-            >
-              <StickyNoteIcon size={12} /> Paste Sticky
-            </button>
-            {(Object.keys(layout.elementStyles ?? {}).length > 0 ||
-              Object.keys(layout.sectionStyles ?? {}).length > 0 ||
-              Object.keys(layout.renamed ?? {}).length > 0 ||
-              layout.hidden.length > 0) && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!window.confirm('Reset all element text/style overrides, renames, and hidden sections on this page?')) return;
-                  save({ ...layout, hidden: [], renamed: {}, textOverrides: {}, elementStyles: {}, sectionStyles: {} }, true);
-                  toast('Page element & section overrides reset to default');
-                }}
-                className="inline-flex items-center gap-1 rounded-full border-0 bg-red-600/80 hover:bg-red-600 px-2.5 py-1 text-white text-[11px] font-bold cursor-pointer"
-              >
-                Reset Page
-              </button>
+                  );
+                })}
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className="inline-flex items-center gap-1 rounded-full border-0 bg-white/15 hover:bg-white/25 px-3 py-1 text-white cursor-pointer"
-            >
-              <X size={13} /> Done
-            </button>
-          </div>
-        </>
-      )}
+
+            {/* Floating Edit UI Command Bar — portaled and lifted clear of mobile tab bar & SIP dock */}
+            <div className="fixed bottom-[calc(124px+env(safe-area-inset-bottom,0px))] min-[769px]:bottom-5 left-1/2 z-[112] flex -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl sm:rounded-full bg-[#070e1a] border border-[#d7b158]/40 px-3.5 py-2 text-[11.5px] font-semibold text-white shadow-2xl no-print w-[calc(100vw-1.5rem)] sm:w-auto max-w-[96vw]">
+              <span className="text-[#ecd9a2] font-bold">Edit UI ({page})</span>
+              <div className="inline-flex rounded-full bg-white/10 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setInspectMode('elements')}
+                  className={`rounded-full border-0 px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                    inspectMode === 'elements' ? 'bg-[#d7b158] text-[#070e1a]' : 'bg-transparent text-slate-200'
+                  }`}
+                >
+                  Click Any Element
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectMode('sections')}
+                  className={`rounded-full border-0 px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                    inspectMode === 'sections' ? 'bg-[#d7b158] text-[#070e1a]' : 'bg-transparent text-slate-200'
+                  }`}
+                >
+                  Sections ({found.length})
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => openNewSectionModal('top')}
+                className="inline-flex items-center gap-1 rounded-full border-0 bg-[#0e6954] px-3 py-1 text-white font-bold cursor-pointer"
+              >
+                <Plus size={12} /> Add Section
+              </button>
+              <button
+                type="button"
+                onClick={pasteFreeStickyAnywhere}
+                className="inline-flex items-center gap-1 rounded-full border-0 bg-[#ecd9a2] px-3 py-1 text-[#070e1a] font-bold cursor-pointer"
+              >
+                <StickyNoteIcon size={12} /> Paste Sticky
+              </button>
+              {(Object.keys(layout.elementStyles ?? {}).length > 0 ||
+                Object.keys(layout.sectionStyles ?? {}).length > 0 ||
+                Object.keys(layout.renamed ?? {}).length > 0 ||
+                layout.hidden.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm('Reset all element text/style overrides, renames, and hidden sections on this page?')) return;
+                    save({ ...layout, hidden: [], renamed: {}, textOverrides: {}, elementStyles: {}, sectionStyles: {} }, true);
+                    toast('Page element & section overrides reset to default');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border-0 bg-red-600/80 hover:bg-red-600 px-2.5 py-1 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  Reset Page
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setEditing(false)}
+                className="inline-flex items-center gap-1 rounded-full border-0 bg-white/15 hover:bg-white/25 px-3 py-1 text-white cursor-pointer"
+              >
+                <X size={13} /> Done
+              </button>
+            </div>
+          </>,
+          document.body,
+        )}
 
       {/* Live Click-Any-Element Visual & Text Editor Modal */}
       {selectedEl && (

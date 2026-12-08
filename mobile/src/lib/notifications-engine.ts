@@ -88,19 +88,42 @@ let registeredExpoToken: string | null = null;
 const seenNotificationIds = new Set<string>();
 let initialSyncDone = false;
 
-/** Maps web OS hrefs (/os/coordinator, /os/approvals, etc.) to native Expo Router paths. */
+/** Maps web OS hrefs (/os/coordinator, /os/approvals, /os/corner?tab=approvals, etc.) to native Expo Router paths. */
 export function mapWebHrefToNativeRoute(href: string | undefined | null): string {
   const clean = String(href || '').trim();
   if (!clean) return '/notifications';
-  if (clean.startsWith('/approvals') || clean.startsWith('/os/approvals')) return '/approvals';
+  if (
+    clean.startsWith('/approvals') ||
+    clean.startsWith('/os/approvals') ||
+    clean.startsWith('/os/corner?tab=approvals') ||
+    clean.startsWith('/os/command-center?tab=approvals')
+  ) {
+    return '/approvals';
+  }
   if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
-  if (clean.startsWith('/day-close')) return '/day-close';
-  if (clean.startsWith('/os/inside') || clean.startsWith('/inbox')) return '/inbox';
-  if (clean.startsWith('/os/coordinator') || clean.startsWith('/os/pipeline') || clean.startsWith('/pipeline')) return '/pipeline';
+  if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
+  if (clean.startsWith('/os/inside') || clean.startsWith('/os/messages') || clean.startsWith('/inbox')) return '/inbox';
+  if (
+    clean.startsWith('/os/coordinator') ||
+    clean.startsWith('/os/pipeline') ||
+    clean.startsWith('/os/crm') ||
+    clean.startsWith('/os/sales') ||
+    clean.startsWith('/pipeline')
+  ) {
+    return '/pipeline';
+  }
   if (clean.startsWith('/os/digital-cards') || clean.startsWith('/digital-card')) return '/digital-card';
-  if (clean.startsWith('/os/calculator') || clean.startsWith('/calculator')) return '/calculator';
+  if (clean.startsWith('/os/calculator') || clean.startsWith('/os/mortgage-desk') || clean.startsWith('/calculator')) return '/calculator';
   if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks')) return '/tasks';
-  if (clean.startsWith('/case/') || clean.startsWith('/thread/') || clean.startsWith('/call/')) return clean;
+  if (clean.startsWith('/os/employees') || clean.startsWith('/os/staff-master') || clean.startsWith('/team')) return '/team';
+  if (clean.startsWith('/os/office') || clean.startsWith('/office/')) {
+    if (clean.includes('warning')) return '/office/warnings';
+    if (clean.includes('commission')) return '/office/commissions';
+    if (clean.includes('invoice')) return '/office/invoices';
+    if (clean.includes('board')) return '/office/board';
+    return '/office/notes';
+  }
+  if (clean.startsWith('/case/') || clean.startsWith('/thread/') || clean.startsWith('/call/') || clean.startsWith('/staff/')) return clean;
   return '/notifications';
 }
 
@@ -236,14 +259,14 @@ export async function registerDeviceForPushNotifications(): Promise<{
 }
 
 export async function unregisterDevicePushToken(): Promise<void> {
+  seenNotificationIds.clear();
+  initialSyncDone = false;
   if (Platform.OS !== 'web') {
     await Notifications.setBadgeCountAsync(0).catch(() => {});
   }
   if (!registeredExpoToken) return;
   const tok = registeredExpoToken;
   registeredExpoToken = null;
-  seenNotificationIds.clear();
-  initialSyncDone = false;
   await api('/notifications/device-token', {
     method: 'DELETE',
     body: { token: tok },
@@ -263,8 +286,9 @@ export async function syncLiveNotificationsAndBadge(): Promise<number> {
     ]);
     const items = res.notifications ?? [];
     const unread = items.filter((n) => !n.is_read);
+    const totalBadge = unread.length + (chat.totalUnread ?? 0);
     // App icon badge = unread alerts + unread chat messages (muted chats excluded server-side).
-    await Notifications.setBadgeCountAsync(unread.length + (chat.totalUnread ?? 0)).catch(() => {});
+    await Notifications.setBadgeCountAsync(totalBadge).catch(() => {});
 
     if (!initialSyncDone) {
       for (const n of items) seenNotificationIds.add(n.id);
@@ -282,7 +306,7 @@ export async function syncLiveNotificationsAndBadge(): Promise<number> {
           title: n.title,
           body: n.body || 'Tap to view inside Betterway OS',
           sound: 'default',
-          badge: unread.length,
+          badge: totalBadge,
           categoryIdentifier: 'bw_case_action',
           data: {
             url: mapWebHrefToNativeRoute(n.href),

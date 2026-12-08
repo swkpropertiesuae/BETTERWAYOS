@@ -66,7 +66,7 @@ export function LiveBankMarquee({ compact = false }: { compact?: boolean }) {
           </div>
         </div>
         <Link
-          href="/os/mortgage-desk?tab=rates"
+          href="/os/mortgage-desk?tab=matcher"
           title={`Live Snapshot v${snapshot.version} · CBUAE EIBOR ${snapshot.eibor.asOfDate}`}
           className="hidden md:inline-flex shrink-0 px-3.5 py-2 text-[11px] font-semibold text-[var(--bw-primary)] hover:underline border-s border-[var(--bw-line)]"
         >

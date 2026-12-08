@@ -6,6 +6,11 @@
    ===================================================================================== */
 
 @layer components {
+  :root {
+    --bw-shell-top: 58px;
+    --bw-shell-bottom: 0px;
+  }
+
   .swk-app {
     position: relative;
     display: flex;
@@ -16,7 +21,6 @@
   }
   .swk-main-col {
     position: relative;
-    z-index: 1;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -48,7 +52,7 @@
     align-items: center;
     gap: 7px;
     height: 34px;
-    padding: 0 12px;
+    padding: 0 11px;
     border-radius: 9999px;
     border: 1px solid rgba(215, 177, 88, 0.45);
     background: linear-gradient(135deg, #053529 0%, #0a5443 58%, #0e6954 100%);
@@ -70,15 +74,11 @@
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 18px clamp(16px, 2vw, 28px) 84px;
+    padding: 18px clamp(16px, 2vw, 28px) 92px;
     position: relative;
     scroll-behavior: smooth;
     min-width: 0;
     background: transparent;
-  }
-  .swk-main > * {
-    position: relative;
-    z-index: 1;
   }
   .swk-main .grid > * {
     min-width: 0;
@@ -114,10 +114,11 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 6px;
+    padding: 4px 4px;
     border-radius: 14px;
     transition: background 0.18s var(--ease);
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
   }
   .swk-top-brand:hover {
     background: rgba(7, 14, 26, 0.05);
@@ -128,8 +129,9 @@
     object-fit: contain;
   }
   .swk-top-brand .word {
-    height: 26px;
+    height: 30px;
     width: auto;
+    max-width: 148px;
     object-fit: contain;
   }
   .swk-top-title {
@@ -346,14 +348,37 @@
     position: absolute;
     right: 0;
     top: calc(100% + 8px);
-    min-width: 268px;
+    min-width: min(268px, calc(100vw - 24px));
     max-width: min(380px, calc(100vw - 24px));
+    max-height: calc(100dvh - var(--bw-shell-top, 58px) - 20px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 6px;
     border-radius: 20px;
     background: var(--bw-card);
     border: 1px solid var(--bw-line-strong);
-    z-index: 80;
+    z-index: 100;
     box-shadow: 0 22px 48px -16px rgba(10, 36, 28, 0.34);
+  }
+  .swk-menu.swk-menu-notice {
+    width: 392px;
+    max-width: calc(100vw - 24px);
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  @media (max-width: 639px) {
+    .swk-menu.swk-menu-notice {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      top: calc(var(--bw-shell-top, 54px) + 8px);
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      max-height: calc(100dvh - var(--bw-shell-top, 54px) - var(--bw-shell-bottom, 64px) - 24px);
+    }
   }
   .swk-menu a,
   .swk-menu button.item {
@@ -687,26 +712,6 @@
     border-left: 1px solid var(--bw-glass-rim);
   }
 
-  /* ------------------------------------------------ Coordinated Desktop Bottom-Right Dock Rail */
-  .swk-dock-rail {
-    position: fixed;
-    bottom: 16px;
-    right: 20px;
-    z-index: 65;
-    display: none;
-    align-items: flex-end;
-    gap: 10px;
-    pointer-events: none;
-  }
-  .swk-dock-rail > * {
-    pointer-events: auto;
-  }
-  @media (min-width: 768px) {
-    .swk-dock-rail {
-      display: flex;
-    }
-  }
-
   /* ------------------------------------------------ Live Notifications (Corbel Frosted Glass Cards) */
   .swk-live-stack {
     position: fixed;
@@ -853,22 +858,22 @@
     }
   }
 
-  /* ------------------------------------------------ Mobile Bottom Navigation */
-  .swk-mobile-bottom-nav {
-    display: none;
-  }
   @media (max-width: 768px) {
     .swk-top {
       height: 54px;
-      padding: 0 12px;
-      gap: 8px;
+      padding: 0 10px;
+      gap: 6px;
     }
     .swk-top-brand .icon {
-      height: 28px;
-      width: 28px;
+      height: 26px;
+      width: 26px;
+    }
+    .swk-top-brand .word {
+      height: 24px;
+      max-width: 118px;
     }
     .swk-main {
-      padding: 14px 14px calc(92px + env(safe-area-inset-bottom, 0px));
+      padding: 14px 12px calc(124px + env(safe-area-inset-bottom, 0px));
     }
     .swk-hide-sm {
       display: none !important;
@@ -895,72 +900,48 @@
       left: 12px;
       width: auto;
     }
-    .swk-mobile-bottom-nav {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 55;
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      align-items: center;
-      height: calc(60px + env(safe-area-inset-bottom, 0px));
-      padding: 4px 8px env(safe-area-inset-bottom, 0px);
-      background: var(--bw-panel);
-      border-top: 1px solid var(--bw-panel-raised);
+    .bw-nav-popup-trigger {
+      padding: 0 9px;
+      gap: 5px;
     }
-    .swk-mnav-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      height: 48px;
-      border: 0;
-      border-radius: 7px;
-      background: transparent;
-      color: rgba(255, 255, 255, 0.72);
-      font-size: 10.5px;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background 0.14s var(--ease), color 0.14s var(--ease);
+  }
+
+  @media (max-width: 480px) {
+    .swk-top {
+      padding: 0 8px;
+      gap: 4px;
     }
-    .swk-mnav-item:hover {
-      color: #ffffff;
+    .swk-top-brand {
+      padding: 2px;
     }
-    .swk-mnav-item.active {
-      background: rgba(227, 196, 124, 0.18);
-      color: #ffffff;
+    .swk-top-brand .word {
+      height: 21px;
+      max-width: 96px;
     }
-    .swk-mnav-item.active svg {
-      color: var(--bw-gold-soft);
+    .swk-top .swk-back-btn {
+      padding: 0 8px;
+      min-width: 32px;
+      min-height: 32px;
     }
-    .swk-mnav-orb {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      transform: translateY(-10px);
-      text-decoration: none;
-      border: 0;
-      background: transparent;
-      cursor: pointer;
+    .swk-top .bw-guide-toggle {
+      padding: 0 7px;
+      gap: 4px;
+      height: 32px;
     }
-    .swk-mnav-orb-btn {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      background: var(--bw-gold-soft);
-      color: var(--bw-panel);
-      border: 3px solid var(--card);
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.25);
-      transition: transform 0.14s var(--ease);
+    .swk-top .bw-guide-toggle .bw-guide-switch-track,
+    .swk-top .bw-guide-toggle .bw-guide-status-lbl {
+      display: none;
     }
-    .swk-mnav-orb:active .swk-mnav-orb-btn {
-      transform: scale(0.95);
+    .swk-tbtn,
+    .swk-avatar,
+    .swk-search-pill {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+    }
+    .bw-nav-popup-trigger {
+      height: 32px;
+      padding: 0 8px;
     }
   }
 
@@ -968,8 +949,7 @@
     .swk-top,
     .swk-app-sidebar,
     .swk-workflow-bar,
-    .swk-dock-rail,
-    .swk-mobile-bottom-nav,
+    .swk-tabbar,
     .swk-live-stack,
     .swk-atmosphere,
     .no-print {
@@ -997,12 +977,12 @@
     display: none;
   }
   @media (max-width: 768px) {
-    /* The old full-width dock and raised QR box are gone. */
-    .swk-mobile-bottom-nav {
-      display: none !important;
+    :root {
+      --bw-shell-top: 54px;
+      --bw-shell-bottom: calc(64px + var(--swk-sb));
     }
 
-    /* Locked to the bottom edge; adapts seamlessly to light & dark Fernly tokens. */
+    /* Locked to the bottom edge; adapts seamlessly to light & dark Sovereign DIFC tokens. */
     .swk-tabbar {
       display: block;
       position: fixed;
@@ -1116,9 +1096,9 @@
       background: var(--bw-gold-soft);
     }
 
-    /* Room for the floating bar under the last item on every page. */
+    /* Room for the bottom tab bar + floating SIP dock pill under the last item on every page. */
     .swk-main {
-      padding-bottom: calc(82px + var(--swk-sb));
+      padding-bottom: calc(124px + var(--swk-sb));
     }
   }
 }

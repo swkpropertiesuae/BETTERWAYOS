@@ -3,9 +3,47 @@ import { noteDataChange } from '@/lib/live/data-changes';
 
 const WRITE_METHODS = new Set(['insert', 'update', 'upsert', 'delete']);
 
+function wrapWriteBuilder(query: unknown, table: string, initialPayload: unknown): unknown {
+  if (!query || typeof query !== 'object') return query;
+  const capturedKeys: string[] = [];
+  const wrap = (target: object): object =>
+    new Proxy(target, {
+      get(obj, prop) {
+        const value = Reflect.get(obj, prop, obj);
+        if (typeof value !== 'function') return value;
+        if (prop === 'then') {
+          return (onFulfilled?: (v: unknown) => unknown, onRejected?: (e: unknown) => unknown) =>
+            (value as (a?: unknown, b?: unknown) => unknown).call(
+              obj,
+              (res: unknown) => {
+                const hasError = Boolean(res && typeof res === 'object' && 'error' in res && (res as { error?: unknown }).error);
+                if (!hasError) {
+                  noteDataChange(table, capturedKeys.length > 0 ? capturedKeys : initialPayload);
+                }
+                return typeof onFulfilled === 'function' ? onFulfilled(res) : res;
+              },
+              onRejected,
+            );
+        }
+        return (...args: unknown[]) => {
+          if (table === 'app_settings' && prop === 'eq' && args[0] === 'key' && typeof args[1] === 'string') {
+            capturedKeys.push(args[1]);
+          } else if (table === 'app_settings' && prop === 'in' && args[0] === 'key' && Array.isArray(args[1])) {
+            for (const item of args[1]) {
+              if (typeof item === 'string') capturedKeys.push(item);
+            }
+          }
+          const next = (value as (...a: unknown[]) => unknown).apply(obj, args);
+          return next && typeof next === 'object' ? wrap(next) : next;
+        };
+      },
+    });
+  return wrap(query);
+}
+
 /**
  * Wraps the client so every insert / update / upsert / delete is noted for a live "data changed" ping
- * (see lib/live/data-changes.ts). Reads and storage calls pass straight through.
+ * after the write succeeds (see lib/live/data-changes.ts). Reads and storage calls pass straight through.
  */
 function withLiveChangeNotes(client: SupabaseClient): SupabaseClient {
   return new Proxy(client, {
@@ -19,8 +57,8 @@ function withLiveChangeNotes(client: SupabaseClient): SupabaseClient {
             if (typeof value !== 'function') return value;
             if (typeof p === 'string' && WRITE_METHODS.has(p)) {
               return (...args: unknown[]) => {
-                noteDataChange(table, p === 'insert' || p === 'upsert' ? args[0] : undefined);
-                return (value as (...a: unknown[]) => unknown).apply(b, args);
+                const next = (value as (...a: unknown[]) => unknown).apply(b, args);
+                return wrapWriteBuilder(next, table, p === 'insert' || p === 'upsert' ? args[0] : undefined);
               };
             }
             return (value as (...a: unknown[]) => unknown).bind(b);

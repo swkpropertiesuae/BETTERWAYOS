@@ -47,12 +47,22 @@ export default function FieldReport() {
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
 
   const snap = async () => {
-    const pic = await cam.current?.takePictureAsync({ quality: 0.8 });
-    if (!pic) return;
-    const ref = await ImageManipulator.manipulate(pic.uri).resize({ width: 1024 }).renderAsync();
-    const out = await ref.saveAsync({ compress: 0.55, format: SaveFormat.JPEG, base64: true });
-    if (out.base64) setPhotos((p) => [...p, `data:image/jpeg;base64,${out.base64}`].slice(0, MAX_PHOTOS));
-    if (photos.length + 1 >= MAX_PHOTOS) setCamOpen(false);
+    try {
+      const pic = await cam.current?.takePictureAsync({ quality: 0.8 });
+      if (!pic) return;
+      const ref = await ImageManipulator.manipulate(pic.uri).resize({ width: 1024 }).renderAsync();
+      const out = await ref.saveAsync({ compress: 0.55, format: SaveFormat.JPEG, base64: true });
+      if (out.base64) {
+        setPhotos((p) => {
+          const next = [...p, `data:image/jpeg;base64,${out.base64}`].slice(0, MAX_PHOTOS);
+          if (next.length >= MAX_PHOTOS) setCamOpen(false);
+          return next;
+        });
+      }
+    } catch (e) {
+      warn();
+      Alert.alert('Camera error', (e as Error).message);
+    }
   };
 
   const submit = async () => {
@@ -98,8 +108,8 @@ export default function FieldReport() {
       <Picker label="Meeting type" options={TYPES} value={reportType} onChange={setReportType} />
       <Picker label="Deal" options={DEALS} value={deal} onChange={setDeal} />
       <Field label="Building or project" value={f.buildingOrProject} onChangeText={set('buildingOrProject')} maxLength={300} />
-      <Row style={{ gap: space.md }}>
-        <View style={{ flex: 1 }}>
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 160 }}>
           <Field label="Community" value={f.community} onChangeText={set('community')} maxLength={300} />
         </View>
         <View style={{ width: 110 }}>
@@ -107,11 +117,11 @@ export default function FieldReport() {
         </View>
       </Row>
       <Picker label="Met with" options={ROLES} value={metRole} onChange={setMetRole} />
-      <Row style={{ gap: space.md }}>
-        <View style={{ flex: 1 }}>
+      <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, minWidth: 140 }}>
           <Field label="Name" value={f.metPersonName} onChangeText={set('metPersonName')} maxLength={300} />
         </View>
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 140 }}>
           <Field label="Phone" value={f.metPersonPhone} onChangeText={set('metPersonPhone')} keyboardType="phone-pad" maxLength={40} />
         </View>
       </Row>

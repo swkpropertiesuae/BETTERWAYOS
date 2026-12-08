@@ -171,7 +171,7 @@ export default function AcademyPage() {
         }
       />
 
-      <SubFeatureTabs sectionTitle="Academy & Knowledge" items={ACADEMY_TABS} activeId={tab} onSelect={setTab} />
+      <SubFeatureTabs sectionTitle="Academy & Knowledge" items={ACADEMY_TABS} activeId={tab} onSelect={setTab} visible />
 
       {/* 01 SELF-LEARNING ACADEMY */}
       {tab === 'academy' && (

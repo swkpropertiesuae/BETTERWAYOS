@@ -66,10 +66,23 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
 
   return {
     async start() {
+      if (stopped) return;
       h.onState('connecting');
       await room.connect(lk.url, lk.token);
+      if (stopped) {
+        await room.disconnect().catch(() => {});
+        return;
+      }
       await room.localParticipant.setMicrophoneEnabled(true);
+      if (stopped) {
+        await room.disconnect().catch(() => {});
+        return;
+      }
       if (call.video) await room.localParticipant.setCameraEnabled(true, { facingMode: 'user' });
+      if (stopped) {
+        await room.disconnect().catch(() => {});
+        return;
+      }
       setNativeSpeaker(call.video); // video calls start on the loudspeaker, voice on the earpiece
       reportLocal();
       report();

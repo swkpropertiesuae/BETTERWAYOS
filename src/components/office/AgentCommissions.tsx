@@ -367,7 +367,8 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
                 {c.payments.length === 0 ? (
                   <p className="m-0 text-[12px] text-[#5b6d66]">No payments recorded yet.</p>
                 ) : (
-                  <table className="w-full border-collapse text-[12px]">
+                  <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] border-collapse text-[12px]">
                     <thead>
                       <tr className="bg-[#167D62] text-left text-white">
                         <th className="px-2 py-1.5">Date</th>
@@ -403,6 +404,7 @@ function CommissionDetail({ c, admin, onClose, onSave }: { c: AgentCommission; a
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 )}
               </div>
             )}

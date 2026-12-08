@@ -242,7 +242,7 @@ export function CustomiseUiDrawer({
       subHeader={
         <>
           {/* Live Interactive Quick-Launch Bar + Search + Live Workspace Popup */}
-          <div className="px-4 py-2.5 bg-[#fbfaf7] dark:bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap items-center gap-2">
+          <div className="px-3.5 sm:px-4 py-2.5 bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[140px]">
               <Search size={13} className="absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
               <input
@@ -250,7 +250,7 @@ export function CustomiseUiDrawer({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search themes, fonts…"
-                className="w-full h-8 ps-8 pe-3 rounded-lg border border-[var(--bw-line)] bg-white text-[11.5px] text-[#0b1320] outline-none focus:border-[var(--bw-primary)]"
+                className="w-full h-8 ps-8 pe-3 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] text-[11.5px] text-[var(--bw-ink)] outline-none focus:border-[var(--bw-primary)]"
               />
             </div>
             <button
@@ -276,8 +276,8 @@ export function CustomiseUiDrawer({
             </button>
           </div>
 
-          {/* 7 Studio Category Tabs */}
-          <div className="grid grid-cols-7 gap-1 p-1.5 bg-[#f1efe9] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[10px] font-extrabold">
+          {/* 7 Studio Category Tabs — horizontal scroll on narrow screens so labels never clip */}
+          <div className="flex overflow-x-auto sm:grid sm:grid-cols-7 gap-1 p-1.5 bg-[var(--bw-bg)] dark:bg-[var(--bw-card)] border-b border-[var(--bw-line)] text-[10px] font-extrabold">
             {(
               [
                 ['themes', 'Themes', Palette],
@@ -295,10 +295,10 @@ export function CustomiseUiDrawer({
                   key={id}
                   type="button"
                   onClick={() => setTab(id)}
-                  className={`py-2 px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
+                  className={`min-w-[64px] sm:min-w-0 shrink-0 py-2 px-1.5 sm:px-1 rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition ${
                     active
                       ? 'bg-[#070e1a] text-[#ecd9a2] shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-white'
+                      : 'text-[var(--bw-body)] hover:bg-[var(--bw-card)]'
                   }`}
                 >
                   <Icon size={13} />
@@ -310,7 +310,7 @@ export function CustomiseUiDrawer({
         </>
       }
       footer={
-        <div className="px-5 py-3 border-t border-[var(--bw-line)] bg-[#faf5e8] dark:bg-[var(--bw-card)] flex items-center justify-between text-[11px]">
+        <div className="px-4 sm:px-5 py-3 border-t border-[var(--bw-line)] bg-[var(--bw-gold-tint)] dark:bg-[var(--bw-card)] flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <span className="text-[var(--bw-muted)] font-semibold">
             Live &amp; saved globally · Only Owners &amp; Admin can edit
           </span>
@@ -345,7 +345,7 @@ export function CustomiseUiDrawer({
                       className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer border transition ${
                         presetCat === cat
                           ? 'bg-[#070e1a] text-[#ecd9a2] border-[#070e1a]'
-                          : 'bg-white border-[var(--bw-line)] text-slate-700 hover:border-[var(--bw-primary)]'
+                          : 'bg-[var(--bw-card)] border-[var(--bw-line)] text-[var(--bw-body)] hover:border-[var(--bw-primary)]'
                       }`}
                     >
                       {cat}
@@ -353,7 +353,7 @@ export function CustomiseUiDrawer({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 max-h-[290px] overflow-y-auto pe-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[290px] overflow-y-auto pe-1">
                   {filteredPresets.map((p) => {
                     const active = config.presetId === p.id;
                     return (
@@ -363,8 +363,8 @@ export function CustomiseUiDrawer({
                         onClick={() => update({ presetId: p.id, ...p.patch })}
                         className={`p-2.5 rounded-xl border text-start transition cursor-pointer ${
                           active
-                            ? 'border-[#d7b158] bg-[#faf5e8] ring-1 ring-[#d7b158]'
-                            : 'border-[var(--bw-line)] bg-white dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
+                            ? 'border-[#d7b158] bg-[#faf5e8] dark:bg-[rgba(215,177,88,0.16)] ring-1 ring-[#d7b158]'
+                            : 'border-[var(--bw-line)] bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] hover:border-[var(--bw-primary)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 mb-1">
@@ -377,15 +377,15 @@ export function CustomiseUiDrawer({
                               />
                             ))}
                           </div>
-                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/5 text-slate-600">
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--bw-soft)] text-[var(--bw-muted)]">
                             {p.category}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-[11px] leading-tight text-slate-900 dark:text-white truncate">
+                          <span className="font-bold text-[11px] leading-tight text-[var(--bw-ink)] truncate">
                             {p.name}
                           </span>
-                          {active && <Check size={12} className="text-[#0e6954] shrink-0" />}
+                          {active && <Check size={12} className="text-[#0e6954] dark:text-[#ecd9a2] shrink-0" />}
                         </div>
                       </button>
                     );
@@ -398,7 +398,7 @@ export function CustomiseUiDrawer({
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   10 Canvas Background Patterns (21st.dev)
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {CANVAS_PATTERN_OPTIONS.map((pat) => (
                     <button
                       key={pat.id}
@@ -413,9 +413,9 @@ export function CustomiseUiDrawer({
                     </button>
                   ))}
                 </div>
-                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7] p-2.5 cursor-pointer">
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-2.5 cursor-pointer">
                   <div>
-                    <div className="font-bold text-[#0b1320] text-[11px]">Ambient Motion Orbs</div>
+                    <div className="font-bold text-[var(--bw-ink)] text-[11px]">Ambient Motion Orbs</div>
                     <div className="text-[10px] text-[var(--bw-muted)]">Subtle emerald &amp; gold floating canvas aura</div>
                   </div>
                   <input
@@ -452,10 +452,10 @@ export function CustomiseUiDrawer({
                   ).map(([field, label, isBg]) => (
                     <div
                       key={field}
-                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7]/80"
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)]"
                     >
-                      <span className="font-semibold text-[11px] text-[#0b1320]">{label}</span>
-                      <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-[11px] text-[var(--bw-ink)] min-w-0 truncate">{label}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
                         <input
                           type="color"
                           value={config[field]}
@@ -467,7 +467,7 @@ export function CustomiseUiDrawer({
                             } as Partial<UiCustomConfig>)
                           }
                           aria-label={label}
-                          className="size-7 rounded-md border border-black/15 bg-white cursor-pointer"
+                          className="size-7 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card)] cursor-pointer"
                         />
                         <input
                           type="text"
@@ -479,7 +479,7 @@ export function CustomiseUiDrawer({
                               ...(isBg ? { useCustomBgSolid: true } : {}),
                             } as Partial<UiCustomConfig>)
                           }
-                          className="w-20 h-7 px-2 rounded-md border border-[var(--bw-line)] bg-white font-mono-num text-[11px] text-[#0b1320]"
+                          className="w-20 h-7 px-2 rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] font-mono-num text-[11px] text-[var(--bw-ink)]"
                         />
                       </div>
                     </div>
@@ -505,7 +505,7 @@ export function CustomiseUiDrawer({
                       className={`px-3 py-2 rounded-xl border text-start cursor-pointer flex items-center justify-between gap-2 ${
                         config.fontFamily === f.id
                           ? 'bg-[#070e1a] text-white border-[#d7b158]'
-                          : 'bg-white border-[var(--bw-line)] text-[#0b1320] hover:border-[var(--bw-primary)]'
+                          : 'bg-[var(--bw-card)] border-[var(--bw-line)] text-[var(--bw-ink)] hover:border-[var(--bw-primary)]'
                       }`}
                     >
                       <div className="min-w-0">
@@ -527,7 +527,7 @@ export function CustomiseUiDrawer({
                 <select
                   value={config.headingFontFamily}
                   onChange={(e) => update({ headingFontFamily: e.target.value as FontFamilyChoice })}
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-white text-xs font-bold text-[#0b1320]"
+                  className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] text-xs font-bold text-[var(--bw-ink)]"
                 >
                   {FONT_FAMILY_OPTIONS.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -542,7 +542,7 @@ export function CustomiseUiDrawer({
                   <span className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                     Global Font Size Scale
                   </span>
-                  <span className="font-mono-num font-extrabold text-[#0b1320]">{config.fontSizePct}%</span>
+                  <span className="font-mono-num font-extrabold text-[var(--bw-ink)]">{config.fontSizePct}%</span>
                 </div>
                 <input
                   type="range"
@@ -553,7 +553,7 @@ export function CustomiseUiDrawer({
                   onChange={(e) => update({ fontSizePct: Number(e.target.value) })}
                   className="w-full accent-[var(--bw-primary)] cursor-pointer"
                 />
-                <div className="grid grid-cols-6 gap-1">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-1">
                   {[
                     ['XS', 88],
                     ['Sm', 94],
@@ -768,9 +768,9 @@ export function CustomiseUiDrawer({
                     </button>
                   ))}
                 </div>
-                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7] p-2.5 cursor-pointer">
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-2.5 cursor-pointer">
                   <div>
-                    <div className="font-bold text-[#0b1320] text-[11px]">Card Motion &amp; Shimmer Animations</div>
+                    <div className="font-bold text-[var(--bw-ink)] text-[11px]">Card Motion &amp; Shimmer Animations</div>
                     <div className="text-[10px] text-[var(--bw-muted)]">Welcome card beam sweep &amp; subtle orbital arc motion (off by default)</div>
                   </div>
                   <input
@@ -779,7 +779,7 @@ export function CustomiseUiDrawer({
                     onChange={(e) => update({ cardMotionEnabled: e.target.checked })}
                   />
                 </label>
-                <div className="grid grid-cols-5 gap-1">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                   {(['tight', 'compact', 'balanced', 'spacious', 'executive'] as DensityChoice[]).map((d) => (
                     <button key={d} type="button" onClick={() => update({ density: d })} className={chipBtn(config.density === d)}>
                       <span className="block text-center capitalize text-[10px]">{d}</span>
@@ -797,19 +797,19 @@ export function CustomiseUiDrawer({
                 <div className="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
                   8 Button Styles (incl. 21st.dev Shimmer &amp; Gradient Rim)
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {BUTTON_STYLE_OPTIONS.map((bs) => (
                     <button key={bs.id} type="button" onClick={() => update({ buttonStyle: bs.id })} className={chipBtn(config.buttonStyle === bs.id)}>
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate">{bs.label}</span>
-                        <span className={`text-[9px] px-1.5 py-0.5 rounded ${config.buttonStyle === bs.id ? 'bg-[#d7b158]/20 text-[#ecd9a2]' : 'bg-black/5 text-slate-600'}`}>
+                        <span className={`text-[9px] px-1.5 py-0.5 rounded ${config.buttonStyle === bs.id ? 'bg-[#d7b158]/20 text-[#ecd9a2]' : 'bg-[var(--bw-soft)] text-[var(--bw-muted)]'}`}>
                           {bs.tag}
                         </span>
                       </div>
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {(['sharp', 'rounded', 'soft', 'pill'] as ButtonShapeId[]).map((sh) => (
                     <button key={sh} type="button" onClick={() => update({ buttonShape: sh })} className={chipBtn(config.buttonShape === sh)}>
                       <span className="block text-center capitalize text-[10px]">Shape: {sh}</span>
@@ -887,8 +887,8 @@ export function CustomiseUiDrawer({
                     </p>
                   </div>
                 </div>
-                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-white p-2.5 cursor-pointer">
-                  <span className="font-bold text-[#0b1320] text-[11px]">Show Live Workspace Popup Button on Home Page</span>
+                <label className="flex items-center justify-between gap-2 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-2.5 cursor-pointer">
+                  <span className="font-bold text-[var(--bw-ink)] text-[11px]">Show Live Workspace Popup Button on Home Page</span>
                   <input
                     type="checkbox"
                     checked={Boolean(config.showLiveWorkspacePopup)}
@@ -909,7 +909,7 @@ export function CustomiseUiDrawer({
                   <Link
                     href="/os/sidebar"
                     onClick={onClose}
-                    className="px-3 py-1.5 rounded-full border border-[var(--bw-line-strong)] bg-white text-[#0b1320] text-[11px] font-bold no-underline"
+                    className="px-3 py-1.5 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] text-[var(--bw-ink)] text-[11px] font-bold no-underline"
                   >
                     Open Dedicated Sidebar Page →
                   </Link>
@@ -1034,7 +1034,7 @@ export function CustomiseUiDrawer({
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-4 gap-1 pt-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 pt-1">
                   {(['instant', 'snappy', 'smooth', 'calm'] as MotionSpeedId[]).map((ms) => (
                     <button
                       key={ms}
@@ -1053,9 +1053,9 @@ export function CustomiseUiDrawer({
               </div>
 
               {/* Export / Import JSON Theme */}
-              <div className="rounded-xl border border-[var(--bw-line)] bg-[#fbfaf7] p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[11px] text-[#0b1320] flex items-center gap-1.5">
+              <div className="rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-[11px] text-[var(--bw-ink)] flex items-center gap-1.5">
                     <Layers size={13} className="text-[var(--bw-primary)]" /> Theme Preset JSON Backup
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -1069,13 +1069,13 @@ export function CustomiseUiDrawer({
                     <button
                       type="button"
                       onClick={() => setShowJsonTools((v) => !v)}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--bw-line)] bg-white text-[#0b1320] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-ink)] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
                     >
                       <Upload size={11} /> Import
                     </button>
                   </div>
                 </div>
-                {jsonMsg && <p className="m-0 text-[10.5px] font-semibold text-[#0e6954]">{jsonMsg}</p>}
+                {jsonMsg && <p className="m-0 text-[10.5px] font-semibold text-[var(--bw-primary)]">{jsonMsg}</p>}
                 {showJsonTools && (
                   <div className="space-y-2">
                     <textarea
@@ -1083,7 +1083,7 @@ export function CustomiseUiDrawer({
                       value={importText}
                       onChange={(e) => setImportText(e.target.value)}
                       placeholder="Paste exported Betterway Theme JSON here…"
-                      className="w-full rounded-lg border border-[var(--bw-line)] bg-white p-2 font-mono text-[10.5px] text-[#0b1320]"
+                      className="w-full rounded-lg border border-[var(--bw-line)] bg-[var(--bw-card)] p-2 font-mono text-[10.5px] text-[var(--bw-ink)]"
                     />
                     <button
                       type="button"
@@ -1159,13 +1159,13 @@ export function CustomiseUiDrawer({
                         onDrop={() => dropAppOn(key)}
                         className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
                           pinned
-                            ? 'bg-[#faf5e8] border-[#d7b158]'
-                            : 'bg-white dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
+                            ? 'bg-[#faf5e8] dark:bg-[rgba(215,177,88,0.16)] border-[#d7b158]'
+                            : 'bg-[var(--bw-card)] dark:bg-[var(--bw-soft)] border-[var(--bw-line)]'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <GripVertical size={14} className="text-[var(--bw-muted)] shrink-0" />
-                          <span className="font-bold truncate text-slate-900 dark:text-white">
+                          <span className="font-bold truncate text-[var(--bw-ink)]">
                             {APP_LABEL_MAP[key] || key}
                           </span>
                         </div>
@@ -1173,7 +1173,7 @@ export function CustomiseUiDrawer({
                           <button
                             type="button"
                             onClick={() => moveApp(key, -1)}
-                            className="size-6 rounded-lg hover:bg-black/10 flex items-center justify-center cursor-pointer"
+                            className="size-6 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer"
                             title="Move up"
                           >
                             <ArrowUp size={12} />
@@ -1181,7 +1181,7 @@ export function CustomiseUiDrawer({
                           <button
                             type="button"
                             onClick={() => moveApp(key, 1)}
-                            className="size-6 rounded-lg hover:bg-black/10 flex items-center justify-center cursor-pointer"
+                            className="size-6 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center cursor-pointer"
                             title="Move down"
                           >
                             <ArrowDown size={12} />
@@ -1190,7 +1190,7 @@ export function CustomiseUiDrawer({
                             type="button"
                             onClick={() => togglePinApp(key)}
                             className={`size-7 rounded-lg flex items-center justify-center cursor-pointer ${
-                              pinned ? 'bg-[#070e1a] text-[#ecd9a2]' : 'hover:bg-black/10 text-slate-500'
+                              pinned ? 'bg-[#070e1a] text-[#ecd9a2]' : 'hover:bg-black/10 dark:hover:bg-white/10 text-[var(--bw-muted)]'
                             }`}
                             title={pinned ? 'Unpin app' : 'Pin app'}
                           >
@@ -1216,14 +1216,14 @@ export function CustomiseUiDrawer({
                 const flip = (k: string) =>
                   update({ hiddenNav: config.hiddenNav.includes(k) ? config.hiddenNav.filter((x) => x !== k) : [...config.hiddenNav, k] });
                 return (
-                  <div key={s.key} className="rounded-xl border border-[var(--bw-line)] p-3 space-y-1.5 bg-white">
-                    <label className="flex items-center gap-2 font-extrabold text-[#0b1320]">
+                  <div key={s.key} className="rounded-xl border border-[var(--bw-line)] p-3 space-y-1.5 bg-[var(--bw-card)]">
+                    <label className="flex items-center gap-2 font-extrabold text-[var(--bw-ink)]">
                       <input type="checkbox" checked={!appOff} onChange={() => flip(`app:${s.key}`)} /> {s.label}
                     </label>
                     {!appOff && (
                       <div className="grid gap-1 ps-5">
                         {s.items.map((i) => (
-                          <label key={i.to} className="flex items-center gap-2 text-[#273449]">
+                          <label key={i.to} className="flex items-center gap-2 text-[var(--bw-body)]">
                             <input type="checkbox" checked={!config.hiddenNav.includes(i.to)} onChange={() => flip(i.to)} /> {i.label}
                           </label>
                         ))}
@@ -1241,13 +1241,16 @@ export function CustomiseUiDrawer({
 
 /**
  * Floating Draggable Pinned Options Dock — users can grab the handle & drag it anywhere on screen!
+ * Clamped safely inside the viewport so it never overflows narrow screens or collides with bottom chrome.
  */
 export function FloatingPinnedDock({
   config,
+  canCustomise = false,
   onChange,
   onOpenCustomizer,
 }: {
   config: UiCustomConfig;
+  canCustomise?: boolean;
   onChange: (next: UiCustomConfig) => void;
   onOpenCustomizer: () => void;
 }) {
@@ -1256,12 +1259,14 @@ export function FloatingPinnedDock({
   const dragOffset = useRef({ dx: 0, dy: 0 });
 
   useEffect(() => {
-    if (!dragging) return;
+    if (!dragging || !canCustomise) return;
     const onMove = (e: PointerEvent) => {
       const vw = Math.max(320, window.innerWidth);
       const vh = Math.max(320, window.innerHeight);
-      const nx = Math.max(1, Math.min(82, ((e.clientX - dragOffset.current.dx) / vw) * 100));
-      const ny = Math.max(8, Math.min(90, ((e.clientY - dragOffset.current.dy) / vh) * 100));
+      const rect = dockRef.current?.getBoundingClientRect();
+      const maxLeftPct = rect ? Math.max(2, ((vw - rect.width - 12) / vw) * 100) : 65;
+      const nx = Math.max(2, Math.min(maxLeftPct, ((e.clientX - dragOffset.current.dx) / vw) * 100));
+      const ny = Math.max(10, Math.min(76, ((e.clientY - dragOffset.current.dy) / vh) * 100));
       onChange({ ...config, dockPos: { x: Math.round(nx), y: Math.round(ny) } });
     };
     const onUp = () => setDragging(false);
@@ -1271,32 +1276,37 @@ export function FloatingPinnedDock({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [dragging, config, onChange]);
+  }, [dragging, canCustomise, config, onChange]);
 
   if (config.dockMode !== 'floating' || config.pinnedShortcuts.length === 0) return null;
+
+  const clampedX = Math.max(2, Math.min(55, config.dockPos.x));
+  const clampedY = Math.max(10, Math.min(76, config.dockPos.y));
 
   return (
     <div
       ref={dockRef}
-      style={{ left: `${config.dockPos.x}%`, top: `${config.dockPos.y}%` }}
-      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#070e1a]/95 backdrop-blur-xl text-white border border-[#d7b158]/40 shadow-2xl max-w-[92vw] overflow-x-auto"
+      style={{ left: `min(${clampedX}%, calc(100vw - 12px))`, top: `${clampedY}%`, maxWidth: `calc(100vw - ${Math.max(24, clampedX)}px - 12px)` }}
+      className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#070e1a]/95 backdrop-blur-xl text-white border border-[#d7b158]/40 shadow-2xl overflow-x-auto"
       aria-label="Pinned Quick Options Dock"
     >
-      <button
-        type="button"
-        onPointerDown={(e) => {
-          const rect = dockRef.current?.getBoundingClientRect();
-          if (rect) {
-            dragOffset.current = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
-          }
-          setDragging(true);
-        }}
-        className="size-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 text-[#ecd9a2]"
-        title="Drag pinned bar anywhere on screen"
-        aria-label="Drag pinned bar"
-      >
-        <GripHorizontal size={14} />
-      </button>
+      {canCustomise && (
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            const rect = dockRef.current?.getBoundingClientRect();
+            if (rect) {
+              dragOffset.current = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+            }
+            setDragging(true);
+          }}
+          className="size-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-grab active:cursor-grabbing shrink-0 text-[#ecd9a2]"
+          title="Drag pinned bar anywhere on screen"
+          aria-label="Drag pinned bar"
+        >
+          <GripHorizontal size={14} />
+        </button>
+      )}
 
       {config.pinnedShortcuts.map((sc) => {
         const isApi = sc.href.startsWith('/api/');
@@ -1313,22 +1323,26 @@ export function FloatingPinnedDock({
         );
       })}
 
-      <button
-        type="button"
-        onClick={onOpenCustomizer}
-        className="size-7 rounded-full bg-white/10 hover:bg-white/20 text-[#ecd9a2] flex items-center justify-center cursor-pointer shrink-0"
-        title="Customise pinned bar"
-      >
-        <Palette size={13} />
-      </button>
-      <button
-        type="button"
-        onClick={() => onChange({ ...config, dockMode: 'hidden' })}
-        className="size-6 rounded-full hover:bg-white/15 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
-        title="Hide floating dock"
-      >
-        <X size={12} />
-      </button>
+      {canCustomise && (
+        <>
+          <button
+            type="button"
+            onClick={onOpenCustomizer}
+            className="size-7 rounded-full bg-white/10 hover:bg-white/20 text-[#ecd9a2] flex items-center justify-center cursor-pointer shrink-0"
+            title="Customise pinned bar"
+          >
+            <Palette size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange({ ...config, dockMode: 'hidden' })}
+            className="size-6 rounded-full hover:bg-white/15 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer shrink-0"
+            title="Hide floating dock"
+          >
+            <X size={12} />
+          </button>
+        </>
+      )}
     </div>
   );
 }

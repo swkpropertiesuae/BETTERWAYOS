@@ -5,6 +5,7 @@ import { FlatList, Platform, TextInput, View } from 'react-native';
 import { Badge, Card, EmptyState, ErrorBanner, Row, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { Icon } from '@/components/icon';
+import { mapWebHrefToNativeRoute } from '@/lib/notifications-engine';
 import { fontFor, radius, space, useTheme } from '@/lib/theme';
 
 interface Hit {
@@ -40,7 +41,12 @@ export default function Search() {
   }, [q]);
 
   const open = (h: Hit) => {
-    if (h.type === 'Case' || h.type === 'Enquiry') router.navigate({ pathname: '/pipeline', params: h.type === 'Enquiry' ? { view: 'leads' } : {} });
+    if (h.type === 'Case' || h.type === 'Enquiry') {
+      router.navigate({ pathname: '/pipeline', params: h.type === 'Enquiry' ? { view: 'leads' } : {} });
+      return;
+    }
+    const target = mapWebHrefToNativeRoute(h.href);
+    router.push(target as never);
   };
 
   return (
@@ -63,7 +69,7 @@ export default function Search() {
             autoCorrect={false}
             clearButtonMode="while-editing"
             accessibilityLabel="Search"
-            style={[{ flex: 1, height: 54, color: t.text, fontSize: 17, fontFamily: fontFor(600) }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+            style={[{ flex: 1, minWidth: 0, height: 54, color: t.text, fontSize: 17, fontFamily: fontFor(600) }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
           />
           </View>
           {error ? <ErrorBanner message={error} /> : null}
@@ -72,10 +78,12 @@ export default function Search() {
       ListEmptyComponent={<EmptyState icon="pipeline" title={q.trim().length < 2 ? 'Search everything' : 'No matches'} body={q.trim().length < 2 ? 'Type at least 2 letters.' : undefined} />}
       renderItem={({ item }) => (
         <Card onPress={() => open(item)}>
-          <Row style={{ alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="bodyStrong">{item.title}</Txt>
-              <Txt variant="caption" tone="muted">
+          <Row style={{ alignItems: 'flex-start', gap: space.sm }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Txt variant="bodyStrong" numberOfLines={2}>
+                {item.title}
+              </Txt>
+              <Txt variant="caption" tone="muted" numberOfLines={2}>
                 {item.subtitle}
               </Txt>
             </View>

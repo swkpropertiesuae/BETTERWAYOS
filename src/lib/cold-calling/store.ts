@@ -457,7 +457,7 @@ async function updateColdCallRowUnlocked(
   return updated;
 }
 
-export async function convertColdCallToLead(
+async function convertColdCallToLeadUnlocked(
   id: string,
   extras: {
     contactName?: string;
@@ -547,6 +547,11 @@ export function bulkAddColdCallRows(...args: Parameters<typeof bulkAddColdCallRo
 /** Serialised across server instances: see withSharedLock. */
 export function updateColdCallRow(...args: Parameters<typeof updateColdCallRowUnlocked>): ReturnType<typeof updateColdCallRowUnlocked> {
   return withSharedLock('cold_calls', () => updateColdCallRowUnlocked(...args));
+}
+
+/** Serialised across server instances: see withSharedLock. */
+export function convertColdCallToLead(...args: Parameters<typeof convertColdCallToLeadUnlocked>): ReturnType<typeof convertColdCallToLeadUnlocked> {
+  return withSharedLock('cold_calls', () => convertColdCallToLeadUnlocked(...args));
 }
 
 /** Serialised across server instances: see withSharedLock. */

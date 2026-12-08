@@ -251,13 +251,28 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   assertOwner(owner);
   const db = await getSupabaseAdmin();
 
-  const [{ data: stdInvoices }, { data: stdExpenses }, { data: ftInvoices }] = await Promise.all([
-    db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type'),
-    db.from('expenses').select('amount_aed,vat_aed'),
-    db
-      .from('privacy_fast_track_invoices')
-      .select('subtotal_aed,vat_amount_aed,total_aed,status')
-      .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`),
+  const fetchAll = async <T extends Record<string, unknown>>(
+    build: () => { order: (c: string, o: { ascending: boolean }) => { range: (from: number, to: number) => PromiseLike<{ data: T[] | null }> } },
+  ): Promise<T[]> => {
+    const out: T[] = [];
+    for (let offset = 0; offset < 25_000; offset += 1000) {
+      const { data } = await build().order('id', { ascending: true }).range(offset, offset + 999);
+      if (!data || data.length === 0) break;
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  };
+
+  const [stdInvoices, stdExpenses, ftInvoices] = await Promise.all([
+    fetchAll(() => db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type')),
+    fetchAll(() => db.from('expenses').select('amount_aed,vat_aed')),
+    fetchAll(() =>
+      db
+        .from('privacy_fast_track_invoices')
+        .select('subtotal_aed,vat_amount_aed,total_aed,status')
+        .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`),
+    ),
   ]);
 
   const NON_TAXABLE_STATUSES = new Set(['void', 'cancelled', 'canceled', 'draft', 'proforma', 'proforma invoice']);

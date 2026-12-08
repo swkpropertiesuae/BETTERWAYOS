@@ -329,8 +329,9 @@ export async function POST(req: Request) {
       }
     } else if (body.action === 'update_eibor' && body.eibor) {
       const e = body.eibor as Partial<LiveRatesSnapshot['eibor']>;
+      const dubaiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
       nextEibor = {
-        asOfDate: typeof e.asOfDate === 'string' && e.asOfDate ? e.asOfDate.slice(0, 20) : new Date().toISOString().slice(0, 10),
+        asOfDate: typeof e.asOfDate === 'string' && e.asOfDate ? e.asOfDate.slice(0, 20) : dubaiToday,
         valueDate: typeof e.valueDate === 'string' && e.valueDate ? e.valueDate.slice(0, 20) : prev.eibor.valueDate,
         baseRatePct: Number.isFinite(Number(e.baseRatePct)) ? Number(e.baseRatePct) : prev.eibor.baseRatePct,
         overnight: Number.isFinite(Number(e.overnight)) ? Number(e.overnight) : prev.eibor.overnight,
@@ -352,6 +353,7 @@ export async function POST(req: Request) {
       if (!bankCode || (fixedRatePct !== undefined && (!Number.isFinite(fixedRatePct) || fixedRatePct <= 0 || fixedRatePct > 25))) {
         return NextResponse.json({ error: 'Provide a valid bankCode and fixedRatePct (0.01–25).' }, { status: 400 });
       }
+      const dubaiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
       const cleanOverride: BankRateOverride = {
         bankCode,
         profile,
@@ -377,7 +379,7 @@ export async function POST(req: Request) {
         earlySettlementText: typeof ov.earlySettlementText === 'string' && ov.earlySettlementText.trim() ? ov.earlySettlementText.trim().slice(0, 350) : undefined,
         rateTermsText: typeof ov.rateTermsText === 'string' && ov.rateTermsText.trim() ? ov.rateTermsText.trim().slice(0, 500) : undefined,
         followOnText: typeof ov.followOnText === 'string' && ov.followOnText.trim() ? ov.followOnText.trim().slice(0, 300) : undefined,
-        effectiveDate: typeof ov.effectiveDate === 'string' && ov.effectiveDate.trim() ? ov.effectiveDate.trim().slice(0, 24) : new Date().toISOString().slice(0, 10),
+        effectiveDate: typeof ov.effectiveDate === 'string' && ov.effectiveDate.trim() ? ov.effectiveDate.trim().slice(0, 24) : dubaiToday,
         circularRef: typeof ov.circularRef === 'string' && ov.circularRef.trim() ? ov.circularRef.trim().slice(0, 80) : undefined,
         note: typeof ov.note === 'string' && ov.note.trim() ? ov.note.trim().slice(0, 140) : undefined,
       };

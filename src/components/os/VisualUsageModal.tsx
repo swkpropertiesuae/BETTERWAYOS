@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -831,7 +832,7 @@ export function VisualUsageModal({
 
   const currentStep = steps[stepIdx] ?? steps[0];
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
@@ -1034,4 +1035,7 @@ export function VisualUsageModal({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') return createPortal(modalContent, document.body);
+  return modalContent;
 }

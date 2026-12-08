@@ -1,14 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CalendarClock, CheckCircle2, ClipboardCheck, Download, Plus, Share2 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { GlossyBlackCard, StatusPill } from '@/components/os/UiKit';
 import { AttachmentChips, AttachmentPicker } from '@/components/os/AttachmentPicker';
 import { filesToLocalAttachments, uploadFilesToScope, type AttachmentItem } from '@/lib/workspace/attachments-types';
 
+function dubaiDateIso(offsetDays = 0): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dubai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(Date.now() + offsetDays * 86_400_000));
+}
+
 interface NextDayPlanRow {
   id: string;
+  kind?: 'plan';
   date: string;
   advisor: string;
   calls: number;
@@ -28,6 +38,7 @@ interface NextDayPlanRow {
 
 interface DailyReportRow {
   id: string;
+  kind?: 'report';
   date: string;
   advisor: string;
   calls: number;
@@ -54,96 +65,26 @@ interface DailyReportRow {
 
 export function DailyPlanAndReportTab() {
   const { user, toast } = useOs();
-  const today = new Date().toISOString().slice(0, 10);
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const today = dubaiDateIso(0);
+  const tomorrow = dubaiDateIso(1);
 
-  const [plans, setPlans] = useState<NextDayPlanRow[]>([
-    {
-      id: 'p-1',
-      date: tomorrow,
-      advisor: 'Asif Khan',
-      calls: 25,
-      visits: 3,
-      realEstateTieUps: 2,
-      whatsapp: 30,
-      fb: 4,
-      instagram: 5,
-      tiktok: 2,
-      snapchat: 1,
-      reddit: 1,
-      linkedin: 6,
-      x: 2,
-      other: 'Emaar Hills Broker Desk Follow-up',
-    },
-    {
-      id: 'p-2',
-      date: tomorrow,
-      advisor: 'Daniel Xavier',
-      calls: 20,
-      visits: 2,
-      realEstateTieUps: 2,
-      whatsapp: 22,
-      fb: 2,
-      instagram: 4,
-      tiktok: 1,
-      snapchat: 0,
-      reddit: 0,
-      linkedin: 5,
-      x: 1,
-      other: 'DIB & ADIB RM Pre-Approval Push',
-    },
-  ]);
+  const [plans, setPlans] = useState<NextDayPlanRow[]>([]);
+  const [reports, setReports] = useState<DailyReportRow[]>([]);
 
-  const [reports, setReports] = useState<DailyReportRow[]>([
-    {
-      id: 'r-1',
-      date: today,
-      advisor: 'Asif Khan',
-      calls: 28,
-      visits: 2,
-      followups: 14,
-      realEstateTieUps: 2,
-      otherMeeting: 1,
-      documentsReceived: 4,
-      logins: 2,
-      preApproval: 1,
-      valuation: 1,
-      fol: 1,
-      disbursed: 0,
-      fb: 3,
-      instagram: 4,
-      tiktok: 1,
-      snapchat: 0,
-      reddit: 1,
-      linkedin: 5,
-      x: 1,
-      other: '3-Bank Proposal Sent to Dubai Hills Buyer',
-    },
-    {
-      id: 'r-2',
-      date: today,
-      advisor: 'Elton Frank',
-      calls: 22,
-      visits: 3,
-      followups: 11,
-      realEstateTieUps: 3,
-      otherMeeting: 1,
-      documentsReceived: 3,
-      logins: 2,
-      preApproval: 2,
-      valuation: 1,
-      fol: 0,
-      disbursed: 1,
-      fb: 2,
-      instagram: 3,
-      tiktok: 2,
-      snapchat: 1,
-      reddit: 0,
-      linkedin: 4,
-      x: 2,
-      other: 'ENBD Buyout FOL Signed',
-    },
-  ]);
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/v1/office/desk-state?scope=daily_plan_reports', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { items?: Array<NextDayPlanRow | DailyReportRow> } | null) => {
+        if (cancelled || !Array.isArray(d?.items)) return;
+        setPlans(d.items.filter((x): x is NextDayPlanRow => x.kind === 'plan' || String(x.id).startsWith('p-')));
+        setReports(d.items.filter((x): x is DailyReportRow => x.kind === 'report' || String(x.id).startsWith('r-')));
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [planForm, setPlanForm] = useState<Omit<NextDayPlanRow, 'id'>>({
     date: tomorrow,
@@ -194,9 +135,19 @@ export function DailyPlanAndReportTab() {
     const id = `p-${Date.now()}`;
     const atts = planFiles.length > 0 ? await filesToLocalAttachments(planFiles, 'daily-plan', id, user?.name) : [];
     if (planFiles.length > 0) void uploadFilesToScope(planFiles, 'daily-plan', id).catch(() => null);
-    setPlans((prev) => [{ id, ...planForm, attachments: atts }, ...prev]);
+    const entry: NextDayPlanRow = { id, kind: 'plan', ...planForm, attachments: atts };
+    const res = await fetch('/api/v1/office/desk-state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scope: 'daily_plan_reports', action: 'upsert', item: entry }),
+    });
+    if (!res.ok) {
+      toast('Could not save Next Day Plan', 'err');
+      return;
+    }
+    setPlans((prev) => [entry, ...prev]);
     setPlanFiles([]);
-    toast(`Next Day Plan logged${atts.length > 0 ? ` with ${atts.length} attachment(s)` : ''}!`);
+    toast(`Next Day Plan saved${atts.length > 0 ? ` with ${atts.length} attachment(s)` : ''}!`);
   };
 
   const addReport = async (e: React.FormEvent) => {
@@ -204,9 +155,19 @@ export function DailyPlanAndReportTab() {
     const id = `r-${Date.now()}`;
     const atts = repFiles.length > 0 ? await filesToLocalAttachments(repFiles, 'daily-report', id, user?.name) : [];
     if (repFiles.length > 0) void uploadFilesToScope(repFiles, 'daily-report', id).catch(() => null);
-    setReports((prev) => [{ id, ...repForm, attachments: atts }, ...prev]);
+    const entry: DailyReportRow = { id, kind: 'report', ...repForm, attachments: atts };
+    const res = await fetch('/api/v1/office/desk-state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scope: 'daily_plan_reports', action: 'upsert', item: entry }),
+    });
+    if (!res.ok) {
+      toast('Could not save Daily Report', 'err');
+      return;
+    }
+    setReports((prev) => [entry, ...prev]);
     setRepFiles([]);
-    toast(`Daily Report logged${atts.length > 0 ? ` with ${atts.length} attachment(s)` : ''}!`);
+    toast(`Daily Report saved${atts.length > 0 ? ` with ${atts.length} attachment(s)` : ''}!`);
   };
 
   const totCalls = reports.reduce((s, r) => s + r.calls, 0);

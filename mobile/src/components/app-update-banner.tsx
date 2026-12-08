@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, IconBubble, ListRow } from '@/components/ui';
-import { Brand } from '@/lib/theme';
+import { Icon } from '@/components/icon';
+import { Txt } from '@/components/ui';
+import { Brand, radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 
 interface UpdateStatus {
@@ -19,7 +20,7 @@ let lastAlertAt = 0;
 
 /**
  * Home-screen update notice: when a newer build of the app is published, pop an alert (hourly while it is still
- * out of date) and keep a banner on the home screen until this phone runs it.
+ * out of date) and keep a high-contrast banner on the home screen until this phone runs it.
  */
 export function AppUpdateBanner() {
   const { data } = useApi<UpdateStatus>('/mobile/update-status', { pollMs: 10 * 60_000 });
@@ -41,13 +42,59 @@ export function AppUpdateBanner() {
 
   if (!data?.needsUpdate || !url) return null;
   return (
-    <Card padded={false} style={{ marginBottom: 16 }}>
-      <ListRow
-        left={<IconBubble name="warning" color={Brand.gold} />}
-        title={`Update the app to build ${data.latestBuild}`}
-        subtitle={data.myBuild ? `This phone runs build ${data.myBuild}. Tap to download.` : 'Tap to download the latest version.'}
-        onPress={() => void Linking.openURL(url)}
-      />
-    </Card>
+    <Pressable
+      onPress={() => void Linking.openURL(url)}
+      accessibilityRole="button"
+      accessibilityLabel={`Update Betterway app to build ${data.latestBuild}`}
+      style={({ pressed }) => [styles.banner, pressed && { opacity: 0.9 }]}>
+      <View style={styles.iconWrap}>
+        <Icon name="warning" size={18} color="#070e1a" />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Txt variant="label" style={{ color: Brand.gold, letterSpacing: 1 }}>
+          UPDATE AVAILABLE · BUILD {data.latestBuild}
+        </Txt>
+        <Txt variant="bodyStrong" style={{ color: '#ffffff' }} numberOfLines={2}>
+          Install Betterway OS build {data.latestBuild}
+        </Txt>
+        <Txt variant="caption" style={{ color: '#d7ece5' }} numberOfLines={2}>
+          {data.myBuild ? `Running build ${data.myBuild}. Tap to download the latest release.` : 'Tap to download the latest version.'}
+        </Txt>
+      </View>
+      <View style={styles.ctaPill}>
+        <Txt variant="caption" style={{ color: '#070e1a', fontWeight: '800' }}>
+          Update
+        </Txt>
+      </View>
+    </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: '#074637',
+    borderColor: Brand.gold,
+    borderWidth: 1.5,
+    borderRadius: radius.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    marginBottom: space.lg,
+  },
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Brand.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ctaPill: {
+    backgroundColor: Brand.gold,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radius.pill,
+  },
+});

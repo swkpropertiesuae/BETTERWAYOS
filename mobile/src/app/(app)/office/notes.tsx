@@ -58,9 +58,20 @@ export default function OfficeNotes() {
             {list.length === 0 ? <Txt tone="muted">Nothing here.</Txt> : null}
             {list.map((n) => {
               const mine = n.createdBy === user?.id || user?.role === 'OWNER';
-              const unseenAlert = n.kind === 'alert' && n.createdBy !== user?.id && !n.dismissedBy.includes(user?.id ?? '');
+              const unseenAlert = n.kind === 'alert' && n.createdBy !== user?.id && !(n.dismissedBy ?? []).includes(user?.id ?? '');
               return (
-                <View key={n.id} style={[styles.note, { backgroundColor: NOTE_BG[n.color] ?? NOTE_BG.yellow }]}>
+                <View
+                  key={n.id}
+                  style={[
+                    styles.note,
+                    { backgroundColor: NOTE_BG[n.color] ?? NOTE_BG.yellow },
+                    unseenAlert && { borderLeftWidth: 5, borderLeftColor: '#dc2626', borderWidth: 1, borderColor: '#f87171' },
+                  ]}>
+                  {unseenAlert ? (
+                    <View style={{ alignSelf: 'flex-start', backgroundColor: '#dc2626', paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, marginBottom: 2 }}>
+                      <Txt style={{ color: '#ffffff', fontSize: 10, fontWeight: '800', letterSpacing: 0.6 }}>NEW ALERT</Txt>
+                    </View>
+                  ) : null}
                   {n.kind === 'alarm' ? (
                     <Txt variant="label" style={styles.ink}>
                       ⏰ {n.alarmAt.replace('T', ' ')}
@@ -75,11 +86,11 @@ export default function OfficeNotes() {
                   <Txt variant="caption" style={[styles.ink, { opacity: 0.65 }]}>
                     {n.createdByName} → {n.audienceName || n.audience}
                   </Txt>
-                  <Row style={{ gap: space.sm, marginTop: space.xs }}>
+                  <Row style={{ gap: space.sm, marginTop: space.xs, flexWrap: 'wrap' }}>
                     {unseenAlert ? (
-                      <Pressable style={styles.btn} onPress={() => run(async () => replace(await actOffice<OfficeNote>('notes', n.id, 'dismiss')))}>
-                        <Txt variant="caption" style={styles.ink}>
-                          Dismiss
+                      <Pressable style={[styles.btn, { backgroundColor: '#dc2626' }]} onPress={() => run(async () => replace(await actOffice<OfficeNote>('notes', n.id, 'dismiss')))}>
+                        <Txt variant="caption" style={{ color: '#ffffff', fontWeight: '700' }}>
+                          Dismiss alert
                         </Txt>
                       </Pressable>
                     ) : null}

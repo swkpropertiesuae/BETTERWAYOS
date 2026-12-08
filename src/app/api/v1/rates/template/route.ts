@@ -3,6 +3,7 @@ import { requireSession } from '@/lib/auth/session';
 import { resolveLiveBankMatrix } from '@/lib/domain/live-rates';
 import { getLatestLiveRatesSnapshot } from '@/lib/rates/live-eibor-engine';
 import { buildMasterBankRatesTemplateWorkbook } from '@/lib/rates/bank-rate-sheet-sync';
+import { sanitizeHeaderFileName } from '@/lib/security/guards';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +15,10 @@ export async function GET() {
   const snap = await getLatestLiveRatesSnapshot();
   const banks = resolveLiveBankMatrix(snap.bankOverrides, snap.eibor);
   const buffer = await buildMasterBankRatesTemplateWorkbook(banks, snap.eibor);
-  const filename = `Betterway_UAE_Master_Bank_Rates_v${snap.version}_${snap.eibor.asOfDate}.xlsx`;
+  const filename = sanitizeHeaderFileName(
+    `Betterway_UAE_Master_Bank_Rates_v${snap.version}_${snap.eibor.asOfDate}.xlsx`,
+    'Betterway_UAE_Master_Bank_Rates.xlsx',
+  );
 
   return new NextResponse(new Uint8Array(buffer), {
     status: 200,

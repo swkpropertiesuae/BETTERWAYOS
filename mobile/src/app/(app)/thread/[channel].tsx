@@ -400,7 +400,7 @@ export default function Thread() {
         <Pressable
           onPress={() => router.push({ pathname: '/call/[id]', params: { id: activeCall.id, ...(inActiveCall ? {} : { answer: '1' }) } })}
           accessibilityRole="button"
-          style={[styles.callBar, { backgroundColor: Brand.emerald }]}>
+          style={[styles.callBar, { backgroundColor: '#0e6954' }]}>
           <Icon name={activeCall.video ? 'video' : 'call'} size={16} color="#fff" />
           <Txt style={{ color: '#fff', fontWeight: '600', flex: 1 }}>
             {activeCall.video ? 'Group video call' : 'Group voice call'} · {activeCall.joined.length} in call
@@ -463,6 +463,7 @@ export default function Thread() {
           const lastOfRun = !newer || newer.sender_id !== m.sender_id || dayKey(newer.created_at) !== dayKey(m.created_at);
           const alert = m.message_kind === 'SOS' || m.message_kind === 'ALERT';
           const fg = mine && !alert ? t.primaryText : t.text;
+          const quoteAccent = mine && !alert ? (t.scheme === 'dark' ? '#0e6954' : Brand.goldGleam) : t.brand;
           const reactions = Object.entries(m.metadata?.reactions ?? {}).filter(([, u]) => u.length);
           return (
             <View style={{ marginTop: firstOfRun ? space.sm : 0 }}>
@@ -499,11 +500,11 @@ export default function Thread() {
                       style={[
                         styles.quote,
                         {
-                          borderLeftColor: t.brand,
+                          borderLeftColor: quoteAccent,
                           backgroundColor: mine && !alert ? `${t.primaryText}1f` : `${t.text}0d`,
                         },
                       ]}>
-                      <Txt variant="caption" style={{ color: t.brand, fontWeight: '700' }} numberOfLines={1}>
+                      <Txt variant="caption" style={{ color: quoteAccent, fontWeight: '700' }} numberOfLines={1}>
                         {m.metadata.replyTo.senderName}
                       </Txt>
                       <Txt variant="caption" style={{ color: fg }} numberOfLines={2}>
@@ -513,7 +514,7 @@ export default function Thread() {
                   ) : null}
                   {(m.metadata?.attachments ?? []).map((a) =>
                     isVoiceNote(a) ? (
-                      <VoiceNote key={a.id} attachment={a} color={fg} accent={t.brand} fallbackSeconds={voiceSeconds(m.body)} />
+                      <VoiceNote key={a.id} attachment={a} color={fg} accent={quoteAccent} fallbackSeconds={voiceSeconds(m.body)} />
                     ) : (
                       <Pressable key={a.id} onPress={() => openAttachment(a)} accessibilityRole="link" style={styles.file}>
                         <Icon name="doc" size={16} color={fg} />
@@ -758,6 +759,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     minHeight: 40,
     maxHeight: 120,
     borderRadius: radius.lg,

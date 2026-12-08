@@ -210,33 +210,41 @@ export default function DocumentStudioPage() {
     if (!cl) return;
     const main = cl.mainApplicant ?? {};
     const co = cl.coBorrower ?? {};
+    const prop = cl.propertyDetails ?? {};
+    const primaryBank =
+      (Array.isArray(cl.bankLogins) && cl.bankLogins[0]?.bankName) ||
+      (Array.isArray(prop.preferredBanks) && prop.preferredBanks[0]) ||
+      cl.targetBank ||
+      'Emirates NBD';
+    const propValue = prop.propertyValueAed ?? cl.propertyValueAed;
+    const reqLoan = prop.requestedLoanAed ?? cl.loanAmountAed;
     const today = todayDubaiIso();
     const map: Record<string, string> = {
       Case_Ref_ID: cl.refId || '',
       Applicant_Full_Name: main.fullName || '',
       Co_Borrower_Full_Name: co.fullName || '',
-      Official_Email_ID: main.workEmail || '',
-      Co_Borrower_Work_Email: co.workEmail || '',
+      Official_Email_ID: main.workEmail || main.personalEmail || '',
+      Co_Borrower_Work_Email: co.workEmail || co.personalEmail || '',
       Applicant_Mobile_No: main.phone || '',
       Applicant_ID_No: main.emiratesId || main.passportNo || '',
       Co_Borrower_ID_No: co.emiratesId || co.passportNo || '',
-      Co_Borrower_Relationship: cl.coBorrowerRelationship || '',
+      Co_Borrower_Relationship: co.relationshipToMain || cl.coBorrowerRelationship || '',
       Employer_Company_Name: main.employerOrCompanyName || '',
       Employer_Or_Company: main.employerOrCompanyName || '',
       Nationality: main.nationality || '',
       Applicant_Age: main.ageYears ? String(main.ageYears) : '',
-      Property_Community: cl.propertyCommunity || '',
-      Property_Value_AED: cl.propertyValueAed ? Number(cl.propertyValueAed).toLocaleString('en-US') : '',
-      Requested_Loan_AED: cl.loanAmountAed ? Number(cl.loanAmountAed).toLocaleString('en-US') : '',
-      Approved_Loan_AED: cl.loanAmountAed ? Number(cl.loanAmountAed).toLocaleString('en-US') : '',
-      Bank_Name: cl.targetBank || 'Emirates NBD',
+      Property_Community: prop.community || cl.propertyCommunity || '',
+      Property_Value_AED: propValue ? Number(propValue).toLocaleString('en-US') : '',
+      Requested_Loan_AED: reqLoan ? Number(reqLoan).toLocaleString('en-US') : '',
+      Approved_Loan_AED: reqLoan ? Number(reqLoan).toLocaleString('en-US') : '',
+      Bank_Name: primaryBank,
       Monthly_Salary_AED: main.monthlyIncomeAed ? Number(main.monthlyIncomeAed).toLocaleString('en-US') : '',
       Combined_Monthly_Income_AED: String(
         (Number(main.monthlyIncomeAed || 0) + Number(co.monthlyIncomeAed || 0)).toLocaleString('en-US'),
       ),
       Annual_CTO_AED: main.annualTurnover12mAed ? Number(main.annualTurnover12mAed).toLocaleString('en-US') : '',
       Company_Share_Pct: main.companySharePct ? String(main.companySharePct) : '',
-      Temp_Password: cl.portalTempPassword || '(Issued on Case Login)',
+      Temp_Password: cl.clientPortal?.tempPasswordIssuedOnce || cl.portalTempPassword || '(Issued on Case Login)',
       Advisor_Name: cl.createdByName || user?.name || '',
       Advisor_Email: user?.email || 'advisory@betterwaymortgages.com',
       Mandate_Date: today,
@@ -1222,8 +1230,8 @@ export default function DocumentStudioPage() {
 
       {/* ==================== CREATE CUSTOM TEMPLATE MODAL ==================== */}
       {newTplOpen && (
-        <div className="fixed inset-0 z-[120] grid place-items-center bg-[#04241c]/65 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl overflow-hidden rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-[125] grid place-items-center bg-[#04241c]/65 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-2xl space-y-4">
             <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-[linear-gradient(90deg,#053b2e,#0e6954,#d7b158,#074435)]" />
             <div className="flex items-center justify-between">
               <h3 className="m-0 font-display text-lg font-bold text-[var(--bw-ink)]">Create Custom Reusable Template</h3>

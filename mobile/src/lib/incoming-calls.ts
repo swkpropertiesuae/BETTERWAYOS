@@ -31,10 +31,16 @@ async function checkRinging() {
 export function useIncomingCalls(enabled: boolean, meId: string | undefined) {
   const live = useLiveConnected();
   useEffect(() => {
-    if (!enabled || Platform.OS === 'web') return;
+    if (!enabled) {
+      shown.clear();
+      return;
+    }
+    if (Platform.OS === 'web') return;
     void checkRinging();
     const offLive = onLive((e) => {
-      if (e.event === 'call' && e.status === 'ringing') void checkRinging();
+      if (e.event !== 'call') return;
+      if (e.status === 'ringing') void checkRinging();
+      else if (e.callId && (e.status === 'ended' || e.status === 'missed' || e.status === 'declined')) shown.delete(e.callId);
     });
     const sub = Notifications.addNotificationReceivedListener((n) => {
       const d = n.request.content.data;

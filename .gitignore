@@ -1,6 +1,7 @@
 node_modules/
 .next/
 .next-dev/
+.amplify/
 dist/
 out/
 data/
@@ -17,6 +18,7 @@ infra/aws/certs/
 
 backups/
 mobile/node_modules/
+mobile/dist/
 mobile/android/.gradle/
 mobile/android/build/
 mobile/android/app/build/

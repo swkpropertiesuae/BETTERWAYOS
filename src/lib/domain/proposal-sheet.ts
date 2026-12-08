@@ -497,7 +497,12 @@ export function calculateOption(input: BankOptionInput, p: ProposalInput): Optio
     });
   }
 
-  const row1 = schedule[0];
+  const row1 = schedule[0] ?? {
+    emi: 0,
+    lifeInsurance: 0,
+    propertyInsurance: 0,
+    totalMonthly: 0,
+  };
   const rowAfter = input.fixedMonths < input.tenureMonths ? schedule[input.fixedMonths] : undefined;
   const vatRate = Math.max(0, Number(p.fees.vatPct) || 0) / 100;
   const vat = 1 + vatRate;

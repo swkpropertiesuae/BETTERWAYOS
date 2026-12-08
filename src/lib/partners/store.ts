@@ -62,21 +62,6 @@ export interface PartnerReferralView {
 const PREFIX = 'partner_account:';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PHONE_RE = /^[+\d][\d\s\-()]{6,26}$/;
-const locks = new Map<string, Promise<void>>();
-
-async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  const prev = locks.get(key) ?? Promise.resolve();
-  let release!: () => void;
-  const next = new Promise<void>((r) => (release = r));
-  locks.set(key, prev.then(() => next));
-  await prev;
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (locks.get(key) === next) locks.delete(key);
-  }
-}
 
 export function toPublic(p: PartnerAccount): PartnerPublic {
   const { passwordHash: _passwordHash, ...rest } = p;
@@ -126,7 +111,7 @@ async function registerPartnerUnlocked(input: Record<string, unknown>): Promise<
   if (password.length < 8 || password.length > 128) throw new Error('BAD_REQUEST: Choose a password of at least 8 characters.');
   if (input.agreement !== true) throw new Error('BAD_REQUEST: Please accept the introducer terms.');
 
-  return withLock('partner-register', async () => {
+  return withSharedLock('partner_register', async () => {
     const all = await listPartners();
     if (all.some((p) => p.email === email)) {
       throw new Error('CONFLICT: An account with this email already exists. Sign in, or contact us if it is awaiting approval.');
@@ -184,7 +169,7 @@ async function decidePartnerUnlocked(
   note?: string,
 ): Promise<PartnerAccount> {
   if (!canManagePartners(actor)) throw new Error('FORBIDDEN: You cannot approve partners.');
-  return withLock(`partner:${id}`, async () => {
+  return withSharedLock(`partner_${id.replace(/[^\w-]/g, '').slice(0, 48)}`, async () => {
     const p = await getPartner(id);
     if (!p) throw new Error('NOT_FOUND: Partner not found.');
     const status: PartnerStatus =
@@ -209,7 +194,7 @@ async function recordPartnerPayoutUnlocked(
   input: { payoutId?: string; caseRefId?: string; amountAed?: unknown; status?: PayoutStatus; note?: string },
 ): Promise<PartnerAccount> {
   if (!canManagePayouts(actor)) throw new Error('FORBIDDEN: Only owners and the office admin can record payouts.');
-  return withLock(`partner:${partnerId}`, async () => {
+  return withSharedLock(`partner_${partnerId.replace(/[^\w-]/g, '').slice(0, 48)}`, async () => {
     const p = await getPartner(partnerId);
     if (!p) throw new Error('NOT_FOUND: Partner not found.');
     const now = new Date().toISOString();

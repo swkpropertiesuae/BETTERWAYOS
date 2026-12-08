@@ -11,9 +11,9 @@ export function monthlyPayment(principal: number, annualRatePct: number, years: 
 
 export type Residency = 'national' | 'expat' | 'non_resident';
 
-/** CBUAE max LTV for a first home (non-resident follows lender policy; 50% planning value). */
+/** CBUAE max LTV for a first home (non-resident follows lender policy; 60% standard cap). */
 export function maxLtvPct(residency: Residency, price: number): number {
-  if (residency === 'non_resident') return 50;
+  if (residency === 'non_resident') return 60;
   const above5m = price > 5_000_000;
   if (residency === 'national') return above5m ? 75 : 85;
   return above5m ? 70 : 80;

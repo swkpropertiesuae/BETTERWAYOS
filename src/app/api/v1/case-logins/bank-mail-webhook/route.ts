@@ -7,6 +7,9 @@ import {
   isOperationsTeamReviewer,
   sanitizeCaseLoginForStaff,
 } from '@/lib/case-logins/store';
+import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
+
+const MAX_WEBHOOK_BYTES = 1_048_576; // 1 MB cap
 
 function hasValidWebhookSecret(req: Request): boolean {
   const configured = process.env.BW_BANK_MAIL_WEBHOOK_SECRET?.trim();
@@ -40,6 +43,20 @@ function parseFromHeader(raw: string): { name?: string; email: string } {
  * and sends a plain-English Owner Briefing to BOTH Owners (Warda Kapadia & Shabib Siraj).
  */
 export async function POST(req: Request) {
+  const ip = extractTrustedClientIp(req);
+  const rate = checkRateLimit(`bank-mail-webhook:${ip}`, 120, 60_000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: 'RATE_LIMITED: Too many inbound webhook requests.' },
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSec) } },
+    );
+  }
+
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_WEBHOOK_BYTES) {
+    return NextResponse.json({ error: 'PAYLOAD_TOO_LARGE: Inbound email exceeds 1 MB limit.' }, { status: 413 });
+  }
+
   const secretOk = hasValidWebhookSecret(req);
   if (!secretOk) {
     const user = await getCurrentSessionUser();
@@ -55,7 +72,11 @@ export async function POST(req: Request) {
   }
 
   try {
-    const raw = (await req.json()) as Record<string, unknown>;
+    const rawText = await req.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_WEBHOOK_BYTES) {
+      return NextResponse.json({ error: 'PAYLOAD_TOO_LARGE: Inbound email exceeds 1 MB limit.' }, { status: 413 });
+    }
+    const raw = JSON.parse(rawText) as Record<string, unknown>;
     const parsedFrom = parseFromHeader(String(raw.fromEmail || raw.from || ''));
     const fromEmail = parsedFrom.email;
     const fromName = String(raw.fromName || parsedFrom.name || '').trim() || undefined;

@@ -3,6 +3,7 @@
 import { useLiveRefresh } from '@/lib/live/client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
 import {
   AlertTriangle,
@@ -719,6 +720,9 @@ export function CaseLoginWorkbench({
   onLoginsLoaded?: (items: StaffSafeCaseLogin[]) => void;
 }) {
   const { user, toast } = useOs();
+  const pathname = usePathname() || '/os/coordinator';
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [logins, setLogins] = useState<StaffSafeCaseLogin[]>([]);
   const [scope, setScope] = useState<ScopeKind>('CREATOR_ONLY');
   const [canOperateBankDesk, setCanOperateBankDesk] = useState(false);
@@ -731,8 +735,9 @@ export function CaseLoginWorkbench({
   const [createOpen, setCreateOpen] = useState(defaultOpenCreate);
   const [submitting, setSubmitting] = useState(false);
 
-  // Selected Case Login 360° drawer
+  // Selected Case Login 360° drawer / Separate Page mode
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pageViewMode, setPageViewMode] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('docs');
   const [docTab, setDocTab] = useState<'main_applicant' | 'co_borrower' | 'property'>('main_applicant');
   const [staffReply, setStaffReply] = useState('');
@@ -887,18 +892,25 @@ export function CaseLoginWorkbench({
     void loadLogins();
   }, [loadLogins]);
 
-  // Auto-prefill Permanent Ref # OR open a specific Case Login & Drawer Tab from URL query (?caseId=...&tab=...)
+  // Auto-prefill Permanent Ref # OR open a specific Case Login & Drawer Tab from URL query (?caseId=...&tab=...&view=page)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const sp = new URLSearchParams(window.location.search);
-    const qCaseId = sp.get('caseId');
-    const qTab = sp.get('tab') as DrawerTab | null;
+    const qCaseId = searchParams?.get('caseId');
+    const qTab = searchParams?.get('tab') as DrawerTab | null;
+    const qView = searchParams?.get('view');
     if (qCaseId) {
       setSelectedId(qCaseId);
+      setPageViewMode(qView === 'page');
       if (qTab && ['docs', 'info_sheet', 'ops_bank', 'bank_mail', 'alerts_portal'].includes(qTab)) {
         setDrawerTab(qTab);
       }
+    } else if (qView !== 'page') {
+      setPageViewMode(false);
     }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
 
     const ref = sp.get('ref');
     const createFlag = sp.get('create');
@@ -1387,8 +1399,19 @@ export function CaseLoginWorkbench({
   );
   const myQueue = useMemo(() => logins.filter((l) => isMyTurn(l)), [logins, isMyTurn]);
 
+  const isSeparatePageActive = Boolean(pageViewMode && selected);
+  const closeCaseView = useCallback(() => {
+    setSelectedId(null);
+    if (pageViewMode) {
+      setPageViewMode(false);
+      router.replace(pathname);
+    }
+  }, [pageViewMode, pathname, router]);
+
   return (
     <section className="space-y-4">
+      {!isSeparatePageActive && (
+      <>
       {/* ── Simple desk header: what this page is + the one main button ── */}
       <div data-bw-guide="case-desk-header" className="bw-card p-5 flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
@@ -2179,26 +2202,29 @@ export function CaseLoginWorkbench({
         )}
       </div>
 
+      </>
+      )}
+
       {/* Auto-Provisioned Client Portal Credentials Modal */}
       {provisionedModal && (
-        <div className="fixed inset-0 z-[120] bg-[#070e1a]/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
-          <div className="w-full max-w-lg rounded-[22px] bg-[var(--bw-card)] border border-[var(--bw-gold)] shadow-2xl overflow-hidden">
-            <div className="p-5 bg-[#070e1a] text-white flex items-center justify-between gap-3 border-b border-[#d7b158]/30">
-              <div>
+        <div className="fixed inset-0 z-[125] bg-[#070e1a]/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto no-print">
+          <div className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-[22px] bg-[var(--bw-card)] border border-[var(--bw-gold)] shadow-2xl overflow-hidden">
+            <div className="shrink-0 p-4 sm:p-5 bg-[#070e1a] text-white flex items-center justify-between gap-3 border-b border-[#d7b158]/30">
+              <div className="min-w-0">
                 <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#d7b158]">
                   Case created · Elton (Ops) has been alerted
                 </div>
-                <h3 className="font-display text-lg font-extrabold mt-0.5">Send these login details to the client · {provisionedModal.refId}</h3>
+                <h3 className="font-display text-base sm:text-lg font-extrabold mt-0.5 break-words">Send these login details to the client · {provisionedModal.refId}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setProvisionedModal(null)}
-                className="size-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                className="size-8 shrink-0 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
               >
                 <X size={15} />
               </button>
             </div>
-            <div className="p-5 space-y-4 text-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 text-xs">
               <p className="text-[var(--bw-body)] leading-relaxed">
                 <strong>Elton Frank (Operations Manager)</strong> has been automatically alerted with Case ID{' '}
                 <strong className="font-mono-num">{provisionedModal.refId}</strong> and the Corporate Information Sheet.
@@ -2211,17 +2237,17 @@ export function CaseLoginWorkbench({
                 ) : null}
                 .
               </p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line-strong)]">
                   <div className="text-[10px] uppercase font-bold text-[var(--bw-muted)]">Locked Case Reference ID</div>
                   <div className="font-mono-num text-base font-extrabold text-[var(--bw-ink)] mt-1">{provisionedModal.refId}</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#faf5e8] border border-[#e6d6aa]">
-                  <div className="text-[10px] uppercase font-bold text-[#8a6518]">Temporary Password</div>
-                  <div className="font-mono-num text-base font-extrabold text-[#070e1a] mt-1">{provisionedModal.tempPassword}</div>
+                <div className="p-3.5 rounded-xl bg-[#faf5e8] dark:bg-[rgba(215,177,88,0.16)] border border-[#e6d6aa] dark:border-[rgba(215,177,88,0.34)]">
+                  <div className="text-[10px] uppercase font-bold text-[#8a6518] dark:text-[#ecd9a2]">Temporary Password</div>
+                  <div className="font-mono-num text-base font-extrabold text-[#070e1a] dark:text-white mt-1">{provisionedModal.tempPassword}</div>
                 </div>
               </div>
-              <div className="rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] p-3 space-y-1 text-[11px]">
+              <div className="rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)] p-3 space-y-1 text-[11px] break-all">
                 <div><Mail size={11} className="inline me-1 text-[var(--bw-primary)]" /> Main Work Email: <strong>{provisionedModal.mainWorkEmail}</strong></div>
                 {provisionedModal.coWorkEmail && (
                   <div><Mail size={11} className="inline me-1 text-[var(--bw-gold-deep)]" /> Co-Borrower Work Email: <strong>{provisionedModal.coWorkEmail}</strong></div>
@@ -2251,10 +2277,22 @@ export function CaseLoginWorkbench({
         </div>
       )}
 
-      {/* 360° Corporate Case Login, Information Sheet, Ops Review & Bank Mail Drawer */}
+      {/* 360° Corporate Case Login, Information Sheet, Ops Review & Bank Mail Drawer / Separate Page */}
       <ResponsiveSidebarDrawer
         open={Boolean(selected)}
-        onClose={() => setSelectedId(null)}
+        onClose={closeCaseView}
+        mode={isSeparatePageActive ? 'page' : 'drawer'}
+        onSwitchToDrawer={() => {
+          setPageViewMode(false);
+          router.replace(pathname);
+        }}
+        dedicatedHref={
+          selected
+            ? `${pathname}?caseId=${encodeURIComponent(selected.id)}&tab=${encodeURIComponent(drawerTab)}&view=page`
+            : undefined
+        }
+        dedicatedLabel="Separate Page"
+        backLabel={isSeparatePageActive ? 'Back to Cases' : 'Back'}
         ariaLabel="Case Login 360 Corporate Pipeline Management"
         maxWidthClass="max-w-4xl"
         zIndexClass="z-[115]"
@@ -2274,6 +2312,40 @@ export function CaseLoginWorkbench({
             ? `${selected.mainApplicant?.fullName || 'Client'}${selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ''}`
             : ''
         }
+        subHeader={
+          selected ? (
+            <div className="px-3.5 sm:px-5 py-2.5 bg-[var(--bw-soft)] border-b border-[var(--bw-line)] flex flex-wrap gap-1.5" role="tablist">
+              {(
+                [
+                  { id: 'docs' as const, label: 'Overview & Documents', icon: FileText },
+                  { id: 'info_sheet' as const, label: 'Info Sheet', icon: ClipboardCheck },
+                  { id: 'ops_bank' as const, label: 'Review & Send to Bank', icon: Landmark },
+                  { id: 'bank_mail' as const, label: `Bank Emails (${selected.bankMailThread?.length ?? 0})`, icon: Mail },
+                  { id: 'alerts_portal' as const, label: `History & Client (${selected.handoffAlerts?.length ?? 0})`, icon: Bell },
+                ] as const
+              ).map((t) => {
+                const Icon = t.icon;
+                const active = drawerTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setDrawerTab(t.id)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition ${
+                      active
+                        ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
+                        : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+                    }`}
+                  >
+                    <Icon size={12} /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : undefined
+        }
       >
         {selected && (
           <div className="p-4 sm:p-5 space-y-4 text-xs">
@@ -2288,14 +2360,14 @@ export function CaseLoginWorkbench({
               const lastAlert = selected.handoffAlerts?.[0];
               return (
                 <div className="rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-soft)]/70 p-4 space-y-3">
-                  <ol className="grid grid-cols-5 gap-1.5" aria-label={`Step ${meta.step} of 5`}>
+                  <ol className="grid grid-cols-2 sm:grid-cols-5 gap-2" aria-label={`Step ${meta.step} of 5`}>
                     {SIMPLE_STEPS.map((s) => {
                       const reached = s.step <= meta.step;
                       const now = s.step === meta.step;
                       return (
                         <li key={s.step} className="space-y-1">
                           <div className={`h-1.5 rounded-full ${reached ? 'bg-[var(--bw-primary)]' : 'bg-[var(--bw-line-strong)]'}`} />
-                          <div className={`text-[10px] leading-tight ${now ? 'font-extrabold text-[var(--bw-ink)]' : 'font-semibold text-[var(--bw-muted)]'}`}>
+                          <div className={`text-[10.5px] leading-tight ${now ? 'font-extrabold text-[var(--bw-ink)]' : 'font-semibold text-[var(--bw-muted)]'}`}>
                             {s.step}. {s.title}
                           </div>
                         </li>
@@ -2377,38 +2449,6 @@ export function CaseLoginWorkbench({
                 </div>
               );
             })()}
-
-            {/* Drawer sections */}
-            <div className="flex flex-wrap gap-1.5 pb-3 border-b border-[var(--bw-line)]" role="tablist">
-              {(
-                [
-                  { id: 'docs' as const, label: 'Overview & Documents', icon: FileText },
-                  { id: 'info_sheet' as const, label: 'Info Sheet', icon: ClipboardCheck },
-                  { id: 'ops_bank' as const, label: 'Review & Send to Bank', icon: Landmark },
-                  { id: 'bank_mail' as const, label: `Bank Emails (${selected.bankMailThread?.length ?? 0})`, icon: Mail },
-                  { id: 'alerts_portal' as const, label: `History & Client (${selected.handoffAlerts?.length ?? 0})`, icon: Bell },
-                ] as const
-              ).map((t) => {
-                const Icon = t.icon;
-                const active = drawerTab === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setDrawerTab(t.id)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer transition ${
-                      active
-                        ? 'bg-[var(--bw-panel)] text-[#ecd9a2] border-[var(--bw-gold)]'
-                        : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
-                    }`}
-                  >
-                    <Icon size={12} /> {t.label}
-                  </button>
-                );
-              })}
-            </div>
 
             {/* ==================== TAB 1: CASE & DOCS (TEAM MANAGER -> OPS) ==================== */}
             {drawerTab === 'docs' && (
@@ -2597,7 +2637,7 @@ export function CaseLoginWorkbench({
                         <div className="font-extrabold text-sm flex items-center gap-1.5">
                           <FileText size={15} className="text-[var(--bw-primary)]" /> Documents checklist
                         </div>
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
                           {(
                             [
                               ['main_applicant', 'Main Applicant Docs'],
@@ -2744,7 +2784,7 @@ export function CaseLoginWorkbench({
                         {selected.coBorrower ? ` & ${selected.coBorrower.fullName}` : ''}
                       </h4>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <StatusPill
                         label={selected.informationSheet?.reviewedByOps ? `Ops Approved (${selected.informationSheet.reviewedByName || 'Elton Frank'})` : 'Awaiting Ops Review'}
                         tone={selected.informationSheet?.reviewedByOps ? 'emerald' : 'gold'}
@@ -3143,7 +3183,7 @@ export function CaseLoginWorkbench({
                               {bl.productType} @ {bl.ratePct}% · {fmtAed(bl.loanAmountAed)} · Applied by <strong>{bl.appliedByName}</strong> · {bl.documentsSnapshotCount} docs + Info Sheet
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             {canOperateBankDesk ? (
                               <select
                                 disabled={busyId === selected.id}
@@ -3262,7 +3302,7 @@ export function CaseLoginWorkbench({
 
                   return (
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="font-display text-sm font-extrabold text-[var(--bw-ink)] flex items-center gap-1.5">
                           <Mail size={15} className="text-[var(--bw-primary)]" /> In-Platform Bank Email Conversation ({allThread.length})
                         </h4>
@@ -3462,7 +3502,7 @@ export function CaseLoginWorkbench({
                           </select>
                         </label>
                       )}
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           value={replyMailForm.bankName}
                           readOnly={Boolean(replyMailForm.bankLoginId)}
@@ -3582,7 +3622,7 @@ export function CaseLoginWorkbench({
                           </select>
                         </label>
                       )}
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           value={revertForm.bankName}
                           readOnly={Boolean(revertForm.bankLoginId)}
@@ -3714,11 +3754,11 @@ export function CaseLoginWorkbench({
                         key={n.id}
                         className={`p-3 rounded-xl border text-xs ${
                           n.authorType === 'client'
-                            ? 'bg-[#faf5e8] border-[#e6d6aa]'
+                            ? 'bg-[#faf5e8] dark:bg-[rgba(215,177,88,0.14)] border-[#e6d6aa] dark:border-[rgba(215,177,88,0.34)]'
                             : 'bg-[var(--bw-soft)] border-[var(--bw-line)]'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-[10.5px] font-bold text-[var(--bw-muted)] mb-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] font-bold text-[var(--bw-muted)] mb-1">
                           <span>{n.authorName} ({n.authorType === 'client' ? 'Client via Portal' : 'Betterway Staff'})</span>
                           <span className="font-mono-num">{new Date(n.createdAt).toLocaleString('en-GB')}</span>
                         </div>
@@ -3726,7 +3766,7 @@ export function CaseLoginWorkbench({
                       </div>
                     ))}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       value={staffReply}
                       onChange={(e) => setStaffReply(e.target.value)}
@@ -3741,7 +3781,7 @@ export function CaseLoginWorkbench({
                         const ok = await patchSelected({ staffNote: staffReply }, 'Update sent to Client Portal');
                         if (ok) setStaffReply('');
                       }}
-                      className="bw-btn bw-btn-obsidian text-xs"
+                      className="bw-btn bw-btn-obsidian text-xs shrink-0"
                     >
                       <Send size={13} /> Post to Portal
                     </button>

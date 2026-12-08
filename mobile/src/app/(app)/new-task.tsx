@@ -15,8 +15,8 @@ import type { DashboardOverview, TaskPriority } from '@/lib/types';
 const PRIORITIES: TaskPriority[] = ['Critical', 'High', 'Normal', 'Low'];
 
 function addDays(n: number) {
-  const d = new Date(`${todayDubai()}T12:00:00`);
-  d.setDate(d.getDate() + n);
+  const d = new Date(`${todayDubai()}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
 
@@ -181,7 +181,7 @@ export default function NewTask() {
 
       {/* All-Format File Attachments (PDF, Images, Office, Audio, Video, ZIP, etc.) */}
       <View style={{ gap: space.sm }}>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.xs }}>
           <Txt variant="field">
             Attachments (all formats · up to 25 MB)
           </Txt>
@@ -204,7 +204,7 @@ export default function NewTask() {
                   borderColor: t.border,
                 }}>
                 <Icon name="doc" size={16} color={t.primary} />
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt variant="caption" numberOfLines={1} style={{ fontWeight: '600' }}>
                     {f.name}
                   </Txt>

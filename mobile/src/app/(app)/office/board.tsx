@@ -56,7 +56,7 @@ export default function OfficeBoard() {
           </Row>
           {d.staff.map((s) => (
             <View key={s.id} style={styles.staffRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 130 }}>
                 <Txt variant="bodyStrong" style={styles.ink} numberOfLines={1}>
                   {s.name}
                 </Txt>
@@ -64,7 +64,7 @@ export default function OfficeBoard() {
                   {s.designation}
                 </Txt>
               </View>
-              <Txt variant="caption" style={styles.ink}>
+              <Txt variant="caption" style={[styles.ink, { flexShrink: 1 }]}>
                 {s.dailyTasks} daily · {s.completedToday} done{s.openOverdue ? ` · ${s.openOverdue} late` : ''}
                 {'\n'}
                 {s.closingsToday} today · {s.closingsMonth} month{showMoney && s.closingsMonthAmount ? ` · ${aed(s.closingsMonthAmount)}` : ''}
@@ -75,7 +75,7 @@ export default function OfficeBoard() {
         </View>
       ))}
 
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space.sm }}>
         <Txt variant="h2">Tasks · from → to</Txt>
         <Button title="Assign" icon="plus" small kind="secondary" onPress={() => router.push('/new-task')} />
       </Row>
@@ -112,8 +112,8 @@ function TaskLine({ x }: { x: BoardTask }) {
   const late = !done && x.dueDate < dubaiToday();
   return (
     <View style={{ padding: space.lg, gap: 4 }}>
-      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-        <Txt variant="bodyStrong" style={[{ flex: 1 }, done && { textDecorationLine: 'line-through', opacity: 0.6 }]} numberOfLines={2}>
+      <Row style={{ justifyContent: 'space-between', gap: space.sm, alignItems: 'flex-start' }}>
+        <Txt variant="bodyStrong" style={[{ flex: 1, minWidth: 0 }, done && { textDecorationLine: 'line-through', opacity: 0.6 }]} numberOfLines={2}>
           {x.title}
         </Txt>
         <Badge label={late ? 'Overdue' : done ? 'Done' : x.priority} tone={late ? 'danger' : done ? 'success' : x.priority === 'Critical' || x.priority === 'High' ? 'warning' : 'neutral'} />
@@ -129,5 +129,5 @@ const styles = StyleSheet.create({
   sticky: { borderRadius: radius.lg, padding: space.lg, gap: 2 },
   ink: { color: '#2b2414' },
   stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: radius.md, padding: space.sm, alignItems: 'center' },
-  staffRow: { flexDirection: 'row', gap: space.md, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.12)', marginTop: space.sm },
+  staffRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(0,0,0,0.12)', marginTop: space.sm },
 });

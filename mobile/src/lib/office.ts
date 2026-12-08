@@ -17,6 +17,7 @@ export const actOffice = <T>(collection: OfficeCollection, id: string, action: '
   api<{ record: T }>(`/office/${collection}`, { method: 'PATCH', body: { id, action, ...extra } }).then((d) => d.record);
 
 const ALARM_PREFIX = 'bw-alarm-';
+let alarmSyncQueue: Promise<void> = Promise.resolve();
 
 /** Alarm times are Dubai local time ("YYYY-MM-DDTHH:mm"); Dubai is UTC+4 all year. */
 export function alarmDate(alarmAt: string): Date {
@@ -25,40 +26,60 @@ export function alarmDate(alarmAt: string): Date {
 
 /**
  * Mirrors the user's alarms as local phone notifications, so they ring even when the app is closed.
- * Re-run whenever the notes list changes; it replaces every alarm it scheduled before.
+ * Serialized so rapid polls/focus changes cannot interleave cancel and schedule calls.
  */
-export async function syncAlarmNotifications(notes: OfficeNote[], userId: string): Promise<void> {
-  if (Platform.OS === 'web') return;
-  const perm = await Notifications.getPermissionsAsync();
-  if (!perm.granted) {
-    const asked = await Notifications.requestPermissionsAsync();
-    if (!asked.granted) return;
-  }
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(
-    scheduled.filter((n) => n.identifier.startsWith(ALARM_PREFIX)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
-  );
-  const now = Date.now();
-  for (const n of notes) {
-    if (n.kind !== 'alarm' || n.done || !n.alarmAt) continue;
-    if (!n.repeatDaily && n.dismissedBy.includes(userId)) continue;
-    const when = alarmDate(n.alarmAt);
-    if (Number.isNaN(when.getTime())) continue;
-    const content = { title: `⏰ ${n.title}`, body: n.body || `From ${n.createdByName}`, sound: true, data: { url: '/office/notes' } };
-    if (n.repeatDaily) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${ALARM_PREFIX}${n.id}`,
-        content,
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: when.getHours(), minute: when.getMinutes() },
-      });
-    } else if (when.getTime() > now) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${ALARM_PREFIX}${n.id}`,
-        content,
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
-      });
+export function syncAlarmNotifications(notes: OfficeNote[], userId: string): Promise<void> {
+  const run = async () => {
+    if (Platform.OS === 'web') return;
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) {
+      const asked = await Notifications.requestPermissionsAsync();
+      if (!asked.granted) return;
     }
-  }
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      scheduled
+        .filter((n) => n.identifier.startsWith(ALARM_PREFIX))
+        .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier).catch(() => {})),
+    );
+    const now = Date.now();
+    for (const n of notes) {
+      if (n.kind !== 'alarm' || n.done || !n.alarmAt) continue;
+      if (!n.repeatDaily && (n.dismissedBy ?? []).includes(userId)) continue;
+      const when = alarmDate(n.alarmAt);
+      if (Number.isNaN(when.getTime())) continue;
+      const content = {
+        title: `⏰ ${n.title}`,
+        body: n.body || `From ${n.createdByName}`,
+        sound: true,
+        data: { url: '/office/notes' },
+      };
+      if (n.repeatDaily) {
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${ALARM_PREFIX}${n.id}`,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DAILY,
+            hour: when.getHours(),
+            minute: when.getMinutes(),
+            ...(Platform.OS === 'android' ? { channelId: 'urgent-alerts' } : {}),
+          },
+        }).catch(() => {});
+      } else if (when.getTime() > now) {
+        await Notifications.scheduleNotificationAsync({
+          identifier: `${ALARM_PREFIX}${n.id}`,
+          content,
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: when,
+            ...(Platform.OS === 'android' ? { channelId: 'urgent-alerts' } : {}),
+          },
+        }).catch(() => {});
+      }
+    }
+  };
+  alarmSyncQueue = alarmSyncQueue.catch(() => {}).then(run);
+  return alarmSyncQueue;
 }
 
 const money = (n: number, cur: string) => `${cur} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

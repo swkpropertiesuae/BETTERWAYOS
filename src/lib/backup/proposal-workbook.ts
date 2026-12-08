@@ -74,7 +74,8 @@ export async function buildProposalWorkbook(
   const options = result.outcomes.map((o) => (o?.ok ? o.result : null)).filter((r): r is BankOptionResult => Boolean(r));
   const hideBanks = Boolean(meta.hideBankNames);
   const includeLongTerm = meta.includeLongTermSummary !== false;
-  const refCode = meta.leadRef?.trim() || `BW-PROP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
+  const dubaiYear = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 4);
+  const refCode = meta.leadRef?.trim() || `BW-PROP-${dubaiYear}-${String(Date.now()).slice(-4)}`;
 
   const aliasMap: Record<string, string> = { ...(meta.bankAliases ?? {}) };
   options.forEach((r, i) => {

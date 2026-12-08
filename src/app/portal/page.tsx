@@ -364,18 +364,18 @@ export default function ClientApplicationPortalPage() {
     setUploadingDocId(doc.id);
     setBanner(null);
     try {
-      const res = await fetch('/api/v1/portal/documents', {
+      const formData = new FormData();
+      formData.append('docId', doc.id);
+      formData.append('file', file, file.name);
+      const res = await fetch('/api/v1/portal/documents/file', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          targetCaseLoginId: application.id,
-          docId: doc.id,
-          fileName: file.name,
-          fileSizeBytes: file.size,
-          mimeType: file.type || 'application/octet-stream',
-        }),
+        body: formData,
       });
-      const data = (await res.json()) as { ok?: boolean; application?: ClientSafeCaseLogin; error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        application?: ClientSafeCaseLogin;
+        error?: string;
+      };
       if (!res.ok || !data.application) {
         setBanner({ kind: 'error', text: data.error || 'Could not upload document.' });
         return;
@@ -383,7 +383,7 @@ export default function ClientApplicationPortalPage() {
       setApplication(data.application);
       setBanner({
         kind: 'success',
-        text: `"${file.name}" attached to ${doc.name}. Your coordinator has been notified.`,
+        text: `"${file.name}" securely uploaded to ${doc.name}. Your coordinator has been notified.`,
       });
     } catch {
       setBanner({ kind: 'error', text: 'Upload failed due to a connection error.' });
@@ -1099,18 +1099,18 @@ export default function ClientApplicationPortalPage() {
                   ))}
                 </div>
 
-                <form onSubmit={handleSendMessage} className="mt-4 flex gap-2">
+                <form onSubmit={handleSendMessage} className="mt-4 flex items-center gap-2">
                   <input
                     type="text"
                     value={noteDraft}
                     onChange={(e) => setNoteDraft(e.target.value)}
                     placeholder="Ask your advisor a question or note a document update…"
-                    className="flex-1 rounded-lg border border-[#C8C3B8] bg-white px-3.5 py-2.5 text-xs text-[#070E1A] placeholder:text-[#94A3B8] focus:border-[#0E6954] focus:outline-none focus:ring-2 focus:ring-[#0E6954]/20"
+                    className="flex-1 min-w-0 rounded-lg border border-[#C8C3B8] bg-white px-3.5 py-2.5 text-xs text-[#070E1A] placeholder:text-[#94A3B8] focus:border-[#0E6954] focus:outline-none focus:ring-2 focus:ring-[#0E6954]/20"
                   />
                   <button
                     type="submit"
                     disabled={noteBusy || !noteDraft.trim()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#070E1A] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#111E36] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#070E1A] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#111E36] disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="h-3.5 w-3.5 text-[#D7B158]" />
                     Send

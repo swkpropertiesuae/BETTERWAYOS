@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import {
   NOTE_COLORS,
   type AddedSection,
@@ -319,13 +319,18 @@ export async function PUT(req: Request) {
   }
 
   const layout: PageLayout = { hidden, added, renamed, freeStickies, textOverrides, elementStyles, sectionStyles };
-  await writeSetting(keyFor(page), layout, auth.user.id);
+  const pageLockId = `page_layout_${page.replace(/[^\w-]/g, '_').slice(0, 48)}`;
+  await withSharedLock(pageLockId, async () => {
+    await writeSetting(keyFor(page), layout, auth.user.id);
+  });
 
   // Sync any sticky notes from this page that were pinned to the Home 3-sticky-note board (preserve office-note pins)
-  const existingBoard = await readSetting<PinnedStickyBoardItem[]>(STICKY_BOARD_KEY, []);
-  const preserved = existingBoard.filter((item) => item.sourcePage !== page || Boolean(item.sourceOfficeNoteId));
-  const fromThisPage = collectPinnedStickiesFromLayout(page, added);
-  await writeSetting(STICKY_BOARD_KEY, [...preserved, ...fromThisPage].slice(0, 100), auth.user.id);
+  await withSharedLock('sticky_board', async () => {
+    const existingBoard = await readSetting<PinnedStickyBoardItem[]>(STICKY_BOARD_KEY, []);
+    const preserved = existingBoard.filter((item) => item.sourcePage !== page || Boolean(item.sourceOfficeNoteId));
+    const fromThisPage = collectPinnedStickiesFromLayout(page, added);
+    await writeSetting(STICKY_BOARD_KEY, [...preserved, ...fromThisPage].slice(0, 100), auth.user.id);
+  });
 
   await logAudit(auth.user, 'app_settings', keyFor(page), 'OWNER_PAGE_LAYOUT_UPDATED', {
     page,

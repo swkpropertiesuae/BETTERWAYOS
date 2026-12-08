@@ -46,7 +46,6 @@ if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(GEOFENCE_TASK)) {
             title: 'Leaving Betterway HQ?',
             body: 'Submit your 60-second Daily Close report before checking out.',
             sound: 'default',
-            categoryIdentifier: 'bw_attendance_action',
             data: { url: '/day-close' },
           },
       trigger: Platform.OS === 'android' ? { channelId: 'attendance' } : null,

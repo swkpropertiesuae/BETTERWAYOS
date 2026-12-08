@@ -11,7 +11,16 @@ export function markClientHydrated(): void {
   clientHydrated = true;
 }
 
-const SENSITIVE_CACHE_PREFIXES = ['/api/v1/executive', '/api/v1/crm', '/api/v1/accounts', '/api/v1/compliance'];
+const SENSITIVE_CACHE_PREFIXES = [
+  '/api/v1/executive',
+  '/api/v1/crm',
+  '/api/v1/accounts',
+  '/api/v1/compliance',
+  '/api/v1/hr/staff-master',
+  '/api/v1/case-logins',
+  '/api/v1/office/expenses-petty-cash',
+  '/api/v1/office/desk-state',
+];
 
 function isSensitiveCacheKey(key: string): boolean {
   return SENSITIVE_CACHE_PREFIXES.some((p) => key.startsWith(p));

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from '@/components/ui/icons';
 import type { CustomField } from '@/lib/office/types';
 
@@ -96,18 +97,18 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     document.addEventListener('keydown', k);
     return () => document.removeEventListener('keydown', k);
   }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-[120] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
+  const content = (
+    <div className="fixed inset-0 z-[125] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#04241c]/65 backdrop-blur-sm border-0" />
-      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-5 sm:p-6 shadow-[0_32px_76px_-22px_rgba(4,36,28,0.58)]`}>
+      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-4 sm:p-6 shadow-[0_32px_76px_-22px_rgba(4,36,28,0.58)]`}>
         <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[22px] bg-[linear-gradient(90deg,#053b2e,#0e6954,#d7b158,#074435)]" />
         <div className="mb-4 flex items-center justify-between gap-3 pb-3 border-b border-[var(--bw-line)]">
-          <h2 className="m-0 font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">{title}</h2>
+          <h2 className="m-0 font-display text-[17px] sm:text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] break-words">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-8 place-items-center rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer transition"
+            className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer transition"
           >
             <X size={16} />
           </button>
@@ -116,6 +117,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       </div>
     </div>
   );
+  if (typeof document !== 'undefined') return createPortal(content, document.body);
+  return content;
 }
 
 /** Renders the Owner's extra fields for a form, grouped under their section headings. */

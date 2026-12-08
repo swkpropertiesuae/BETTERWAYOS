@@ -43,7 +43,7 @@ export function StatusPill({
           ? 'bw-pill-followup'
           : cls[tone] || cls.slate;
   return (
-    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${shineOverride}`}>
+    <span data-bw-badge="1" className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap ${shineOverride}`}>
       {(tone === 'ongoing' || (shine && tone === 'emerald')) && (
         <span className="size-1.5 rounded-full bg-white shadow-[0_0_6px_#ffffff]" aria-hidden />
       )}
@@ -142,6 +142,7 @@ export function PageHeader({
   title,
   accent,
   subtitle,
+  backHref,
   actions,
 }: {
   eyebrow: string;
@@ -152,7 +153,7 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="bw-page-header-card p-5 sm:p-6">
+    <div className="bw-page-header-card p-4 sm:p-6">
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 max-w-3xl min-w-0">
           <div
@@ -169,11 +170,21 @@ export function PageHeader({
             />
           </div>
           <div className="space-y-1 min-w-0">
-            <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-              <span className="inline-block h-3 w-[2px] rounded-full bg-[var(--bw-gold)]" aria-hidden />
-              {eyebrow}
+            <div className="flex flex-wrap items-center gap-2">
+              {backHref && (
+                <Link
+                  href={backHref}
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-2.5 py-0.5 text-[10.5px] font-bold text-[var(--bw-ink)] hover:border-[var(--bw-primary)] no-underline transition"
+                >
+                  ← Back
+                </Link>
+              )}
+              <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
+                <span className="inline-block h-3 w-[2px] rounded-full bg-[var(--bw-gold)]" aria-hidden />
+                {eyebrow}
+              </div>
             </div>
-            <h1 className="m-0 font-display text-2xl sm:text-[29px] font-bold tracking-[-0.032em] leading-[1.12] text-[var(--bw-ink)]">
+            <h1 className="m-0 font-display text-xl sm:text-[29px] font-bold tracking-[-0.032em] leading-[1.14] text-[var(--bw-ink)] break-words">
               {title}{' '}
               {accent && (
                 <span className="font-editorial italic font-normal text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">
@@ -202,7 +213,6 @@ export function MetricTile({
   hint?: string;
   tone?: 'default' | 'navy' | 'emerald' | 'gold' | 'red';
 }) {
-  const isHero = tone === 'navy';
   const styles: Record<string, { wrap: string; bar: string; dot: string; val: string; sub: string; lbl: string }> = {
     navy: {
       wrap: 'bw-glossy-black border-[rgba(215,177,88,0.34)]',
@@ -263,7 +273,7 @@ export function MetricTile({
           {value}
         </div>
         {hint && (
-          <div className={`text-[11.5px] font-medium truncate ${isHero ? s.sub : s.sub}`}>
+          <div className={`text-[11.5px] font-medium truncate ${s.sub}`}>
             {hint}
           </div>
         )}

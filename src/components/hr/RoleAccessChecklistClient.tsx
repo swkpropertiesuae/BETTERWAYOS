@@ -106,7 +106,7 @@ function printRoleMatrixSheet(data: RoleAccessApiResponse) {
   <div class="hdr">
     <div>
       <div class="brand">BETTERWAY MORTGAGES LLC · DUBAI — ROLE &amp; ACCESS PERMISSION CHECKLIST MATRIX</div>
-      <div>${loadHeaderLinePrefs().showHeaderAddress !== false ? 'Al Nasr Plaza, Oud Metha, Dubai · ' : ''}Generated ${new Date().toISOString().slice(0, 10)} · 7 Corporate Roles × ${PERMISSION_CATALOG.length} Granular Permissions</div>
+      <div>${loadHeaderLinePrefs().showHeaderAddress !== false ? 'Al Nasr Plaza, Oud Metha, Dubai · ' : ''}Generated ${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date())} GST · 7 Corporate Roles × ${PERMISSION_CATALOG.length} Granular Permissions</div>
     </div>
   </div>
   <table>

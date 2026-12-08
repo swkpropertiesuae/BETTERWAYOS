@@ -52,23 +52,40 @@ export async function GET(req: Request) {
     });
   }
 
-  const [invRes, expRes, payRes, glRes, coaRes, brokersRes] = await Promise.all([
-    db.from('invoices').select('*').order('created_at', { ascending: false }),
-    db.from('expenses').select('*').order('expense_date', { ascending: false }),
+  const fetchAllPages = async <T extends Record<string, unknown>>(
+    table: 'invoices' | 'expenses',
+    orderCol: string,
+  ): Promise<T[]> => {
+    const out: T[] = [];
+    for (let offset = 0; offset < 25_000; offset += 1000) {
+      const { data } = await db
+        .from(table)
+        .select('*')
+        .order(orderCol, { ascending: false })
+        .order('id', { ascending: true })
+        .range(offset, offset + 999);
+      if (!data || data.length === 0) break;
+      out.push(...(data as T[]));
+      if (data.length < 1000) break;
+    }
+    return out;
+  };
+
+  const [invoices, expenses, payRes, glRes, coaRes, brokersRes] = await Promise.all([
+    fetchAllPages<Record<string, unknown>>('invoices', 'created_at'),
+    fetchAllPages<Record<string, unknown>>('expenses', 'expense_date'),
     db.from('payout_requests').select('*').order('created_at', { ascending: false }).limit(100),
     db.from('journal_entries').select('*').order('created_at', { ascending: false }).limit(100),
     db.from('chart_of_accounts').select('code,name,account_type').order('code', { ascending: true }),
     db.from('rera_brokers').select('*'),
   ]);
 
-  const invoices = invRes.data ?? [];
   const NON_TAXABLE = new Set(['cancelled', 'canceled', 'void', 'draft', 'proforma', 'proforma invoice']);
   const activeInvoices = invoices.filter(
     (i) =>
       !NON_TAXABLE.has(String(i.status || '').trim().toLowerCase()) &&
       !String(i.invoice_type || '').toLowerCase().includes('proforma'),
   );
-  const expenses = expRes.data ?? [];
   const revenue = activeInvoices.reduce((s, i) => s + Number(i.subtotal_aed || 0), 0);
   const outputVat = activeInvoices.reduce((s, i) => s + Number(i.vat_amount_aed || 0), 0);
   const totalExp = expenses.reduce((s, e) => s + Number(e.amount_aed || 0), 0);

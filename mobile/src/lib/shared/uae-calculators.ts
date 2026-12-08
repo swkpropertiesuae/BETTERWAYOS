@@ -49,7 +49,10 @@ export function calcAmortizationSummary(input: {
   const totalMonths = Math.max(12, tenureYears * 12);
   const fixedMonths = Math.min(totalMonths, Math.max(0, Math.round(fixedYears * 12)));
 
-  const fixedEmiAed = calcMonthlyEmi(loanAed, fixedRate, totalMonths);
+  const fixedEmiAed =
+    fixedMonths === 0
+      ? calcMonthlyEmi(loanAed, reversionRate, totalMonths)
+      : calcMonthlyEmi(loanAed, fixedRate, totalMonths);
   const monthlyLifeInsAed = Math.round((loanAed * (lifeInsPct / 100)) / 12);
   const monthlyPropInsAed = Math.round((price * (propInsPct / 100)) / 12);
 
@@ -341,6 +344,7 @@ export function calcRentVsBuyDubai(input: {
   let currentRent = Math.max(0, Number(input.annualRentAed) || 0);
   let bal = loanAed;
   let totalInterestPaid = 0;
+  let totalEmisPaid = 0;
   let breakEvenYear = 0;
 
   for (let y = 1; y <= horizonYears; y++) {
@@ -348,10 +352,12 @@ export function calcRentVsBuyDubai(input: {
     currentRent *= 1 + rentGrowth / 100;
 
     for (let m = 1; m <= 12; m++) {
+      if (bal <= 0) break;
       const intr = bal * (rate / 100 / 12);
       const prin = Math.min(bal, Math.max(0, emiAed - intr));
       bal = Math.max(0, bal - prin);
       totalInterestPaid += intr;
+      totalEmisPaid += intr + prin;
     }
 
     const futureVal = price * Math.pow(1 + appreciation / 100, y);
@@ -364,7 +370,7 @@ export function calcRentVsBuyDubai(input: {
   const futurePropertyValAed = Math.round(price * Math.pow(1 + appreciation / 100, horizonYears));
   const netEquityBuiltAed = Math.round(futurePropertyValAed - bal);
   const buyNetAdvantageAed = Math.round(
-    netEquityBuiltAed - downPaymentAed - upfrontFeesAed + totalRentPaid - (emiAed * 12 + serviceCharge) * horizonYears,
+    netEquityBuiltAed - downPaymentAed - upfrontFeesAed + totalRentPaid - totalEmisPaid - serviceCharge * horizonYears,
   );
 
   return {

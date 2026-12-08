@@ -53,12 +53,22 @@ export default function CoordinatorAndLoginsPage() {
   useEffect(() => {
     if (section === 'cases') return;
     let cancelled = false;
-    void fetch('/api/v1/case-logins', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { caseLogins?: StaffSafeCaseLogin[] } | null) => {
-        if (!cancelled && d?.caseLogins) setLiveCaseLogins(d.caseLogins);
-      })
-      .catch(() => null);
+    void Promise.all([
+      fetch('/api/v1/case-logins', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch('/api/v1/office/desk-state?scope=coordinator_manual_rows', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]).then(([casesData, manualData]) => {
+      if (cancelled) return;
+      if (casesData && Array.isArray((casesData as { caseLogins?: StaffSafeCaseLogin[] }).caseLogins)) {
+        setLiveCaseLogins((casesData as { caseLogins: StaffSafeCaseLogin[] }).caseLogins);
+      }
+      if (manualData && Array.isArray((manualData as { items?: CoordinatorLoginRow[] }).items)) {
+        setRows((manualData as { items: CoordinatorLoginRow[] }).items);
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -96,51 +106,64 @@ export default function CoordinatorAndLoginsPage() {
         day: '2-digit',
       }).format(new Date());
       const bankGross = Math.round((form.loanAmountAed * form.bankPayoutPct) / 100);
-      setRows((prev) => [
-        {
-          id: rowId,
-          no: nextNo,
-          appliedBy: user?.name || 'Operations Manager',
-          date: dubaiDate,
-          docsFull: form.docsFull,
-          docsIncompleteNote: form.docsIncompleteNote || (form.docsFull === 'Yes' ? 'Complete pack' : 'Awaiting docs'),
-          advisor: form.advisor,
-          thirdPartyName: form.thirdPartyName || 'Direct',
-          thirdPartyPhone: form.thirdPartyPhone || '-',
-          otherPartnerName: form.otherPartnerName || '-',
-          clientName: form.clientName.trim(),
-          clientPhone: form.clientPhone,
-          clientEmail: form.clientEmail,
-          txType: form.txType,
-          loanType: form.loanType,
-          loanAmountAed: form.loanAmountAed,
-          withPersonalLoan: form.withPersonalLoan,
-          employment: form.employment,
-          residency: form.residency,
-          bank1: form.bank1,
-          bank2: form.bank2,
-          bank3: form.bank3,
-          otherBank: form.otherBank,
-          preApprovalDate: 'Pending',
-          preApprovalAmountAed: 0,
-          valuationDate: 'Pending',
-          valuationAmountAed: 0,
-          propertyMortgaged: form.propertyMortgaged || 'Dubai Freehold Unit',
-          folStatus: 'Pending',
-          disbursedAmountAed: 0,
-          transferred: 'Pending',
-          titleDeedReceived: 'Pending',
-          bankPayoutPct: form.bankPayoutPct,
-          payAdvisorAed: Math.round(bankGross * 0.4),
-          payThirdPartyAed: form.thirdPartyName ? Math.round(bankGross * 0.2) : 0,
-          disbursedMonth: '',
-          attachments: localAtts,
-        },
-        ...prev,
-      ]);
+      const newRow: CoordinatorLoginRow = {
+        id: rowId,
+        no: nextNo,
+        appliedBy: user?.name || 'Operations Manager',
+        date: dubaiDate,
+        docsFull: form.docsFull,
+        docsIncompleteNote: form.docsIncompleteNote || (form.docsFull === 'Yes' ? 'Complete pack' : 'Awaiting docs'),
+        advisor: form.advisor,
+        thirdPartyName: form.thirdPartyName || 'Direct',
+        thirdPartyPhone: form.thirdPartyPhone || '-',
+        otherPartnerName: form.otherPartnerName || '-',
+        clientName: form.clientName.trim(),
+        clientPhone: form.clientPhone,
+        clientEmail: form.clientEmail,
+        txType: form.txType,
+        loanType: form.loanType,
+        loanAmountAed: form.loanAmountAed,
+        withPersonalLoan: form.withPersonalLoan,
+        employment: form.employment,
+        residency: form.residency,
+        bank1: form.bank1,
+        bank2: form.bank2,
+        bank3: form.bank3,
+        otherBank: form.otherBank,
+        preApprovalDate: 'Pending',
+        preApprovalAmountAed: 0,
+        valuationDate: 'Pending',
+        valuationAmountAed: 0,
+        propertyMortgaged: form.propertyMortgaged || 'Dubai Freehold Unit',
+        folStatus: 'Pending',
+        disbursedAmountAed: 0,
+        transferred: 'Pending',
+        titleDeedReceived: 'Pending',
+        bankPayoutPct: form.bankPayoutPct,
+        payAdvisorAed: Math.round(bankGross * 0.4),
+        payThirdPartyAed: form.thirdPartyName ? Math.round(bankGross * 0.2) : 0,
+        disbursedMonth: '',
+        attachments: localAtts,
+      };
+      const saveRes = await fetch('/api/v1/office/desk-state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'coordinator_manual_rows', action: 'upsert', item: newRow }),
+      });
+      if (!saveRes.ok) {
+        const errData = (await saveRes.json().catch(() => null)) as { error?: string } | null;
+        toast(errData?.error || 'Could not save bank login row', 'err');
+        return;
+      }
+      const savedData = (await saveRes.json().catch(() => null)) as { items?: CoordinatorLoginRow[] } | null;
+      if (Array.isArray(savedData?.items)) {
+        setRows(savedData.items);
+      } else {
+        setRows((prev) => [newRow, ...prev]);
+      }
       setForm({ ...form, clientName: '', propertyMortgaged: '', docsIncompleteNote: '' });
       setLoginFiles([]);
-      toast(`Bank Login #${nextNo} logged into Coordinator Master Sheet${localAtts.length > 0 ? ` (${localAtts.length} attachment)` : ''}!`);
+      toast(`Bank Login #${nextNo} saved to Coordinator Master Sheet${localAtts.length > 0 ? ` (${localAtts.length} attachment)` : ''}!`);
     } finally {
       setAddingRow(false);
     }
@@ -456,7 +479,8 @@ export default function CoordinatorAndLoginsPage() {
             <div className="px-5 py-3.5 border-b border-[var(--bw-line)]">
               <h2 className="font-display text-sm font-extrabold">Monthly Disbursed Ledger</h2>
             </div>
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[500px] text-xs">
               <thead>
                 <tr className="bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-[10.5px] font-bold text-[var(--bw-muted)]">
                   <th className="py-2.5 px-4 text-start">Month</th>
@@ -488,6 +512,7 @@ export default function CoordinatorAndLoginsPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </section>
 
           <section className="bw-card overflow-hidden">
@@ -496,7 +521,8 @@ export default function CoordinatorAndLoginsPage() {
                 <Receipt size={15} className="text-[var(--bw-primary)]" /> Bank Payouts, Advisor Split &amp; 3rd-Party Partner Ledger
               </h2>
             </div>
-            <table className="w-full text-xs">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-xs">
               <thead>
                 <tr className="bg-[var(--bw-soft)] border-b border-[var(--bw-line)] text-[10.5px] font-bold text-[var(--bw-muted)]">
                   <th className="py-2.5 px-3 text-start">Client · Bank</th>
@@ -527,6 +553,7 @@ export default function CoordinatorAndLoginsPage() {
                 })}
               </tbody>
             </table>
+            </div>
           </section>
         </div>
       )}

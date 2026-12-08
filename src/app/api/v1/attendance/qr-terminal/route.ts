@@ -57,7 +57,7 @@ export async function GET() {
         const { office_ip_cidr: _cidr, wifi_bssid: _bssid, hikvision_local_ip: _hikIp, ...publicBranch } = normalized;
         branch = publicBranch;
         if (upgraded) {
-          void db
+          await db
             .from('office_branches')
             .update({
               wifi_ssid: normalized.wifi_ssid,

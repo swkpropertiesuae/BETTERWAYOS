@@ -966,7 +966,9 @@ async function createStaffHrRecordUnlocked(actor: SessionUser, input: CreateStaf
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() || '')
     .join('') || 'BW';
-  const joinDate = clampString(input.joinDate, 20) || new Date().toISOString().slice(0, 10);
+  const joinDate =
+    clampString(input.joinDate, 20) ||
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
   const joinMs = Date.parse(joinDate);
   const probationEnd = Number.isFinite(joinMs)
     ? new Date(joinMs + 180 * 86_400_000).toISOString().slice(0, 10)
@@ -1134,7 +1136,7 @@ async function syncApprovedLeaveToStaffMasterUnlocked(
   } else if (lt.includes('annual')) {
     next.annualLeaveTakenDays = Number(current.annualLeaveTakenDays || 0) + safeDays;
   }
-  next.lastLeaveSummary = `Approved ${safeDays}d ${leaveType} (${new Date().toISOString().slice(0, 10)})`;
+  next.lastLeaveSummary = `Approved ${safeDays}d ${leaveType} (${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date())})`;
   await writeSingleStaffRecord(computeDerivedFields(next), actorId);
 }
 
@@ -1545,7 +1547,11 @@ export async function exportStaffHrMasterCsv(viewer: SessionUser): Promise<strin
     throw new Error('FORBIDDEN: Complete HR Master CSV export is restricted to Owners and HR Manager.');
   }
   const all = await loadAllStaffRaw();
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v: unknown) => {
+    const s = String(v ?? '');
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const headers = [
     'Emp Code',
     'Full Name',

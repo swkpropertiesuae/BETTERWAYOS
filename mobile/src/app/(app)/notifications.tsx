@@ -1,9 +1,10 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Card, EmptyState, ErrorBanner, IconBubble, Row, success, Txt } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { Button, Card, EmptyState, ErrorBanner, Row, success, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import {
@@ -19,17 +20,23 @@ type FilterTab = 'all' | 'unread' | 'urgent';
 
 export default function NotificationsScreen() {
   const t = useTheme();
+  const dark = t.scheme === 'dark';
   const { data, error, refreshing, refresh, reload } = useApi<{ notifications: NotificationItem[] }>('/notifications');
   const [filter, setFilter] = useState<FilterTab>('all');
   const [pushStatus, setPushStatus] = useState('Checking push permissions…');
+  const [pushGranted, setPushGranted] = useState<boolean | null>(null);
   const [testBusy, setTestBusy] = useState(false);
 
   useEffect(() => {
-    void registerDeviceForPushNotifications().then((res) => setPushStatus(res.statusLabel));
+    void registerDeviceForPushNotifications().then((res) => {
+      setPushStatus(res.statusLabel);
+      setPushGranted(res.granted);
+    });
   }, []);
 
   const items = useMemo(() => data?.notifications ?? [], [data?.notifications]);
   const unreadCount = useMemo(() => items.filter((n) => !n.is_read).length, [items]);
+  const urgentCount = useMemo(() => items.filter((n) => n.severity === 'critical' || n.severity === 'warning').length, [items]);
 
   const filtered = useMemo(() => {
     if (filter === 'unread') return items.filter((n) => !n.is_read);
@@ -56,6 +63,13 @@ export default function NotificationsScreen() {
     }
   };
 
+  const statusHeadline =
+    pushGranted === false
+      ? 'PUSH PERMISSION REQUIRED · ENABLE IN SETTINGS'
+      : pushGranted === true
+        ? 'NATIVE PUSH ENGINE · SOUND & BADGES ACTIVE'
+        : 'NATIVE PUSH ENGINE · CHECKING DEVICE';
+
   return (
     <FlatList
       style={{ flex: 1, backgroundColor: t.bg }}
@@ -66,28 +80,30 @@ export default function NotificationsScreen() {
       ListHeaderComponent={
         <View style={{ gap: space.md, marginBottom: space.sm }}>
           {/* Native Push & Sound Status Banner */}
-          <Card style={{ backgroundColor: t.hero, borderColor: t.hero }}>
+          <Card style={{ backgroundColor: t.hero, borderColor: pushGranted === false ? '#f59e0b' : Brand.gold, borderWidth: 1.5 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Txt variant="label" style={{ color: Brand.goldGleam }}>
-                  NATIVE PUSH ENGINE · SOUND &amp; BADGES ON
+              <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                <Txt variant="label" style={{ color: pushGranted === false ? '#fbbf24' : Brand.goldGleam }}>
+                  {statusHeadline}
                 </Txt>
                 <Txt variant="bodyStrong" tone="heroText">
                   {pushStatus}
                 </Txt>
                 <Txt variant="caption" tone="heroMuted">
-                  5 channels active: Urgent Reverts, Approvals, Case Handoffs, Chat &amp; Attendance.
+                  {pushGranted === false
+                    ? 'Allow notifications in your phone Settings to receive bank reverts, approvals & calls with sound.'
+                    : 'Channels active: Urgent Reverts, Approvals, Case Handoffs, Chat, Calls & Attendance.'}
                 </Txt>
               </View>
             </Row>
-            <Row style={{ gap: space.sm, marginTop: space.md }}>
+            <Row style={{ gap: space.sm, marginTop: space.md, flexWrap: 'wrap' }}>
               <Button
                 small
                 kind="gold"
                 title={testBusy ? 'Sending…' : 'Send Test Alert'}
                 icon="bell"
                 onPress={() => void triggerTestPush()}
-                style={{ flex: 1 }}
+                style={{ flexGrow: 1, minWidth: 136 }}
               />
               {unreadCount > 0 ? (
                 <Button
@@ -96,19 +112,19 @@ export default function NotificationsScreen() {
                   title={`Mark All Read (${unreadCount})`}
                   color="#fff"
                   onPress={() => void markAllRead()}
-                  style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderColor: 'transparent' }}
+                  style={{ flexGrow: 1, minWidth: 136, backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.28)' }}
                 />
               ) : null}
             </Row>
           </Card>
 
-          {/* Filter Pills */}
-          <Row style={{ gap: 8 }}>
+          {/* Horizontal Scrollable Filter Pills — never overflows narrow 360px screens */}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
             {(
               [
                 ['all', `All (${items.length})`],
                 ['unread', `Unread (${unreadCount})`],
-                ['urgent', 'Urgent & Reverts'],
+                ['urgent', `Urgent (${urgentCount})`],
               ] as const
             ).map(([id, label]) => {
               const active = filter === id;
@@ -122,52 +138,85 @@ export default function NotificationsScreen() {
                   style={[
                     styles.pill,
                     {
-                      backgroundColor: active ? t.primary : t.surfaceAlt,
-                      borderColor: active ? t.primary : t.surfaceAlt,
+                      backgroundColor: active ? '#0e6954' : t.surfaceAlt,
+                      borderColor: active ? '#0e6954' : t.border,
                     },
                   ]}>
-                  <Text style={{ fontSize: 14, fontFamily: fontFor(600), color: active ? t.primaryText : t.text }}>{label}</Text>
+                  <Text style={{ fontSize: 13.5, fontFamily: fontFor(700), color: active ? '#ffffff' : t.text }}>{label}</Text>
                 </Pressable>
               );
             })}
-          </Row>
+          </ScrollView>
 
           {error ? <ErrorBanner message={error.message} onRetry={reload} /> : null}
         </View>
       }
       ListEmptyComponent={data ? <EmptyState icon="bell" title="You're all caught up" /> : undefined}
       renderItem={({ item: n }) => {
-        const c = n.severity === 'critical' ? t.danger : n.severity === 'warning' ? t.warning : t.primary;
+        const isCritical = n.severity === 'critical';
+        const isWarning = n.severity === 'warning';
+        const accent = isCritical ? (dark ? '#f87171' : '#dc2626') : isWarning ? (dark ? '#fbbf24' : '#b45309') : (dark ? '#3fc79e' : '#0e6954');
+        const pillBg = isCritical ? '#dc2626' : isWarning ? '#b45309' : '#0e6954';
+        const severityLabel = isCritical ? 'URGENT' : isWarning ? 'ACTION' : 'UPDATE';
+        const unreadBg = isCritical
+          ? (dark ? '#2a1215' : '#fef2f2')
+          : isWarning
+            ? (dark ? '#291e0b' : '#fffbeb')
+            : (dark ? '#0f2620' : '#edf7f4');
+        const unreadBorder = isCritical
+          ? (dark ? '#991b1b' : '#f87171')
+          : isWarning
+            ? (dark ? '#b45309' : '#f59e0b')
+            : (dark ? '#179373' : '#0e6954');
+
         return (
           <Pressable
             onPress={() => {
               const target = mapWebHrefToNativeRoute(n.href);
               if (target !== '/notifications') router.push(target as never);
             }}>
-            <Card style={!n.is_read ? { borderColor: c, borderWidth: 1.5 } : undefined}>
-              <Row style={{ alignItems: 'flex-start' }}>
-                <IconBubble name={n.severity === 'info' ? 'bell' : 'warning'} color={c} />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Txt variant="bodyStrong" style={{ flex: 1 }}>
-                      {n.title}
-                    </Txt>
-                    {!n.is_read ? <View style={[styles.unreadDot, { backgroundColor: c }]} /> : null}
+            <View
+              style={[
+                styles.notifCard,
+                {
+                  backgroundColor: !n.is_read ? unreadBg : t.surface,
+                  borderColor: !n.is_read ? unreadBorder : t.border,
+                  borderLeftColor: accent,
+                  borderRadius: t.cardRadius,
+                },
+              ]}>
+              <Row style={{ alignItems: 'flex-start', gap: space.md }}>
+                <View style={[styles.iconCircle, { backgroundColor: !n.is_read ? pillBg : `${accent}22` }]}>
+                  <Icon name={n.severity === 'info' ? 'bell' : 'warning'} size={17} color={!n.is_read ? '#ffffff' : accent} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <View style={[styles.severityPill, { backgroundColor: pillBg }]}>
+                      <Text style={{ color: '#ffffff', fontSize: 10, fontFamily: fontFor(800), letterSpacing: 0.6 }}>{severityLabel}</Text>
+                    </View>
+                    <Row style={{ gap: 6, alignItems: 'center' }}>
+                      <Txt variant="caption" style={{ color: !n.is_read ? accent : t.textFaint, fontWeight: '600' }}>
+                        {timeAgo(n.created_at)}
+                      </Txt>
+                      {!n.is_read ? <View style={[styles.unreadDot, { backgroundColor: accent }]} /> : null}
+                    </Row>
                   </Row>
-                  <Txt variant="caption" tone="muted">
-                    {n.body}
+                  <Txt variant="bodyStrong" style={{ color: t.text }}>
+                    {n.title}
                   </Txt>
-                  <Row style={{ justifyContent: 'space-between', marginTop: 2 }}>
-                    <Txt variant="caption" tone="faint">
-                      {timeAgo(n.created_at)}
+                  {n.body ? (
+                    <Txt variant="caption" style={{ color: !n.is_read ? t.text : t.textMuted }}>
+                      {n.body}
                     </Txt>
-                    <Txt variant="caption" style={{ color: t.primary, fontWeight: '600' }}>
+                  ) : null}
+                  <Row style={{ justifyContent: 'flex-end', marginTop: 2 }}>
+                    <Txt variant="caption" style={{ color: accent, fontWeight: '700' }}>
                       Tap to open →
                     </Txt>
                   </Row>
                 </View>
               </Row>
-            </Card>
+            </View>
           </Pressable>
         );
       }}
@@ -177,15 +226,32 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   pill: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     paddingVertical: 9,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
+  notifCard: {
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    padding: space.md,
+  },
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  severityPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
   unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginLeft: 8,
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
   },
 });

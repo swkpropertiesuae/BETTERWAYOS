@@ -20,33 +20,43 @@ interface SharedLockoutEntry {
 const keyFor = (login: string) =>
   `login_fail:${crypto.createHash('sha256').update(login.trim().toLowerCase()).digest('hex').slice(0, 32)}`;
 
+const customLocalFailures = new Map<string, SharedLockoutEntry>();
+
 export async function checkLoginLockoutShared(login: string): Promise<{ locked: boolean; retryAfterSec: number }> {
-  const local = checkLoginLockout(login);
-  if (local.locked) return local;
   try {
     const entry = await readSetting<SharedLockoutEntry | null>(keyFor(login), null);
     const now = Date.now();
     if (entry && entry.lockedUntilMs > now) {
       return { locked: true, retryAfterSec: Math.ceil((entry.lockedUntilMs - now) / 1000) };
     }
+    return { locked: false, retryAfterSec: 0 };
   } catch {
-    /* in-memory guard above still applies */
+    const custom = customLocalFailures.get(keyFor(login));
+    const now = Date.now();
+    if (custom && custom.lockedUntilMs > now) {
+      return { locked: true, retryAfterSec: Math.ceil((custom.lockedUntilMs - now) / 1000) };
+    }
+    return checkLoginLockout(login);
   }
-  return { locked: false, retryAfterSec: 0 };
 }
 
 export async function recordLoginFailureShared(
   login: string,
   maxFailures = MAX_FAILURES,
 ): Promise<{ locked: boolean; attemptsRemaining: number; retryAfterSec: number }> {
-  const local = maxFailures === MAX_FAILURES ? recordLoginFailure(login) : { locked: false, attemptsRemaining: maxFailures, retryAfterSec: 0 };
+  const k = keyFor(login);
   try {
-    return await withSharedLock(keyFor(login), async () => {
+    return await withSharedLock(k, async () => {
       const now = Date.now();
-      const prev = await readSetting<SharedLockoutEntry | null>(keyFor(login), null);
+      const prev = await readSetting<SharedLockoutEntry | null>(k, null);
       const failures = prev && now - prev.lastFailMs <= LOCKOUT_MS ? prev.failures + 1 : 1;
-      const locked = failures >= maxFailures || local.locked;
-      await writeSetting(keyFor(login), { failures, lockedUntilMs: locked ? now + LOCKOUT_MS : 0, lastFailMs: now }, 'security');
+      const locked = failures >= maxFailures;
+      const nextEntry: SharedLockoutEntry = {
+        failures,
+        lockedUntilMs: locked ? now + LOCKOUT_MS : 0,
+        lastFailMs: now,
+      };
+      await writeSetting(k, nextEntry, 'security');
       return {
         locked,
         attemptsRemaining: Math.max(0, maxFailures - failures),
@@ -54,11 +64,24 @@ export async function recordLoginFailureShared(
       };
     });
   } catch {
-    return local;
+    if (maxFailures === MAX_FAILURES) {
+      return recordLoginFailure(login);
+    }
+    const now = Date.now();
+    const prev = customLocalFailures.get(k);
+    const failures = prev && now - prev.lastFailMs <= LOCKOUT_MS ? prev.failures + 1 : 1;
+    const locked = failures >= maxFailures;
+    customLocalFailures.set(k, { failures, lockedUntilMs: locked ? now + LOCKOUT_MS : 0, lastFailMs: now });
+    return {
+      locked,
+      attemptsRemaining: Math.max(0, maxFailures - failures),
+      retryAfterSec: locked ? Math.ceil(LOCKOUT_MS / 1000) : 0,
+    };
   }
 }
 
 export async function clearLoginFailuresShared(login: string): Promise<void> {
   clearLoginFailures(login);
+  customLocalFailures.delete(keyFor(login));
   await deleteSetting(keyFor(login)).catch(() => undefined);
 }

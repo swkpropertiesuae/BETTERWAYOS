@@ -484,7 +484,8 @@ function MortgageDeskInner() {
             <section className="bw-card p-5">
               <h3 className="text-sm font-bold">Credit card limit reduction</h3>
               <p className="text-xs text-[var(--bw-muted)] mb-3">Each AED 1,000 of limit costs AED 50 a month in DBR. Extra loan valued at {stressRatePct.toFixed(2)}% over 25 years.</p>
-              <table className="w-full text-[13px]">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[460px] text-[13px]">
                 <thead>
                   <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
                     <th className="py-1.5 text-start font-semibold">Card</th>
@@ -504,6 +505,7 @@ function MortgageDeskInner() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <dl className="mt-3 divide-y divide-[var(--bw-line)] text-[13px]">
                 <Line label="Total limit reduced" value={fmtAed(ccImpact.limitReduced)} />
                 <Line label="Monthly DBR freed" value={fmtAed(ccImpact.monthlyDbrFreedAed)} />
@@ -531,7 +533,7 @@ function MortgageDeskInner() {
 
           <div className="grid gap-5 lg:grid-cols-2">
             <section className="bw-card p-5">
-              <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <h3 className="text-sm font-bold">6-month statement summary</h3>
                 <select value={currency} onChange={(e) => setCurrency(e.target.value as 'AED' | 'USD')} className="h-8 px-2 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card,white)] text-xs" aria-label="Statement currency">
                   <option value="AED">Statement in AED</option>
@@ -539,7 +541,8 @@ function MortgageDeskInner() {
                 </select>
               </div>
               <p className="text-xs text-[var(--bw-muted)] mb-3">Enter figures in the statement currency; results are shown in AED.</p>
-              <table className="w-full text-[13px]">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[460px] text-[13px]">
                 <thead>
                   <tr className="text-xs text-[var(--bw-muted)] border-b border-[var(--bw-line-strong)]">
                     <th className="py-1.5 text-start font-semibold">Month</th>
@@ -561,6 +564,7 @@ function MortgageDeskInner() {
                   ))}
                 </tbody>
               </table>
+              </div>
               <dl className="mt-3 divide-y divide-[var(--bw-line)] text-[13px]">
                 <Line label="Average monthly credits" value={fmtAed(cto.avgMonthlyCreditsAed)} />
                 <Line label="Lowest balance in 6 months" value={fmtAed(cto.lowestEndBalanceAed)} />
@@ -578,7 +582,7 @@ function MortgageDeskInner() {
               <p className="text-xs text-[var(--bw-muted)] mb-3">
                 Paste each day&apos;s closing balance for one month (one per line, every day of the month). Average = total ÷ days in the month.
               </p>
-              <div className="grid grid-cols-3 gap-3 mb-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                 <Field label="Month">
                   <input type="month" value={dailyMonth} onChange={(e) => setDailyMonth(e.target.value)} className={inp} />
                 </Field>

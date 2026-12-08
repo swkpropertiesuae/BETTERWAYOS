@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, FlatList, View } from 'react-native';
+import { Alert, FlatList, ScrollView, View } from 'react-native';
 
 import { Badge, Button, Card, Chip, EmptyState, ErrorBanner, Field, Row, success, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -62,22 +62,25 @@ export default function Letters() {
 
   if (composing) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.bg, padding: space.xl, gap: space.lg }}>
-        <Row style={{ gap: space.sm }}>
+      <ScrollView
+        style={{ flex: 1, backgroundColor: t.bg }}
+        contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 80 }}
+        keyboardShouldPersistTaps="handled">
+        <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
           <Chip label="English" selected={locale === 'en'} onPress={() => setLocale('en')} />
           <Chip label="Arabic" selected={locale === 'ar'} onPress={() => setLocale('ar')} />
         </Row>
         <Field label="Title" value={title} onChangeText={setTitle} maxLength={200} />
         <Field label="Letter" value={body} onChangeText={setBody} multiline maxLength={40000} style={{ minHeight: 220 }} />
-        <Row style={{ gap: space.md }}>
-          <Button title="Cancel" kind="secondary" style={{ flex: 1 }} onPress={() => setComposing(false)} />
-          <Button title="PDF" kind="secondary" style={{ flex: 1 }} disabled={!body.trim()} onPress={() => void shareTextAsPdf(title || 'Letter', body, locale === 'ar')} />
-          <Button title="Save" style={{ flex: 1.3 }} loading={busy} disabled={!title.trim() || !body.trim()} onPress={save} />
+        <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
+          <Button title="Cancel" kind="secondary" style={{ flexGrow: 1, minWidth: 96 }} onPress={() => setComposing(false)} />
+          <Button title="PDF" kind="secondary" style={{ flexGrow: 1, minWidth: 96 }} disabled={!body.trim()} onPress={() => void shareTextAsPdf(title || 'Letter', body, locale === 'ar')} />
+          <Button title="Save" style={{ flexGrow: 1.3, minWidth: 112 }} loading={busy} disabled={!title.trim() || !body.trim()} onPress={save} />
         </Row>
         <Txt variant="caption" tone="faint">
           Saved letters go to owners for the corporate seal, like on the web studio.
         </Txt>
-      </View>
+      </ScrollView>
     );
   }
 

@@ -3,72 +3,82 @@ import { useColorScheme } from 'react-native';
 
 import { DEFAULT_OWNER_UI_CONFIG, useOwnerConfig } from './owner-config';
 
-// Unified Corbel MortgageUAE — lighter Betterway logo emerald teal & champagne gold palette.
+// Unified Betterway Mortgages LLC — Sovereign DIFC Emerald & Brushed Gold palette.
 export const Brand = {
-  navy: '#165a48',
+  navy: '#070e1a',
   navySurface: '#0f3f32',
-  teal: '#1b9474',
-  emerald: '#3aa889',
+  teal: '#0e6954',
+  emerald: '#179373',
   mint: '#8adbc4',
-  gold: '#c69f42',
+  gold: '#d7b158',
   goldGleam: '#e9d7a3',
-  goldDeep: '#8a681c',
+  goldDeep: '#8a6518',
 };
 
-// Monochrome, high-contrast surfaces (ink buttons, flat grey fills, bold type) with
-// Betterway emerald and gold kept as the brand accents.
+function isDarkHex(hex: string): boolean {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  // Relative luminance heuristic (keep white hero text >= 4.5:1)
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.45;
+}
+
+// High-contrast surfaces (Sovereign Obsidian ink, warm alabaster cards, accessible emerald & gold).
 const light = {
   scheme: 'light' as 'light' | 'dark',
   bg: '#ffffff',
   surface: '#ffffff',
   surfaceAlt: '#f2f4f3',
-  border: '#e7eae9',
-  text: '#0a0d0c',
-  textMuted: '#545f5b',
-  textFaint: '#8a938f',
-  primary: '#0a0d0c',
+  border: '#dfe4e2',
+  text: '#070e1a',
+  textMuted: '#47534f',
+  textFaint: '#5f6b66',
+  primary: '#070e1a',
   primaryText: '#ffffff',
-  brand: Brand.teal,
-  accent: '#a87b22',
+  brand: '#0e6954',
+  accent: '#8a6518',
   gold: Brand.gold,
-  success: '#13865f',
-  warning: '#a4640e',
-  danger: '#c1322a',
-  info: '#226b80',
-  hero: '#0a0d0c',
+  success: '#0e6954',
+  warning: '#9a5b08',
+  danger: '#b91c1c',
+  info: '#0e6954',
+  hero: '#070e1a',
   heroText: '#ffffff',
-  heroMuted: '#b8c2be',
+  heroMuted: '#c8d3cf',
   cardRadius: 14,
 };
 
 const dark: typeof light = {
   scheme: 'dark',
   bg: '#000000',
-  surface: '#121413',
-  surfaceAlt: '#1e2120',
-  border: '#2a2e2c',
+  surface: '#121514',
+  surfaceAlt: '#1c201f',
+  border: '#2c3230',
   text: '#ffffff',
-  textMuted: '#a3ada9',
-  textFaint: '#6f7975',
+  textMuted: '#b5c0bc',
+  textFaint: '#8e9a95',
   primary: '#ffffff',
-  primaryText: '#000000',
+  primaryText: '#070e1a',
   brand: '#3fc79e',
   accent: Brand.goldGleam,
   gold: Brand.goldGleam,
   success: '#5fd3ab',
-  warning: '#f0b254',
-  danger: '#ff6b62',
-  info: '#85c5d4',
-  hero: '#121413',
+  warning: '#f5b041',
+  danger: '#f87171',
+  info: '#5fd3ab',
+  hero: '#0c1412',
   heroText: '#ffffff',
-  heroMuted: '#a3ada9',
+  heroMuted: '#b5c0bc',
   cardRadius: 14,
 };
 
 export type Theme = typeof light;
 
 /**
- * Returns the active Fernly theme dynamically synchronized with the Owner's published
+ * Returns the active theme dynamically synchronized with the Owner's published
  * company-wide colors and corner radius from `/api/v1/office/ui-config`.
  */
 export function useTheme(): Theme {
@@ -77,8 +87,8 @@ export function useTheme(): Theme {
 
   return useMemo(() => {
     const base = scheme === 'dark' ? dark : light;
-    // Owner branding from the web OS still applies; untouched defaults keep the new look.
-    const ownerHero = config.heroBgColor && config.heroBgColor !== DEFAULT_OWNER_UI_CONFIG.heroBgColor;
+    // Owner branding from the web OS applies; light hero overrides are guarded so white hero copy stays readable.
+    const ownerHero = config.heroBgColor && config.heroBgColor !== DEFAULT_OWNER_UI_CONFIG.heroBgColor && isDarkHex(config.heroBgColor);
     const ownerRadius = config.cardRadiusPx && config.cardRadiusPx !== DEFAULT_OWNER_UI_CONFIG.cardRadiusPx;
     return {
       ...base,

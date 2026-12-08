@@ -442,20 +442,20 @@ function InvoiceEditor({ initial, onClose, onSave }: { initial: Invoice; onClose
                   <Field label={`#${idx + 1} Description`} className="col-span-12 sm:col-span-5">
                     <Text value={l.description} onChange={(v) => setLine(l.id, { description: v })} />
                   </Field>
-                  <Field label="Qty" className="col-span-3 sm:col-span-1">
+                  <Field label="Qty" className="col-span-4 sm:col-span-1">
                     <Text type="number" value={l.qty} min={0} step="any" onChange={(v) => setLine(l.id, { qty: Number(v) })} />
                   </Field>
-                  <Field label="Rate (excl. VAT)" className="col-span-5 sm:col-span-2">
+                  <Field label="Rate (excl. VAT)" className="col-span-8 sm:col-span-2">
                     <Text type="number" value={l.rate} step="any" onChange={(v) => setLine(l.id, { rate: Number(v) })} />
                   </Field>
-                  <Field label="VAT %" className="col-span-4 sm:col-span-1">
+                  <Field label="VAT %" className="col-span-6 sm:col-span-1">
                     <select value={String(l.vatPct)} onChange={(e) => setLine(l.id, { vatPct: Number(e.target.value) })} className="h-10 w-full rounded-xl border-[1.5px] border-[var(--bw-line)] bg-[var(--bw-card)] px-2 text-[13px]">
                       <option value="5">5%</option>
                       <option value="0">0% (zero-rated / exempt)</option>
                     </select>
                   </Field>
-                  <div className="col-span-9 pb-2 text-right font-mono text-[13px] font-semibold sm:col-span-2">{fmtMoney(lineAmount(l), i.currency)}</div>
-                  <div className="col-span-3 pb-1 text-right sm:col-span-1">
+                  <div className="col-span-4 pb-2 text-right font-mono text-[13px] font-semibold sm:col-span-2">{fmtMoney(lineAmount(l), i.currency)}</div>
+                  <div className="col-span-2 pb-1 text-right sm:col-span-1">
                     <Btn small tone="danger" onClick={() => set('lines', i.lines.filter((x) => x.id !== l.id))} title="Remove row">
                       <Trash2 size={13} />
                     </Btn>
@@ -556,7 +556,7 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
   return (
     <div className="w-full text-[#12221d]">
       <div className="flex flex-wrap items-start justify-between gap-6 border-b border-[#d6e7e1] pb-4">
-        <div className="max-w-[55%]">
+        <div className="sm:max-w-[55%]">
           <div className="text-[16px] font-extrabold tracking-[-0.02em] text-[#0f3d30]">{inv.seller.company || inv.seller.name}</div>
           {inv.seller.address && <div className="whitespace-pre-wrap text-[12px] text-[#445952]">{inv.seller.address}</div>}
           <div className="text-[12px] text-[#445952]">{[inv.seller.phone, inv.seller.email].filter(Boolean).join(' · ')}</div>
@@ -579,7 +579,8 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
 
       <div className="mt-5 grid gap-6 sm:grid-cols-2">{party(inv.client, 'Bill to', 'client')}</div>
 
-      <table className="mt-6 w-full border-collapse text-[12px]">
+      <div className="mt-6 overflow-x-auto">
+      <table className="w-full min-w-[600px] border-collapse text-[12px]">
         <thead>
           <tr className="bg-[#167D62] text-white">
             <th className="px-2 py-2 text-left font-semibold">#</th>
@@ -611,6 +612,7 @@ export function InvoiceSheet({ inv, hidden, fields }: { inv: Invoice; hidden: st
           })}
         </tbody>
       </table>
+      </div>
 
       <div className="mt-4 flex flex-wrap items-start justify-between gap-6">
         <div className="max-w-[55%] text-[11.5px]">

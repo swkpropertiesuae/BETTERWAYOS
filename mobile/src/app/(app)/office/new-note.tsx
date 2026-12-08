@@ -87,17 +87,17 @@ export default function NewNote() {
       <Field label="Details" value={body} onChangeText={setBody} multiline />
       {kind === 'alarm' ? (
         <>
-          <Row style={{ gap: space.md }}>
-            <View style={{ flex: 1 }}>
+          <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
+            <View style={{ flex: 1, minWidth: 135 }}>
               <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} autoCapitalize="none" />
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 135 }}>
               <Field label="Time (Dubai, 24h)" value={time} onChangeText={setTime} keyboardType="numbers-and-punctuation" />
             </View>
           </Row>
           <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Txt>Repeat every day</Txt>
-            <Switch value={daily} onValueChange={setDaily} trackColor={{ true: t.primary }} />
+            <Switch value={daily} onValueChange={setDaily} trackColor={{ false: t.border, true: '#0e6954' }} thumbColor="#ffffff" />
           </Row>
         </>
       ) : null}

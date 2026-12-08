@@ -1087,7 +1087,7 @@ export function ProposalStudioTab() {
           {!shownSchedule ? (
             <p className="text-xs text-[var(--bw-muted)]">Complete at least one option to see the schedule.</p>
           ) : (
-            <div className="max-h-[420px] overflow-y-auto">
+            <div className="max-h-[420px] overflow-auto">
               <table className="w-full min-w-[560px] text-xs font-mono-num">
                 <thead className="sticky top-0 bg-[var(--bw-card,white)]">
                   <tr className="border-b border-[var(--bw-line-strong)] text-[var(--bw-muted)] font-sans">

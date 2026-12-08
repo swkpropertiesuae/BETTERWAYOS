@@ -107,7 +107,8 @@ export async function POST(req: Request) {
         ? explicitNet
         : Number(((gross * splitPct) / 100).toFixed(2));
 
-    const entryNo = `DSA-${String(new Date().getFullYear()).slice(-2)}${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const dubaiYear2 = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(2, 4);
+    const entryNo = `DSA-${dubaiYear2}${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const status = VALID_STATUSES.has(String(body.status)) ? String(body.status) : 'Pending';
     const entryType = VALID_ENTRY_TYPES.has(String(body.entryType)) ? String(body.entryType) : 'Advisor DSA Commission';
     const paymentMode = VALID_PAYMENT_MODES.has(String(body.paymentMode)) ? String(body.paymentMode) : 'Bank Transfer (BT)';

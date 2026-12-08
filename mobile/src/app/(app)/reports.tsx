@@ -34,6 +34,7 @@ export default function Reports() {
   ];
 
   const get = async (it: Item) => {
+    if (busy) return;
     setBusy(it.key);
     try {
       await downloadAndShare(it.path, it.filename, XLSX);
@@ -56,14 +57,22 @@ export default function Reports() {
           {section.title}
         </Txt>
       )}
-      renderItem={({ item, index }) => (
-        <Card padded={false} style={{ borderRadius: 0, borderTopWidth: index ? 0 : undefined }}>
+      renderItem={({ item, index, section }) => (
+        <Card
+          padded={false}
+          style={{
+            borderTopLeftRadius: index === 0 ? t.cardRadius : 0,
+            borderTopRightRadius: index === 0 ? t.cardRadius : 0,
+            borderBottomLeftRadius: index === section.data.length - 1 ? t.cardRadius : 0,
+            borderBottomRightRadius: index === section.data.length - 1 ? t.cardRadius : 0,
+            borderTopWidth: index ? 0 : undefined,
+          }}>
           {index ? <Divider inset={64} /> : null}
           <ListRow
             left={<IconBubble name="money" color={Brand.gold} />}
             title={item.title}
             subtitle={busy === item.key ? 'Preparing…' : item.subtitle}
-            onPress={() => void get(item)}
+            onPress={busy ? undefined : () => void get(item)}
           />
         </Card>
       )}

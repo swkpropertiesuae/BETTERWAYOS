@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { sanitizeHeaderFileName } from '@/lib/security/guards';
 import {
   ADMIN_ROLES,
@@ -103,9 +103,11 @@ async function isOwnerOnlyCustomStorageScope(scopeKey: string): Promise<boolean>
 }
 
 function inferMime(fileName: string): string | null {
-  if (BLOCKED_EXT.test(fileName)) return null;
-  const ext = fileName.split('.').pop()?.toLowerCase() || '';
-  return MIME_BY_EXT[ext] || 'application/octet-stream';
+  if (!fileName || fileName.includes('\0') || BLOCKED_EXT.test(fileName)) return null;
+  const parts = fileName.toLowerCase().split('.');
+  if (parts.length < 2) return null;
+  const ext = parts[parts.length - 1] || '';
+  return Object.prototype.hasOwnProperty.call(MIME_BY_EXT, ext) ? MIME_BY_EXT[ext] : null;
 }
 
 /**
@@ -131,6 +133,14 @@ export async function GET(req: Request) {
     const target = list.find((f) => f.id === id);
     if (!target) return NextResponse.json({ error: 'File not found' }, { status: 404 });
 
+    const downloadHeaders = (contentType: string) => ({
+      'Content-Type': contentType || 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${sanitizeHeaderFileName(target.name, 'file')}"`,
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+
     if (target.storagePath) {
       const db = await getSupabaseAdmin();
       const { data, error } = await db.storage.from('client-vault').download(target.storagePath);
@@ -138,11 +148,7 @@ export async function GET(req: Request) {
         const buf = Buffer.from(await data.arrayBuffer());
         return new NextResponse(buf, {
           status: 200,
-          headers: {
-            'Content-Type': target.mimeType || 'application/octet-stream',
-            'Content-Disposition': `attachment; filename="${sanitizeHeaderFileName(target.name, 'file')}"`,
-            'X-Content-Type-Options': 'nosniff',
-          },
+          headers: downloadHeaders(target.mimeType || 'application/octet-stream'),
         });
       }
     }
@@ -153,11 +159,7 @@ export async function GET(req: Request) {
         const buf = Buffer.from(m[2], 'base64');
         return new NextResponse(buf, {
           status: 200,
-          headers: {
-            'Content-Type': m[1] || target.mimeType || 'application/octet-stream',
-            'Content-Disposition': `attachment; filename="${sanitizeHeaderFileName(target.name, 'file')}"`,
-            'X-Content-Type-Options': 'nosniff',
-          },
+          headers: downloadHeaders(m[1] || target.mimeType || 'application/octet-stream'),
         });
       }
     }
@@ -190,7 +192,6 @@ export async function POST(req: Request) {
     }
 
     const db = await getSupabaseAdmin();
-    const existing = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
     const added: StoredCustomFile[] = [];
     const now = new Date().toISOString();
 
@@ -200,7 +201,7 @@ export async function POST(req: Request) {
       }
       const mimeType = inferMime(file.name);
       if (!mimeType) {
-        return NextResponse.json({ error: `Executable file type blocked: ${file.name}` }, { status: 400 });
+        return NextResponse.json({ error: `Unsupported or blocked file type: ${file.name}` }, { status: 400 });
       }
 
       const id = `cfile_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
@@ -237,8 +238,12 @@ export async function POST(req: Request) {
       });
     }
 
-    const next = [...existing, ...added].slice(-200);
-    await writeSetting(keyFor(scopeKey), next, auth.user.id);
+    const next = await withSharedLock(`custom_storage_${scopeKey}`, async () => {
+      const existing = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
+      const merged = [...existing, ...added].slice(-200);
+      await writeSetting(keyFor(scopeKey), merged, auth.user.id);
+      return merged;
+    });
 
     return NextResponse.json(
       {
@@ -268,14 +273,17 @@ export async function DELETE(req: Request) {
   const id = url.searchParams.get('id')?.trim();
   if (!id) return NextResponse.json({ error: 'File id required.' }, { status: 400 });
 
-  const existing = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
-  const target = existing.find((f) => f.id === id);
-  if (target?.storagePath) {
+  const { next, removedPath } = await withSharedLock(`custom_storage_${scopeKey}`, async () => {
+    const existing = await readSetting<StoredCustomFile[]>(keyFor(scopeKey), []);
+    const target = existing.find((f) => f.id === id);
+    const filtered = existing.filter((f) => f.id !== id);
+    await writeSetting(keyFor(scopeKey), filtered, auth.user.id);
+    return { next: filtered, removedPath: target?.storagePath ?? null };
+  });
+  if (removedPath) {
     const db = await getSupabaseAdmin();
-    await db.storage.from('client-vault').remove([target.storagePath]).catch(() => undefined);
+    await db.storage.from('client-vault').remove([removedPath]).catch(() => undefined);
   }
-  const next = existing.filter((f) => f.id !== id);
-  await writeSetting(keyFor(scopeKey), next, auth.user.id);
 
   return NextResponse.json({
     ok: true,

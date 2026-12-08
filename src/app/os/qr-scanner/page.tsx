@@ -75,7 +75,7 @@ export default function QrScannerPage() {
     <div
       className={
         kioskFullScreen
-          ? 'fixed inset-0 z-50 bg-[#070E1A] text-white overflow-y-auto p-5 sm:p-8 space-y-6'
+          ? 'fixed inset-0 z-[120] bg-[#070E1A] text-white overflow-y-auto p-5 sm:p-8 space-y-6'
           : 'space-y-6'
       }
     >
@@ -186,7 +186,7 @@ export default function QrScannerPage() {
         <div className="lg:col-span-5 space-y-4">
           {/* 20-Second Rotating Reception QR Display */}
           <div className="bw-glossy-black p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <QrCode size={16} className="text-[var(--bw-gold-soft)]" />
                 <h2 className="font-display text-sm font-extrabold text-white">Reception 20s Rotating QR</h2>
@@ -197,11 +197,11 @@ export default function QrScannerPage() {
             </div>
             <div className="bg-white rounded-2xl p-4 flex flex-col items-center justify-center gap-2">
               {data?.qrDataUrl ? (
-                <img src={data.qrDataUrl} alt="Betterway Office Rotating QR" className="w-52 h-52" />
+                <img src={data.qrDataUrl} alt="Betterway Office Rotating QR" className="w-52 h-52 max-w-full h-auto" />
               ) : (
                 <div className="w-52 h-52 flex items-center justify-center text-slate-500 text-xs">Loading QR…</div>
               )}
-              <div className="text-[10px] font-mono-num text-slate-600">
+              <div className="text-[10px] font-mono-num text-slate-600 text-center">
                 Scan with Betterway Mobile App on <strong>{OFFICIAL_OFFICE_WIFI.ssid}</strong>
               </div>
             </div>
@@ -216,11 +216,11 @@ export default function QrScannerPage() {
 
           {/* Personal Signed Staff Badge QR */}
           {data?.staffBadgeQrDataUrl && !kioskFullScreen && (
-            <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-5 flex items-center gap-4">
+            <div className="rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-5 flex flex-col sm:flex-row items-center sm:items-start gap-4">
               <div className="bg-white rounded-xl p-2 border border-[var(--bw-line)] shrink-0">
                 <img src={data.staffBadgeQrDataUrl} alt="Personal Staff Attendance Badge" className="w-24 h-24" />
               </div>
-              <div className="space-y-1 text-xs">
+              <div className="space-y-1 text-xs min-w-0 text-center sm:text-start">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--bw-gold-ink)]">
                   Your Signed Staff Attendance Badge
                 </div>

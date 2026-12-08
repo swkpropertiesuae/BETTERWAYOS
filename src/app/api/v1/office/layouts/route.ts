@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { CUSTOMISABLE_FORMS, PAGE_SCOPES, type CustomField, type FormLayouts } from '@/lib/office/types';
 
 const KEY = 'office:form_layouts';
@@ -34,9 +34,12 @@ export async function PUT(req: Request) {
       options: Array.isArray(f.options) ? f.options.map((o) => String(o).slice(0, 60)).slice(0, 30) : undefined,
     }));
   const hidden = (Array.isArray(body.layout?.hidden) ? body.layout!.hidden : []).map((h) => String(h).slice(0, 40)).slice(0, 80);
-  const all = await readSetting<FormLayouts>(KEY, {});
-  all[form] = { fields, hidden };
-  await writeSetting(KEY, all, auth.user.id);
+  const all = await withSharedLock('form_layouts', async () => {
+    const cur = await readSetting<FormLayouts>(KEY, {});
+    const next: FormLayouts = { ...cur, [form]: { fields, hidden } };
+    await writeSetting(KEY, next, auth.user.id);
+    return next;
+  });
   await logAudit(auth.user, 'app_settings', KEY, 'OWNER_FORM_LAYOUT_UPDATED', {
     form,
     fieldCount: fields.length,

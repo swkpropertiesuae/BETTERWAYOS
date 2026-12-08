@@ -136,17 +136,30 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
         {unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div className="swk-menu" style={{ width: 400, padding: 0, overflow: 'hidden' }}>
-          <div className="flex items-center px-4 py-3 border-b border-[var(--bw-line)] bg-[var(--bw-soft)]">
-            <b className="font-display text-[14.5px] text-[var(--bw-ink)]">Corporate Alerts &amp; Briefings</b>
+        <div className="swk-menu swk-menu-notice">
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-[var(--bw-line)] bg-[#070e1a] text-white shrink-0">
+            <Bell size={15} className="text-[#d7b158] shrink-0" />
+            <b className="font-display text-[14px] text-white truncate">Corporate Alerts &amp; Briefings</b>
             <div className="flex-1" />
             {unread > 0 && (
-              <button type="button" className="btn ghost sm" onClick={() => void readAll()}>
-                <Check size={14} /> Mark all read
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 rounded-full bg-[#0e6954] hover:bg-[#179373] text-white px-2.5 py-1 text-[11px] font-bold border-0 cursor-pointer shrink-0 transition"
+                onClick={() => void readAll()}
+              >
+                <Check size={12} /> Mark all read
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              aria-label="Close notifications"
+              className="grid size-7 place-items-center rounded-full border border-white/20 bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
+            >
+              <X size={13} />
+            </button>
           </div>
-          <div className="max-h-[60vh] overflow-auto">
+          <div className="flex-1 min-h-0 max-h-[60dvh] overflow-y-auto overscroll-contain">
             {!rows.length ? (
               <div className="p-8 text-center text-[var(--bw-muted)] text-sm">You&apos;re all caught up.</div>
             ) : (
@@ -154,17 +167,20 @@ function NotificationBell({ enabled }: { enabled: boolean }) {
                 <button
                   type="button"
                   key={n.id}
-                  className={cls('w-full text-start px-4 py-3 border-0 border-b border-[var(--bw-line)] bg-transparent cursor-pointer hover:bg-[var(--bw-soft)]', !n.is_read && 'bg-[var(--bw-primary-tint)]')}
+                  className={cls(
+                    'w-full text-start px-4 py-3 border-0 border-b border-[var(--bw-line)] bg-transparent cursor-pointer hover:bg-[var(--bw-soft)] transition',
+                    !n.is_read && 'bg-[var(--bw-primary-tint)] border-s-4 border-s-[var(--bw-primary)]',
+                  )}
                   onClick={() => {
                     setOpen(false);
                     if (n.href) router.push(n.href);
                   }}
                 >
                   <div className="flex gap-2.5 items-start">
-                    {!n.is_read && <span className="w-2 h-2 rounded-full bg-[var(--bw-panel)] dark:bg-[var(--bw-gold-soft)] mt-1.5 flex-none" />}
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[var(--bw-ink)]">{n.title}</div>
-                      {n.body && <div className="text-xs text-[var(--bw-muted)] line-clamp-3 mt-0.5 leading-relaxed">{n.body}</div>}
+                    {!n.is_read && <span className="w-2.5 h-2.5 rounded-full bg-[var(--bw-primary)] dark:bg-[var(--bw-gold)] mt-1 flex-none" />}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-bold text-[var(--bw-ink)] break-words">{n.title}</div>
+                      {n.body && <div className="text-xs text-[var(--bw-body)] line-clamp-3 mt-0.5 leading-relaxed break-words">{n.body}</div>}
                     </div>
                   </div>
                 </button>
@@ -285,14 +301,13 @@ function WorkspaceNavigatorPopup({
     >
       <div
         className="w-full max-w-4xl h-[100dvh] sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-[24px] border border-[var(--bw-gold)]/55 bg-[var(--bw-card)] shadow-[0_28px_72px_-18px_rgba(4,24,18,0.65)] flex flex-col overflow-hidden"
-        style={{
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Highlighted Live Status Banner ("What Is Going On Now") — Always Pinned */}
-        <div className="shrink-0 p-4 sm:p-5 bg-[linear-gradient(135deg,#042c22_0%,#074637_52%,#0b5c48_100%)] text-white border-b border-[#d7b158]/40 space-y-3.5">
+        <div
+          className="shrink-0 p-4 sm:p-5 bg-[linear-gradient(135deg,#042c22_0%,#074637_52%,#0b5c48_100%)] text-white border-b border-[#d7b158]/40 space-y-3.5"
+          style={{ paddingTop: 'calc(1rem + env(safe-area-inset-top, 0px))' }}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -575,8 +590,8 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <div className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-sm flex items-start justify-center pt-20 px-4 no-print" onClick={onClose}>
-      <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[115] bg-black/45 backdrop-blur-sm flex items-start justify-center pt-14 sm:pt-20 px-3 sm:px-4 no-print" onClick={onClose}>
+      <div className="w-full max-w-xl bw-card shadow-[var(--bw-shadow-floating)] overflow-hidden max-h-[calc(100dvh-5rem)] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--bw-glass-rim)]">
           <Search size={16} className="text-[var(--bw-primary)]" />
           <input
@@ -747,7 +762,6 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <Link href={START} className="swk-top-brand" aria-label="Betterway Mortgages OS, start page">
             <img
               className="word"
-              style={{ height: 32 }}
               src={dark ? '/brand/betterway-logo-horizontal-dark-transparent.svg' : '/brand/betterway-logo-horizontal-light-transparent.svg'}
               alt="Betterway Mortgages"
             />
@@ -771,7 +785,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
               <b className="truncate">{pageTitle}</b>
             </div>
           </div>
-          <div className="hidden md:block flex-1 min-w-[4px]" />
+          <div className="flex-1 min-w-[4px]" />
           <DubaiClock />
           <button
             type="button"
@@ -803,7 +817,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <span className="bw-guide-switch-track" aria-hidden>
               <span className="bw-guide-switch-knob" />
             </span>
-            <span className={`text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
+            <span className={`bw-guide-status-lbl text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
               {guideMode ? 'ON' : 'OFF'}
             </span>
           </button>
@@ -834,7 +848,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             <MessagesSquare size={17} />
           </Link>
           <NotificationBell enabled={!!user} />
-          <span className="hidden sm:inline-flex">
+          <span className="hidden md:inline-flex">
             <QuickCreate items={quick} />
           </span>
           <div className="relative" ref={userRef}>

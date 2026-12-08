@@ -113,11 +113,34 @@ export async function GET(req: Request) {
     /* ignore */
   }
 
+  const cloudFiles: Array<{ name: string; sizeKb: number; modifiedAt: string; source: 'cloud' }> = [];
+  try {
+    const { data: listed } = await db.storage.from('daily-backups').list('', {
+      limit: 20,
+      sortBy: { column: 'created_at', order: 'desc' },
+    });
+    for (const item of listed ?? []) {
+      if (!item?.name || !item.name.endsWith('.xlsx')) continue;
+      const meta = (item.metadata ?? {}) as { size?: number };
+      cloudFiles.push({
+        name: item.name,
+        sizeKb: Math.round(Number(meta.size ?? 0) / 1024),
+        modifiedAt: String(item.updated_at || item.created_at || new Date().toISOString()),
+        source: 'cloud',
+      });
+    }
+  } catch {
+    /* optional storage bucket */
+  }
+
+  const combinedFiles = localFiles.length > 0 ? localFiles.slice(0, 14) : cloudFiles.slice(0, 14);
+
   return NextResponse.json({
     schedule: 'Daily at 00:00 Asia/Dubai (GST) via GitHub Actions',
     downloadUrl: '/api/v1/utilities/master-backup-excel',
     history: logs ?? [],
-    localFiles: localFiles.slice(0, 14),
+    localFiles: combinedFiles,
+    cloudFiles: cloudFiles.slice(0, 14),
   });
 }
 
