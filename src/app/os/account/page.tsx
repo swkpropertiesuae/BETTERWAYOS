@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Copy, Lock, ShieldCheck } from '@/components/ui/icons';
+import { BellRing, CheckCircle2, Copy, Lock, Mail, ShieldCheck } from '@/components/ui/icons';
 import { PageHeader } from '@/components/os/UiKit';
 
 interface StaffRow {
@@ -10,6 +10,24 @@ interface StaffRow {
   email: string;
   role: string;
   designation?: string | null;
+}
+
+interface ResetRequestRow {
+  userId: string;
+  name: string;
+  email: string;
+  requestedAt: string;
+  count: number;
+}
+
+interface IssuedLink {
+  name: string;
+  email: string;
+  link: string;
+  expiresAt: string;
+  emailed: boolean;
+  subject: string;
+  emailBody: string;
 }
 
 const inputCls = 'w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-sm';
@@ -29,12 +47,16 @@ export default function AccountPasswordPage() {
   const [resetError, setResetError] = useState('');
   const [issued, setIssued] = useState<{ name: string; email: string; tempPassword: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [requests, setRequests] = useState<ResetRequestRow[]>([]);
+  const [linkIssued, setLinkIssued] = useState<IssuedLink | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const loadStaff = useCallback(async () => {
     const r = await fetch('/api/v1/staff/password-reset', { cache: 'no-store' });
     if (!r.ok) return; // not allowed to reset others: the panel stays hidden
-    const j = (await r.json()) as { staff: StaffRow[] };
+    const j = (await r.json()) as { staff: StaffRow[]; requests?: ResetRequestRow[] };
     setStaff(j.staff);
+    setRequests(j.requests ?? []);
   }, []);
 
   useEffect(() => {
@@ -76,6 +98,7 @@ export default function AccountPasswordPage() {
     setResetBusy(true);
     setResetError('');
     setIssued(null);
+    setLinkIssued(null);
     setCopied(false);
     try {
       const r = await fetch('/api/v1/staff/password-reset', {
@@ -90,6 +113,57 @@ export default function AccountPasswordPage() {
       setResetError(err instanceof Error ? err.message : 'Could not reset the password.');
     } finally {
       setResetBusy(false);
+    }
+  }
+
+  async function emailResetLink(userId: string) {
+    const person = staff?.find((s) => s.id === userId) ?? requests.find((r) => r.userId === userId);
+    if (!person) return;
+    if (!window.confirm(`Email ${person.name} a link to reset their password? Any earlier link for them stops working.`)) return;
+    setResetBusy(true);
+    setResetError('');
+    setIssued(null);
+    setLinkIssued(null);
+    setLinkCopied(false);
+    try {
+      const r = await fetch('/api/v1/staff/password-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, mode: 'link' }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Could not make the reset link.');
+      setLinkIssued({
+        name: j.user.name,
+        email: j.user.email,
+        link: j.link,
+        expiresAt: j.expiresAt,
+        emailed: Boolean(j.emailed),
+        subject: j.subject,
+        emailBody: j.emailBody,
+      });
+      setRequests((rs) => rs.filter((x) => x.userId !== userId));
+    } catch (err: unknown) {
+      setResetError(err instanceof Error ? err.message : 'Could not make the reset link.');
+    } finally {
+      setResetBusy(false);
+    }
+  }
+
+  async function dismissRequest(userId: string) {
+    setResetError('');
+    const r = await fetch(`/api/v1/staff/password-reset?userId=${encodeURIComponent(userId)}`, { method: 'DELETE' });
+    if (r.ok) setRequests((rs) => rs.filter((x) => x.userId !== userId));
+    else setResetError('Could not dismiss the request.');
+  }
+
+  async function copyLink() {
+    if (!linkIssued) return;
+    try {
+      await navigator.clipboard.writeText(linkIssued.link);
+      setLinkCopied(true);
+    } catch {
+      setLinkCopied(false);
     }
   }
 
@@ -154,8 +228,43 @@ export default function AccountPasswordPage() {
             <ShieldCheck size={15} className="text-[var(--bw-emerald)]" /> Reset a staff member&apos;s password
           </h2>
           <p className="text-[11px] text-[var(--bw-muted)] leading-relaxed">
-            Use this when someone forgets their password. They get a new temporary password, shown here once. Give it to them privately and ask them to change it on this page after signing in. Only an Owner can reset an Owner&apos;s password.
+            Use this when someone forgets their password. <strong>Email reset link</strong> sends them a single-use link (valid 24 hours) to choose a new password themselves. <strong>Temporary password</strong> gives you a password, shown here once, to pass on privately. Only an Owner can reset an Owner&apos;s password.
           </p>
+          {requests.length > 0 && (
+            <div className="rounded-xl border border-[var(--bw-gold-line,#d7b158)]/50 bg-[var(--bw-gold-tint,#fbf5e6)] p-3 space-y-2">
+              <div className="text-xs font-extrabold flex items-center gap-1.5">
+                <BellRing size={14} /> Waiting for a reset link ({requests.length})
+              </div>
+              <ul className="space-y-2 m-0 p-0 list-none">
+                {requests.map((rq) => (
+                  <li key={rq.userId} className="flex flex-wrap items-center gap-2 text-xs">
+                    <div className="flex-1 min-w-[200px]">
+                      <div className="font-bold">{rq.name}</div>
+                      <div className="text-[var(--bw-muted)]">
+                        {rq.email} · asked {new Date(rq.requestedAt).toLocaleString()}
+                        {rq.count > 1 ? ` · ${rq.count} times` : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={resetBusy}
+                      onClick={() => void emailResetLink(rq.userId)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 font-bold cursor-pointer disabled:opacity-45"
+                    >
+                      <Mail size={12} /> Email reset link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void dismissRequest(rq.userId)}
+                      className="rounded-lg border border-[var(--bw-line)] px-3 py-1.5 font-bold cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {resetError && (
             <div role="alert" className="rounded-xl border border-[var(--bw-danger-line)]/40 bg-[var(--bw-danger-tint)] p-3 text-xs font-semibold text-[var(--bw-danger)]">
               {resetError}
@@ -176,12 +285,43 @@ export default function AccountPasswordPage() {
             <button
               type="button"
               disabled={!target || resetBusy}
+              onClick={() => void emailResetLink(target)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--bw-primary-hover)] text-white px-4 py-2.5 text-xs font-bold cursor-pointer disabled:opacity-45"
+            >
+              <Mail size={13} /> {resetBusy ? 'Working…' : 'Email reset link'}
+            </button>
+            <button
+              type="button"
+              disabled={!target || resetBusy}
               onClick={() => void resetStaff()}
               className="rounded-xl bg-[var(--bw-danger)] text-white px-4 py-2.5 text-xs font-bold cursor-pointer disabled:opacity-45"
             >
-              {resetBusy ? 'Resetting…' : 'Reset password'}
+              {resetBusy ? 'Working…' : 'Temporary password'}
             </button>
           </div>
+          {linkIssued && (
+            <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] p-4 text-xs space-y-2">
+              <div className="font-semibold text-[var(--bw-primary-ink)]">
+                {linkIssued.emailed
+                  ? `Reset link emailed to ${linkIssued.name} (${linkIssued.email}).`
+                  : `Reset link for ${linkIssued.name} is ready. Automatic email isn't set up, so send it yourself:`}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`mailto:${encodeURIComponent(linkIssued.email)}?subject=${encodeURIComponent(linkIssued.subject)}&body=${encodeURIComponent(linkIssued.emailBody)}`}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[var(--bw-primary-hover)] text-white px-3 py-1.5 font-bold no-underline"
+                >
+                  <Mail size={12} /> {linkIssued.emailed ? 'Send again from my mail app' : 'Open in my mail app'}
+                </a>
+                <button type="button" onClick={() => void copyLink()} className="inline-flex items-center gap-1 rounded-lg border border-[var(--bw-line)] px-2.5 py-1.5 font-bold cursor-pointer">
+                  <Copy size={12} /> {linkCopied ? 'Link copied' : 'Copy link'}
+                </button>
+              </div>
+              <div className="text-[11px] text-[var(--bw-muted)]">
+                Works once, until {new Date(linkIssued.expiresAt).toLocaleString()}. Send it only to their work email.
+              </div>
+            </div>
+          )}
           {issued && (
             <div className="rounded-xl border border-[var(--bw-primary-line)]/35 bg-[var(--bw-primary-tint)] p-4 text-xs space-y-2">
               <div className="font-semibold text-[var(--bw-primary-ink)]">
