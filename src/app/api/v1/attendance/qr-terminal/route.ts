@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 import { requireSession } from '@/lib/auth/session';
-import { generateRotatingQrToken, generateStaffBadgeQrToken } from '@/lib/attendance/hikvision';
+import { generateRotatingQrToken, generateStaffBadgeQrToken, ipMatchesCidrList } from '@/lib/attendance/hikvision';
 import { generateFixedWallQrToken, loadAttendanceKioskConfig } from '@/lib/attendance/kiosk';
 import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
+import { extractTrustedClientIp } from '@/lib/security/guards';
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
 
@@ -31,7 +32,9 @@ export async function GET() {
   ]);
 
   const today = todayDubaiIso();
+  const clientIp = extractTrustedClientIp(req);
   let branch: Record<string, unknown> | null = null;
+  let effectiveCidr: string = OFFICIAL_OFFICE_WIFI.defaultAllowedCidr;
   let events: Array<Record<string, unknown>> = [];
   let dailyReports: Array<Record<string, unknown>> = [];
 
@@ -60,6 +63,9 @@ export async function GET() {
       const rawBranch = (branchRes.data as Record<string, unknown> | null) ?? null;
       if (rawBranch) {
         const { normalized, upgraded } = normalizeOfficeBranchWifi(rawBranch);
+        if (typeof normalized.office_ip_cidr === 'string' && normalized.office_ip_cidr.trim()) {
+          effectiveCidr = normalized.office_ip_cidr;
+        }
         const { office_ip_cidr: _cidr, wifi_bssid: _bssid, hikvision_local_ip: _hikIp, ...publicBranch } = normalized;
         branch = publicBranch;
         if (upgraded) {
@@ -82,46 +88,54 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({
-    bucket: qr.bucket,
-    secondsRemaining: qr.secondsRemaining,
-    token: canOperateKiosk ? qr.token : null,
-    qrDataUrl,
-    staffBadgeToken,
-    staffBadgeQrDataUrl,
-    fixedWallQrDataUrl,
-    kiosk: kioskConfig
-      ? {
-          kioskEnabled: kioskConfig.kioskEnabled,
-          kioskLabel: kioskConfig.kioskLabel,
-          pinConfigured: Boolean(kioskConfig.kioskPinHash),
-          kioskPinSetAt: kioskConfig.kioskPinSetAt,
-          kioskSessionVersion: kioskConfig.kioskSessionVersion,
-          fixedWallQrEnabled: kioskConfig.fixedWallQrEnabled,
-          fixedWallQrVersion: kioskConfig.fixedWallQrVersion,
-          fixedWallQrRotatedAt: kioskConfig.fixedWallQrRotatedAt,
-        }
-      : null,
-    officeWifi: {
-      branchId: OFFICIAL_OFFICE_WIFI.branchId,
-      branchName: OFFICIAL_OFFICE_WIFI.branchName,
-      ssid: OFFICIAL_OFFICE_WIFI.ssid,
-      geofenceRadiusM: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+  const onOfficeWifiIp = Boolean(clientIp && effectiveCidr && ipMatchesCidrList(clientIp, effectiveCidr));
+  const checkedInToday = events.some((e) => e.user_id === auth.user.id && e.event_kind === 'CHECK_IN');
+
+  return NextResponse.json(
+    {
+      bucket: qr.bucket,
+      secondsRemaining: qr.secondsRemaining,
+      token: canOperateKiosk ? qr.token : null,
+      qrDataUrl,
+      staffBadgeToken,
+      staffBadgeQrDataUrl,
+      fixedWallQrDataUrl,
+      onOfficeWifiIp,
+      checkedInToday,
+      kiosk: kioskConfig
+        ? {
+            kioskEnabled: kioskConfig.kioskEnabled,
+            kioskLabel: kioskConfig.kioskLabel,
+            pinConfigured: Boolean(kioskConfig.kioskPinHash),
+            kioskPinSetAt: kioskConfig.kioskPinSetAt,
+            kioskSessionVersion: kioskConfig.kioskSessionVersion,
+            fixedWallQrEnabled: kioskConfig.fixedWallQrEnabled,
+            fixedWallQrVersion: kioskConfig.fixedWallQrVersion,
+            fixedWallQrRotatedAt: kioskConfig.fixedWallQrRotatedAt,
+          }
+        : null,
+      officeWifi: {
+        branchId: OFFICIAL_OFFICE_WIFI.branchId,
+        branchName: OFFICIAL_OFFICE_WIFI.branchName,
+        ssid: OFFICIAL_OFFICE_WIFI.ssid,
+        geofenceRadiusM: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+      },
+      canOperateKiosk,
+      branch: branch ?? {
+        id: OFFICIAL_OFFICE_WIFI.branchId,
+        name: OFFICIAL_OFFICE_WIFI.branchName,
+        wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
+        geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+        wifi_lock_enabled: true,
+        geofence_lock_enabled: true,
+        shift_start_gst: OFFICIAL_OFFICE_WIFI.shiftStartGst,
+        shift_end_gst: OFFICIAL_OFFICE_WIFI.shiftEndGst,
+        grace_minutes: OFFICIAL_OFFICE_WIFI.graceMinutes,
+      },
+      todayDubai: today,
+      events,
+      dailyReports,
     },
-    canOperateKiosk,
-    branch: branch ?? {
-      id: OFFICIAL_OFFICE_WIFI.branchId,
-      name: OFFICIAL_OFFICE_WIFI.branchName,
-      wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
-      geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
-      wifi_lock_enabled: true,
-      geofence_lock_enabled: true,
-      shift_start_gst: OFFICIAL_OFFICE_WIFI.shiftStartGst,
-      shift_end_gst: OFFICIAL_OFFICE_WIFI.shiftEndGst,
-      grace_minutes: OFFICIAL_OFFICE_WIFI.graceMinutes,
-    },
-    todayDubai: today,
-    events,
-    dailyReports,
-  });
+    { headers: { 'Cache-Control': 'no-store' } },
+  );
 }

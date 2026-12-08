@@ -2,7 +2,13 @@ import crypto from 'node:crypto';
 import type { HikvisionEventPayload, SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
-import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid, isLegacyPlaceholderSsid, normalizeOfficeBranchWifi } from './office-network';
+import {
+  OFFICIAL_OFFICE_WIFI,
+  isAllowedOfficeWifiSsid,
+  isLegacyPlaceholderSsid,
+  isOfficeWifiLanIp,
+  normalizeOfficeBranchWifi,
+} from './office-network';
 import { loadAttendanceKioskConfig, verifyFixedWallQrToken } from './kiosk';
 
 function getHikSecret(): string {
@@ -297,10 +303,50 @@ export async function processHikvisionDoorEvent(payload: HikvisionEventPayload) 
   return { event, postedGroupMessage, user };
 }
 
+export function verifyOfficeWifiConnection(params: {
+  clientIp?: string;
+  localIp?: string;
+  wifiSsid?: string;
+  configuredSsid?: string | null;
+  configuredCidr?: string | null;
+}): {
+  verified: boolean;
+  method: 'office_public_ip' | 'office_wifi_lan' | 'none';
+  publicIpMatch: boolean;
+  lanIpMatch: boolean;
+} {
+  const ssidAllowed = isAllowedOfficeWifiSsid(params.wifiSsid, params.configuredSsid);
+  const publicIpMatch = Boolean(
+    ssidAllowed && params.clientIp && params.configuredCidr && ipMatchesCidrList(params.clientIp, params.configuredCidr),
+  );
+  const lanIpMatch = Boolean(ssidAllowed && params.localIp && isOfficeWifiLanIp(params.localIp));
+  if (publicIpMatch) {
+    return { verified: true, method: 'office_public_ip', publicIpMatch: true, lanIpMatch };
+  }
+  if (lanIpMatch) {
+    return { verified: true, method: 'office_wifi_lan', publicIpMatch: false, lanIpMatch: true };
+  }
+  return { verified: false, method: 'none', publicIpMatch: false, lanIpMatch: false };
+}
+
+/** Server-only boolean check: true when a request's trusted IP belongs to the configured office Wi-Fi network. */
+export async function isClientOnOfficeWifiIp(clientIp: string | null | undefined): Promise<boolean> {
+  if (!clientIp) return false;
+  try {
+    const db = await getSupabaseAdmin();
+    const { data: branch } = await db.from('office_branches').select('office_ip_cidr').eq('id', 'BR-OUDMETHA').maybeSingle();
+    const cidr = branch?.office_ip_cidr || OFFICIAL_OFFICE_WIFI.defaultAllowedCidr;
+    return Boolean(cidr && ipMatchesCidrList(clientIp, cidr));
+  } catch {
+    return ipMatchesCidrList(clientIp, OFFICIAL_OFFICE_WIFI.defaultAllowedCidr);
+  }
+}
+
 export async function processOfficeQrCheckIn(params: {
   user: SessionUser;
   qrToken: string;
   clientIp?: string;
+  localIp?: string;
   wifiSsid?: string;
   latitude?: number;
   longitude?: number;
@@ -330,6 +376,14 @@ export async function processOfficeQrCheckIn(params: {
     ? OFFICIAL_OFFICE_WIFI.ssid
     : String(branch?.wifi_ssid).trim();
 
+  const wifiCheck = verifyOfficeWifiConnection({
+    clientIp: params.clientIp,
+    localIp: params.localIp,
+    wifiSsid: params.wifiSsid,
+    configuredSsid: requiredSsid,
+    configuredCidr: branch?.office_ip_cidr || OFFICIAL_OFFICE_WIFI.defaultAllowedCidr,
+  });
+
   const hasValidCoords =
     params.latitude !== undefined &&
     params.longitude !== undefined &&
@@ -344,31 +398,35 @@ export async function processOfficeQrCheckIn(params: {
   const branchLng = Number.isFinite(Number(branch?.longitude)) ? Number(branch?.longitude) : OFFICIAL_OFFICE_WIFI.longitude;
   const geofenceRadiusM = Number(branch?.geofence_radius_m || OFFICIAL_OFFICE_WIFI.geofenceRadiusM || 150);
 
-  let distanceM: number | null = null;
-  // Static printed Fixed Wall QR ALWAYS mandates physical GPS presence inside the office geofence (prevents remote photo abuse).
+  let distanceM: number | null = hasValidCoords
+    ? haversineDistanceMeters(branchLat, branchLng, params.latitude!, params.longitude!)
+    : null;
+
+  // Hardcoded Betterway_Mortgage Office Wi-Fi check: once verified on office Wi-Fi (10.255.254.0/24 or Office Public IP),
+  // indoor concrete GPS meter drift never blocks check-in; geofence remains enforced when NOT verified on office Wi-Fi.
   const requireGeofence = Boolean(branch?.geofence_lock_enabled) || qrKind === 'fixed_wall';
-  if (requireGeofence) {
+  if (requireGeofence && !wifiCheck.verified) {
     if (!hasValidCoords) {
       throw new Error(
         qrKind === 'fixed_wall'
-          ? 'GPS location permission is mandatory when scanning the Fixed Wall QR poster at Office 603, Oud Metha.'
-          : 'GPS location permission is required for Al Nasr Plaza Oud Metha office check-in.',
+          ? `Connect to "${requiredSsid}" office Wi-Fi (10.255.254.0/24) or allow GPS location to scan the Fixed Wall QR.`
+          : `Connect to "${requiredSsid}" office Wi-Fi (10.255.254.0/24) or allow GPS location for office check-in.`,
       );
     }
     distanceM = haversineDistanceMeters(branchLat, branchLng, params.latitude!, params.longitude!);
     if (distanceM > geofenceRadiusM) {
-      throw new Error(`Outside Al Nasr Plaza Oud Metha geofence (${distanceM}m away; max ${geofenceRadiusM}m).`);
+      throw new Error(
+        `Connect to "${requiredSsid}" office Wi-Fi (10.255.254.0/24) to check in (GPS shows ${distanceM}m away; max ${geofenceRadiusM}m).`,
+      );
     }
-  } else if (hasValidCoords) {
-    distanceM = haversineDistanceMeters(branchLat, branchLng, params.latitude!, params.longitude!);
   }
 
-  if (branch?.wifi_lock_enabled) {
+  if (branch?.wifi_lock_enabled && !wifiCheck.verified) {
     if (params.wifiSsid && !isAllowedOfficeWifiSsid(params.wifiSsid, requiredSsid)) {
       throw new Error(`Office Wi-Fi Lock active: connect strictly to "${requiredSsid}" (detected "${params.wifiSsid}").`);
     }
     if (branch.office_ip_cidr && (!params.clientIp || !ipMatchesCidrList(params.clientIp, branch.office_ip_cidr))) {
-      throw new Error(`Office Wi-Fi IP Lock active: connect to ${requiredSsid} (${branch.office_ip_cidr}).`);
+      throw new Error(`Office Wi-Fi Lock active: connect to "${requiredSsid}" (${OFFICIAL_OFFICE_WIFI.lanCidr}).`);
     }
   }
 
@@ -408,7 +466,7 @@ export async function processOfficeQrCheckIn(params: {
       event_kind: eventKind,
       dubai_time_str: dubaiTimeStr,
       late_minutes: eventKind === 'CHECK_IN' ? lateMinutes : 0,
-      client_ip: params.clientIp || '',
+      client_ip: params.clientIp || params.localIp || '',
       latitude: hasValidCoords ? params.latitude! : null,
       longitude: hasValidCoords ? params.longitude! : null,
       distance_m: distanceM,
@@ -431,7 +489,128 @@ export async function processOfficeQrCheckIn(params: {
     });
   }
 
-  return { event, dubaiTimeStr, lateMinutes, distanceM, wifiSsid: requiredSsid, qrKind };
+  return {
+    event,
+    dubaiTimeStr,
+    lateMinutes,
+    distanceM,
+    wifiSsid: requiredSsid,
+    qrKind,
+    wifiVerified: wifiCheck.verified,
+  };
+}
+
+/**
+ * Direct Hardcoded Office Wi-Fi Check-In:
+ * Once connected to `Betterway_Mortgage` office Wi-Fi (verified via hardcoded router LAN 10.255.254.0/24
+ * or pinned office Etisalat public IP), staff can check in immediately without indoor GPS meter drift blocking them.
+ */
+export async function processOfficeWifiCheckIn(params: {
+  user: SessionUser;
+  clientIp?: string;
+  localIp?: string;
+  wifiSsid?: string;
+  latitude?: number;
+  longitude?: number;
+}) {
+  const db = await getSupabaseAdmin();
+  const { data: branch } = await db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle();
+  const requiredSsid = isLegacyPlaceholderSsid(branch?.wifi_ssid)
+    ? OFFICIAL_OFFICE_WIFI.ssid
+    : String(branch?.wifi_ssid).trim();
+
+  const wifiCheck = verifyOfficeWifiConnection({
+    clientIp: params.clientIp,
+    localIp: params.localIp,
+    wifiSsid: params.wifiSsid,
+    configuredSsid: requiredSsid,
+    configuredCidr: branch?.office_ip_cidr || OFFICIAL_OFFICE_WIFI.defaultAllowedCidr,
+  });
+
+  if (!wifiCheck.verified) {
+    throw new Error(
+      `FORBIDDEN: Connect to "${requiredSsid}" office Wi-Fi (${OFFICIAL_OFFICE_WIFI.lanCidr}) to check in.`,
+    );
+  }
+
+  const hasValidCoords =
+    params.latitude !== undefined &&
+    params.longitude !== undefined &&
+    Number.isFinite(params.latitude) &&
+    Number.isFinite(params.longitude) &&
+    params.latitude >= -90 &&
+    params.latitude <= 90 &&
+    params.longitude >= -180 &&
+    params.longitude <= 180;
+
+  const branchLat = Number.isFinite(Number(branch?.latitude)) ? Number(branch?.latitude) : OFFICIAL_OFFICE_WIFI.latitude;
+  const branchLng = Number.isFinite(Number(branch?.longitude)) ? Number(branch?.longitude) : OFFICIAL_OFFICE_WIFI.longitude;
+  const distanceM = hasValidCoords
+    ? haversineDistanceMeters(branchLat, branchLng, params.latitude!, params.longitude!)
+    : null;
+
+  const normBranch = branch ? normalizeOfficeBranchWifi(branch as Record<string, unknown>).normalized : null;
+  const todayDubai = todayDubaiIso();
+  const { dubaiTimeStr, lateMinutes } = getDubaiTimeAndLateMinutes(
+    String(normBranch?.shift_start_gst || OFFICIAL_OFFICE_WIFI.shiftStartGst),
+    Number(normBranch?.grace_minutes ?? OFFICIAL_OFFICE_WIFI.graceMinutes),
+  );
+
+  const { data: existing } = await db
+    .from('attendance_events')
+    .select('id')
+    .eq('user_id', params.user.id)
+    .eq('attendance_date_dubai', todayDubai)
+    .eq('event_kind', 'CHECK_IN')
+    .limit(1)
+    .maybeSingle();
+
+  const eventKind = existing ? 'DOOR_REENTRY' : 'CHECK_IN';
+  const proofTag = wifiCheck.method === 'office_wifi_lan' ? `LAN ${params.localIp}` : `Office IP`;
+  const sourceLabel = `Office Wi-Fi (${requiredSsid})`;
+
+  const { data: event, error } = await db
+    .from('attendance_events')
+    .insert({
+      user_id: params.user.id,
+      emp_code: params.user.empCode,
+      attendance_date_dubai: todayDubai,
+      source: 'OFFICE_QR',
+      event_kind: eventKind,
+      dubai_time_str: dubaiTimeStr,
+      late_minutes: eventKind === 'CHECK_IN' ? lateMinutes : 0,
+      client_ip: params.clientIp || params.localIp || '',
+      latitude: hasValidCoords ? params.latitude! : null,
+      longitude: hasValidCoords ? params.longitude! : null,
+      distance_m: distanceM,
+      note: `Office Wi-Fi Check-In · ${requiredSsid} (${proofTag})`,
+    })
+    .select('*')
+    .single();
+  if (error || !event) throw new Error(error?.message || 'Office Wi-Fi Check-In failed');
+
+  if (eventKind === 'CHECK_IN') {
+    await postTeamGroupCheckInCard({
+      userId: params.user.id,
+      userName: params.user.name,
+      userRole: params.user.role,
+      avatarUrl: params.user.avatarUrl,
+      sourceLabel,
+      dubaiTimeStr,
+      lateMinutes,
+      branchName: branch?.name || OFFICIAL_OFFICE_WIFI.branchName,
+    });
+  }
+
+  return {
+    event,
+    eventKind,
+    dubaiTimeStr,
+    lateMinutes,
+    distanceM,
+    wifiSsid: requiredSsid,
+    verificationMethod: wifiCheck.method,
+  };
 }
 
 /**

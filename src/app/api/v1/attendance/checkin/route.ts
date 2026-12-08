@@ -1,18 +1,28 @@
+import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { processFixedKioskBadgeScan, processOfficeQrCheckIn } from '@/lib/attendance/hikvision';
+import {
+  isClientOnOfficeWifiIp,
+  processFixedKioskBadgeScan,
+  processOfficeQrCheckIn,
+  processOfficeWifiCheckIn,
+} from '@/lib/attendance/hikvision';
 import { OFFICIAL_OFFICE_WIFI, isLegacyPlaceholderSsid } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
 
-/** Office geofence + my check-in events today, for the native app's live distance and arrival reminders. */
+const NO_STORE = { 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0' };
+
+/** Office Wi-Fi status, geofence & today's check-in events for native app & web check-in. */
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
   const db = await getSupabaseAdmin();
   const today = todayDubaiIso();
-  const [{ data: branch }, { data: events }] = await Promise.all([
+  const h = await headers();
+  const clientIp = extractTrustedClientIp({ headers: h } as unknown as Request);
+  const [{ data: branch }, { data: events }, onOfficeWifiIp] = await Promise.all([
     db
       .from('office_branches')
       .select('id,name,latitude,longitude,geofence_radius_m,geofence_lock_enabled,wifi_ssid,wifi_lock_enabled')
@@ -24,28 +34,38 @@ export async function GET() {
       .eq('user_id', auth.user.id)
       .eq('attendance_date_dubai', today)
       .order('created_at', { ascending: true }),
+    isClientOnOfficeWifiIp(clientIp),
   ]);
-  return NextResponse.json({
-    todayDubai: today,
-    branch: branch
-      ? {
-          ...branch,
-          wifi_ssid: isLegacyPlaceholderSsid(branch.wifi_ssid)
-            ? OFFICIAL_OFFICE_WIFI.ssid
-            : branch.wifi_ssid,
-        }
-      : {
-          id: OFFICIAL_OFFICE_WIFI.branchId,
-          name: OFFICIAL_OFFICE_WIFI.branchName,
-          latitude: OFFICIAL_OFFICE_WIFI.latitude,
-          longitude: OFFICIAL_OFFICE_WIFI.longitude,
-          geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
-          geofence_lock_enabled: true,
-          wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
-          wifi_lock_enabled: true,
-        },
-    events: events ?? [],
-  });
+
+  const safeBranch = branch
+    ? {
+        ...branch,
+        wifi_ssid: isLegacyPlaceholderSsid(branch.wifi_ssid)
+          ? OFFICIAL_OFFICE_WIFI.ssid
+          : branch.wifi_ssid,
+      }
+    : {
+        id: OFFICIAL_OFFICE_WIFI.branchId,
+        name: OFFICIAL_OFFICE_WIFI.branchName,
+        latitude: OFFICIAL_OFFICE_WIFI.latitude,
+        longitude: OFFICIAL_OFFICE_WIFI.longitude,
+        geofence_radius_m: OFFICIAL_OFFICE_WIFI.geofenceRadiusM,
+        geofence_lock_enabled: true,
+        wifi_ssid: OFFICIAL_OFFICE_WIFI.ssid,
+        wifi_lock_enabled: true,
+      };
+
+  return NextResponse.json(
+    {
+      todayDubai: today,
+      branch: safeBranch,
+      onOfficeWifiIp,
+      officeLanCidr: OFFICIAL_OFFICE_WIFI.lanCidr,
+      officeWifiSsid: safeBranch.wifi_ssid,
+      events: events ?? [],
+    },
+    { headers: NO_STORE },
+  );
 }
 
 export async function POST(req: Request) {
@@ -129,8 +149,21 @@ export async function POST(req: Request) {
 
     const clientIp = extractTrustedClientIp(req);
     const wifiSsid = body.wifiSsid ? clampString(body.wifiSsid, 80) : undefined;
+    const localIp = body.localIp ? clampString(body.localIp, 64) : undefined;
     const latitude = typeof body.latitude === 'number' && Number.isFinite(body.latitude) ? body.latitude : undefined;
     const longitude = typeof body.longitude === 'number' && Number.isFinite(body.longitude) ? body.longitude : undefined;
+
+    if (body.action === 'wifi_checkin') {
+      const wifiRes = await processOfficeWifiCheckIn({
+        user: auth.user,
+        clientIp,
+        localIp,
+        wifiSsid,
+        latitude,
+        longitude,
+      });
+      return NextResponse.json({ ok: true, mode: 'wifi_checkin', ...wifiRes }, { status: 201, headers: NO_STORE });
+    }
 
     if (body.action === 'kiosk_badge_scan' || String(body.qrToken || '').startsWith('BWSTAFF:')) {
       const kioskRes = await processFixedKioskBadgeScan({
@@ -141,18 +174,19 @@ export async function POST(req: Request) {
         latitude,
         longitude,
       });
-      return NextResponse.json({ ok: true, mode: 'kiosk_badge_scan', ...kioskRes }, { status: 201 });
+      return NextResponse.json({ ok: true, mode: 'kiosk_badge_scan', ...kioskRes }, { status: 201, headers: NO_STORE });
     }
 
     const res = await processOfficeQrCheckIn({
       user: auth.user,
       qrToken: clampString(body.qrToken, 80),
       clientIp,
+      localIp,
       wifiSsid,
       latitude,
       longitude,
     });
-    return NextResponse.json({ ok: true, ...res }, { status: 201 });
+    return NextResponse.json({ ok: true, ...res }, { status: 201, headers: NO_STORE });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Attendance error';
     return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN') ? 403 : 400 });

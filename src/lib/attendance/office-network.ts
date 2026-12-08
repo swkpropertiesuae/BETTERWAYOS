@@ -83,6 +83,19 @@ export function isAllowedOfficeWifiSsid(reportedSsid: string | null | undefined,
   return actual.toLowerCase() === rawExpected.toLowerCase();
 }
 
+/**
+ * Hardcoded check for the Betterway_Mortgage office router LAN subnet (10.255.254.0/24, gateway 10.255.254.1).
+ * Mobile devices on Betterway_Mortgage Wi-Fi receive a local DHCP address in 10.255.254.1–10.255.254.254,
+ * allowing deterministic office Wi-Fi check-in even when indoor concrete GPS drifts past 150m.
+ */
+export function isOfficeWifiLanIp(ip: string | null | undefined): boolean {
+  const clean = String(ip || '').replace(/^::ffff:/i, '').trim();
+  const m = clean.match(/^10\.255\.254\.(\d{1,3})$/);
+  if (!m) return false;
+  const host = Number(m[1]);
+  return Number.isInteger(host) && host >= 1 && host <= 254;
+}
+
 export function formatOfficeNetworkSummary(ssid?: string | null, cidr?: string | null): string {
   const name = isLegacyPlaceholderSsid(ssid) ? OFFICIAL_OFFICE_WIFI.ssid : String(ssid).trim();
   const net = cidr?.trim() || OFFICIAL_OFFICE_WIFI.lanCidr;

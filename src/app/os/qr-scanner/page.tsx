@@ -41,6 +41,8 @@ interface TerminalPayload {
   staffBadgeToken?: string;
   staffBadgeQrDataUrl?: string;
   fixedWallQrDataUrl?: string | null;
+  onOfficeWifiIp?: boolean;
+  checkedInToday?: boolean;
   kiosk?: KioskSummary | null;
   secondsRemaining: number;
   todayDubai: string;
@@ -58,6 +60,7 @@ export default function QrScannerPage() {
   const [newPin, setNewPin] = useState('');
   const [kioskLabel, setKioskLabel] = useState('');
   const [savingKiosk, setSavingKiosk] = useState(false);
+  const [wifiBusy, setWifiBusy] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   const load = useCallback(async () => {
@@ -94,6 +97,41 @@ export default function QrScannerPage() {
   function handleVerified(res: QrScanSuccessResult) {
     setRecentScans((prev) => [res, ...prev.slice(0, 9)]);
     void load();
+  }
+
+  async function handleWifiCheckIn() {
+    if (wifiBusy) return;
+    setWifiBusy(true);
+    try {
+      const r = await fetch('/api/v1/attendance/checkin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'wifi_checkin',
+          wifiSsid: OFFICIAL_OFFICE_WIFI.ssid,
+        }),
+      });
+      const j = (await r.json()) as {
+        error?: string;
+        dubaiTimeStr?: string;
+        lateMinutes?: number;
+        eventKind?: string;
+      };
+      if (!r.ok) {
+        toast(j.error || `Connect to ${OFFICIAL_OFFICE_WIFI.ssid} office Wi-Fi to check in.`, 'err');
+        return;
+      }
+      toast(
+        j.eventKind === 'DOOR_REENTRY'
+          ? `Office Wi-Fi verified (${j.dubaiTimeStr ?? ''}) — already checked in today.`
+          : `Checked in at ${j.dubaiTimeStr ?? ''} GST via ${OFFICIAL_OFFICE_WIFI.ssid} Wi-Fi!`,
+      );
+      await load();
+    } catch {
+      toast('Network error while checking in via Office Wi-Fi.', 'err');
+    } finally {
+      setWifiBusy(false);
+    }
   }
 
   const standaloneKioskUrl =
@@ -146,9 +184,24 @@ export default function QrScannerPage() {
           eyebrow="Final QR Attendance Terminal · Fixed Scanner · Betterway_Mortgage Wi-Fi Lock"
           title="Fixed QR Scanner &"
           accent="Attendance Terminal"
-          subtitle="Wall-mounted Reception Kiosk, standalone tablet PIN URL (/kiosk), printable Fixed Wall QR poster, USB desk scanner, and live camera QR attendance locked to Betterway_Mortgage."
+          subtitle="Wall-mounted Reception Kiosk, standalone tablet PIN URL (/kiosk), printable Fixed Wall QR poster, USB desk scanner, and instant Betterway_Mortgage Wi-Fi check-in."
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {data?.onOfficeWifiIp && (
+                <button
+                  type="button"
+                  disabled={wifiBusy}
+                  onClick={() => void handleWifiCheckIn()}
+                  className="bw-btn bw-btn-primary text-xs py-2 min-h-[36px] cursor-pointer disabled:opacity-50"
+                >
+                  <Wifi size={13} />{' '}
+                  {wifiBusy
+                    ? 'Checking In…'
+                    : data.checkedInToday
+                      ? `Wi-Fi Verified · Checked In`
+                      : `Check In on ${OFFICIAL_OFFICE_WIFI.ssid} Wi-Fi`}
+                </button>
+              )}
               {data?.canOperateKiosk && (
                 <>
                   <Link href="/os/qr-scanner/poster" className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline">
