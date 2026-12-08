@@ -3,11 +3,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  ExternalLink,
+  Lock,
   MapPin,
   Maximize2,
   Minimize2,
+  Printer,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -19,11 +24,24 @@ import { PageHeader, StaffAvatar, StatusPill } from '@/components/os/UiKit';
 import { FixedQrScanner, type QrScanSuccessResult } from '@/components/os/FixedQrScanner';
 import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
 
+interface KioskSummary {
+  kioskEnabled: boolean;
+  kioskLabel: string;
+  pinConfigured: boolean;
+  kioskPinSetAt: string | null;
+  kioskSessionVersion: number;
+  fixedWallQrEnabled: boolean;
+  fixedWallQrVersion: number;
+  fixedWallQrRotatedAt: string | null;
+}
+
 interface TerminalPayload {
   token: string;
   qrDataUrl: string;
   staffBadgeToken?: string;
   staffBadgeQrDataUrl?: string;
+  fixedWallQrDataUrl?: string | null;
+  kiosk?: KioskSummary | null;
   secondsRemaining: number;
   todayDubai: string;
   canOperateKiosk?: boolean;
@@ -32,11 +50,15 @@ interface TerminalPayload {
 }
 
 export default function QrScannerPage() {
-  const { user } = useOs();
+  const { user, toast } = useOs();
   const [data, setData] = useState<TerminalPayload | null>(null);
   const [countdown, setCountdown] = useState(20);
   const [kioskFullScreen, setKioskFullScreen] = useState(false);
   const [recentScans, setRecentScans] = useState<QrScanSuccessResult[]>([]);
+  const [newPin, setNewPin] = useState('');
+  const [kioskLabel, setKioskLabel] = useState('');
+  const [savingKiosk, setSavingKiosk] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +67,9 @@ export default function QrScannerPage() {
         const j = (await r.json()) as TerminalPayload;
         setData(j);
         setCountdown(j.secondsRemaining || 20);
+        if (j.kiosk?.kioskLabel) {
+          setKioskLabel((prev) => prev || j.kiosk!.kioskLabel);
+        }
       } else {
         setCountdown(10);
       }
@@ -71,6 +96,43 @@ export default function QrScannerPage() {
     void load();
   }
 
+  const standaloneKioskUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/kiosk` : 'https://os.betterwaymortgages.ae/kiosk';
+
+  async function updateKioskSettings(patch: Record<string, unknown>, successMsg: string) {
+    setSavingKiosk(true);
+    try {
+      const r = await fetch('/api/v1/attendance/kiosk', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const j = (await r.json()) as { error?: string };
+      if (!r.ok) {
+        toast(j.error || 'Could not update reception kiosk settings.', 'err');
+        return;
+      }
+      toast(successMsg);
+      setNewPin('');
+      await load();
+    } catch {
+      toast('Network error while saving kiosk settings.', 'err');
+    } finally {
+      setSavingKiosk(false);
+    }
+  }
+
+  async function copyKioskUrl() {
+    try {
+      await navigator.clipboard.writeText(standaloneKioskUrl);
+      setCopiedUrl(true);
+      toast('Standalone Reception Tablet Kiosk URL copied.');
+      setTimeout(() => setCopiedUrl(false), 2000);
+    } catch {
+      toast('Copy failed — copy the URL directly from the box.', 'err');
+    }
+  }
+
   return (
     <div
       className={
@@ -84,21 +146,31 @@ export default function QrScannerPage() {
           eyebrow="Final QR Attendance Terminal · Fixed Scanner · Betterway_Mortgage Wi-Fi Lock"
           title="Fixed QR Scanner &"
           accent="Attendance Terminal"
-          subtitle="Wall-mounted Reception Kiosk, USB desk scanner, and live camera QR attendance locked strictly to Betterway_Mortgage (10.255.254.0/24) at Office 603, Oud Metha / Umm Hurair 2."
+          subtitle="Wall-mounted Reception Kiosk, standalone tablet PIN URL (/kiosk), printable Fixed Wall QR poster, USB desk scanner, and live camera QR attendance locked to Betterway_Mortgage."
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {data?.canOperateKiosk && (
+                <>
+                  <Link href="/os/qr-scanner/poster" className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline">
+                    <Printer size={13} /> Printable Fixed Wall QR
+                  </Link>
+                  <Link href="/kiosk" target="_blank" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
+                    <ExternalLink size={13} className="text-[var(--bw-gold-soft)]" /> Standalone Tablet Kiosk
+                  </Link>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => setKioskFullScreen(true)}
-                className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px]"
+                className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]"
               >
-                <Maximize2 size={13} /> Open Full-Screen Reception Kiosk
+                <Maximize2 size={13} /> Full-Screen Kiosk
               </button>
               <Link href="/os/employees?tab=attendance_log" className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px] no-underline">
                 <Clock size={13} /> Attendance Log
               </Link>
-              <Link href="/os/digital-cards" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
-                <QrCode size={13} className="text-[var(--bw-gold-soft)]" /> Staff Badges &amp; NFC
+              <Link href="/os/digital-cards" className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px] no-underline">
+                <QrCode size={13} /> Staff Badges &amp; NFC
               </Link>
             </div>
           }
@@ -234,6 +306,214 @@ export default function QrScannerPage() {
           )}
         </div>
       </div>
+
+      {/* Standalone Reception Tablet Kiosk (PIN & URL) + Printable Fixed Wall QR Control Panel */}
+      {data?.canOperateKiosk && !kioskFullScreen && (
+        <div className="grid lg:grid-cols-12 gap-5">
+          {/* Standalone Tablet Kiosk URL & PIN Control */}
+          <div className="lg:col-span-6 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] flex items-center justify-center">
+                  <Lock size={15} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-[var(--bw-ink)]">Standalone Reception Tablet Kiosk</h3>
+                  <p className="text-[11px] text-[var(--bw-muted)]">
+                    Dedicated PIN-locked URL — no Owner/Admin login left open on the reception tablet.
+                  </p>
+                </div>
+              </div>
+              <StatusPill
+                label={
+                  !data.kiosk?.pinConfigured
+                    ? 'PIN Not Set'
+                    : data.kiosk?.kioskEnabled
+                      ? `Active · Session V${data.kiosk.kioskSessionVersion}`
+                      : 'Paused'
+                }
+                tone={!data.kiosk?.pinConfigured ? 'gold' : data.kiosk?.kioskEnabled ? 'emerald' : 'slate'}
+              />
+            </div>
+
+            <div className="rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <code className="font-mono-num text-[11.5px] font-bold text-[var(--bw-ink)] break-all">
+                {standaloneKioskUrl}
+              </code>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void copyKioskUrl()}
+                  className="bw-btn bw-btn-outline text-[11px] py-1.5 px-2.5 min-h-[32px]"
+                >
+                  {copiedUrl ? <Check size={12} /> : <Copy size={12} />} {copiedUrl ? 'Copied' : 'Copy URL'}
+                </button>
+                <Link
+                  href="/kiosk"
+                  target="_blank"
+                  className="bw-btn bw-btn-obsidian text-[11px] py-1.5 px-2.5 min-h-[32px] no-underline"
+                >
+                  <ExternalLink size={12} className="text-[var(--bw-gold-soft)]" /> Open
+                </Link>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!/^\d{4,12}$/.test(newPin.trim())) {
+                  toast('Enter a 4 to 12 digit numeric PIN.', 'err');
+                  return;
+                }
+                void updateKioskSettings(
+                  { pin: newPin.trim(), kioskLabel: kioskLabel.trim() || undefined, kioskEnabled: true },
+                  'Reception Tablet Kiosk PIN saved. Existing tablets must unlock with the new PIN.',
+                );
+              }}
+              className="grid sm:grid-cols-2 gap-3"
+            >
+              <div className="space-y-1">
+                <label className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--bw-muted)]">
+                  Tablet Label
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={kioskLabel}
+                  onChange={(e) => setKioskLabel(e.target.value)}
+                  placeholder="Oud Metha HQ · Reception Tablet"
+                  className="w-full h-9 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 text-xs text-[var(--bw-ink)]"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--bw-muted)]">
+                  {data.kiosk?.pinConfigured ? 'Set New Kiosk PIN (4–12 digits)' : 'Create Kiosk PIN (4–12 digits)'}
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  maxLength={12}
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                  placeholder="e.g. 482910"
+                  className="w-full h-9 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 text-xs font-mono-num tracking-widest text-[var(--bw-ink)]"
+                />
+              </div>
+              <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  disabled={savingKiosk || newPin.length < 4}
+                  className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] disabled:opacity-50"
+                >
+                  <ShieldCheck size={13} /> {savingKiosk ? 'Saving…' : data.kiosk?.pinConfigured ? 'Update Kiosk PIN' : 'Save & Activate Kiosk PIN'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingKiosk}
+                  onClick={() =>
+                    void updateKioskSettings(
+                      { kioskEnabled: !data.kiosk?.kioskEnabled },
+                      data.kiosk?.kioskEnabled ? 'Standalone Tablet Kiosk paused.' : 'Standalone Tablet Kiosk enabled.',
+                    )
+                  }
+                  className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]"
+                >
+                  {data.kiosk?.kioskEnabled ? 'Pause Kiosk' : 'Enable Kiosk'}
+                </button>
+                <button
+                  type="button"
+                  disabled={savingKiosk || !data.kiosk?.pinConfigured}
+                  onClick={() =>
+                    void updateKioskSettings(
+                      { revokeTablets: true },
+                      'All reception tablets locked. Re-enter Kiosk PIN to unlock.',
+                    )
+                  }
+                  className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]"
+                >
+                  <Lock size={12} /> Lock All Tablets
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Printable Fixed Wall QR Poster Control */}
+          <div className="lg:col-span-6 rounded-2xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-5 flex flex-col justify-between gap-4">
+            <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+              <div className="bg-white rounded-2xl p-2.5 border border-[var(--bw-line)] shrink-0 shadow-sm">
+                {data.fixedWallQrDataUrl ? (
+                  <img
+                    src={data.fixedWallQrDataUrl}
+                    alt={`Printable Fixed Wall QR V${data.kiosk?.fixedWallQrVersion ?? 1}`}
+                    className="w-28 h-28"
+                  />
+                ) : (
+                  <div className="w-28 h-28 flex items-center justify-center text-[11px] text-slate-500">Loading…</div>
+                )}
+              </div>
+              <div className="space-y-1.5 text-xs min-w-0 flex-1 text-center sm:text-start">
+                <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-[var(--bw-ink)]">Printable Fixed Wall QR Poster</h3>
+                  <StatusPill
+                    label={
+                      data.kiosk?.fixedWallQrEnabled
+                        ? `Active · V${data.kiosk?.fixedWallQrVersion ?? 1}`
+                        : `Paused · V${data.kiosk?.fixedWallQrVersion ?? 1}`
+                    }
+                    tone={data.kiosk?.fixedWallQrEnabled ? 'emerald' : 'gold'}
+                  />
+                </div>
+                <p className="text-[11.5px] text-[var(--bw-muted)] leading-relaxed">
+                  Print and mount at Office 603 reception so staff can scan anytime with the Betterway Mobile App even without a tablet on.
+                  Protected by <strong>mandatory Oud Metha GPS Geofence + Office Wi-Fi lock</strong> and instant 1-click revocation.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--bw-line)]">
+              <Link
+                href="/os/qr-scanner/poster"
+                className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline"
+              >
+                <Printer size={13} /> Print A4 Wall Poster / PDF
+              </Link>
+              <button
+                type="button"
+                disabled={savingKiosk}
+                onClick={() =>
+                  void updateKioskSettings(
+                    { fixedWallQrEnabled: !data.kiosk?.fixedWallQrEnabled },
+                    data.kiosk?.fixedWallQrEnabled ? 'Fixed Wall QR check-in paused.' : 'Fixed Wall QR check-in enabled.',
+                  )
+                }
+                className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]"
+              >
+                {data.kiosk?.fixedWallQrEnabled ? 'Pause Wall QR' : 'Enable Wall QR'}
+              </button>
+              <button
+                type="button"
+                disabled={savingKiosk}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Rotate Fixed Wall QR? Previously printed posters will stop working immediately until you print the new version.',
+                    )
+                  ) {
+                    void updateKioskSettings(
+                      { rotateWallQr: true, fixedWallQrEnabled: true },
+                      'Fixed Wall QR rotated! Print the new poster from Printable Fixed Wall QR.',
+                    );
+                  }
+                }}
+                className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px]"
+              >
+                <RefreshCw size={12} /> Rotate &amp; Revoke Old Poster
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Live Today's Feed */}
       {!kioskFullScreen && (

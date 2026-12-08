@@ -3,6 +3,7 @@ import type { HikvisionEventPayload, SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { OFFICIAL_OFFICE_WIFI, isAllowedOfficeWifiSsid, isLegacyPlaceholderSsid } from './office-network';
+import { loadAttendanceKioskConfig, verifyFixedWallQrToken } from './kiosk';
 
 function getHikSecret(): string {
   const s = process.env.BW_HIKVISION_HMAC_SECRET?.trim();
@@ -300,9 +301,25 @@ export async function processOfficeQrCheckIn(params: {
   latitude?: number;
   longitude?: number;
 }) {
-  if (!verifyRotatingQrToken(params.qrToken)) {
-    throw new Error('Expired or invalid 20-second Reception QR code. Scan the live screen again.');
+  const cleanToken = String(params.qrToken || '').trim();
+  let qrKind: 'rotating' | 'fixed_wall' = 'rotating';
+  let fixedWallVersion: number | null = null;
+
+  if (cleanToken.startsWith('BWFIXED:')) {
+    const kioskCfg = await loadAttendanceKioskConfig();
+    if (!kioskCfg.fixedWallQrEnabled) {
+      throw new Error('Printable Fixed Wall QR check-in is disabled by Admin. Please scan the live 20-second Reception screen.');
+    }
+    const wallCheck = verifyFixedWallQrToken(cleanToken, kioskCfg.fixedWallQrVersion);
+    if (!wallCheck.ok) {
+      throw new Error(wallCheck.reason);
+    }
+    qrKind = 'fixed_wall';
+    fixedWallVersion = wallCheck.version;
+  } else if (!verifyRotatingQrToken(cleanToken)) {
+    throw new Error('Expired or invalid 20-second Reception QR code. Scan the live screen or Fixed Wall QR again.');
   }
+
   const db = await getSupabaseAdmin();
   const { data: branch } = await db.from('office_branches').select('*').eq('id', 'BR-OUDMETHA').maybeSingle();
   const requiredSsid = isLegacyPlaceholderSsid(branch?.wifi_ssid)
@@ -319,17 +336,27 @@ export async function processOfficeQrCheckIn(params: {
     params.longitude >= -180 &&
     params.longitude <= 180;
 
+  const branchLat = Number.isFinite(Number(branch?.latitude)) ? Number(branch?.latitude) : OFFICIAL_OFFICE_WIFI.latitude;
+  const branchLng = Number.isFinite(Number(branch?.longitude)) ? Number(branch?.longitude) : OFFICIAL_OFFICE_WIFI.longitude;
+  const geofenceRadiusM = Number(branch?.geofence_radius_m || OFFICIAL_OFFICE_WIFI.geofenceRadiusM || 150);
+
   let distanceM: number | null = null;
-  if (branch?.geofence_lock_enabled) {
+  // Static printed Fixed Wall QR ALWAYS mandates physical GPS presence inside the office geofence (prevents remote photo abuse).
+  const requireGeofence = Boolean(branch?.geofence_lock_enabled) || qrKind === 'fixed_wall';
+  if (requireGeofence) {
     if (!hasValidCoords) {
-      throw new Error('GPS location permission is required for Al Nasr Plaza Oud Metha office check-in.');
+      throw new Error(
+        qrKind === 'fixed_wall'
+          ? 'GPS location permission is mandatory when scanning the Fixed Wall QR poster at Office 603, Oud Metha.'
+          : 'GPS location permission is required for Al Nasr Plaza Oud Metha office check-in.',
+      );
     }
-    distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude!, params.longitude!);
-    if (distanceM > Number(branch.geofence_radius_m || 150)) {
-      throw new Error(`Outside Al Nasr Plaza Oud Metha geofence (${distanceM}m away; max ${branch.geofence_radius_m}m).`);
+    distanceM = haversineDistanceMeters(branchLat, branchLng, params.latitude!, params.longitude!);
+    if (distanceM > geofenceRadiusM) {
+      throw new Error(`Outside Al Nasr Plaza Oud Metha geofence (${distanceM}m away; max ${geofenceRadiusM}m).`);
     }
-  } else if (hasValidCoords && branch && Number.isFinite(branch.latitude) && Number.isFinite(branch.longitude)) {
-    distanceM = haversineDistanceMeters(branch.latitude, branch.longitude, params.latitude!, params.longitude!);
+  } else if (hasValidCoords) {
+    distanceM = haversineDistanceMeters(branchLat, branchLng, params.latitude!, params.longitude!);
   }
 
   if (branch?.wifi_lock_enabled) {
@@ -357,6 +384,14 @@ export async function processOfficeQrCheckIn(params: {
     .maybeSingle();
 
   const eventKind = existing ? 'DOOR_REENTRY' : 'CHECK_IN';
+  const qrNote =
+    qrKind === 'fixed_wall'
+      ? `Fixed Wall QR (V${fixedWallVersion}) · Wi-Fi ${requiredSsid}`
+      : `Reception QR · Wi-Fi ${requiredSsid}`;
+  const sourceLabel =
+    qrKind === 'fixed_wall'
+      ? `Fixed Wall QR V${fixedWallVersion} (${requiredSsid})`
+      : `Reception QR (${requiredSsid})`;
 
   const { data: event, error } = await db
     .from('attendance_events')
@@ -372,7 +407,7 @@ export async function processOfficeQrCheckIn(params: {
       latitude: hasValidCoords ? params.latitude! : null,
       longitude: hasValidCoords ? params.longitude! : null,
       distance_m: distanceM,
-      note: `Reception QR · Wi-Fi ${requiredSsid}`,
+      note: qrNote,
     })
     .select('*')
     .single();
@@ -384,36 +419,41 @@ export async function processOfficeQrCheckIn(params: {
       userName: params.user.name,
       userRole: params.user.role,
       avatarUrl: params.user.avatarUrl,
-      sourceLabel: `Reception QR (${requiredSsid})`,
+      sourceLabel,
       dubaiTimeStr,
       lateMinutes,
       branchName: branch?.name || OFFICIAL_OFFICE_WIFI.branchName,
     });
   }
 
-  return { event, dubaiTimeStr, lateMinutes, distanceM, wifiSsid: requiredSsid };
+  return { event, dubaiTimeStr, lateMinutes, distanceM, wifiSsid: requiredSsid, qrKind };
 }
 
 /**
  * Fixed Reception Desk Scanner Mode:
- * Authorized office kiosk (Owner / Office Admin / HR on Betterway_Mortgage Wi-Fi)
+ * Authorized office kiosk (Owner / Office Admin / HR terminal OR PIN-unlocked Standalone Reception Tablet)
  * scans any employee's signed Digital Badge QR (`BWSTAFF:<empCode>:<sig>`) to log
  * instant Check-In without the staff member needing to unlock their own phone.
  */
 export async function processFixedKioskBadgeScan(params: {
-  kioskActor: SessionUser;
+  kioskActor?: SessionUser;
+  standaloneKioskLabel?: string;
   badgeToken: string;
   clientIp?: string;
   wifiSsid?: string;
   latitude?: number;
   longitude?: number;
 }) {
-  if (
-    params.kioskActor.role !== 'OWNER' &&
-    params.kioskActor.role !== 'OFFICE_ADMIN' &&
-    params.kioskActor.role !== 'HR_MANAGER'
-  ) {
-    throw new Error('FORBIDDEN: Fixed Reception Kiosk Scanner requires Owner, HR, or Office Admin terminal.');
+  const isStandalone = Boolean(params.standaloneKioskLabel && !params.kioskActor);
+  if (!isStandalone) {
+    if (
+      !params.kioskActor ||
+      (params.kioskActor.role !== 'OWNER' &&
+        params.kioskActor.role !== 'OFFICE_ADMIN' &&
+        params.kioskActor.role !== 'HR_MANAGER')
+    ) {
+      throw new Error('FORBIDDEN: Fixed Reception Kiosk Scanner requires Owner, HR, or Office Admin terminal.');
+    }
   }
 
   const empCode = verifyStaffBadgeQrToken(params.badgeToken);
@@ -464,6 +504,9 @@ export async function processFixedKioskBadgeScan(params: {
     .maybeSingle();
 
   const eventKind = existing ? 'DOOR_REENTRY' : 'CHECK_IN';
+  const kioskOriginLabel = isStandalone
+    ? `Standalone Tablet (${params.standaloneKioskLabel!.slice(0, 48)})`
+    : `Kiosk ${params.kioskActor!.empCode}`;
 
   const { data: event, error } = await db
     .from('attendance_events')
@@ -478,7 +521,7 @@ export async function processFixedKioskBadgeScan(params: {
       client_ip: params.clientIp || '',
       latitude: params.latitude ?? null,
       longitude: params.longitude ?? null,
-      note: `Fixed Reception QR Scanner · Kiosk ${params.kioskActor.empCode} · Wi-Fi ${requiredSsid}`,
+      note: `Fixed Reception QR Scanner · ${kioskOriginLabel} · Wi-Fi ${requiredSsid}`,
     })
     .select('*')
     .single();
@@ -491,7 +534,9 @@ export async function processFixedKioskBadgeScan(params: {
       userName: staffUser.name,
       userRole: staffUser.role,
       avatarUrl: staffUser.avatar_url,
-      sourceLabel: `Fixed Reception QR Scanner (${requiredSsid})`,
+      sourceLabel: isStandalone
+        ? `Reception Tablet Kiosk (${requiredSsid})`
+        : `Fixed Reception QR Scanner (${requiredSsid})`,
       dubaiTimeStr,
       lateMinutes,
       branchName: branch?.name || OFFICIAL_OFFICE_WIFI.branchName,

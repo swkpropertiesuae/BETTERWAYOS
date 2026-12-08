@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import QRCode from 'qrcode';
 import { requireSession } from '@/lib/auth/session';
 import { generateRotatingQrToken, generateStaffBadgeQrToken } from '@/lib/attendance/hikvision';
+import { generateFixedWallQrToken, loadAttendanceKioskConfig } from '@/lib/attendance/kiosk';
 import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { todayDubaiIso } from '@/lib/pipeline/service';
@@ -17,11 +18,16 @@ export async function GET() {
 
   const qr = generateRotatingQrToken();
   const staffBadgeToken = generateStaffBadgeQrToken(auth.user.empCode);
-  const [qrDataUrl, staffBadgeQrDataUrl] = await Promise.all([
+  const kioskConfig = canOperateKiosk ? await loadAttendanceKioskConfig() : null;
+  const fixedWallQrToken = kioskConfig ? generateFixedWallQrToken(kioskConfig.fixedWallQrVersion) : null;
+  const [qrDataUrl, staffBadgeQrDataUrl, fixedWallQrDataUrl] = await Promise.all([
     canOperateKiosk
       ? QRCode.toDataURL(qr.token, { width: 320, margin: 1, color: { dark: '#070e1a', light: '#ffffff' } })
       : Promise.resolve(null),
     QRCode.toDataURL(staffBadgeToken, { width: 260, margin: 1, color: { dark: '#070e1a', light: '#ffffff' } }),
+    fixedWallQrToken
+      ? QRCode.toDataURL(fixedWallQrToken, { width: 320, margin: 2, errorCorrectionLevel: 'H', color: { dark: '#070e1a', light: '#ffffff' } })
+      : Promise.resolve(null),
   ]);
 
   const today = todayDubaiIso();
@@ -80,6 +86,19 @@ export async function GET() {
     qrDataUrl,
     staffBadgeToken,
     staffBadgeQrDataUrl,
+    fixedWallQrDataUrl,
+    kiosk: kioskConfig
+      ? {
+          kioskEnabled: kioskConfig.kioskEnabled,
+          kioskLabel: kioskConfig.kioskLabel,
+          pinConfigured: Boolean(kioskConfig.kioskPinHash),
+          kioskPinSetAt: kioskConfig.kioskPinSetAt,
+          kioskSessionVersion: kioskConfig.kioskSessionVersion,
+          fixedWallQrEnabled: kioskConfig.fixedWallQrEnabled,
+          fixedWallQrVersion: kioskConfig.fixedWallQrVersion,
+          fixedWallQrRotatedAt: kioskConfig.fixedWallQrRotatedAt,
+        }
+      : null,
     officeWifi: {
       branchId: OFFICIAL_OFFICE_WIFI.branchId,
       branchName: OFFICIAL_OFFICE_WIFI.branchName,

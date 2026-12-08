@@ -28,6 +28,10 @@ export interface QrScanSuccessResult {
 interface FixedQrScannerProps {
   /** Whether the signed-in account can run Reception Fixed Kiosk mode (Owner / Admin / HR). */
   canOperateKiosk?: boolean;
+  /** Dedicated standalone reception tablet mode (posts badge scans to /api/v1/attendance/kiosk). */
+  standaloneKiosk?: boolean;
+  /** Fired if the standalone kiosk cookie was revoked or locked (401). */
+  onKioskLocked?: () => void;
   /** Default mode: staff self-scan or fixed reception desk scanning staff badges. */
   defaultMode?: 'self_qr' | 'kiosk_badge_scan';
   /** Start the camera immediately on mount (ideal for dedicated /os/qr-scanner kiosk). */
@@ -69,16 +73,19 @@ function playVerificationChime(success: boolean) {
 
 export function FixedQrScanner({
   canOperateKiosk = false,
+  standaloneKiosk = false,
+  onKioskLocked,
   defaultMode = 'self_qr',
   autoStartCamera = false,
   onVerified,
 }: FixedQrScannerProps) {
+  const effectiveCanKiosk = canOperateKiosk || standaloneKiosk;
   const [scanMode, setScanMode] = useState<'self_qr' | 'kiosk_badge_scan'>(
-    defaultMode === 'kiosk_badge_scan' && canOperateKiosk ? 'kiosk_badge_scan' : 'self_qr',
+    standaloneKiosk || (defaultMode === 'kiosk_badge_scan' && effectiveCanKiosk) ? 'kiosk_badge_scan' : 'self_qr',
   );
   const [cameraActive, setCameraActive] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>(
-    defaultMode === 'kiosk_badge_scan' ? 'user' : 'environment',
+    standaloneKiosk || defaultMode === 'kiosk_badge_scan' ? 'user' : 'environment',
   );
   const [usbBuffer, setUsbBuffer] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -138,23 +145,38 @@ export function FixedQrScanner({
         const coords = await captureGeo();
         const isStaffBadge = clean.startsWith('BWSTAFF:');
         const effectiveAction =
-          isStaffBadge || (scanMode === 'kiosk_badge_scan' && canOperateKiosk)
+          standaloneKiosk || isStaffBadge || (scanMode === 'kiosk_badge_scan' && effectiveCanKiosk)
             ? 'kiosk_badge_scan'
             : 'checkin';
 
-        const r = await fetch('/api/v1/attendance/checkin', {
+        const endpoint = standaloneKiosk ? '/api/v1/attendance/kiosk' : '/api/v1/attendance/checkin';
+        const payload = standaloneKiosk
+          ? {
+              action: 'badge_scan',
+              badgeToken: clean,
+              wifiSsid: OFFICIAL_OFFICE_WIFI.ssid,
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+            }
+          : {
+              action: effectiveAction === 'kiosk_badge_scan' ? 'kiosk_badge_scan' : undefined,
+              qrToken: clean,
+              badgeToken: isStaffBadge ? clean : undefined,
+              wifiSsid: OFFICIAL_OFFICE_WIFI.ssid,
+              latitude: coords.latitude,
+              longitude: coords.longitude,
+            };
+
+        const r = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: effectiveAction === 'kiosk_badge_scan' ? 'kiosk_badge_scan' : undefined,
-            qrToken: clean,
-            badgeToken: isStaffBadge ? clean : undefined,
-            wifiSsid: OFFICIAL_OFFICE_WIFI.ssid,
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-          }),
+          body: JSON.stringify(payload),
         });
         const j = await r.json();
+        if (standaloneKiosk && r.status === 401) {
+          onKioskLocked?.();
+          throw new Error(j.error || 'Reception tablet session locked. Re-enter Kiosk PIN.');
+        }
         if (!r.ok) {
           throw new Error(j.error || 'QR verification failed');
         }
@@ -163,7 +185,7 @@ export function FixedQrScanner({
           staffName: j.staff?.name || j.event?.emp_code || 'Verified Team Member',
           empCode: j.staff?.empCode || j.event?.emp_code || '',
           dubaiTimeStr: j.dubaiTimeStr || new Date().toLocaleTimeString(),
-          lateFlag: Boolean(j.lateFlag),
+          lateFlag: Boolean(j.lateFlag || (typeof j.lateMinutes === 'number' && j.lateMinutes > 0)),
           note:
             j.mode === 'kiosk_badge_scan'
               ? `Fixed Reception Kiosk verified ${j.staff?.name || 'staff'} badge`
@@ -180,7 +202,7 @@ export function FixedQrScanner({
         busyRef.current = false;
       }
     },
-    [canOperateKiosk, captureGeo, onVerified, scanMode],
+    [captureGeo, effectiveCanKiosk, onKioskLocked, onVerified, scanMode, standaloneKiosk],
   );
 
   const stopCamera = useCallback(() => {
@@ -330,32 +352,38 @@ export function FixedQrScanner({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-[var(--bw-soft)] p-1 rounded-xl border border-[var(--bw-line)]">
-          <button
-            type="button"
-            onClick={() => setScanMode('self_qr')}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-              scanMode === 'self_qr'
-                ? 'bg-[var(--bw-panel)] text-white'
-                : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
-            }`}
-          >
-            Staff Self-Scan
-          </button>
-          {canOperateKiosk && (
+        {standaloneKiosk ? (
+          <div className="px-3 py-1.5 rounded-xl bg-[var(--bw-panel)] text-[var(--bw-gold-soft)] text-[11px] font-bold border border-[var(--bw-gold)]/30">
+            Reception Tablet · Badge Scanner
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 bg-[var(--bw-soft)] p-1 rounded-xl border border-[var(--bw-line)]">
             <button
               type="button"
-              onClick={() => setScanMode('kiosk_badge_scan')}
+              onClick={() => setScanMode('self_qr')}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
-                scanMode === 'kiosk_badge_scan'
-                  ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]'
+                scanMode === 'self_qr'
+                  ? 'bg-[var(--bw-panel)] text-white'
                   : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
               }`}
             >
-              Fixed Reception Kiosk
+              Staff Self-Scan
             </button>
-          )}
-        </div>
+            {canOperateKiosk && (
+              <button
+                type="button"
+                onClick={() => setScanMode('kiosk_badge_scan')}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition-colors ${
+                  scanMode === 'kiosk_badge_scan'
+                    ? 'bg-[var(--bw-panel)] text-[var(--bw-gold-soft)]'
+                    : 'text-[var(--bw-muted)] hover:text-[var(--bw-ink)]'
+                }`}
+              >
+                Fixed Reception Kiosk
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Camera Viewport */}

@@ -170,7 +170,7 @@ export default function CheckIn() {
               Camera access needed
             </Txt>
             <Txt tone="heroMuted" style={{ textAlign: 'center' }}>
-              Scan the live 20-second QR on the Oud Metha reception screen to check in.
+              Scan the live 20-second Reception QR or printed Fixed Wall QR at Office 603 to check in.
             </Txt>
             <Button title="Allow camera" kind="gold" onPress={requestPermission} style={{ alignSelf: 'stretch' }} />
           </View>
@@ -178,7 +178,7 @@ export default function CheckIn() {
           <>
             <View style={styles.frame} />
             <Txt tone="heroText" style={styles.hint}>
-              Point at the Oud Metha Reception QR while on {OFFICE_WIFI_SSID}.
+              Point at the Reception screen or Fixed Wall QR while on {OFFICE_WIFI_SSID}.
             </Txt>
           </>
         ) : state.kind === 'busy' ? (
