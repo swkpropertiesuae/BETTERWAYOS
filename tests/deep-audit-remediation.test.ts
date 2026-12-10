@@ -380,6 +380,10 @@ describe('Deep Audit Remediation Regression Suite', () => {
       expect(java).not.toContain('"www.betterwaymortgages.ae"');
       const apkSh = read('inside-android/build-apk.sh');
       expect(apkSh).toContain('BW_REQUIRE_RELEASE_SIGNING');
+      const mobilePlugin = read('mobile/plugins/with-release-signing.js');
+      expect(mobilePlugin).toContain('BW_REQUIRE_RELEASE_SIGNING');
+      expect(mobilePlugin).toContain('signingConfig useReleaseSigning ? signingConfigs.release : signingConfigs.debug');
+      expect(mobilePlugin).not.toMatch(/signingConfig\s+\(/);
     });
   });
 });

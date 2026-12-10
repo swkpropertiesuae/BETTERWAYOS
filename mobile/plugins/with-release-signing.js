@@ -1,5 +1,5 @@
 // Signs Android release builds with the upload keystore supplied by CI env vars.
-// Fails closed in CI or when BW_REQUIRE_RELEASE_SIGNING=true, or when keystore credentials are partially configured.
+// Fails closed when BW_REQUIRE_RELEASE_SIGNING=true, or when keystore credentials are partially configured.
 const { withAppBuildGradle } = require('expo/config-plugins');
 
 const RELEASE_CONFIG = `
@@ -29,7 +29,7 @@ module.exports = function withReleaseSigning(config) {
     src = src.replace(/signingConfigs\s*\{/, (m) => `${m}${RELEASE_CONFIG}`);
     src = src.replace(
       /(release\s*\{[^}]*?)signingConfig signingConfigs\.debug/,
-      "$1signingConfig (System.getenv('ANDROID_KEYSTORE_PATH') || System.getenv('BW_REQUIRE_RELEASE_SIGNING') == 'true') ? signingConfigs.release : signingConfigs.debug",
+      "$1def useReleaseSigning = (System.getenv('ANDROID_KEYSTORE_PATH')?.trim() ? true : false) || System.getenv('BW_REQUIRE_RELEASE_SIGNING') == 'true'\n            signingConfig useReleaseSigning ? signingConfigs.release : signingConfigs.debug",
     );
     if (!src.includes('signingConfigs.release :')) {
       throw new Error('with-release-signing: release buildType signingConfig not found in app/build.gradle');
