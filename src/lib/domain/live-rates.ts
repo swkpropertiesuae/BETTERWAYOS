@@ -144,10 +144,10 @@ export const EXTRA_PANEL_BANK_RATES = [
 /** Picks the exact live EIBOR tenor matching a bank's reset frequency (1M, 3M, 6M, 1Y). */
 export function pickLiveEiborTenorPct(months: number, eibor?: Partial<LiveEiborTenors>): number {
   const fallback = EIBOR_SNAPSHOT.latest;
-  if (months === 1) return Number.isFinite(Number(eibor?.oneMonth)) ? Number(eibor?.oneMonth) : fallback.oneMonth;
-  if (months === 6) return Number.isFinite(Number(eibor?.sixMonth)) ? Number(eibor?.sixMonth) : fallback.sixMonth;
-  if (months === 12) return Number.isFinite(Number(eibor?.oneYear)) ? Number(eibor?.oneYear) : fallback.oneYear;
-  return Number.isFinite(Number(eibor?.threeMonth)) ? Number(eibor?.threeMonth) : fallback.threeMonth;
+  if (months === 1) return (eibor?.oneMonth != null && Number.isFinite(Number(eibor?.oneMonth)) && Number(eibor?.oneMonth) > 0) ? Number(eibor?.oneMonth) : fallback.oneMonth;
+  if (months === 6) return (eibor?.sixMonth != null && Number.isFinite(Number(eibor?.sixMonth)) && Number(eibor?.sixMonth) > 0) ? Number(eibor?.sixMonth) : fallback.sixMonth;
+  if (months === 12) return (eibor?.oneYear != null && Number.isFinite(Number(eibor?.oneYear)) && Number(eibor?.oneYear) > 0) ? Number(eibor?.oneYear) : fallback.oneYear;
+  return (eibor?.threeMonth != null && Number.isFinite(Number(eibor?.threeMonth)) && Number(eibor?.threeMonth) > 0) ? Number(eibor?.threeMonth) : fallback.threeMonth;
 }
 
 /** Computes exact live follow-on / reversion interest rate = max(floor, margin + live EIBOR tenor). */
