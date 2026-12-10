@@ -461,8 +461,43 @@ describe('Zero vendor-name disclosure, Standalone /inside architecture, Vault ba
 
     const mw = read('src/middleware.ts');
     expect(mw).toContain("'/api/v1/pbx/webhook'");
+    expect(mw).toContain("'/inside/download'");
     expect(mw).toContain("'/inside/manifest.webmanifest'");
     expect(mw).toContain("host.startsWith('inside.')");
+  });
+
+  it('ships a standalone Betterway Inside Android APK project with FLAG_SECURE Vault lock, /inside/download portal & zero vendor disclosure', () => {
+    const forbiddenVendor = ['zad', 'arma'].join('');
+    const androidAndDownloadFiles = [
+      'inside-android/app/src/main/AndroidManifest.xml',
+      'inside-android/app/src/main/java/com/betterwaymortgages/inside/MainActivity.java',
+      'inside-android/app/src/main/res/values/strings.xml',
+      'inside-android/build-apk.sh',
+      '.github/workflows/inside-android-apk.yml',
+      'src/lib/inside/release.ts',
+      'src/lib/inside/native-bridge.ts',
+      'src/app/api/v1/public/inside-release/route.ts',
+      'src/app/api/v1/public/inside-download/route.ts',
+      'src/app/inside/download/page.tsx',
+    ];
+    for (const rel of androidAndDownloadFiles) {
+      const text = read(rel).toLowerCase();
+      expect(text, `${rel} must NOT mention vendor name`).not.toContain(forbiddenVendor);
+    }
+
+    const manifest = read('inside-android/app/src/main/AndroidManifest.xml');
+    expect(manifest).toContain('package="com.betterwaymortgages.inside"');
+    expect(manifest).toContain('android:windowSoftInputMode="adjustResize"');
+
+    const mainActivity = read('inside-android/app/src/main/java/com/betterwaymortgages/inside/MainActivity.java');
+    expect(mainActivity).toContain('FLAG_SECURE');
+    expect(mainActivity).toContain('BetterwayInsideNative');
+    expect(mainActivity).toContain('__bwInsideHandleBack');
+    expect(mainActivity).toContain('vaultSecureActive');
+
+    const insideApp = read('src/components/inside/InsideStandaloneApp.tsx');
+    expect(insideApp).toContain('setInsideNativeScreenSecure');
+    expect(insideApp).toContain('__bwInsideHandleBack');
   });
 
   it('uses zero banned neon hex codes across all Betterway Inside standalone app files', () => {
@@ -470,6 +505,7 @@ describe('Zero vendor-name disclosure, Standalone /inside architecture, Vault ba
     const filesToCheck = [
       'src/app/inside/page.tsx',
       'src/app/inside/layout.tsx',
+      'src/app/inside/download/page.tsx',
       'src/components/inside/InsideStandaloneApp.tsx',
       'src/components/inside/InternalWhatsAppPane.tsx',
       'src/components/inside/ExternalLinesPane.tsx',

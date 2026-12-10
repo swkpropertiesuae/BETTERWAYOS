@@ -274,13 +274,19 @@ export function InsideIntegrationsPanel({
             {dark ? <Sun size={14} className="text-[#D7B158]" /> : <Moon size={14} />}
             {dark ? 'Light Mode' : 'Dark Mode'}
           </button>
+          <Link
+            href="/inside/download"
+            className="h-9 px-3.5 rounded-xl bg-[#0E6954] hover:bg-[#179373] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+          >
+            <Smartphone size={14} /> Android .apk &amp; iPhone App
+          </Link>
           {canInstallPwa && (
             <button
               type="button"
               onClick={onInstallPwa}
-              className="h-9 px-3.5 rounded-xl bg-[#0E6954] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-[#D7B158] text-[#070E1A] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Smartphone size={14} /> Install Inside App
+              <Smartphone size={14} /> Install Desktop App
             </button>
           )}
           <Link

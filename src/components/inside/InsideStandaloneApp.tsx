@@ -35,6 +35,12 @@ import { playInsideNotificationChime } from '@/components/os/InsideLiveNotifier'
 import { startLiveKitCall } from '@/components/os/LiveKitCallOverlay';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import { onLivePing } from '@/lib/live/client';
+import {
+  isInsideNativeAndroid,
+  setInsideNativeScreenSecure,
+  showInsideNativeNotification,
+  triggerInsideNativeHaptic,
+} from '@/lib/inside/native-bridge';
 import { InternalWhatsAppPane } from './InternalWhatsAppPane';
 import { ExternalLinesPane } from './ExternalLinesPane';
 import { CloudPbxPhoneDesk } from './CloudPbxPhoneDesk';
@@ -165,6 +171,46 @@ export function InsideStandaloneApp() {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
+  // HARDCODED ANDROID SCREENSHOT / SCREEN-RECORDING LOCK (FLAG_SECURE) for non-Owner/non-Admin viewing Vault data
+  useEffect(() => {
+    const viewingVaultContent =
+      view === 'vault' ||
+      (view === 'external' && Boolean(activeExternalDetail?.vaultLocked)) ||
+      (view === 'phone' && activeCalls.some((c) => Boolean(c.vaultLocked)));
+    const shouldBlockScreenshots = Boolean(user && !canManageVault && viewingVaultContent);
+    setInsideNativeScreenSecure(shouldBlockScreenshots);
+    return () => {
+      if (shouldBlockScreenshots) setInsideNativeScreenSecure(false);
+    };
+  }, [user, canManageVault, view, activeExternalDetail?.vaultLocked, activeCalls]);
+
+  // Native Android hardware Back button integration (behaves like WhatsApp: pops modal -> thread -> home tab)
+  useEffect(() => {
+    window.__bwInsideHandleBack = () => {
+      if (showNewGroupModal) {
+        setShowNewGroupModal(false);
+        return true;
+      }
+      if (showNewExternalModal) {
+        setShowNewExternalModal(false);
+        return true;
+      }
+      if (mobileShowDetail && (view === 'chats' || view === 'external' || view === 'contacts')) {
+        setMobileShowDetail(false);
+        return true;
+      }
+      if (view !== 'chats') {
+        setView('chats');
+        setMobileShowDetail(false);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.__bwInsideHandleBack;
+    };
+  }, [showNewGroupModal, showNewExternalModal, mobileShowDetail, view]);
+
   // Honor URL deep-links (?view=, ?tab=, ?dm=, ?group=, ?phone=, ?vaultId=)
   useEffect(() => {
     if (!user) return;
@@ -262,8 +308,17 @@ export function InsideStandaloneApp() {
         };
         setChannelSummaries(data.channels ?? {});
         const nextUnread = data.totalUnread ?? 0;
-        if (nextUnread > prevUnreadRef.current && document.visibilityState === 'hidden') {
-          playInsideNotificationChime();
+        if (nextUnread > prevUnreadRef.current) {
+          if (document.visibilityState === 'hidden') {
+            playInsideNotificationChime();
+            showInsideNativeNotification(
+              'Betterway Inside',
+              `You have ${nextUnread} unread message${nextUnread === 1 ? '' : 's'}.`,
+              'inside-unread',
+            );
+          } else if (isInsideNativeAndroid()) {
+            triggerInsideNativeHaptic('light');
+          }
         }
         prevUnreadRef.current = nextUnread;
         setTotalInternalUnread(nextUnread);
@@ -1013,6 +1068,14 @@ export function InsideStandaloneApp() {
               Install
             </button>
           )}
+          <Link
+            href="/inside/download"
+            title="Download Betterway Inside Android .apk & iPhone Guide"
+            className="w-full py-1.5 rounded-xl bg-[#0E6954]/25 hover:bg-[#0E6954]/45 border border-[#179373]/40 text-[#D7B158] flex flex-col items-center justify-center gap-0.5 text-[8.5px] font-black transition"
+          >
+            <Smartphone size={14} />
+            APK
+          </Link>
           <button
             type="button"
             onClick={toggleDark}
@@ -1570,11 +1633,28 @@ export function InsideStandaloneApp() {
         )}
       </main>
 
-      {/* === MOBILE BOTTOM NAVIGATION BAR === */}
+      {/* === WHATSAPP-STYLE MOBILE FLOATING ACTION BUTTON (FAB) === */}
+      {!mobileShowDetail && (view === 'chats' || view === 'external') && (
+        <button
+          type="button"
+          onClick={() => {
+            triggerInsideNativeHaptic('light');
+            if (view === 'chats') setShowNewGroupModal(true);
+            else setShowNewExternalModal(true);
+          }}
+          aria-label={view === 'chats' ? 'New Staff Group or Chat' : 'New External WhatsApp, SMS or Call'}
+          title={view === 'chats' ? 'New Staff Group' : 'New External Chat / Call'}
+          className="md:hidden fixed right-4 bottom-20 z-30 size-14 rounded-2xl bg-[#0E6954] hover:bg-[#179373] active:scale-95 text-white shadow-xl border border-[#D7B158]/40 flex items-center justify-center transition cursor-pointer"
+        >
+          {view === 'chats' ? <MessagesSquare size={22} /> : <MessageCircle size={22} />}
+        </button>
+      )}
+
+      {/* === WHATSAPP-STYLE MOBILE BOTTOM NAVIGATION BAR === */}
       {(!mobileShowDetail || view === 'vault' || view === 'phone' || view === 'settings') && (
         <nav
           aria-label="Mobile Inside navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#070E1A] border-t border-white/10 px-1 py-1.5 flex items-center justify-around"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#070E1A]/98 backdrop-blur-md border-t border-white/10 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -1584,20 +1664,29 @@ export function InsideStandaloneApp() {
                 key={item.key}
                 type="button"
                 onClick={() => {
+                  triggerInsideNativeHaptic('light');
                   setView(item.key);
                   setMobileShowDetail(item.key === 'vault' || item.key === 'phone' || item.key === 'settings');
                 }}
-                className={`relative px-2 py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[9.5px] font-extrabold cursor-pointer ${
-                  active ? 'text-[#D7B158]' : 'text-slate-400'
+                className={`relative flex-1 py-1 flex flex-col items-center gap-0.5 text-[10px] font-extrabold cursor-pointer transition ${
+                  active ? 'text-white' : 'text-slate-400'
                 }`}
               >
-                <Icon size={17} />
-                <span>{item.label}</span>
-                {item.badge && item.badge > 0 ? (
-                  <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-[#0E6954] text-white text-[8.5px] font-black flex items-center justify-center">
-                    {item.badge > 99 ? '99+' : item.badge}
-                  </span>
-                ) : null}
+                <span
+                  className={`relative inline-flex items-center justify-center w-12 h-7 rounded-full transition ${
+                    active ? 'bg-[#0E6954] text-white shadow-xs' : 'bg-transparent'
+                  }`}
+                >
+                  <Icon size={17} />
+                  {item.badge && item.badge > 0 ? (
+                    <span className="absolute -top-1 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#D7B158] text-[#070E1A] text-[8.5px] font-black flex items-center justify-center">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  ) : item.dot ? (
+                    <span className="absolute top-0.5 right-2 size-2 rounded-full bg-[#179373]" />
+                  ) : null}
+                </span>
+                <span className={active ? 'text-[#D7B158]' : 'text-slate-400'}>{item.label}</span>
               </button>
             );
           })}

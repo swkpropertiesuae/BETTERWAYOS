@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Check,
   Edit3,
   Eye,
@@ -69,6 +70,7 @@ export function LeadVaultPanel({
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<'ALL' | VaultLeadDto['stage']>('ALL');
   const [ownerPrivacyBlur, setOwnerPrivacyBlur] = useState(false);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(Boolean(selectedVaultId));
 
   // Create / Edit modal (Owner / Office Admin only)
   const [showFormModal, setShowFormModal] = useState(false);
@@ -442,10 +444,14 @@ export function LeadVaultPanel({
         </div>
       </header>
 
-      {/* Split Pane: Vault List + Selected Vault Lead Workspace */}
+      {/* Split Pane: Vault List + Selected Vault Lead Workspace (Full-screen push on mobile like WhatsApp) */}
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
         {/* Left List */}
-        <aside className="w-full lg:w-[360px] xl:w-[390px] shrink-0 flex flex-col bg-white dark:bg-[#0F1929] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-white/10 max-h-[42%] lg:max-h-none overflow-hidden">
+        <aside
+          className={`${
+            mobileDetailOpen && activeLead ? 'hidden lg:flex' : 'flex'
+          } w-full lg:w-[360px] xl:w-[390px] flex-1 lg:flex-none shrink-0 flex-col bg-white dark:bg-[#0F1929] lg:border-r border-slate-200 dark:border-white/10 overflow-hidden`}
+        >
           <div className="p-3 border-b border-slate-200 dark:border-white/10 space-y-2">
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -478,7 +484,7 @@ export function LeadVaultPanel({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pb-20 lg:pb-2">
             {filteredLeads.length === 0 ? (
               <div className="p-8 text-center space-y-2.5">
                 <div className="size-12 rounded-2xl bg-[#070E1A] text-[#D7B158] mx-auto flex items-center justify-center">
@@ -509,7 +515,10 @@ export function LeadVaultPanel({
                   <button
                     key={lead.id}
                     type="button"
-                    onClick={() => onSelectVaultId(lead.id)}
+                    onClick={() => {
+                      onSelectVaultId(lead.id);
+                      setMobileDetailOpen(true);
+                    }}
                     className={`w-full text-left px-3.5 py-3 space-y-1.5 transition cursor-pointer ${
                       selected
                         ? 'bg-[#F1EFE9] dark:bg-white/10 border-l-[3px] border-l-[#D7B158]'
@@ -555,7 +564,20 @@ export function LeadVaultPanel({
         </aside>
 
         {/* Right Workspace Detail */}
-        <section className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 pb-20 md:pb-6">
+        <section
+          className={`${
+            mobileDetailOpen && activeLead ? 'block' : 'hidden lg:block'
+          } flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 pb-24 lg:pb-6`}
+        >
+          {activeLead && (
+            <button
+              type="button"
+              onClick={() => setMobileDetailOpen(false)}
+              className="lg:hidden mb-3 inline-flex items-center gap-1.5 px-3 h-8 rounded-xl bg-white dark:bg-[#111C2E] border border-[#070E1A]/12 dark:border-white/12 text-xs font-extrabold text-[#070E1A] dark:text-white cursor-pointer"
+            >
+              <ArrowLeft size={14} /> Back to Lead Vault
+            </button>
+          )}
           {!activeLead ? (
             <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-3">
               <div className="size-16 rounded-2xl bg-[#070E1A] border border-[#D7B158]/40 text-[#D7B158] flex items-center justify-center shadow-lg">

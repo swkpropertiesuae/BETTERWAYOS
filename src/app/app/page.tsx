@@ -396,6 +396,25 @@ export default function BrandedMobileAppDownloadPage() {
                 </p>
               </div>
             </div>
+
+            {/* Standalone Betterway Inside Messaging App Banner */}
+            <div className="rounded-2xl border border-[#179373]/45 bg-[#0E6954]/15 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D7B158]">
+                  Separate WhatsApp-Style App
+                </div>
+                <div className="text-sm font-extrabold text-white">Betterway Inside (.apk &amp; iPhone Safari)</div>
+                <div className="text-[11px] text-slate-300">
+                  Internal WhatsApp chats, Cloud PBX extensions &amp; Zero-Leak Lead Vault.
+                </div>
+              </div>
+              <Link
+                href="/inside/download"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0E6954] hover:bg-[#179373] px-4 h-10 text-xs font-extrabold text-white no-underline transition shrink-0"
+              >
+                <Download size={14} /> Get Inside APK <ArrowRight size={13} />
+              </Link>
+            </div>
           </div>
         </section>
       </main>

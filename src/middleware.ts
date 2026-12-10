@@ -8,6 +8,7 @@ const PUBLIC_EXACT = new Set([
   '/portal',
   '/kiosk',
   '/app',
+  '/inside/download',
   '/inside/manifest.webmanifest',
   '/api/health',
   '/api/v1/auth/login',

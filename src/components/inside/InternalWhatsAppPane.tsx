@@ -113,6 +113,7 @@ export function InternalWhatsAppPane({
   const [showSearchInChat, setShowSearchInChat] = useState(false);
   const [inChatQuery, setInChatQuery] = useState('');
   const [forwardMsg, setForwardMsg] = useState<ChatMsgDto | null>(null);
+  const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
   const [caseDraft, setCaseDraft] = useState({
     caseCode: 'BW-2026-041',
     bankName: 'Emirates NBD',
@@ -561,13 +562,17 @@ export function InternalWhatsAppPane({
           </div>
         )}
 
-        {/* Messages Feed Canvas */}
+        {/* Messages Feed Canvas (WhatsApp-style warm linen / obsidian wallpaper) */}
         <div
-          className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 space-y-4"
+          onClick={() => {
+            if (selectedMsgId) setSelectedMsgId(null);
+          }}
+          className="flex-1 overflow-y-auto px-3 sm:px-8 py-4 space-y-4 bg-[#EFEAE2] dark:bg-[#0B141A]"
           style={{
             backgroundImage:
-              'radial-gradient(rgba(14, 105, 84, 0.055) 1px, transparent 1px)',
-            backgroundSize: '20px 20px',
+              'radial-gradient(rgba(14, 105, 84, 0.085) 1px, transparent 1px), radial-gradient(rgba(215, 177, 88, 0.06) 1px, transparent 1px)',
+            backgroundSize: '22px 22px',
+            backgroundPosition: '0 0, 11px 11px',
           }}
         >
           {groupedMessages.length === 0 ? (
@@ -590,7 +595,7 @@ export function InternalWhatsAppPane({
             groupedMessages.map((group) => (
               <div key={group.day} className="space-y-2.5">
                 <div className="flex justify-center">
-                  <span className="px-3 py-1 rounded-full bg-white/90 dark:bg-[#111C2E] border border-[#070E1A]/10 dark:border-white/10 text-[10.5px] font-extrabold text-[#516075] dark:text-slate-300 shadow-xs">
+                  <span className="px-3 py-1 rounded-full bg-white/95 dark:bg-[#111C2E] border border-[#070E1A]/10 dark:border-white/10 text-[10.5px] font-extrabold text-[#516075] dark:text-slate-300 shadow-xs">
                     {group.day}
                   </span>
                 </div>
@@ -603,6 +608,7 @@ export function InternalWhatsAppPane({
                   const isLocation = m.metadata?.cardType === 'LOCATION';
                   const isCaseCard = m.metadata?.cardType === 'CASE_CARD';
                   const isVoiceNote = m.metadata?.cardType === 'VOICE_NOTE';
+                  const isSelected = selectedMsgId === m.id;
 
                   // Determine WhatsApp checkmarks for outgoing messages
                   const isRead = Boolean(mine && activeDmPeer && peerReadAt && m.created_at <= peerReadAt);
@@ -633,57 +639,73 @@ export function InternalWhatsAppPane({
                         </div>
                       )}
 
-                      <div className={`relative max-w-[84%] sm:max-w-[70%] space-y-1`}>
-                        {/* Hover Floating Action Pill */}
+                      <div className={`relative max-w-[85%] sm:max-w-[70%] space-y-1`}>
+                        {/* Hover & Mobile-Tap Floating Action Pill */}
                         <div
-                          className={`hidden group-hover:flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-white dark:bg-[#111C2E] border border-[#070E1A]/12 dark:border-white/12 shadow-md absolute -top-4 z-10 ${
-                            mine ? 'end-2' : 'start-2'
+                          onClick={(e) => e.stopPropagation()}
+                          className={`${
+                            isSelected ? 'flex' : 'hidden group-hover:flex'
+                          } items-center gap-0.5 px-1.5 py-1 rounded-full bg-white dark:bg-[#111C2E] border border-[#070E1A]/12 dark:border-white/12 shadow-lg absolute -top-5 z-20 ${
+                            mine ? 'end-1' : 'start-1'
                           }`}
                         >
                           {QUICK_REACTIONS.map((em) => (
                             <button
                               key={em}
                               type="button"
-                              onClick={() => void onToggleReaction(m.id, em)}
-                              className="size-6 rounded-full hover:bg-[#F1EFE9] dark:hover:bg-white/10 text-xs flex items-center justify-center cursor-pointer"
+                              onClick={() => {
+                                setSelectedMsgId(null);
+                                void onToggleReaction(m.id, em);
+                              }}
+                              className="size-7 rounded-full hover:bg-[#F1EFE9] dark:hover:bg-white/10 text-sm flex items-center justify-center cursor-pointer"
                             >
                               {em}
                             </button>
                           ))}
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              setSelectedMsgId(null);
                               setReplyTo({
                                 id: m.id,
                                 senderName: m.sender_name,
                                 excerpt: m.body.slice(0, 120),
-                              })
-                            }
-                            className="size-6 rounded-full hover:bg-[#F1EFE9] dark:hover:bg-white/10 text-[#516075] flex items-center justify-center cursor-pointer"
+                              });
+                            }}
+                            className="size-7 rounded-full hover:bg-[#F1EFE9] dark:hover:bg-white/10 text-[#516075] flex items-center justify-center cursor-pointer"
                             title="Reply"
                           >
-                            <Reply size={12} />
+                            <Reply size={13} />
                           </button>
                           <button
                             type="button"
-                            onClick={() => setForwardMsg(m)}
-                            className="size-6 rounded-full hover:bg-[#F1EFE9] dark:hover:bg-white/10 text-[#516075] flex items-center justify-center cursor-pointer"
+                            onClick={() => {
+                              setSelectedMsgId(null);
+                              setForwardMsg(m);
+                            }}
+                            className="size-7 rounded-full hover:bg-[#F1EFE9] dark:hover:bg-white/10 text-[#516075] flex items-center justify-center cursor-pointer"
                             title="Forward"
                           >
-                            <Share2 size={12} />
+                            <Share2 size={13} />
                           </button>
                         </div>
 
-                        {/* Message Bubble */}
+                        {/* Message Bubble (tap on mobile to react/reply/forward) */}
                         <div
-                          className={`rounded-2xl px-3.5 py-2.5 shadow-xs text-[13px] leading-relaxed ${
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedMsgId((prev) => (prev === m.id ? null : m.id));
+                          }}
+                          className={`rounded-2xl px-3.5 py-2 shadow-xs text-[13.5px] leading-relaxed transition ${
+                            isSelected ? 'ring-2 ring-[#0E6954]/60' : ''
+                          } ${
                             isSos
                               ? 'bg-red-50 dark:bg-red-950/50 border border-red-300 dark:border-red-500/40 text-red-950 dark:text-red-100'
                               : isCheckin
                                 ? 'bg-[#070E1A] text-white border border-[#D7B158]/40'
                                 : mine
-                                  ? 'bg-[#DDF3EC] dark:bg-[#0D4A3B] text-[#070E1A] dark:text-white rounded-br-sm border border-[#0E6954]/20'
-                                  : 'bg-white dark:bg-[#111C2E] text-[#070E1A] dark:text-slate-100 rounded-bl-sm border border-[#070E1A]/8 dark:border-white/10'
+                                  ? 'bg-[#DDF3EC] dark:bg-[#0D4A3B] text-[#070E1A] dark:text-white rounded-tr-none border border-[#0E6954]/20'
+                                  : 'bg-white dark:bg-[#111C2E] text-[#070E1A] dark:text-slate-100 rounded-tl-none border border-[#070E1A]/8 dark:border-white/10'
                           }`}
                         >
                           {!mine && !activeDmPeer && (
