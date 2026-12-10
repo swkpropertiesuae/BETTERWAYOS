@@ -5,6 +5,11 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Cloud PBX browser softphone upgraded to v9 (`/inside`).** Upgraded the embedded WebRTC softphone loader to v9
+  (`loader-phone-lib.js?sub_v=3` and `loader-phone-fn.js?sub_v=2`), fixed the position argument to pass a structured
+  `{ right, bottom }` object instead of a string, added readiness waiting for dynamically appended WebRTC child
+  scripts, auto-mounted the softphone on `/inside` load when Cloud PBX credentials and PBX ID are configured, and
+  updated CSP `script-src` so WebRTC JSONP calls succeed without browser blocks.
 - **Sales Academy & Video Class (`/os/academy`).** Upgraded the internal academy with 6 HD 720p training videos and
   lesson assessments (`public/academy/videos/`), a 12-scenario A.C.E. objection simulator, 5 interactive CBUAE deal
   labs, an all-staff shared-commission earnings lab, a curated directory of 18 free external certified courses with

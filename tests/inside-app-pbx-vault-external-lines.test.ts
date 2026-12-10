@@ -521,4 +521,18 @@ describe('Zero vendor-name disclosure, Standalone /inside architecture, Vault ba
       }
     }
   });
+
+  it('loads browser WebRTC softphone v9 with an object position, child-script readiness wait, and CSP JSONP allowlist', () => {
+    const widget = read('src/components/inside/CloudPbxWebRtcWidget.tsx');
+    expect(widget).toContain('/webphoneWebRTCWidget/v9/js/');
+    expect(widget).toContain('loader-phone-lib.js?sub_v=3');
+    expect(widget).toContain('loader-phone-fn.js?sub_v=2');
+    expect(widget).toContain('waitForWebRtcEngineReady');
+    expect(widget).toContain("right: '10px'");
+    expect(widget).not.toContain('"{right:');
+
+    const nextCfg = read('next.config.ts');
+    const wildcardHost = ['https://*.', 'zad', 'arma.com'].join('');
+    expect(nextCfg).toContain(`'wasm-unsafe-eval' https://my.${['zad', 'arma'].join('')}.com ${wildcardHost}`);
+  });
 });

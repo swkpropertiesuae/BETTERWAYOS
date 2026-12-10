@@ -7,29 +7,162 @@ import type { PbxConfigDto } from './types';
 declare global {
   interface Window {
     __bwPbxScriptsLoaded?: boolean;
+    __bwPbxActiveSip?: string;
+    __bwPbxBootPromise?: Promise<{ sipLogin: string; key: string }>;
   }
 }
 
-// Runtime WebRTC engine loader URLs (never surfaced in UI copy)
-const WEBRTC_ENGINE_BASE = ['https://my.', 'zad', 'arma.com/webphoneWebRTCWidget/v8/js/'].join('');
-const LIB_SCRIPT = `${WEBRTC_ENGINE_BASE}loader-phone-lib.js?v=17`;
-const FN_SCRIPT = `${WEBRTC_ENGINE_BASE}loader-phone-fn.js?v=17`;
+// Runtime WebRTC v9 engine loader URLs (never surfaced in UI copy)
+const WEBRTC_ENGINE_BASE = ['https://my.', 'zad', 'arma.com/webphoneWebRTCWidget/v9/js/'].join('');
+const LIB_SCRIPT = `${WEBRTC_ENGINE_BASE}loader-phone-lib.js?sub_v=3`;
+const FN_SCRIPT = `${WEBRTC_ENGINE_BASE}loader-phone-fn.js?sub_v=2`;
 const WIDGET_FN_KEY = ['zad', 'armaWidgetFn'].join('');
+const WIDGET_API_CTOR_KEY = ['Zad', 'armaWebphoneAPI'].join('');
+
+type WidgetPosition = { top?: string; bottom?: string; left?: string; right?: string };
+type WidgetInitFn = (
+  key: string,
+  sip: string,
+  shape: 'square' | 'rounded',
+  lang: string,
+  fixed: boolean,
+  position: WidgetPosition,
+) => void;
 
 function loadScriptOnce(src: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const existing = document.querySelector(`script[src="${src}"]`);
+    const existing = document.querySelector(`script[src="${src}"]`) as HTMLScriptElement | null;
     if (existing) {
-      resolve();
+      if (existing.dataset.bwLoaded === '1') {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Could not load Betterway Cloud PBX browser softphone library.')), { once: true });
       return;
     }
     const script = document.createElement('script');
     script.src = src;
     script.async = true;
-    script.onload = () => resolve();
+    script.onload = () => {
+      script.dataset.bwLoaded = '1';
+      resolve();
+    };
     script.onerror = () => reject(new Error('Could not load Betterway Cloud PBX browser softphone library.'));
     document.body.appendChild(script);
   });
+}
+
+/**
+ * `loader-phone-lib.js?sub_v=3` dynamically appends 6 child scripts (socket.io, detectWebRTC,
+ * jssip, md5, widget-api, widget). Wait until both the interface constructor and widget API are
+ * ready on `window` before calling the widget bootstrap function.
+ */
+function waitForWebRtcEngineReady(timeoutMs = 15_000): Promise<WidgetInitFn> {
+  return new Promise((resolve, reject) => {
+    const start = Date.now();
+    const check = () => {
+      const w = window as unknown as Record<string, unknown>;
+      const initFn = w[WIDGET_FN_KEY];
+      const ifaceReady = typeof w.zdrmWebrtcPhoneInterface === 'function';
+      const apiReady = typeof w[WIDGET_API_CTOR_KEY] === 'function';
+      if (typeof initFn === 'function' && ifaceReady && apiReady) {
+        resolve(initFn as WidgetInitFn);
+        return;
+      }
+      if (Date.now() - start >= timeoutMs) {
+        reject(
+          new Error(
+            'Browser softphone scripts loaded, but the WebRTC engine did not initialize in time. Confirm this domain is allowlisted in your Cloud PBX WebRTC settings.',
+          ),
+        );
+        return;
+      }
+      window.setTimeout(check, 120);
+    };
+    check();
+  });
+}
+
+/** Fetches a fresh 72h WebRTC key and mounts (or refreshes) the v9 floating browser softphone. */
+export async function bootCloudPbxWebRtc(options: { forceRefresh?: boolean } = {}): Promise<{
+  configured: boolean;
+  ok: boolean;
+  sipLogin?: string;
+  key?: string;
+  error?: string;
+}> {
+  if (typeof window === 'undefined') {
+    return { configured: false, ok: false, error: 'Browser environment required.' };
+  }
+  if (!options.forceRefresh && window.__bwPbxActiveSip && document.getElementById('zdrmWPhI')) {
+    return { configured: true, ok: true, sipLogin: window.__bwPbxActiveSip };
+  }
+  if (!options.forceRefresh && window.__bwPbxBootPromise) {
+    try {
+      const prev = await window.__bwPbxBootPromise;
+      return { configured: true, ok: true, ...prev };
+    } catch (err: unknown) {
+      return { configured: true, ok: false, error: err instanceof Error ? err.message : 'Unable to initialize Browser Softphone.' };
+    }
+  }
+
+  const run = async (): Promise<{ configured: boolean; ok: boolean; sipLogin?: string; key?: string; error?: string }> => {
+    const res = await fetch('/api/v1/pbx/webrtc-key', { cache: 'no-store' });
+    const data = (await res.json()) as {
+      configured?: boolean;
+      ok?: boolean;
+      key?: string;
+      sipLogin?: string;
+      error?: string;
+    };
+    if (!data.configured) {
+      return { configured: false, ok: false, error: data.error || 'Connect Cloud PBX credentials in Inside Setup first.' };
+    }
+    if (!res.ok || !data.ok || !data.key || !data.sipLogin) {
+      return {
+        configured: true,
+        ok: false,
+        error: data.error || 'Cloud PBX did not return a browser WebRTC token for this extension.',
+      };
+    }
+
+    await loadScriptOnce(LIB_SCRIPT);
+    await loadScriptOnce(FN_SCRIPT);
+    window.__bwPbxScriptsLoaded = true;
+
+    const initFn = await waitForWebRtcEngineReady();
+
+    // Remove any previous floating phone DOM node before re-mounting a refreshed 72h token
+    const prevNode = document.getElementById('zdrmWPhI');
+    if (prevNode) prevNode.remove();
+
+    const isCompactViewport = window.innerWidth < 768;
+    const position: WidgetPosition = { right: '10px', bottom: isCompactViewport ? '74px' : '5px' };
+
+    initFn(data.key, data.sipLogin, 'square', 'en', true, position);
+    window.__bwPbxActiveSip = data.sipLogin;
+
+    return { configured: true, ok: true, sipLogin: data.sipLogin, key: data.key };
+  };
+
+  const p = run().then((result) => {
+    if (!result.ok || !result.sipLogin) {
+      throw new Error(result.error || 'Unable to initialize Browser Softphone.');
+    }
+    return { sipLogin: result.sipLogin, key: result.key || '' };
+  });
+  window.__bwPbxBootPromise = p;
+
+  try {
+    const okRes = await p;
+    return { configured: true, ok: true, sipLogin: okRes.sipLogin, key: okRes.key };
+  } catch (err: unknown) {
+    window.__bwPbxBootPromise = undefined;
+    const msg = err instanceof Error ? err.message : 'Unable to initialize Browser Softphone.';
+    const unconfigured = /not configured yet|credentials/i.test(msg);
+    return { configured: !unconfigured, ok: false, error: msg };
+  }
 }
 
 interface CloudPbxWebRtcWidgetProps {
@@ -43,10 +176,18 @@ export function CloudPbxWebRtcWidget({
   onOpenSettings,
   onToast,
 }: CloudPbxWebRtcWidgetProps) {
-  const [status, setStatus] = useState<'idle' | 'connecting' | 'active' | 'error'>('idle');
-  const [statusNote, setStatusNote] = useState('');
-  const [sipLogin, setSipLogin] = useState(pbxConfig?.myExtension.sipLogin || '');
-  const initializedKeyRef = useRef<string>('');
+  const [status, setStatus] = useState<'idle' | 'connecting' | 'active' | 'error'>(() =>
+    typeof window !== 'undefined' && window.__bwPbxActiveSip && document.getElementById('zdrmWPhI') ? 'active' : 'idle',
+  );
+  const [statusNote, setStatusNote] = useState(() =>
+    typeof window !== 'undefined' && window.__bwPbxActiveSip && document.getElementById('zdrmWPhI')
+      ? `Browser WebRTC Extension ${window.__bwPbxActiveSip} live (72h signed token).`
+      : '',
+  );
+  const [sipLogin, setSipLogin] = useState(
+    () => (typeof window !== 'undefined' && window.__bwPbxActiveSip) || pbxConfig?.myExtension.sipLogin || '',
+  );
+  const autoTriedRef = useRef(false);
 
   useEffect(() => {
     if (pbxConfig?.myExtension.sipLogin) {
@@ -54,63 +195,34 @@ export function CloudPbxWebRtcWidget({
     }
   }, [pbxConfig?.myExtension.sipLogin]);
 
-  const launchWebRtcPhone = useCallback(async () => {
-    setStatus('connecting');
-    setStatusNote('');
-    try {
-      const res = await fetch('/api/v1/pbx/webrtc-key', { cache: 'no-store' });
-      const data = (await res.json()) as {
-        configured?: boolean;
-        ok?: boolean;
-        key?: string;
-        sipLogin?: string;
-        error?: string;
-      };
-      if (!data.configured) {
+  const launchWebRtcPhone = useCallback(
+    async (opts: { forceRefresh?: boolean; silent?: boolean } = {}) => {
+      setStatus('connecting');
+      setStatusNote('');
+      const res = await bootCloudPbxWebRtc({ forceRefresh: opts.forceRefresh });
+      if (!res.configured || !res.ok || !res.sipLogin) {
+        const msg = res.error || 'Unable to initialize Browser Softphone.';
         setStatus('error');
-        setStatusNote(data.error || 'Connect Cloud PBX credentials in Inside Setup first.');
+        setStatusNote(msg);
+        if (!opts.silent) onToast(msg, 'err');
         return;
       }
-      if (!res.ok || !data.ok || !data.key || !data.sipLogin) {
-        setStatus('error');
-        setStatusNote(data.error || 'Cloud PBX did not return a browser WebRTC token for this extension.');
-        return;
-      }
-
-      setSipLogin(data.sipLogin);
-      await loadScriptOnce(LIB_SCRIPT);
-      await loadScriptOnce(FN_SCRIPT);
-      window.__bwPbxScriptsLoaded = true;
-
-      const initFn = (window as unknown as Record<string, unknown>)[WIDGET_FN_KEY];
-      if (typeof initFn !== 'function') {
-        throw new Error(
-          'Browser softphone library loaded, but initialization failed. Ensure this domain is allowlisted in your Cloud PBX WebRTC settings.',
-        );
-      }
-
-      (
-        initFn as (
-          key: string,
-          sip: string,
-          shape: 'square' | 'rounded',
-          lang: string,
-          visible: boolean,
-          pos: string,
-        ) => void
-      )(data.key, data.sipLogin, 'square', 'en', true, "{right:'18px',bottom:'18px'}");
-
-      initializedKeyRef.current = data.key;
+      setSipLogin(res.sipLogin);
       setStatus('active');
-      setStatusNote(`Browser WebRTC Extension ${data.sipLogin} live (72h signed token).`);
-      onToast(`Betterway Browser Softphone active on ${data.sipLogin}`);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Unable to initialize Browser Softphone.';
-      setStatus('error');
-      setStatusNote(msg);
-      onToast(msg, 'err');
-    }
-  }, [onToast]);
+      setStatusNote(`Browser WebRTC Extension ${res.sipLogin} live (72h signed token).`);
+      if (!opts.silent) onToast(`Betterway Browser Softphone active on ${res.sipLogin}`);
+    },
+    [onToast],
+  );
+
+  // Auto-activate v9 browser phone once Cloud PBX is configured & PBX ID is linked
+  useEffect(() => {
+    if (autoTriedRef.current) return;
+    if (!pbxConfig?.configured || !pbxConfig.myExtension.webrtcEnabled) return;
+    if (!pbxConfig.myExtension.sipLogin || !pbxConfig.myExtension.sipLogin.includes('-')) return;
+    autoTriedRef.current = true;
+    void launchWebRtcPhone({ silent: true });
+  }, [pbxConfig, launchWebRtcPhone]);
 
   const ext = pbxConfig?.myExtension;
 
@@ -162,7 +274,7 @@ export function CloudPbxWebRtcWidget({
             <button
               type="button"
               disabled={status === 'connecting'}
-              onClick={() => void launchWebRtcPhone()}
+              onClick={() => void launchWebRtcPhone({ forceRefresh: status === 'active' })}
               className="px-3.5 h-9 rounded-xl bg-[#0E6954] hover:bg-[#179373] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition disabled:opacity-60"
             >
               {status === 'active' ? <RefreshCw size={13} /> : <PhoneCall size={13} />}

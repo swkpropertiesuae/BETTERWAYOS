@@ -44,6 +44,7 @@ import {
 import { InternalWhatsAppPane } from './InternalWhatsAppPane';
 import { ExternalLinesPane } from './ExternalLinesPane';
 import { CloudPbxPhoneDesk } from './CloudPbxPhoneDesk';
+import { bootCloudPbxWebRtc } from './CloudPbxWebRtcWidget';
 import { LeadVaultPanel } from './LeadVaultPanel';
 import { InsideIntegrationsPanel } from './InsideIntegrationsPanel';
 import {
@@ -462,6 +463,13 @@ export function InsideStandaloneApp() {
     }
     void loadExternalDetail(activeExternalPhone, true);
   }, [user, activeExternalPhone, loadExternalDetail]);
+
+  // Auto-boot v9 floating browser WebRTC softphone on /inside load when Cloud PBX & PBX ID are configured
+  useEffect(() => {
+    if (!user || !pbxConfig?.configured || !pbxConfig.myExtension.webrtcEnabled) return;
+    if (!pbxConfig.myExtension.sipLogin || !pbxConfig.myExtension.sipLogin.includes('-')) return;
+    void bootCloudPbxWebRtc();
+  }, [user, pbxConfig]);
 
   // Real-time Supabase Realtime bus subscription + 4.5s fallback poll
   useEffect(() => {
