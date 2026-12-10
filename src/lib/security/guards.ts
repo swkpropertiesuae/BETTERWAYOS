@@ -97,6 +97,7 @@ export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
   'ogg',
   'aac',
   'flac',
+  'weba',
   'mp4',
   'mov',
   'm4v',
@@ -152,6 +153,7 @@ export const ALLOWED_UPLOAD_MIMES = new Set([
   'audio/ogg',
   'audio/aac',
   'audio/flac',
+  'audio/webm',
   'video/mp4',
   'video/quicktime',
   'video/webm',
@@ -167,6 +169,11 @@ export const SAFE_INLINE_MIMES = new Set([
   'image/jpeg',
   'image/png',
   'image/webp',
+  'audio/webm',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/wav',
 ]);
 
 export function timingSafeStringEqual(a: string, b: string): boolean {

@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { maskPhoneNumber } from '@/lib/auth/masking';
 import { checkRateLimit, clampString } from '@/lib/security/guards';
+import { findVaultLeadByPhone, isVaultPrivilegedUser } from '@/lib/vault/lead-vault';
 
 const ALLOWED_ENTITY_TYPES = new Set(['lead', 'vault_lead', 'case']);
 const ALLOWED_CHANNELS = new Set(['Call', 'WhatsApp', 'Unmask']);
@@ -36,6 +37,17 @@ export async function POST(req: Request) {
 
     if (!ALLOWED_ENTITY_TYPES.has(entityType) || !entityId) {
       return NextResponse.json({ error: 'Valid entityType (lead | vault_lead | case) and entityId are required.' }, { status: 400 });
+    }
+
+    // HARDCODED ZERO-LEAK VAULT RULE: Non-Owner / non-Admin staff can NEVER unmask a Vault Lead!
+    if (entityType === 'vault_lead' && !isVaultPrivilegedUser(auth.user)) {
+      return NextResponse.json(
+        {
+          error:
+            'VAULT_LOCKED: Shared Vault Lead phone numbers and details are permanently masked. Use Inside Blind Call or Blind Messaging instead.',
+        },
+        { status: 403 },
+      );
     }
 
     const db = await getSupabaseAdmin();
@@ -109,6 +121,20 @@ export async function POST(req: Request) {
         phone = lg.mainApplicant.phone;
         contactName = lg.mainApplicant.fullName || 'Borrower';
         assignedTo = lg.createdByUserId ?? null;
+      }
+    }
+
+    // CROSS-TABLE VAULT SHIELD: Even if queried via `lead` or `case`, block unmasking if this phone is locked in the Lead Vault!
+    if (!isVaultPrivilegedUser(auth.user)) {
+      const vaultMatch = await findVaultLeadByPhone(phone).catch(() => null);
+      if (vaultMatch) {
+        return NextResponse.json(
+          {
+            error:
+              'VAULT_LOCKED: This contact is protected inside the Confidential Lead Vault and cannot be unmasked.',
+          },
+          { status: 403 },
+        );
       }
     }
 

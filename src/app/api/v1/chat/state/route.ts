@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { canAccessChannel, chatRecipients, dmPeer } from '@/lib/chat/access';
+import { canUserAccessCustomGroup } from '@/lib/chat/groups';
 import { ackDelivered } from '@/lib/chat/receipts';
 import { markChannelRead, setChannelMuted, setTyping } from '@/lib/chat/state';
 import { broadcastLive } from '@/lib/live/broadcast';
@@ -15,6 +16,10 @@ export async function POST(req: Request) {
     const channel = String(body.channel || '').trim();
     const access = canAccessChannel(channel, auth.user);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
+    if (channel.toLowerCase().startsWith('grp:')) {
+      const grpAccess = await canUserAccessCustomGroup(channel, auth.user);
+      if (!grpAccess.ok) return NextResponse.json({ error: grpAccess.reason }, { status: 403 });
+    }
     const db = await getSupabaseAdmin();
 
     if (typeof body.typing === 'boolean') {

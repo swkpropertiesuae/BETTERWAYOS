@@ -518,6 +518,12 @@ function BetterwayInsideInner() {
         subtitle="Dedicated company channels, 1-on-1 staff direct messages, automatic Oud Metha QR check-in cards, mortgage case shares, and 1-click SIP & LiveKit calls."
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/inside"
+              className="bw-btn text-xs py-2 min-h-[36px] bg-[#0E6954] hover:bg-[#179373] text-white border border-[#179373]/40"
+            >
+              <ExternalLink size={13} /> Launch Standalone Inside App
+            </Link>
             <BrowserPushToggleButton onToast={toast} />
             <Link href="/os/sip-calls" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px]">
               <PhoneCall size={13} className="text-[var(--bw-primary-bright)]" /> Open SIP Call Desk

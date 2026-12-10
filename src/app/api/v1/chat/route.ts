@@ -2,6 +2,7 @@ import { after, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { canAccessChannel, dmPeer, totalUnread, unreadByChannel } from '@/lib/chat/access';
+import { canUserAccessCustomGroup, listCustomGroupsForUser } from '@/lib/chat/groups';
 import { notifyNewChatMessage } from '@/lib/chat/notify';
 import { ackDelivered } from '@/lib/chat/receipts';
 import { getChannelCall } from '@/lib/calls/store';
@@ -20,8 +21,16 @@ function sanitizeChatMetadata(raw: unknown): Record<string, unknown> {
   const src = raw as Record<string, unknown>;
   const out: Record<string, unknown> = {};
 
-  if (src.cardType === 'LOCATION' || src.cardType === 'CASE_CARD') {
+  if (src.cardType === 'LOCATION' || src.cardType === 'CASE_CARD' || src.cardType === 'VOICE_NOTE') {
     out.cardType = src.cardType;
+  }
+  if (src.voiceNote && typeof src.voiceNote === 'object' && !Array.isArray(src.voiceNote)) {
+    const vn = src.voiceNote as Record<string, unknown>;
+    const dur = typeof vn.durationSec === 'number' && Number.isFinite(vn.durationSec) ? Math.min(600, Math.max(1, Math.round(vn.durationSec))) : 1;
+    out.voiceNote = {
+      durationSec: dur,
+      mimeType: clampString(vn.mimeType || 'audio/webm', 60),
+    };
   }
   if (src.mapsLink !== undefined) {
     const safeMap = sanitizeSafeMapsUrl(src.mapsLink);
@@ -111,12 +120,21 @@ export async function GET(req: Request) {
         muted: boolean;
       }
     > = {};
-    const state = await getChatState(auth.user.id);
-    const unread = unreadByChannel(data ?? [], auth.user, state);
-
-    for (const row of data ?? []) {
+    const [state, userGroups] = await Promise.all([
+      getChatState(auth.user.id),
+      listCustomGroupsForUser({ id: auth.user.id, isOwner: auth.user.isOwner }),
+    ]);
+    const allowedGroupIds = new Set(userGroups.map((g) => g.id.toLowerCase()));
+    const visibleRows = (data ?? []).filter((row) => {
       const ch = String(row.channel || 'general');
-      if (!canAccessChannel(ch, auth.user).ok) continue;
+      if (!canAccessChannel(ch, auth.user).ok) return false;
+      if (ch.toLowerCase().startsWith('grp:') && !allowedGroupIds.has(ch.toLowerCase())) return false;
+      return true;
+    });
+    const unread = unreadByChannel(visibleRows, auth.user, state);
+
+    for (const row of visibleRows) {
+      const ch = String(row.channel || 'general');
       if (!latestByChannel[ch]) {
         latestByChannel[ch] = {
           id: row.id,
@@ -136,9 +154,8 @@ export async function GET(req: Request) {
 
     // Fetching the chat list means this device now holds the newest messages: tell DM senders.
     const latestIncoming: Record<string, string> = {};
-    for (const row of data ?? []) {
+    for (const row of visibleRows) {
       const ch = String(row.channel || 'general');
-      if (!canAccessChannel(ch, auth.user).ok) continue;
       if (row.sender_id !== auth.user.id && !latestIncoming[ch]) latestIncoming[ch] = row.created_at;
     }
     after(() => ackDelivered(auth.user.id, latestIncoming));
@@ -157,6 +174,12 @@ export async function GET(req: Request) {
   const access = canAccessChannel(channel, auth.user);
   if (!access.ok) {
     return NextResponse.json({ error: access.reason }, { status: 403 });
+  }
+  if (channel.toLowerCase().startsWith('grp:')) {
+    const grpAccess = await canUserAccessCustomGroup(channel, auth.user);
+    if (!grpAccess.ok) {
+      return NextResponse.json({ error: grpAccess.reason }, { status: 403 });
+    }
   }
 
   const { data } = await db
@@ -204,6 +227,12 @@ export async function POST(req: Request) {
     const access = canAccessChannel(channel, auth.user);
     if (!access.ok) {
       return NextResponse.json({ error: access.reason }, { status: 403 });
+    }
+    if (channel.toLowerCase().startsWith('grp:')) {
+      const grpAccess = await canUserAccessCustomGroup(channel, auth.user);
+      if (!grpAccess.ok) {
+        return NextResponse.json({ error: grpAccess.reason }, { status: 403 });
+      }
     }
 
     const safeBody = clampString(body.body, 4000);
@@ -319,9 +348,16 @@ export async function PATCH(req: Request) {
     }
 
     // Critical IDOR fix: verify channel access before mutating or returning reaction state
-    const access = canAccessChannel(String(existing.channel || ''), auth.user);
+    const existingChannel = String(existing.channel || '');
+    const access = canAccessChannel(existingChannel, auth.user);
     if (!access.ok) {
       return NextResponse.json({ error: access.reason }, { status: 403 });
+    }
+    if (existingChannel.toLowerCase().startsWith('grp:')) {
+      const grpAccess = await canUserAccessCustomGroup(existingChannel, auth.user);
+      if (!grpAccess.ok) {
+        return NextResponse.json({ error: grpAccess.reason }, { status: 403 });
+      }
     }
 
     const meta = (existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {}) as Record<

@@ -832,29 +832,51 @@ export default function CrmPage() {
         <div className="bw-card p-5 space-y-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-sm font-extrabold">PDPL-Shielded Mortgage Borrower &amp; Collateral Vault ({data.vaultLeads.length})</h2>
-              <p className="text-[11px] text-[var(--bw-muted)]">High-security borrower records with hard-masked phones, LTV asset notes, and audited outbound calls.</p>
+              <h2 className="font-display text-sm font-extrabold">Confidential Lead Vault — Hard-Masked ({data.vaultLeads.length})</h2>
+              <p className="text-[11px] text-[var(--bw-muted)]">High-security borrower vault with hardcoded-masked phone numbers and details. Shared staff call &amp; message blindly via Betterway Inside.</p>
             </div>
             <span className="flex items-center gap-2">
+              <Link href="/inside?view=vault" className="bw-btn text-xs py-1.5 min-h-[34px] bg-[#0E6954] hover:bg-[#179373] text-white">Open Inside Lead Vault →</Link>
               <FormCustomiser form="page:crm_vault" builtIns={[{ key: 'asset', label: 'Community & asset' }, { key: 'badge', label: 'PDPL badge' }]} />
               <Link href="/os/vault" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open Client Document Vault →</Link>
             </span>
           </div>
           {data.vaultLeads.length === 0 ? (
-            <div className="py-10 text-center text-[var(--bw-muted)]">No protected collateral vault records loaded yet. Use Owner Corner Batch Importer to ingest records.</div>
+            <div className="py-10 text-center text-[var(--bw-muted)]">No protected vault leads shared yet. Owners &amp; Office Admin can add and share leads inside Betterway Inside → Lead Vault.</div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {data.vaultLeads.map((v) => (
                 <div key={v.id} className="p-4 rounded-2xl border border-[var(--bw-gold)]/45 bg-[var(--bw-soft)]/50 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-sm">{v.client_name || v.contact_name}</span>
-                    {vaultC.show('badge') && <StatusPill label="PDPL Masked" tone="navy" />}
+                    <span className="font-extrabold text-sm">{v.client_name || v.contact_name || v.vault_code}</span>
+                    {vaultC.show('badge') && <StatusPill label="Vault Locked" tone="navy" />}
                   </div>
-                  {vaultC.show('asset') && <div className="text-[11px] text-[var(--bw-muted)]">{v.community || 'UAE'} · {fmtAed(v.property_price_aed, true)}</div>}
+                  <div className="text-[11px] font-mono text-[var(--bw-muted)]">{v.phone_display || '••••••••••••'}</div>
+                  {vaultC.show('asset') && <div className="text-[11px] text-[var(--bw-muted)]">{v.community || 'UAE'} · {v.loan_range || fmtAed(v.property_price_aed, true)}</div>}
                   <ExtraChips c={vaultC} id={String(v.id)} />
-                  <button type="button" onClick={() => void outreach('vault_lead', v.id, 'Call', v.client_name || v.contact_name)} className="px-3 py-1.5 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer">
-                    <PhoneCall size={11} /> Audited SIP Call
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const r = await fetch('/api/v1/pbx/call', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ vaultId: v.id }),
+                        });
+                        const out = await r.json();
+                        toast(out.message || out.error || 'Blind call initiated', r.ok ? 'ok' : 'err');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <PhoneCall size={11} /> Blind PBX Call
+                    </button>
+                    <Link
+                      href={`/inside?view=vault&vaultId=${encodeURIComponent(v.id)}`}
+                      className="px-3 py-1.5 rounded-lg bg-[#0E6954] text-white font-bold inline-flex items-center gap-1"
+                    >
+                      Open in Inside
+                    </Link>
+                  </div>
                 </div>
               ))}
             </div>

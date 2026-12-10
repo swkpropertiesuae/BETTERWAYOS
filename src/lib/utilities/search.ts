@@ -3,6 +3,13 @@ import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { listCaseLoginsForUser } from '@/lib/case-logins/store';
 import { listUnifiedLeadsForUser } from '@/lib/leads/store';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+} from '@/lib/vault/lead-vault';
 
 export interface UnifiedSearchHit {
   type: string;
@@ -44,14 +51,14 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
   // 2. Daily Leads (scoped)
   let leadQ = db
     .from('leads')
-    .select('id,reference_code,contact_name,source_channel,community')
+    .select('id,reference_code,contact_name,contact_phone,source_channel,community')
     .eq('deleted_soft', false)
     .or(`contact_name.ilike.${pattern},reference_code.ilike.${pattern},community.ilike.${pattern}`)
     .limit(8);
   if (caps.pipelineScope === 'OWN') leadQ = leadQ.eq('assigned_to', user.id);
 
   // 3. Master Data (Communities, Developers, Banks, Case Studies) + App-Settings Case Logins & Unified Leads
-  const [casesRes, leadsRes, comRes, devRes, bankRes, csRes, caseLogins, unifiedLeads] = await Promise.all([
+  const [casesRes, leadsRes, comRes, devRes, bankRes, csRes, caseLogins, unifiedLeads, vaultIdx] = await Promise.all([
     caps.pipelineScope !== 'NONE' ? caseQ : Promise.resolve({ data: [] }),
     caps.pipelineScope !== 'NONE' ? leadQ : Promise.resolve({ data: [] }),
     db.from('communities').select('id,code,name,emirate').or(`name.ilike.${pattern},code.ilike.${pattern}`).limit(5),
@@ -62,7 +69,9 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
       : Promise.resolve({ data: [] }),
     caps.pipelineScope !== 'NONE' ? listCaseLoginsForUser(user).catch(() => []) : Promise.resolve([]),
     caps.pipelineScope !== 'NONE' ? listUnifiedLeadsForUser(user).catch(() => []) : Promise.resolve([]),
+    buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
   ]);
+  const vaultPrivileged = isVaultPrivilegedUser(user);
 
   const seenCaseRefs = new Set<string>();
   for (const c of casesRes.data ?? []) {
@@ -95,6 +104,11 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
 
   const seenLeadRefs = new Set<string>();
   for (const l of leadsRes.data ?? []) {
+    const vHit = !vaultPrivileged ? matchPhoneInVaultIndex(vaultIdx, String((l as { contact_phone?: string }).contact_phone || '')) : null;
+    if (vHit) {
+      // Prevent name/phone oracle in global search: never expose real name of a Vault Lead to non-privileged users
+      continue;
+    }
     const ref = String(l.reference_code || '').trim().toUpperCase();
     if (ref) seenLeadRefs.add(ref);
     hits.push({ type: 'Enquiry', title: `${l.reference_code} · ${l.contact_name}`, subtitle: `${l.source_channel} · ${l.community}`, href: '/os/crm' });
@@ -103,6 +117,8 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     let addedLeads = 0;
     for (const ul of unifiedLeads) {
       if (addedLeads >= 8) break;
+      const vHit = !vaultPrivileged ? matchPhoneInVaultIndex(vaultIdx, ul.contact_phone) : null;
+      if (vHit) continue;
       const ref = String(ul.reference_code || '').trim().toUpperCase();
       if (ref && seenLeadRefs.has(ref)) continue;
       const hay = `${ul.reference_code || ''} ${ul.contact_name || ''} ${ul.community || ''} ${ul.source_channel || ''}`.toLowerCase();
@@ -116,6 +132,22 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
       });
       addedLeads += 1;
     }
+  }
+
+  // Shared Vault Leads safe search (matches ONLY vaultCode & community, NEVER real name/phone/email!)
+  for (const vl of vaultIdx.all) {
+    if (!canUserAccessVaultLead(vl, user)) continue;
+    const safeTitle = vaultPrivileged ? `${vl.vaultCode} · ${vl.clientName}` : buildHardMaskedVaultName(vl);
+    const hay = vaultPrivileged
+      ? `${vl.vaultCode} ${vl.clientName} ${vl.community}`.toLowerCase()
+      : `${vl.vaultCode} ${vl.community} ${vl.propertyType}`.toLowerCase();
+    if (!hay.includes(qLower)) continue;
+    hits.push({
+      type: 'Lead Vault',
+      title: safeTitle,
+      subtitle: `${vl.community} · ${vl.loanRangeLabel} · Hard-Masked`,
+      href: `/inside?view=vault&vaultId=${encodeURIComponent(vl.id)}`,
+    });
   }
 
   for (const c of comRes.data ?? []) {

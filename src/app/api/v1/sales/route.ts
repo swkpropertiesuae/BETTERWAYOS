@@ -5,6 +5,15 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { ingestDailyEnquiry } from '@/lib/pipeline/service';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  findVaultLeadByPhone,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
 
 export async function GET() {
   const auth = await requireSession();
@@ -20,7 +29,7 @@ export async function GET() {
     .eq('deleted_soft', false);
   let refQ = db
     .from('leads')
-    .select('id,reference_code,contact_name,partner_agency,partner_brn,property_price_aed,status,created_at')
+    .select('id,reference_code,contact_name,contact_phone,partner_agency,partner_brn,property_price_aed,status,created_at')
     .eq('deleted_soft', false)
     .neq('partner_agency', '')
     .order('created_at', { ascending: false });
@@ -28,17 +37,33 @@ export async function GET() {
     casesQ = casesQ.eq('advisor_id', auth.user.id);
     refQ = refQ.eq('assigned_to', auth.user.id);
   }
-  const isOwnerOrAdmin = auth.user.role === 'OWNER' || auth.user.role === 'OFFICE_ADMIN';
+  const isOwnerOrAdmin = isVaultPrivilegedUser(auth.user);
   const brokerCols = isOwnerOrAdmin
     ? 'id,agency_name,orn_number,broker_name,commission_split_pct,corporate_bank_verified'
     : 'id,agency_name,orn_number,corporate_bank_verified';
 
-  const [{ data: brokers }, { data: cases }, { data: referrals }] = await Promise.all([
+  const [{ data: brokers }, { data: cases }, { data: referrals }, vaultIdx] = await Promise.all([
     db.from('rera_brokers').select(brokerCols).order('agency_name', { ascending: true }),
     casesQ.limit(100),
     refQ.limit(50),
+    buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
   ]);
-  return NextResponse.json({ brokers: brokers ?? [], cases: cases ?? [], referrals: referrals ?? [] });
+
+  const safeReferrals = (referrals ?? [])
+    .map((r) => {
+      const { contact_phone: rawPhone, ...rest } = r as Record<string, unknown>;
+      if (isOwnerOrAdmin) return rest;
+      const vHit = matchPhoneInVaultIndex(vaultIdx, String(rawPhone || ''));
+      if (!vHit) return rest;
+      if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+      return {
+        ...rest,
+        contact_name: buildHardMaskedVaultName(vHit),
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
+  return NextResponse.json({ brokers: brokers ?? [], cases: cases ?? [], referrals: safeReferrals });
 }
 
 export async function POST(req: Request) {
@@ -50,9 +75,19 @@ export async function POST(req: Request) {
   }
   try {
     const body = await req.json();
+    const rawPhone = clampString(body.contactPhone, 40);
+    if (!isVaultPrivilegedUser(auth.user) && rawPhone) {
+      const vHit = await findVaultLeadByPhone(rawPhone).catch(() => null);
+      if (vHit) {
+        return NextResponse.json(
+          { error: 'VAULT_LOCKED: This contact belongs to the Confidential Lead Vault and cannot be duplicated into public referrals.' },
+          { status: 403 },
+        );
+      }
+    }
     const lead = await ingestDailyEnquiry({
       contactName: clampString(body.contactName, 160),
-      contactPhone: clampString(body.contactPhone, 40),
+      contactPhone: rawPhone,
       contactEmail: clampString(body.contactEmail, 160),
       propertyPriceAed: parseFiniteNumber(body.propertyPriceAed, { fallback: 2_500_000, min: 100_000, max: 500_000_000 }),
       community: clampString(body.community || 'Dubai', 120),
@@ -65,7 +100,9 @@ export async function POST(req: Request) {
     });
     const safeLead = {
       ...lead,
-      contact_phone: auth.user.isOwner ? lead.contact_phone : maskPhoneForRole(lead.contact_phone, auth.user, false),
+      contact_phone: isVaultPrivilegedUser(auth.user)
+        ? lead.contact_phone
+        : maskPhoneForRole(lead.contact_phone, auth.user, false) || VAULT_HARD_MASK_PHONE,
     };
     return NextResponse.json({ ok: true, lead: safeLead }, { status: 201 });
   } catch (err: unknown) {

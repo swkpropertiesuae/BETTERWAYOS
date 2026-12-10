@@ -9,6 +9,7 @@ import {
   Clock,
   Delete,
   Download,
+  ExternalLink,
   Eye,
   EyeOff,
   History,
@@ -226,6 +227,12 @@ export default function BetterwaySipCallsPage() {
         subtitle="Place and receive mortgage desk calls directly from your browser with DTMF keypad tones, blind transfer, call recording audit, internal extensions (100–108)."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Link
+              href="/inside?view=phone"
+              className="bw-btn text-xs py-2 min-h-[36px] bg-[#0E6954] hover:bg-[#179373] text-white border border-[#179373]/40"
+            >
+              <ExternalLink size={13} /> Open Inside Phone App
+            </Link>
             <button
               type="button"
               onClick={simulateInbound}

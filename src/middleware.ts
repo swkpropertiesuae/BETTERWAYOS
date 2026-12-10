@@ -8,6 +8,7 @@ const PUBLIC_EXACT = new Set([
   '/portal',
   '/kiosk',
   '/app',
+  '/inside/manifest.webmanifest',
   '/api/health',
   '/api/v1/auth/login',
   '/api/v1/auth/forgot-password',
@@ -19,6 +20,7 @@ const PUBLIC_EXACT = new Set([
   '/api/v1/attendance/hikvision',
   '/api/v1/attendance/kiosk',
   '/api/v1/case-logins/bank-mail-webhook',
+  '/api/v1/pbx/webhook',
   '/api/v1/utilities/daily-backup',
   '/api/v1/rates/cron-sync',
   '/manifest.webmanifest',
@@ -220,6 +222,11 @@ function isAllowedCsrfOrigin(req: NextRequest): boolean {
   return false;
 }
 
+function isInsideSubdomainHost(req: NextRequest): boolean {
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').split(',')[0]?.trim().toLowerCase() || '';
+  return host.startsWith('inside.');
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const publicOrigin = resolvePublicOrigin(req);
@@ -237,6 +244,9 @@ export async function middleware(req: NextRequest) {
   if (pathname === '/') {
     const raw = req.cookies.get('bw_os_session')?.value;
     const valid = raw ? await verifyEdgeSessionCookie(raw) : null;
+    if (isInsideSubdomainHost(req)) {
+      return NextResponse.redirect(new URL(valid ? '/inside' : '/login?next=%2Finside', publicOrigin));
+    }
     return NextResponse.redirect(new URL(valid ? '/os' : '/login', publicOrigin));
   }
 
@@ -257,7 +267,10 @@ export async function middleware(req: NextRequest) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
-    return NextResponse.redirect(new URL('/login', publicOrigin));
+    const loginDest = pathname.startsWith('/inside')
+      ? `/login?next=${encodeURIComponent(pathname + (req.nextUrl.search || ''))}`
+      : '/login';
+    return NextResponse.redirect(new URL(loginDest, publicOrigin));
   }
 
   if (OWNER_ONLY_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))) {

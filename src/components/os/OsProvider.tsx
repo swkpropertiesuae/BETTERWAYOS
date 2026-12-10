@@ -81,6 +81,7 @@ const OsContext = createContext<OsContextValue | null>(null);
 export function OsProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isClientPortalRoute = Boolean(pathname?.startsWith('/portal'));
+  const isStandaloneInsideRoute = Boolean(pathname === '/inside' || pathname?.startsWith('/inside/'));
   const [user, setUser] = useState<SessionUser | null>(null);
   const [capabilities, setCapabilities] = useState<RoleCapabilities | null>(null);
   const [demoMode, setDemoMode] = useState(false);
@@ -344,29 +345,33 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       {!isClientPortalRoute && (
         <>
           <LiveBridge userId={user?.id ?? null} />
-          <InsideLiveNotifier user={user} onToast={toast} />
-          <SipSoftphoneDock user={user} />
           <LiveKitCallOverlay user={user} onToast={toast} />
-          <ScreenLockGate user={user} demoMode={demoMode} />
-          <MobileUpdateNotifier user={user} />
-          {user && <AlarmWatcher userId={user.id} />}
-          <FloatingPinnedDock
-            config={uiConfig}
-            canCustomise={canCustomise}
-            onChange={setUiConfig}
-            onOpenCustomizer={() => setCustomizerOpen(true)}
-          />
-          {canCustomise && <CustomiseUiDrawer
-            open={customizerOpen}
-            onClose={() => setCustomizerOpen(false)}
-            config={uiConfig}
-            onChange={setUiConfig}
-            onReset={() => {
-              resetUiConfig();
-              toast('UI theme & layout reset to Betterway default — applied to every account');
-            }}
-          />}
           <DocumentPreviewStudio onToast={toast} />
+          {!isStandaloneInsideRoute && (
+            <>
+              <InsideLiveNotifier user={user} onToast={toast} />
+              <SipSoftphoneDock user={user} />
+              <ScreenLockGate user={user} demoMode={demoMode} />
+              <MobileUpdateNotifier user={user} />
+              {user && <AlarmWatcher userId={user.id} />}
+              <FloatingPinnedDock
+                config={uiConfig}
+                canCustomise={canCustomise}
+                onChange={setUiConfig}
+                onOpenCustomizer={() => setCustomizerOpen(true)}
+              />
+              {canCustomise && <CustomiseUiDrawer
+                open={customizerOpen}
+                onClose={() => setCustomizerOpen(false)}
+                config={uiConfig}
+                onChange={setUiConfig}
+                onReset={() => {
+                  resetUiConfig();
+                  toast('UI theme & layout reset to Betterway default — applied to every account');
+                }}
+              />}
+            </>
+          )}
         </>
       )}
       <div className="fixed top-[64px] end-3 sm:end-5 z-[140] flex flex-col items-end gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-sm pointer-events-none no-print">

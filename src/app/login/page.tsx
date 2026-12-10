@@ -71,7 +71,16 @@ export default function LoginPage() {
         /* ignore */
       }
       await refreshUser();
-      window.location.href = '/os';
+      let dest = '/os';
+      try {
+        const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+        if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')) {
+          dest = nextParam;
+        }
+      } catch {
+        /* fallback to /os */
+      }
+      window.location.href = dest;
     } catch {
       setError('Unable to sign in right now. Please try again.');
     } finally {
@@ -292,7 +301,16 @@ export default function LoginPage() {
                     } catch {
                       /* ignore */
                     }
-                    window.location.href = '/os';
+                    let dest = '/os';
+                    try {
+                      const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+                      if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')) {
+                        dest = nextParam;
+                      }
+                    } catch {
+                      /* fallback to /os */
+                    }
+                    window.location.href = dest;
                   }}
                   onPasswordSubmit={async (em, pw) => {
                     try {
@@ -309,7 +327,16 @@ export default function LoginPage() {
                         /* ignore */
                       }
                       await refreshUser();
-                      window.location.href = '/os';
+                      let dest = '/os';
+                      try {
+                        const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+                        if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')) {
+                          dest = nextParam;
+                        }
+                      } catch {
+                        /* fallback to /os */
+                      }
+                      window.location.href = dest;
                       return null;
                     } catch {
                       return 'Unable to sign in right now.';

@@ -12,6 +12,15 @@ import {
 } from '@/lib/cold-calling/store';
 import { dubaiTodayIsoLead } from '@/lib/leads/store';
 import { getDemoColdCalls, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+  redactVaultSecretsFromText,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -22,9 +31,32 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const onlyFollowUps = url.searchParams.get('followups') === '1';
-  const rows = isDemoSandboxUser(auth.user)
+  const rawRows = isDemoSandboxUser(auth.user)
     ? getDemoColdCalls()
     : await listColdCallsForUser(auth.user);
+  const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+  const vaultIdx = vaultPrivileged
+    ? null
+    : await buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] }));
+
+  const rows = vaultPrivileged || !vaultIdx
+    ? rawRows
+    : rawRows
+        .map((r) => {
+          const vHit = matchPhoneInVaultIndex(vaultIdx, r.phoneNumber);
+          if (!vHit) return r;
+          if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+          return {
+            ...r,
+            phoneNumber: VAULT_HARD_MASK_PHONE,
+            contactName: buildHardMaskedVaultName(vHit),
+            companyOrSource: 'Protected · Vault Locked',
+            remarks: redactVaultSecretsFromText(r.remarks, vHit),
+            followUpNotes: redactVaultSecretsFromText(r.followUpNotes, vHit),
+          };
+        })
+        .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
   const today = dubaiTodayIsoLead();
   const followUps = rows.filter(isFollowUpColdCall);
 

@@ -21,6 +21,7 @@ import {
   Contact,
   Crown,
   Database,
+  ExternalLink,
   FileCheck2,
   FileCode2,
   FileLock2,
@@ -149,6 +150,7 @@ export const NAV: NavSection[] = [
       { label: '# disbursals-payouts', to: '/os/inside?tab=disbursals', icon: Banknote, desc: 'Steps 10–12 transfers, manager cheques and DSA invoices' },
       { label: '# urgent-alerts-sos', to: '/os/inside?tab=urgent-alerts', icon: ShieldAlert, desc: 'SLA escalations and field SOS alerts' },
       { label: '# owners-private', to: '/os/inside?tab=owners-private', icon: Crown, access: 'owner', desc: 'Private channel for the Owners' },
+      { label: 'Standalone Inside App', to: '/inside', icon: ExternalLink, desc: 'Full-screen Internal Messaging, Lead Vault, External Lines & Cloud PBX app' },
     ],
   },
   {
@@ -160,6 +162,7 @@ export const NAV: NavSection[] = [
       { label: 'Extensions & bank RMs', to: '/os/sip-calls?tab=directory', icon: Users, desc: 'Staff extensions and direct bank RM numbers' },
       { label: 'Call history', to: '/os/sip-calls?tab=history', icon: History, desc: 'Call log and recordings' },
       { label: 'SIP trunk & PBX', to: '/os/sip-calls?tab=trunk', icon: Settings2, desc: 'Trunk and PBX settings' },
+      { label: 'Betterway Cloud PBX App', to: '/inside?view=phone', icon: ExternalLink, desc: 'Standalone Inside Softphone, Extensions & Recordings' },
     ],
   },
   {

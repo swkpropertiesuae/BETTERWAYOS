@@ -78,6 +78,7 @@ const EXT_TO_MIME: Record<string, string> = {
   ogg: 'audio/ogg',
   aac: 'audio/aac',
   flac: 'audio/flac',
+  weba: 'audio/webm',
   mp4: 'video/mp4',
   mov: 'video/quicktime',
   m4v: 'video/mp4',

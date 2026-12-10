@@ -14,6 +14,17 @@ import {
   type LeadLifecycleStatus,
 } from '@/lib/leads/store';
 import { getDemoUnifiedLeads, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  listVaultLeadsForUser,
+  matchPhoneInVaultIndex,
+  redactVaultSecretsFromText,
+  VAULT_HARD_MASK_EMAIL,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -82,8 +93,16 @@ export async function GET(req: Request) {
     }
   }
 
+  const vaultIdx = await buildVaultPhoneIndex().catch(() => ({
+    byTail: new Map(),
+    byId: new Map(),
+    byLegacyId: new Map(),
+    all: [],
+  }));
+  const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+
   const seenRefs = new Set(unifiedLeads.map((l) => l.reference_code.toUpperCase()));
-  const merged = [
+  const rawMerged = [
     ...unifiedLeads.map((l) => ({
       ...l,
       status_highlight: classifyLeadStatus(l.status),
@@ -92,6 +111,7 @@ export async function GET(req: Request) {
         auth.user.isOwner || canViewAllLeadStatuses(auth.user.role) || l.created_by_user_id === auth.user.id
           ? l.contact_phone
           : maskPhoneForRole(l.contact_phone, auth.user, false),
+      _rawPhoneForVaultCheck: l.contact_phone,
     })),
     ...dbLeads
       .filter((l) => {
@@ -112,15 +132,69 @@ export async function GET(req: Request) {
         contact_phone: auth.user.isOwner
           ? String(l.contact_phone || '')
           : maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
+        _rawPhoneForVaultCheck: String(l.contact_phone || ''),
       })),
   ];
 
+  // HARDCODED CROSS-TABLE VAULT SHIELD: if any CRM lead phone matches a Confidential Vault Lead,
+  // non-Owner/non-Admin users CANNOT see unshared ones and get hard-masked fields on shared ones.
+  const merged = rawMerged
+    .map((row) => {
+      const { _rawPhoneForVaultCheck, ...clean } = row;
+      if (vaultPrivileged) return clean;
+      const vHit = matchPhoneInVaultIndex(vaultIdx, _rawPhoneForVaultCheck);
+      if (!vHit) return clean;
+      if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+      return {
+        ...clean,
+        contact_name: buildHardMaskedVaultName(vHit),
+        contact_phone: VAULT_HARD_MASK_PHONE,
+        contact_phone_masked: VAULT_HARD_MASK_PHONE,
+        contact_email: VAULT_HARD_MASK_EMAIL,
+        notes: redactVaultSecretsFromText(String((clean as { notes?: unknown }).notes || ''), vHit),
+        vault_locked: true,
+        vault_id: vHit.id,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => Boolean(r));
+
   const today = todayDubaiIso();
-  const safeVault = vaultLeads.map((v) => ({
-    ...v,
-    phone_display: maskPhoneForRole(String(v.raw_phone || ''), auth.user, false),
-    raw_phone: auth.user.isOwner ? v.raw_phone : undefined,
+  const unifiedVaultViews = isDemo ? [] : await listVaultLeadsForUser(auth.user).catch(() => []);
+  const safeVault = unifiedVaultViews.map((v) => ({
+    id: v.id,
+    vault_code: v.vaultCode,
+    client_name: v.displayName,
+    phone_display: v.phoneDisplay,
+    email_display: v.emailDisplay,
+    raw_phone: v.unmasked ? v.rawPhone : undefined,
+    community: v.community,
+    property_type: v.propertyType,
+    loan_range: v.loanRangeLabel,
+    stage: v.stage,
+    assigned_to: v.assignedTo,
+    vault_locked: true,
+    masked: v.masked,
+    created_at: v.createdAt,
   }));
+
+  // Keep fallback for legacy vaultLeads only if unifiedVaultViews is empty (still hard-masked!)
+  const finalVault =
+    safeVault.length > 0
+      ? safeVault
+      : vaultLeads
+          .filter((v) => vaultPrivileged || String(v.assigned_to || '') === auth.user.id)
+          .map((v) => ({
+            id: String(v.id),
+            vault_code: `VLT-${String(v.id).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`,
+            client_name: vaultPrivileged ? String(v.client_name || 'Vault Client') : `Vault Client · ${String(v.id).slice(0, 6).toUpperCase()}`,
+            phone_display: vaultPrivileged ? String(v.raw_phone || '') : VAULT_HARD_MASK_PHONE,
+            email_display: vaultPrivileged ? String(v.email || '—') : VAULT_HARD_MASK_EMAIL,
+            raw_phone: vaultPrivileged ? v.raw_phone : undefined,
+            community: String(v.community || 'UAE'),
+            assigned_to: v.assigned_to,
+            vault_locked: true,
+            masked: !vaultPrivileged,
+          }));
 
   return NextResponse.json({
     todayDubai: today,
@@ -128,7 +202,7 @@ export async function GET(req: Request) {
     ongoingCount: merged.filter((l) => l.status_highlight === 'ONGOING').length,
     cancelledLostCount: merged.filter((l) => l.status_highlight === 'CANCELLED_LOST').length,
     leads: merged,
-    vaultLeads: safeVault,
+    vaultLeads: finalVault,
   });
 }
 

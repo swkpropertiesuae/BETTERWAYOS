@@ -25,6 +25,15 @@ import {
   getDemoUnifiedLeads,
   isDemoSandboxUser,
 } from '@/lib/demo/demo-sandbox';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+  redactVaultSecretsFromText,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
 
 function isSupabaseConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
@@ -391,11 +400,38 @@ export async function GET() {
     };
   });
 
-  const assignedClients = leads.slice(0, 12).map((l) => ({
+  const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+  const vaultIdx = vaultPrivileged
+    ? null
+    : await buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] }));
+
+  const safeLeadsForUi =
+    vaultPrivileged || !vaultIdx
+      ? leads
+      : leads
+          .map((l) => {
+            const vHit = matchPhoneInVaultIndex(vaultIdx, String(l.contact_phone || ''));
+            if (!vHit) return l;
+            if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+            return {
+              ...l,
+              contact_name: buildHardMaskedVaultName(vHit),
+              contact_phone: VAULT_HARD_MASK_PHONE,
+              status_notice: redactVaultSecretsFromText(String(l.status_notice || ''), vHit),
+              cancellation_reason: redactVaultSecretsFromText(String(l.cancellation_reason || ''), vHit),
+              follow_up_condition: redactVaultSecretsFromText(String(l.follow_up_condition || ''), vHit),
+              _vaultHardMasked: true,
+            };
+          })
+          .filter((l): l is NonNullable<typeof l> => Boolean(l));
+
+  const assignedClients = safeLeadsForUi.slice(0, 12).map((l) => ({
     id: l.id,
     referenceCode: l.reference_code,
     contactName: l.contact_name,
-    phoneDisplay: maskPhoneForRole(l.contact_phone, auth.user, false),
+    phoneDisplay: (l as { _vaultHardMasked?: boolean })._vaultHardMasked
+      ? VAULT_HARD_MASK_PHONE
+      : maskPhoneForRole(l.contact_phone, auth.user, false),
     sourceChannel: l.source_channel,
     referrerName: l.referrer_name || l.partner_agency || 'Direct',
     assignedTo: l.assigned_to,
@@ -405,7 +441,7 @@ export async function GET() {
   }));
 
   const staffNameMap = new Map<string, string>(staffList.map((s: any) => [String(s.id), String(s.name)]));
-  const leadStatusMonitor = leads.map((l) => {
+  const leadStatusMonitor = safeLeadsForUi.map((l) => {
     const statusCategory = classifyLeadStatus(l.status);
     const creatorId = String(l.created_by_user_id || l.assigned_to || '');
     const creatorName = String(l.created_by_name || staffNameMap.get(creatorId) || 'Advisor');
@@ -415,7 +451,9 @@ export async function GET() {
       id: String(l.id),
       referenceCode: String(l.reference_code || ''),
       contactName: String(l.contact_name || 'Lead'),
-      phoneDisplay: maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
+      phoneDisplay: (l as { _vaultHardMasked?: boolean })._vaultHardMasked
+        ? VAULT_HARD_MASK_PHONE
+        : maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
       sourceChannel: String(l.source_channel || 'Direct'),
       community: String(l.community || 'Dubai'),
       propertyPriceAed: Number(l.property_price_aed || 0),

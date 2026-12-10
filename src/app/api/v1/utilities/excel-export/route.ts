@@ -9,6 +9,11 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { listCaseLoginsForUser } from '@/lib/case-logins/store';
 import { listUnifiedLeadsForUser } from '@/lib/leads/store';
+import {
+  buildVaultPhoneIndex,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+} from '@/lib/vault/lead-vault';
 import { sanitizeHeaderFileName, sanitizeSpreadsheetRow } from '@/lib/security/guards';
 import {
   appendExcelCorporateFooter,
@@ -102,12 +107,15 @@ export async function GET(req: Request) {
   } else if (spec.exportEntity === 'leads') {
     let q = db.from('leads').select('reference_code,contact_name,contact_phone,source_channel,assigned_to,status,received_date_dubai,notes').eq('deleted_soft', false);
     if (caps.pipelineScope === 'OWN') q = q.eq('assigned_to', auth.user.id);
-    const [{ data }, unifiedLeads] = await Promise.all([
+    const [{ data }, unifiedLeads, vaultIdx] = await Promise.all([
       q.limit(2000),
       listUnifiedLeadsForUser(auth.user).catch(() => []),
+      buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
     ]);
+    const vaultPrivileged = isVaultPrivilegedUser(auth.user);
     const seenRefs = new Set<string>();
     for (const ul of unifiedLeads) {
+      if (!vaultPrivileged && matchPhoneInVaultIndex(vaultIdx, ul.contact_phone)) continue;
       const ref = String(ul.reference_code || '').trim().toUpperCase();
       if (ref) seenRefs.add(ref);
       addRow([
@@ -122,6 +130,7 @@ export async function GET(req: Request) {
     }
     const PERM_REF_RE = /\[Permanent Ref:\s*(BW-REF-[A-Z0-9-]+)\]/i;
     for (const l of data ?? []) {
+      if (!vaultPrivileged && matchPhoneInVaultIndex(vaultIdx, String(l.contact_phone || ''))) continue;
       const ref = String(l.reference_code || '').trim().toUpperCase();
       const embedded = PERM_REF_RE.exec(String(l.notes || ''))?.[1]?.toUpperCase();
       if ((ref && seenRefs.has(ref)) || (embedded && seenRefs.has(embedded))) continue;

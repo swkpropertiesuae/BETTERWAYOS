@@ -5,16 +5,17 @@ const isDev = process.env.NODE_ENV !== 'production';
 const cspDirectives = [
   "default-src 'self'",
   isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'"
-    : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.supabase.co",
-  "font-src 'self' data:",
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://my.zadarma.com"
+    : "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://my.zadarma.com",
+  "style-src 'self' 'unsafe-inline' https://my.zadarma.com",
+  "img-src 'self' data: blob: https://*.supabase.co https://my.zadarma.com",
+  "font-src 'self' data: https://my.zadarma.com",
   "worker-src 'self' blob:",
-  // SIP softphone endpoints listen on non-default ports (8089 / 5001); CSP host-sources without a port only match 443.
+  // SIP & Zadarma WebRTC softphone endpoints listen on WSS/HTTPS ports; CSP host-sources without a port only match 443.
   // HuggingFace model hubs included for optional local WebGPU/WebLLM advisor runtime.
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://*.betterwaymortgages.com wss://*.betterwaymortgages.com:* wss://betterway.3cx.ae:* https://betterwaymortgages.ae https://*.betterwaymortgages.com wss://*.betterwaymortgages.ae wss://*.betterwaymortgages.ae:* https://*.betterwaymortgages.ae https://huggingface.co https://*.huggingface.co https://cdn-lfs.hf.co https://cdn-lfs-us-1.hf.co https://raw.githubusercontent.com",
-  "media-src 'self' blob:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co wss://*.betterwaymortgages.com wss://*.betterwaymortgages.com:* wss://betterway.3cx.ae:* https://betterwaymortgages.ae https://*.betterwaymortgages.com wss://*.betterwaymortgages.ae wss://*.betterwaymortgages.ae:* https://*.betterwaymortgages.ae https://my.zadarma.com https://*.zadarma.com wss://*.zadarma.com wss://*.zadarma.com:* https://*.livekit.cloud wss://*.livekit.cloud https://huggingface.co https://*.huggingface.co https://cdn-lfs.hf.co https://cdn-lfs-us-1.hf.co https://raw.githubusercontent.com",
+  "media-src 'self' blob: https://*.zadarma.com https://*.supabase.co",
+  "frame-src 'self' https://my.zadarma.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

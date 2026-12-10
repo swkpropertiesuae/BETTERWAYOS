@@ -113,6 +113,14 @@ export const SIP_TRUNK_PRESETS: Array<{
   stunServer: string;
 }> = [
   {
+    id: 'cloud-pbx',
+    label: 'Betterway Cloud PBX (Primary)',
+    provider: 'Betterway Cloud PBX & WebRTC Extensions',
+    wssUrl: 'wss://pbx.betterwaymortgages.com:8089/ws',
+    sipDomain: 'pbx.betterwaymortgages.com',
+    stunServer: 'stun:stun.l.google.com:19302',
+  },
+  {
     id: 'etisalat',
     label: 'Etisalat by e& UAE SIP',
     provider: 'Etisalat by e& Business SIP Trunk',
