@@ -520,8 +520,7 @@ export default function QrScannerPage() {
                   />
                 </div>
                 <p className="text-[11.5px] text-[var(--bw-muted)] leading-relaxed">
-                  Print and mount at Office 603 reception so staff can scan anytime with the Betterway Mobile App even without a tablet on.
-                  Protected by <strong>mandatory Oud Metha GPS Geofence + Office Wi-Fi lock</strong> and instant 1-click revocation.
+                  Double-sided A4 duplex reception poster — <strong>Side 1</strong> carries the signed Fixed Wall QR &amp; branded Mobile App QR (<code>/app</code>), and <strong>Side 2</strong> covers Sign-In, OS Workflow &amp; Do’s / Don’ts.
                 </p>
               </div>
             </div>
@@ -531,7 +530,7 @@ export default function QrScannerPage() {
                 href="/os/qr-scanner/poster"
                 className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline"
               >
-                <Printer size={13} /> Print A4 Wall Poster / PDF
+                <Printer size={13} /> Print Double-Sided A4 Poster / PDF
               </Link>
               <button
                 type="button"
