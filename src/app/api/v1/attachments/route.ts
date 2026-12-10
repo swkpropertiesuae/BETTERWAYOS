@@ -323,6 +323,15 @@ async function assertScopeAccess(
         return { error: NextResponse.json({ error: 'FORBIDDEN: DM thread restricted to participants.' }, { status: 403 }) };
       }
     }
+    if (lower.startsWith('grp_')) {
+      const withoutTs = lower.replace(/-\d{10,16}$/, '');
+      const groupChannel = `grp:${withoutTs.slice(4)}`;
+      const { canUserAccessCustomGroup } = await import('@/lib/chat/groups');
+      const grpAccess = await canUserAccessCustomGroup(groupChannel, user);
+      if (!grpAccess.ok) {
+        return { error: NextResponse.json({ error: grpAccess.reason }, { status: 403 }) };
+      }
+    }
     return { ok: true };
   }
 

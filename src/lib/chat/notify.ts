@@ -10,6 +10,7 @@ import {
 } from './access';
 import { listCustomGroups } from './groups';
 import { getChatState } from './state';
+import { findCustomGroup } from './groups';
 
 interface NewChatMessage {
   id: string;

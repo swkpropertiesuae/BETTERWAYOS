@@ -75,7 +75,17 @@ export async function POST(req: Request) {
 
     // Even if a raw phone was entered directly, check whether it belongs to the Lead Vault
     if (!vaultLead && !/^(?:ext\s*)?\d{2,4}$/i.test(rawTo)) {
-      const matchedVault = await findVaultLeadByPhone(rawTo).catch(() => null);
+      let matchedVault: Awaited<ReturnType<typeof findVaultLeadByPhone>> = null;
+      try {
+        matchedVault = await findVaultLeadByPhone(rawTo);
+      } catch {
+        if (!privileged) {
+          return NextResponse.json(
+            { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Lead Vault privacy shield.' },
+            { status: 503 },
+          );
+        }
+      }
       if (matchedVault) {
         vaultLead = matchedVault;
         if (!canUserAccessVaultLead(matchedVault, auth.user)) {

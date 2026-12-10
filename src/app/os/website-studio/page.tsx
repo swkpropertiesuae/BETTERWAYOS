@@ -107,9 +107,8 @@ export default function WebsiteStudioPage() {
     'Buying in Dubai? Compare 24 UAE banks upfront with Betterway Mortgages LLC before you sign Form F.',
   );
 
-  const load = useCallback(async (opts?: { preserveDrafts?: boolean }) => {
+  const load = useCallback(async (syncDrafts = true) => {
     if (!canAccessStudio) return;
-    const preserve = Boolean(opts?.preserveDrafts);
     const [studioRes, formsRes] = await Promise.all([
       fetch('/api/v1/website-studio', { cache: 'no-store' }),
       fetch('/api/v1/website-studio/forms-sync', { cache: 'no-store' }),
@@ -117,7 +116,7 @@ export default function WebsiteStudioPage() {
     if (studioRes.ok) {
       const j = (await studioRes.json()) as StudioPayload;
       setData(j);
-      if (!preserve) {
+      if (syncDrafts) {
         const top = j.banners?.[0];
         if (top) {
           setBnrBadge(String(top.badge || 'LIVE UPDATE'));
@@ -130,7 +129,7 @@ export default function WebsiteStudioPage() {
     if (formsRes.ok) {
       const f = (await formsRes.json()) as FormsSyncPayload;
       setSyncData(f);
-      if (!preserve) {
+      if (syncDrafts) {
         setSiteUrlDraft(f.config.websiteUrl);
         setAutoSyncDraft(f.config.autoSyncEnabled);
         setIntervalDraft(f.config.syncIntervalSec);
@@ -139,10 +138,10 @@ export default function WebsiteStudioPage() {
   }, [canAccessStudio]);
 
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
 
-  // Regular background sync poller while Website Studio is open (never clobbers unsaved drafts)
+  // Regular background sync poller while Website Studio is open (never overwrites dirty user form drafts)
   useEffect(() => {
     if (!canAccessStudio || !syncData?.config.autoSyncEnabled) return;
     const ms = Math.max(30_000, (syncData.config.syncIntervalSec || 300) * 1000);
@@ -152,7 +151,7 @@ export default function WebsiteStudioPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'sync' }),
       })
-        .then(() => load({ preserveDrafts: true }))
+        .then(() => load(false))
         .catch(() => undefined);
     }, ms);
     return () => clearInterval(id);
@@ -191,7 +190,7 @@ export default function WebsiteStudioPage() {
             : ' Saved live in Public CMS feed (/api/v1/public/cms).'
         }`,
       );
-      await load({ preserveDrafts: true });
+      await load(false);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error');
     } finally {
@@ -213,7 +212,7 @@ export default function WebsiteStudioPage() {
       if (!r.ok) throw new Error(j.error || 'Sync failed');
       setNotice(successMsg);
       toast(successMsg);
-      await load({ preserveDrafts: payload.action !== 'save_config' });
+      await load(payload.action === 'save_config');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Sync failed';
       setError(msg);

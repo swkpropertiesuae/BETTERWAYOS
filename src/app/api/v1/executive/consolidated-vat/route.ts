@@ -5,6 +5,13 @@ import { getOwnerConsolidatedVatSummary } from '@/lib/executive/service';
 export async function GET() {
   const auth = await requireOwner();
   if ('error' in auth) return auth.error;
-  const summary = await getOwnerConsolidatedVatSummary(auth.user);
-  return NextResponse.json(summary);
+  try {
+    const summary = await getOwnerConsolidatedVatSummary(auth.user);
+    return NextResponse.json(summary, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Unable to compute consolidated VAT summary.' },
+      { status: 503 },
+    );
+  }
 }

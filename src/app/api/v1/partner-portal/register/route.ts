@@ -9,7 +9,11 @@ import { CORPORATE_PIPELINE_DESKS, pushSupabaseNotificationBestEffort } from '@/
 export async function POST(req: Request) {
   const raw = await req.text();
   if (raw.length > 8 * 1024) return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
-  const sig = verifyWebsiteSignature(raw, req.headers.get('x-betterway-signature'));
+  const sig = verifyWebsiteSignature(
+    raw,
+    req.headers.get('x-betterway-signature'),
+    req.headers.get('x-betterway-timestamp'),
+  );
   if (!sig.ok) return NextResponse.json({ error: sig.error }, { status: sig.status });
 
   const rate = checkRateLimit(`partner-register:${extractTrustedClientIp(req)}`, 5, 60 * 60_000);

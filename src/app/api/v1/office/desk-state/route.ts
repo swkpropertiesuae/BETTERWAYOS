@@ -121,32 +121,37 @@ export async function POST(req: Request) {
       const itemId = String(rawItem.id || `${scope}-${Date.now()}`).slice(0, 100);
       const current = await readSetting<Array<Record<string, unknown>>>(SETTING_KEY(scope), []);
       const idx = current.findIndex((x) => String(x.id) === itemId);
-      const existing = idx >= 0 ? current[idx] : null;
-      if (existing) {
+      const nowIso = new Date().toISOString();
+      let stamped: Record<string, unknown>;
+      let next: Array<Record<string, unknown>>;
+      if (idx >= 0) {
+        const existing = current[idx] ?? {};
         const existingOwner = String(existing.createdByUserId || existing.staffId || '');
         if (!seesAllEntries(scope, auth.user) && (!existingOwner || existingOwner !== auth.user.id)) {
           throw new Error('FORBIDDEN: You can only update your own entry');
         }
-      }
-
-      // Always stamp author fields server-side from existing record or authenticated user (never trust client input).
-      const stamped: Record<string, unknown> = {
-        ...rawItem,
-        id: itemId,
-        createdByUserId: existing
-          ? String(existing.createdByUserId || existing.staffId || auth.user.id)
-          : auth.user.id,
-        createdByName: existing ? String(existing.createdByName || auth.user.name) : auth.user.name,
-        updatedAt: new Date().toISOString(),
-      };
-      if (existing && existing.staffId !== undefined && !seesAllEntries(scope, auth.user)) {
-        stamped.staffId = existing.staffId;
-      }
-
-      let next: Array<Record<string, unknown>>;
-      if (idx >= 0) {
-        next = current.map((x, i) => (i === idx ? { ...x, ...stamped } : x));
+        stamped = {
+          ...existing,
+          ...rawItem,
+          id: itemId,
+          createdByUserId: String(existing.createdByUserId || existing.staffId || auth.user.id),
+          createdByName: String(existing.createdByName || auth.user.name),
+          updatedByUserId: auth.user.id,
+          updatedAt: nowIso,
+        };
+        if (existing.staffId !== undefined && !seesAllEntries(scope, auth.user)) {
+          stamped.staffId = existing.staffId;
+        }
+        next = current.map((x, i) => (i === idx ? stamped : x));
       } else {
+        stamped = {
+          ...rawItem,
+          id: itemId,
+          createdByUserId: auth.user.id,
+          createdByName: auth.user.name,
+          ...(scope === 'daily_plan_reports' ? { staffId: auth.user.id } : {}),
+          updatedAt: nowIso,
+        };
         next = [stamped, ...current].slice(0, 500);
       }
       await writeSetting(SETTING_KEY(scope), next, auth.user.id);

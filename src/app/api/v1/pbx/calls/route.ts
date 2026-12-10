@@ -70,7 +70,16 @@ export async function GET(req: Request) {
   let syncedCount = 0;
   let syncError: string | null = null;
 
+  const isSupervisor =
+    auth.user.role === 'OWNER' ||
+    auth.user.role === 'OFFICE_ADMIN' ||
+    auth.user.role === 'TEAM_MANAGER' ||
+    auth.user.role === 'OPERATIONS_MANAGER';
+
   if (doSync) {
+    if (!isSupervisor) {
+      return NextResponse.json({ error: 'FORBIDDEN: PBX call history sync is restricted to Owners & Managers.' }, { status: 403 });
+    }
     const { creds, config } = await resolveZadarmaCredentials();
     if (!creds) {
       syncError = 'Cloud PBX credentials not configured.';
@@ -156,6 +165,7 @@ export async function GET(req: Request) {
   for (const c of rawActiveCalls) {
     const vMatch = resolveVaultMatchForCall(vaultIndex, c);
     if (!vMatch) {
+      if (!isSupervisor && c.staffUserId && c.staffUserId !== auth.user.id) continue;
       safeActiveCalls.push(c);
       continue;
     }
@@ -182,6 +192,7 @@ export async function GET(req: Request) {
   for (const r of rawCalls) {
     const vMatch = resolveVaultMatchForCall(vaultIndex, r);
     if (!vMatch) {
+      if (!isSupervisor && r.staffUserId !== auth.user.id) continue;
       safeCalls.push(r);
       continue;
     }

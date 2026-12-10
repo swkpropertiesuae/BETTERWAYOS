@@ -4,6 +4,7 @@ import { FlatList, Platform, TextInput, View } from 'react-native';
 
 import { Badge, Card, EmptyState, ErrorBanner, Row, Txt } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { Icon } from '@/components/icon';
 import { mapWebHrefToNativeRoute } from '@/lib/notifications-engine';
 import { fontFor, radius, space, useTheme } from '@/lib/theme';
@@ -17,6 +18,7 @@ interface Hit {
 
 export default function Search() {
   const t = useTheme();
+  const { user } = useAuth();
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,11 @@ export default function Search() {
       router.navigate({ pathname: '/pipeline', params: h.type === 'Enquiry' ? { view: 'leads' } : {} });
       return;
     }
-    const target = mapWebHrefToNativeRoute(h.href);
+    const target = mapWebHrefToNativeRoute(h.href, user?.id);
+    if (target === '/notifications' && !h.href.includes('notification')) {
+      router.navigate('/utilities' as never);
+      return;
+    }
     router.push(target as never);
   };
 

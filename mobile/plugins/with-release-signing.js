@@ -1,14 +1,24 @@
 // Signs Android release builds with the upload keystore supplied by CI env vars.
-// Without ANDROID_KEYSTORE_PATH the release build falls back to the debug key (local preview only).
+// Fails closed in CI or when BW_REQUIRE_RELEASE_SIGNING=true, or when keystore credentials are partially configured.
 const { withAppBuildGradle } = require('expo/config-plugins');
 
 const RELEASE_CONFIG = `
         release {
-            if (System.getenv('ANDROID_KEYSTORE_PATH')) {
-                storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
-                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('ANDROID_KEY_ALIAS')
-                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            def ksPath = System.getenv('ANDROID_KEYSTORE_PATH')
+            def ksPass = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            def keyAliasVal = System.getenv('ANDROID_KEY_ALIAS')
+            def keyPass = System.getenv('ANDROID_KEY_PASSWORD')
+            def requireRelease = System.getenv('CI') == 'true' || System.getenv('BW_REQUIRE_RELEASE_SIGNING') == 'true'
+            if (ksPath) {
+                if (!ksPass || !keyAliasVal || !keyPass) {
+                    throw new GradleException('ANDROID_KEYSTORE_PATH is set but ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, or ANDROID_KEY_PASSWORD is missing.')
+                }
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias keyAliasVal
+                keyPassword keyPass
+            } else if (requireRelease) {
+                throw new GradleException('ANDROID_KEYSTORE_PATH is required for CI/release Android builds (refusing debug signing fallback).')
             }
         }`;
 
@@ -19,7 +29,7 @@ module.exports = function withReleaseSigning(config) {
     src = src.replace(/signingConfigs\s*\{/, (m) => `${m}${RELEASE_CONFIG}`);
     src = src.replace(
       /(release\s*\{[^}]*?)signingConfig signingConfigs\.debug/,
-      "$1signingConfig System.getenv('ANDROID_KEYSTORE_PATH') ? signingConfigs.release : signingConfigs.debug",
+      "$1signingConfig (System.getenv('ANDROID_KEYSTORE_PATH') || System.getenv('CI') == 'true' || System.getenv('BW_REQUIRE_RELEASE_SIGNING') == 'true') ? signingConfigs.release : signingConfigs.debug",
     );
     if (!src.includes('signingConfigs.release :')) {
       throw new Error('with-release-signing: release buildType signingConfig not found in app/build.gradle');

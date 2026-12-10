@@ -67,6 +67,7 @@ export async function triggerWebsiteRevalidate(tag = 'betterway-cms'): Promise<{
         'x-betterway-signature': signCmsWebhookBody(body),
       },
       body,
+      redirect: 'error',
       signal: AbortSignal.timeout(4000),
     });
     return { triggered: res.ok, status: res.status };

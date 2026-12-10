@@ -144,9 +144,15 @@ export async function POST(req: Request) {
               }
             : null,
         },
-        { status: deduplicated ? 200 : 201 },
+        { status: deduplicated ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } },
       );
     }
+
+    const staffSafe = sanitizeCaseLoginForStaff(updated);
+    const webhookSafe = {
+      ...staffSafe,
+      clientPortal: { ...staffSafe.clientPortal, tempPasswordPreview: undefined },
+    };
 
     return NextResponse.json(
       {
@@ -156,9 +162,9 @@ export async function POST(req: Request) {
         caseRefId: updated.refId,
         analysis: latestMessage?.analysis ?? null,
         bankConversationIntel: updated.bankConversationIntel ?? null,
-        caseLogin: sanitizeCaseLoginForStaff(updated),
+        caseLogin: webhookSafe,
       },
-      { status: deduplicated ? 200 : 201 },
+      { status: deduplicated ? 200 : 201, headers: { 'Cache-Control': 'private, no-store' } },
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Unable to ingest inbound bank email';

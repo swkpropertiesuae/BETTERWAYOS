@@ -130,16 +130,23 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
   if (
     clean.startsWith('/os/coordinator') ||
     clean.startsWith('/os/pipeline') ||
+    clean.startsWith('/os/case-login') ||
     clean.startsWith('/os/crm') ||
     clean.startsWith('/os/sales') ||
     clean.startsWith('/pipeline')
   ) {
     return '/pipeline';
   }
+  if (clean.startsWith('/os/field-gps') || clean.startsWith('/field-duty')) return '/field-duty';
+  if (clean.startsWith('/os/field-reports') || clean.startsWith('/field-report')) return '/field-report';
   if (clean.startsWith('/os/digital-cards') || clean.startsWith('/digital-card')) return '/digital-card';
   if (clean.startsWith('/os/calculator') || clean.startsWith('/os/mortgage-desk') || clean.startsWith('/calculator')) return '/calculator';
   if (clean.startsWith('/os/tasks') || clean.startsWith('/tasks')) return '/tasks';
   if (clean.startsWith('/os/employees') || clean.startsWith('/os/staff-master') || clean.startsWith('/team')) return '/team';
+  if (clean.startsWith('/os/executive') || clean.startsWith('/os/place') || clean.startsWith('/os/corner')) return '/approvals';
+  if (clean.startsWith('/os/utilities') || clean.startsWith('/os/master-log') || clean.startsWith('/os/ai') || clean.startsWith('/os/documents')) {
+    return '/utilities';
+  }
   if (clean.startsWith('/os/office') || clean.startsWith('/office/')) {
     if (clean.includes('warning')) return '/office/warnings';
     if (clean.includes('commission')) return '/office/commissions';

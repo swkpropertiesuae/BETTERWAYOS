@@ -152,7 +152,7 @@ export default function SalesAndServicesPage() {
                     className="h-9 px-3 rounded-full bg-[#0B2A22] border border-white/15 text-xs text-white font-bold"
                   >
                     {data.cases.slice(0, 20).map((c, idx) => (
-                      <option key={c.id} value={idx} className="text-black">
+                      <option key={c.id} value={idx} className="bg-[#0d192b] text-white">
                         {c.case_code} · {c.borrower_name}
                       </option>
                     ))}

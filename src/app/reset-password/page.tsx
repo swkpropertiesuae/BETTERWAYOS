@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AuthAlert, AuthCard, authButtonCls, authInputCls, authLabelCls } from '@/components/auth/AuthCard';
 
@@ -14,8 +14,13 @@ export default function ResetPasswordPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  // Survives React StrictMode's effect re-run, which would otherwise see the already-stripped URL.
+  const tokenRef = useRef<string | null>(null);
   useEffect(() => {
-    const t = new URLSearchParams(window.location.search).get('token') || '';
+    if (tokenRef.current === null) {
+      tokenRef.current = new URLSearchParams(window.location.search).get('token') || '';
+    }
+    const t = tokenRef.current;
     setToken(t);
     // Keep the secret out of the address bar, history and any later page's Referer.
     window.history.replaceState(null, '', '/reset-password');

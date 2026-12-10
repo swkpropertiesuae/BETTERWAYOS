@@ -352,6 +352,13 @@ export default function ClientApplicationPortalPage() {
     setApplication(null);
     setDocTab('main_applicant');
     setBanner(null);
+    setRefId('');
+    setTempPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setLoginPassword('');
+    setNoteDraft('');
+    setAuthError(null);
   };
 
   const handleUploadFile = async (doc: CaseLoginDocument, file: File | null) => {

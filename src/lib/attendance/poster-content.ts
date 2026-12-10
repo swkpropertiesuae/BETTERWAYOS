@@ -105,7 +105,7 @@ export const POSTER_OS_WORKFLOW: readonly PosterWorkflowStep[] = [
     num: '03',
     title: 'Client → Case Login & Portal',
     tag: 'BW-LGN-YYYY',
-    detail: 'Open a Case Login with mandatory Co-Borrower 1:1 parity & official work emails. The isolated Client Portal (/portal) auto-provisions for uploads.',
+    detail: 'Open a Case Login with official work emails (plus optional Co-Borrower 1:1 parity when a joint applicant is added). The isolated Client Portal (/portal) auto-provisions for uploads.',
   },
   {
     num: '04',

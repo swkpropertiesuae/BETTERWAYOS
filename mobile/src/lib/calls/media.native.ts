@@ -35,29 +35,29 @@ async function ensureAndroidCallPermissions(video: boolean): Promise<void> {
   }
 }
 
-// One stream URL per camera track, so re-renders don't recreate the video surface.
-const urlByTrack = new Map<string, string>();
-const streamUrlOf = (p: Participant): string | null => {
-  const pub = p.getTrackPublication(Track.Source.Camera);
-  const track = pub?.track;
-  if (!track || pub.isMuted) return null;
-  const key = track.mediaStreamTrack.id;
-  let url = urlByTrack.get(key);
-  if (!url) {
-    url = new MediaStream([track.mediaStreamTrack as unknown as RNMediaStreamTrack]).toURL();
-    urlByTrack.set(key, url);
-  }
-  return url;
-};
-
 /**
  * One member's side of a real-time LiveKit call (SFU): each device publishes one stream and
  * subscribes to remote streams, with built-in TURN relay for office/mobile networks.
  */
 export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string, h: CallMediaHandlers): CallMedia {
   const room = new Room({ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true });
+  // One stream URL per camera track (instance-scoped so concurrent/back-to-back calls never collide).
+  const urlByTrack = new Map<string, string>();
   let stopped = false;
   let audioSessionStarted = false;
+
+  const streamUrlOf = (p: Participant): string | null => {
+    const pub = p.getTrackPublication(Track.Source.Camera);
+    const track = pub?.track;
+    if (!track || pub.isMuted) return null;
+    const key = track.mediaStreamTrack.id;
+    let url = urlByTrack.get(key);
+    if (!url) {
+      url = new MediaStream([track.mediaStreamTrack as unknown as RNMediaStreamTrack]).toURL();
+      urlByTrack.set(key, url);
+    }
+    return url;
+  };
 
   const dropTrackUrl = (track?: { mediaStreamTrack?: { id?: string } }) => {
     const id = track?.mediaStreamTrack?.id;
@@ -137,6 +137,7 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
         );
       }
       if (stopped) {
+        room.removeAllListeners();
         await room.disconnect().catch(() => {});
         await cleanupAudioSession();
         return;
@@ -146,12 +147,14 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
       try {
         await room.localParticipant.setMicrophoneEnabled(true);
         if (stopped) {
+          room.removeAllListeners();
           await room.disconnect().catch(() => {});
           await cleanupAudioSession();
           return;
         }
         if (call.video) await room.localParticipant.setCameraEnabled(true, { facingMode: 'user' });
       } catch (err) {
+        room.removeAllListeners();
         await room.disconnect().catch(() => {});
         await cleanupAudioSession();
         const msg = err instanceof Error ? err.message : '';
@@ -166,6 +169,7 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
         );
       }
       if (stopped) {
+        room.removeAllListeners();
         await room.disconnect().catch(() => {});
         await cleanupAudioSession();
         return;
@@ -190,6 +194,7 @@ export function createCallMedia(call: CallRecord, lk: LiveKitJoin, meId: string,
     async stop() {
       if (stopped) return;
       stopped = true;
+      room.removeAllListeners();
       h.onPeers([]);
       h.onLocalStream(null);
       urlByTrack.clear();

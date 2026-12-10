@@ -202,6 +202,10 @@ export async function sendWhatsAppCloudText(args: {
       error: 'WhatsApp Business Cloud API is not configured yet. Add Phone Number ID & Access Token in Inside Settings.',
     };
   }
+  const cleanPhoneNumberId = config.phoneNumberId.trim();
+  if (!/^\d{5,32}$/.test(cleanPhoneNumberId)) {
+    return { ok: false, error: 'Invalid Meta WhatsApp Phone Number ID format.' };
+  }
   const toDigits = args.toPhoneE164.replace(/\D+/g, '');
   if (toDigits.length < 8) {
     return { ok: false, error: 'Invalid destination WhatsApp phone number.' };
@@ -221,7 +225,7 @@ export async function sendWhatsAppCloudText(args: {
       payload.context = { message_id: args.replyToWamid.trim() };
     }
 
-    const res = await fetch(`https://graph.facebook.com/${WA_GRAPH_VERSION}/${config.phoneNumberId}/messages`, {
+    const res = await fetch(`https://graph.facebook.com/${WA_GRAPH_VERSION}/${cleanPhoneNumberId}/messages`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${config.accessToken}`,
@@ -269,12 +273,20 @@ export async function testWhatsAppCloudConnection(override?: {
       error: 'Phone Number ID and Permanent Access Token are required to test WhatsApp Cloud API.',
     };
   }
+  if (!/^\d{5,32}$/.test(phoneNumberId)) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - started,
+      error: 'Phone Number ID must be a numeric Meta WhatsApp identifier (5–32 digits).',
+    };
+  }
   try {
     const res = await fetch(
       `https://graph.facebook.com/${WA_GRAPH_VERSION}/${phoneNumberId}?fields=display_phone_number,verified_name,quality_rating`,
       {
         headers: { Authorization: `Bearer ${accessToken}` },
         cache: 'no-store',
+        redirect: 'error',
         signal: AbortSignal.timeout(WA_TIMEOUT_MS),
       },
     );

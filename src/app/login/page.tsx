@@ -73,7 +73,8 @@ export default function LoginPage() {
       await refreshUser();
       let dest = '/os';
       try {
-        const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+        // eslint-disable-next-line no-control-regex
+ const nextParam = (new URLSearchParams(window.location.search).get('next') || '').replace(/[\u0000-\u001f\u007f]/g, '');
         if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')) {
           dest = nextParam;
         }
@@ -303,7 +304,8 @@ export default function LoginPage() {
                     }
                     let dest = '/os';
                     try {
-                      const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+                      // eslint-disable-next-line no-control-regex
+ const nextParam = (new URLSearchParams(window.location.search).get('next') || '').replace(/[\u0000-\u001f\u007f]/g, '');
                       if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')) {
                         dest = nextParam;
                       }
@@ -329,7 +331,8 @@ export default function LoginPage() {
                       await refreshUser();
                       let dest = '/os';
                       try {
-                        const nextParam = new URLSearchParams(window.location.search).get('next') || '';
+                        // eslint-disable-next-line no-control-regex
+ const nextParam = (new URLSearchParams(window.location.search).get('next') || '').replace(/[\u0000-\u001f\u007f]/g, '');
                         if (nextParam.startsWith('/') && !nextParam.startsWith('//') && !nextParam.includes('\\')) {
                           dest = nextParam;
                         }

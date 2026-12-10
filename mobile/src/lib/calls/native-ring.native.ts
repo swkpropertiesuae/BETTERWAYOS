@@ -27,6 +27,16 @@ interface NativeCall {
   stopWatch?: () => void;
 }
 const byCall = new Map<string, NativeCall>();
+// Sessions intentionally ended by this app (answeredElsewhere, remoteEnded, endNativeCall)
+// so the asynchronous system CallEnded callback does not send a spurious decline/end to the server.
+const suppressedSessions = new Set<string>();
+const suppressSessionEnd = (sessionId: string) => {
+  suppressedSessions.add(sessionId);
+  if (suppressedSessions.size > 64) {
+    const oldest = suppressedSessions.values().next().value;
+    if (oldest) suppressedSessions.delete(oldest);
+  }
+};
 let tokenSynced = false;
 let muteHandler: ((muted: boolean) => void) | null = null;
 let pendingAnswer: string | null = null;
@@ -56,6 +66,7 @@ function watchRinging(callId: string, sessionId: string) {
     if (mine) {
       n.stopWatch?.();
       byCall.delete(callId);
+      suppressSessionEnd(sessionId);
       void Calls.reportCallEnded(sessionId, res.call.status === 'missed' ? 'unanswered' : 'remoteEnded');
     }
   };
@@ -101,11 +112,15 @@ export function initNativeRing() {
   });
 
   Calls.addCallEndedListener(({ id, session }) => {
+    if (suppressedSessions.delete(id)) return;
     const entry = findBySession(id);
     const callId = entry?.[0] ?? serverCallIdOf(session);
     if (!callId) return;
+    const active = byCall.get(callId);
+    // Never decline/end a live answered call because a stale ringing session closed.
+    if (active && active.answered && active.sessionId !== id) return;
     entry?.[1].stopWatch?.();
-    byCall.delete(callId);
+    if (!active || active.sessionId === id) byCall.delete(callId);
     // Declined or hung up on the system screen (or lock screen): tell the server. Idempotent if we started it.
     const action = entry?.[1].answered || session.origin !== 'incoming' ? 'end' : 'decline';
     void ensureColdStartAuth()
@@ -131,6 +146,7 @@ export async function ensureNativeCall(callId: string, displayName: string, vide
   if (n) {
     n.stopWatch?.();
     byCall.delete(callId);
+    suppressSessionEnd(n.sessionId);
     await Calls.reportCallEnded(n.sessionId, 'answeredElsewhere').catch(() => {});
   }
   // The participant id carries the server call id so it survives an app restart mid-call.
@@ -162,6 +178,7 @@ export async function endNativeCall(callId: string, remote: boolean) {
   if (!n) return;
   byCall.delete(callId);
   n.stopWatch?.();
+  suppressSessionEnd(n.sessionId);
   if (remote) await Calls.reportCallEnded(n.sessionId, n.answered ? 'remoteEnded' : 'unanswered').catch(() => {});
   else await Calls.endCall(n.sessionId).catch(() => {});
 }

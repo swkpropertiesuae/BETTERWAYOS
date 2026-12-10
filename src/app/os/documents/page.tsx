@@ -260,20 +260,25 @@ export default function DocumentStudioPage() {
   const autoFillFromLead = (lead: any) => {
     if (!lead) return;
     const today = todayDubaiIso();
+    const fullName = lead.contact_name || lead.full_name || lead.name || '';
+    const phone = lead.contact_phone || lead.phone || '';
+    const email = lead.contact_email || lead.email || '';
+    const propVal = lead.property_price_aed ?? lead.property_value_aed;
+    const reqLoan = lead.requested_loan_aed ?? lead.loan_amount_aed;
     setFieldValues((prev) => ({
       ...prev,
-      Applicant_Full_Name: lead.full_name || lead.name || '',
-      Applicant_Mobile_No: lead.phone || '',
-      Official_Email_ID: lead.email || '',
+      Applicant_Full_Name: fullName,
+      Applicant_Mobile_No: phone,
+      Official_Email_ID: email,
       Property_Community: lead.community || lead.property_type || '',
-      Property_Value_AED: lead.property_value_aed ? Number(lead.property_value_aed).toLocaleString('en-US') : '',
-      Requested_Loan_AED: lead.loan_amount_aed ? Number(lead.loan_amount_aed).toLocaleString('en-US') : '',
+      Property_Value_AED: propVal ? Number(propVal).toLocaleString('en-US') : '',
+      Requested_Loan_AED: reqLoan ? Number(reqLoan).toLocaleString('en-US') : '',
       Monthly_Salary_AED: lead.monthly_income_aed ? Number(lead.monthly_income_aed).toLocaleString('en-US') : '',
       Advisor_Name: user?.name || '',
       Mandate_Date: today,
       Proposal_Date: today,
     }));
-    toast(`Auto-filled fields from ${lead.full_name || lead.name || 'Lead'}`);
+    toast(`Auto-filled fields from ${fullName || 'Lead'}`);
   };
 
   const filteredTemplates = useMemo(() => {
@@ -937,12 +942,12 @@ export default function DocumentStudioPage() {
                     const found = leads.find((l) => String(l.id) === val);
                     if (found) autoFillFromLead(found);
                   }}
-                  className="h-9 rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] px-3 text-xs font-bold text-[var(--bw-primary-ink)]"
+                  className="h-9 rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-card)] px-3 text-xs font-bold text-[var(--bw-primary-ink)]"
                 >
                   <option value="">Auto-fill from Lead…</option>
                   {leads.slice(0, 25).map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.full_name || l.name}
+                      {l.contact_name || l.full_name || l.name || l.reference_code || 'Lead'}
                     </option>
                   ))}
                 </select>

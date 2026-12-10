@@ -322,18 +322,27 @@ function isSafePublicHttpsWebsiteUrl(candidate: string): boolean {
     if (u.protocol !== 'https:') return false;
     if (u.username || u.password) return false;
     const host = u.hostname.toLowerCase();
-    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    if (
+      !host ||
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host === 'metadata.goog' ||
+      host.startsWith('[') ||
+      host.includes(':') ||
+      /^\d+$/.test(host)
+    ) {
       return false;
     }
     if (
-      host === '::1' ||
-      host === '[::1]' ||
       /^127\./.test(host) ||
       /^10\./.test(host) ||
       /^192\.168\./.test(host) ||
       /^169\.254\./.test(host) ||
       /^0\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
     ) {
       return false;
     }
@@ -380,10 +389,21 @@ export async function pingAndSyncWebsite(
     checkedAt: new Date().toISOString(),
   };
 
+  if (!isSafePublicHttpsWebsiteUrl(base)) {
+    health = {
+      reachable: false,
+      cmsConnected: false,
+      checkedAt: new Date().toISOString(),
+      error: 'Blocked unsafe website sync URL.',
+    };
+    return { config: cfg, health };
+  }
+
   try {
     const res = await fetch(`${base}/api/cms/live`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      redirect: 'error',
       signal: AbortSignal.timeout(5000),
     });
     const latencyMs = Date.now() - started;

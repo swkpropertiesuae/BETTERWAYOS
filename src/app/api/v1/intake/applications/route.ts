@@ -15,7 +15,11 @@ export async function POST(req: Request) {
   const rawText = await req.text();
   if (rawText.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'Payload too large.' }, { status: 413 });
 
-  const sig = verifyWebsiteSignature(rawText, req.headers.get('x-betterway-signature'));
+  const sig = verifyWebsiteSignature(
+    rawText,
+    req.headers.get('x-betterway-signature'),
+    req.headers.get('x-betterway-timestamp'),
+  );
   if (!sig.ok) return NextResponse.json({ error: sig.error }, { status: sig.status });
 
   // The website relays the applicant's IP with a signature (see websiteRelayedClientIp).

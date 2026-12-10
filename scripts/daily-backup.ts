@@ -19,18 +19,20 @@ async function main() {
   fs.writeFileSync(xlsxPath, result.buffer);
   fs.writeFileSync(jsonPath, JSON.stringify(result.snapshotJson, null, 2), 'utf8');
 
-  let cloudStoragePath: string | null = null;
-  try {
-    await db.storage.createBucket('daily-backups', { public: false }).catch(() => {});
-    const { error } = await db.storage.from('daily-backups').upload(result.filename, result.buffer, {
-      contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      upsert: true,
-    });
-    if (!error) cloudStoragePath = `supabase://daily-backups/${result.filename}`;
-  } catch {
-    /* optional */
+  // Ensure private cloud bucket exists; ignore "already exists" errors only.
+  const { error: bucketErr } = await db.storage.createBucket('daily-backups', { public: false });
+  if (bucketErr && !/already exists|duplicate/i.test(bucketErr.message)) {
+    throw new Error(`Daily backup bucket creation failed: ${bucketErr.message}`);
   }
-  const cloudUploaded = Boolean(cloudStoragePath);
+
+  const { error: uploadErr } = await db.storage.from('daily-backups').upload(result.filename, result.buffer, {
+    contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    upsert: true,
+  });
+  if (uploadErr) {
+    throw new Error(`Daily backup cloud upload failed: ${uploadErr.message}`);
+  }
+  const cloudStoragePath = `supabase://daily-backups/${result.filename}`;
 
   const { error: auditErr } = await db.from('audit_events').insert({
     actor_id: 'SYSTEM_CRON',
@@ -51,7 +53,7 @@ async function main() {
     },
   });
   if (auditErr) {
-    console.error('[daily-backup] audit_events insert failed:', auditErr.message);
+    throw new Error(`Daily backup audit log insert failed: ${auditErr.message}`);
   }
 
   console.log(
@@ -64,7 +66,7 @@ async function main() {
         totalRows: result.totalRows,
         sizeBytes: result.buffer.length,
         sha256: result.sha256,
-        cloudUploaded,
+        cloudUploaded: true,
         cloudStoragePath,
       },
       null,

@@ -263,9 +263,11 @@ export default function Thread() {
           uploaded.map((u) => ({
             id: u.id,
             name: u.name,
-            mimeType: 'audio/mp4',
+            mimeType: u.mimeType || 'audio/mp4',
+            sizeBytes: u.sizeBytes,
             scope: 'inside-chat',
             entityId,
+            downloadUrl: u.downloadUrl ?? undefined,
           })),
         );
     } catch (err) {
@@ -303,8 +305,11 @@ export default function Thread() {
         uploaded.map((u) => ({
           id: u.id,
           name: u.name,
+          mimeType: u.mimeType,
+          sizeBytes: u.sizeBytes,
           scope: 'inside-chat',
           entityId,
+          downloadUrl: u.downloadUrl ?? undefined,
         })),
       );
     } catch (err) {

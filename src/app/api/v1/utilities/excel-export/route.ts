@@ -107,12 +107,31 @@ export async function GET(req: Request) {
   } else if (spec.exportEntity === 'leads') {
     let q = db.from('leads').select('reference_code,contact_name,contact_phone,source_channel,assigned_to,status,received_date_dubai,notes').eq('deleted_soft', false);
     if (caps.pipelineScope === 'OWN') q = q.eq('assigned_to', auth.user.id);
-    const [{ data }, unifiedLeads, vaultIdx] = await Promise.all([
+    const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+    let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>> = {
+      byTail: new Map(),
+      byId: new Map(),
+      byLegacyId: new Map(),
+      all: [],
+    };
+    let vaultFailed = false;
+    const [{ data }, unifiedLeads] = await Promise.all([
       q.limit(2000),
       listUnifiedLeadsForUser(auth.user).catch(() => []),
-      buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
+      buildVaultPhoneIndex()
+        .then((idx) => {
+          vaultIdx = idx;
+        })
+        .catch(() => {
+          vaultFailed = true;
+        }),
     ]);
-    const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+    if (vaultFailed && !vaultPrivileged) {
+      return NextResponse.json(
+        { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Lead Vault privacy shield before export.' },
+        { status: 503 },
+      );
+    }
     const seenRefs = new Set<string>();
     for (const ul of unifiedLeads) {
       if (!vaultPrivileged && matchPhoneInVaultIndex(vaultIdx, ul.contact_phone)) continue;

@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { triggerWebsiteRevalidate } from '@/lib/cms/service';
+import { withSharedLock } from '@/lib/office/store';
 import {
   getDefaultLiveRatesSnapshot,
   resolveLiveBankMatrix,
@@ -42,6 +43,30 @@ function isValidRate(v: unknown): v is number {
 
 function round6(v: number): number {
   return Math.round(v * 1_000_000) / 1_000_000;
+}
+
+/**
+ * Safely merges partial incoming EIBOR tenors onto a baseline snapshot without letting
+ * `undefined` or invalid fields overwrite previously verified tenors (e.g. overnight / 1W).
+ */
+export function mergeEiborTenors(
+  base: LiveEiborTenors,
+  incoming?: Partial<LiveEiborTenors> | null,
+): LiveEiborTenors {
+  if (!incoming) return { ...base };
+  return {
+    asOfDate: incoming.asOfDate || base.asOfDate,
+    valueDate: incoming.valueDate || base.valueDate,
+    baseRatePct: isValidRate(incoming.baseRatePct) ? round6(incoming.baseRatePct) : base.baseRatePct,
+    overnight: isValidRate(incoming.overnight) ? round6(incoming.overnight) : base.overnight,
+    oneWeek: isValidRate(incoming.oneWeek) ? round6(incoming.oneWeek) : base.oneWeek,
+    oneMonth: isValidRate(incoming.oneMonth) ? round6(incoming.oneMonth) : base.oneMonth,
+    threeMonth: isValidRate(incoming.threeMonth) ? round6(incoming.threeMonth) : base.threeMonth,
+    sixMonth: isValidRate(incoming.sixMonth) ? round6(incoming.sixMonth) : base.sixMonth,
+    oneYear: isValidRate(incoming.oneYear) ? round6(incoming.oneYear) : base.oneYear,
+    source: incoming.source || base.source,
+    fetchedAtIso: incoming.fetchedAtIso || base.fetchedAtIso,
+  };
 }
 
 function formatValidYmd(year: number, month: number, day: number): string | null {
@@ -193,14 +218,15 @@ export function parseExternalEiborJson(payload: unknown, defaultBaseRatePct = 3.
     const mapped: Partial<LiveEiborTenors> = { baseRatePct: defaultBaseRatePct };
     for (const item of entries) {
       const label = String(item.Title || item.Category || item.Symbol || item.tenor || '').toLowerCase();
-      const val = Number(item.LatestValue ?? item.Value ?? item.value ?? item.rate);
+      const val = Number(item.LatestValue ?? item.Value ?? item.Last ?? item.value ?? item.rate);
       if (!isValidRate(val)) continue;
-      if (label.includes('3 month') || label.includes('3m') || label.includes('interbank')) mapped.threeMonth = round6(val);
-      else if (label.includes('1 month') || label.includes('1m')) mapped.oneMonth = round6(val);
-      else if (label.includes('6 month') || label.includes('6m')) mapped.sixMonth = round6(val);
-      else if (label.includes('1 year') || label.includes('12m') || label.includes('1y')) mapped.oneYear = round6(val);
-      else if (label.includes('1 week') || label.includes('1w')) mapped.oneWeek = round6(val);
+      if (label.includes('3 month') || /\b3\s*m\b/.test(label)) mapped.threeMonth = round6(val);
+      else if (label.includes('1 month') || /\b1\s*m\b/.test(label)) mapped.oneMonth = round6(val);
+      else if (label.includes('6 month') || /\b6\s*m\b/.test(label)) mapped.sixMonth = round6(val);
+      else if (label.includes('1 year') || /\b12\s*m\b/.test(label) || /\b1\s*y\b/.test(label)) mapped.oneYear = round6(val);
+      else if (label.includes('1 week') || /\b1\s*w\b/.test(label)) mapped.oneWeek = round6(val);
       else if (label.includes('overnight') || label.includes('o/n')) mapped.overnight = round6(val);
+      else if (label.includes('interbank') && mapped.threeMonth == null) mapped.threeMonth = round6(val);
       else if (label.includes('base') || label.includes('interest rate')) mapped.baseRatePct = round6(val);
       const dt = normalizeCbuaeDate(String(item.LatestValueDate || item.DateTime || item.date || ''));
       if (dt) mapped.asOfDate = dt;
@@ -494,7 +520,12 @@ export interface LiveEiborFetchResult {
 export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEiborFetchResult> {
   const attempts: Array<{ provider: string; status: string }> = [];
 
-  const tryFetchText = async (url: string, headers: Record<string, string> = {}, timeoutMs = 6500) => {
+  const tryFetchText = async (
+    url: string,
+    headers: Record<string, string> = {},
+    timeoutMs = 6500,
+    rejectRedirects = false,
+  ) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -506,6 +537,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
           ...headers,
         },
         cache: 'no-store',
+        redirect: rejectRedirects ? 'error' : 'follow',
         signal: controller.signal,
       });
       if (!res.ok) return { ok: false as const, status: `HTTP ${res.status}` };
@@ -514,11 +546,24 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
     } catch (err: unknown) {
       return {
         ok: false as const,
-        status: err instanceof Error ? err.message.slice(0, 60) : 'network error',
+        status: err instanceof Error && err.name === 'AbortError' ? 'timeout' : 'network error',
       };
     } finally {
       clearTimeout(timer);
     }
+  };
+
+  const tryParseGenericEibor = (text: string): Partial<LiveEiborTenors> | null => {
+    const trimmed = text.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        const parsedJson = parseExternalEiborJson(JSON.parse(trimmed), prevBaseRatePct);
+        if (parsedJson && isValidRate(parsedJson.threeMonth)) return parsedJson;
+      } catch {
+        /* fall through to HTML/CSV parsers */
+      }
+    }
+    return parseCbuaeEiborHtml(text, prevBaseRatePct) ?? parseCbuaeEiborCsv(text, prevBaseRatePct);
   };
 
   // 1. Licensed Enterprise EIBOR API (LSEG/Refinitiv proxy or custom JSON feed)
@@ -526,9 +571,9 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
   if (customUrl && /^https:\/\//i.test(customUrl)) {
     const apiKey = process.env.BW_EIBOR_API_KEY?.trim();
     const hdrs: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}`, 'x-api-key': apiKey } : {};
-    const res = await tryFetchText(customUrl, hdrs);
+    const res = await tryFetchText(customUrl, hdrs, 6500, true);
     if (res.ok) {
-      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct) ?? parseCbuaeEiborCsv(res.text, prevBaseRatePct);
+      const parsed = tryParseGenericEibor(res.text);
       if (parsed && isValidRate(parsed.threeMonth)) {
         attempts.push({ provider: 'Licensed Enterprise EIBOR API', status: 'OK' });
         return {
@@ -550,7 +595,7 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
   const teKey = process.env.BW_TRADING_ECONOMICS_KEY?.trim();
   if (teKey) {
     const teUrl = `https://api.tradingeconomics.com/country/united%20arab%20emirates?c=${encodeURIComponent(teKey)}&f=json`;
-    const res = await tryFetchText(teUrl);
+    const res = await tryFetchText(teUrl, {}, 6500, true);
     if (res.ok) {
       try {
         const parsed = parseExternalEiborJson(JSON.parse(res.text), prevBaseRatePct);
@@ -626,12 +671,15 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
       if (!bestMirror || parsed.asOfDate > (bestMirror.eibor.asOfDate || '')) {
         bestMirror = { provider: 'CBUAE Official Mirror (FCMB UAE)', eibor: parsed };
       } else if (parsed.asOfDate === bestMirror.eibor.asOfDate) {
-        // Merge official valueDate & full 6-decimal precision when both mirrors match the same fixing date
+        // Merge official valueDate & full 6-decimal precision without clobbering defined tenors with undefined
+        const definedParsed = Object.fromEntries(
+          Object.entries(parsed).filter(([, v]) => v !== undefined),
+        ) as Partial<LiveEiborTenors>;
         bestMirror = {
           provider: 'CBUAE Verified UAE Mirrors',
           eibor: {
             ...bestMirror.eibor,
-            ...parsed,
+            ...definedParsed,
             valueDate: parsed.valueDate || bestMirror.eibor.valueDate,
           },
         };
@@ -708,9 +756,9 @@ export async function fetchLiveCbuaeEibor(prevBaseRatePct = 3.9): Promise<LiveEi
   // 5. Optional custom fallback feed URL
   const fallbackUrl = process.env.BW_EIBOR_FALLBACK_URL?.trim();
   if (fallbackUrl && /^https:\/\//i.test(fallbackUrl)) {
-    const res = await tryFetchText(fallbackUrl);
+    const res = await tryFetchText(fallbackUrl, {}, 6500, true);
     if (res.ok) {
-      const parsed = parseCbuaeEiborHtml(res.text, prevBaseRatePct) ?? parseCbuaeEiborCsv(res.text, prevBaseRatePct);
+      const parsed = tryParseGenericEibor(res.text);
       if (parsed && isValidRate(parsed.threeMonth)) {
         attempts.push({ provider: 'Configured EIBOR Fallback Feed', status: 'OK' });
         return {
@@ -900,12 +948,11 @@ export async function syncLiveEiborIfStale(options?: {
         return { snapshot: head, history, synced: true, published: false, liveResult: liveRes };
       }
 
-      const mergedEibor: LiveEiborTenors = {
-        ...head.eibor,
+      const mergedEibor = mergeEiborTenors(head.eibor, {
         ...liveRes.eibor,
         asOfDate: incomingDate,
         fetchedAtIso: nowIso,
-      };
+      });
 
       if (!hasEiborChanged(head.eibor, mergedEibor)) {
         await saveRatesAutoSyncConfig({
@@ -970,19 +1017,21 @@ export async function saveLiveRatesHistory(history: LiveRatesSnapshot[]): Promis
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
     return false;
   }
-  try {
-    const db = await getSupabaseAdmin();
-    const trimmed = history.slice(0, 50); // retain last 50 immutable snapshots
-    const { error } = await db
-      .from('app_settings')
-      .upsert(
-        { key: LIVE_RATES_HISTORY_KEY, value: trimmed, updated_at: new Date().toISOString() },
-        { onConflict: 'key' },
-      );
-    return !error;
-  } catch {
-    return false;
-  }
+  return withSharedLock('live_rates_history', async () => {
+    try {
+      const db = await getSupabaseAdmin();
+      const trimmed = history.slice(0, 50); // retain last 50 immutable snapshots
+      const { error } = await db
+        .from('app_settings')
+        .upsert(
+          { key: LIVE_RATES_HISTORY_KEY, value: trimmed, updated_at: new Date().toISOString() },
+          { onConflict: 'key' },
+        );
+      return !error;
+    } catch {
+      return false;
+    }
+  });
 }
 
 export async function loadRatesAutoSyncConfig(): Promise<RatesAutoSyncConfig> {
@@ -1021,40 +1070,30 @@ export async function loadRatesAutoSyncConfig(): Promise<RatesAutoSyncConfig> {
 }
 
 export async function saveRatesAutoSyncConfig(patch: Partial<RatesAutoSyncConfig>): Promise<RatesAutoSyncConfig> {
-  const current = await loadRatesAutoSyncConfig();
-  const next: RatesAutoSyncConfig = { ...current, ...patch };
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
-    try {
-      const db = await getSupabaseAdmin();
-      await db
-        .from('app_settings')
-        .upsert(
-          { key: LIVE_RATES_AUTOSYNC_KEY, value: next, updated_at: new Date().toISOString() },
-          { onConflict: 'key' },
-        );
-    } catch {
-      /* non-fatal */
+  return withSharedLock('live_rates_autosync', async () => {
+    const current = await loadRatesAutoSyncConfig();
+    const next: RatesAutoSyncConfig = { ...current, ...patch };
+    if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+      try {
+        const db = await getSupabaseAdmin();
+        await db
+          .from('app_settings')
+          .upsert(
+            { key: LIVE_RATES_AUTOSYNC_KEY, value: next, updated_at: new Date().toISOString() },
+            { onConflict: 'key' },
+          );
+      } catch {
+        /* non-fatal */
+      }
     }
-  }
-  return next;
+    return next;
+  });
 }
 
 export const LIVE_RATES_DRAFT_PREFIX = 'live_market_rates_draft:';
-let rateDraftMutex: Promise<unknown> = Promise.resolve();
 
 async function withRateDraftLock<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = rateDraftMutex;
-  let release!: () => void;
-  const current = new Promise<void>((res) => {
-    release = res;
-  });
-  rateDraftMutex = prev.then(() => current, () => current);
-  await prev.catch(() => undefined);
-  try {
-    return await fn();
-  } finally {
-    release();
-  }
+  return withSharedLock('live_rates_drafts', fn);
 }
 
 export async function loadPendingRateDrafts(): Promise<PendingRateDraft[]> {

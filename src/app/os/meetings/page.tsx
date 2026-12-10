@@ -120,6 +120,7 @@ export default function MeetingsPage() {
 
   // Active in-house WebRTC call state
   const [activeRoom, setActiveRoom] = useState<MeetingRoom | null>(null);
+  const autoJoinedRoomRef = useRef<string | null>(null);
   const [peerId] = useState(() => `peer_${Math.random().toString(36).slice(2, 10)}`);
   const [audioMuted, setAudioMuted] = useState(false);
   const [videoOff, setVideoOff] = useState(false);
@@ -326,22 +327,30 @@ export default function MeetingsPage() {
 
   // Auto-join room from ?room=<id> notification link (once per room id so leaving never loops)
   useEffect(() => {
-    if (!initialRoomId || activeRoomId || rooms.length === 0 || autoJoinedRef.current === initialRoomId) return;
+    if (!initialRoomId || activeRoomId || rooms.length === 0) return;
+    if (autoJoinedRoomRef.current === initialRoomId) return; // one attempt per link; no retry loop on failure
     const target = rooms.find((r) => r.id === initialRoomId);
     if (target && target.provider === 'inhouse') {
-      autoJoinedRef.current = initialRoomId;
+      autoJoinedRoomRef.current = initialRoomId;
       void joinInhouseRoom(target);
     }
   }, [initialRoomId, rooms, activeRoomId, joinInhouseRoom]);
 
+  const mediaFlagsRef = useRef({ audioMuted, videoOff, screenSharing, handRaised });
+  useEffect(() => {
+    mediaFlagsRef.current = { audioMuted, videoOff, screenSharing, handRaised };
+  }, [audioMuted, videoOff, screenSharing, handRaised]);
+
   // Attach local stream to video element when mounted (never clobber active screen share)
   useEffect(() => {
     if (activeRoomId && !screenSharing && localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+      if (localVideoRef.current.srcObject !== localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
     }
   }, [activeRoomId, videoOff, screenSharing]);
 
-  // Call timer
+  // Call timer (keyed on activeRoomId so 2.5s presence refreshes do not reset the 1s interval)
   useEffect(() => {
     if (!activeRoomId) return;
     const iv = setInterval(() => setElapsedSec((s) => s + 1), 1000);
@@ -353,10 +362,13 @@ export default function MeetingsPage() {
     if (!activeRoomId) return;
     const roomId = activeRoomId;
     let alive = true;
+    let inFlight = false;
 
     const tick = async () => {
-      if (!alive || activeRoomIdRef.current !== roomId) return;
+      if (!alive || inFlight || activeRoomIdRef.current !== roomId) return;
+      inFlight = true;
       try {
+        const flags = mediaFlagsRef.current;
         // 1. Heartbeat our presence
         await fetch(`/api/v1/meetings/${encodeURIComponent(roomId)}/signal`, {
           method: 'POST',
@@ -364,10 +376,10 @@ export default function MeetingsPage() {
           body: JSON.stringify({
             action: 'heartbeat',
             peerId,
-            audioMuted,
-            videoOff,
-            screenSharing,
-            handRaised,
+            audioMuted: flags.audioMuted,
+            videoOff: flags.videoOff,
+            screenSharing: flags.screenSharing,
+            handRaised: flags.handRaised,
           }),
         });
 
@@ -409,6 +421,8 @@ export default function MeetingsPage() {
         }
       } catch {
         /* ignore transient poll hiccup */
+      } finally {
+        inFlight = false;
       }
     };
 
@@ -418,7 +432,7 @@ export default function MeetingsPage() {
       alive = false;
       clearInterval(iv);
     };
-  }, [activeRoomId, peerId, audioMuted, videoOff, screenSharing, handRaised, ensurePeerConnection, sendSignal]);
+  }, [activeRoomId, peerId, ensurePeerConnection, sendSignal]);
 
   const toggleMic = () => {
     const next = !audioMuted;
@@ -1139,7 +1153,7 @@ export default function MeetingsPage() {
               />
             </label>
             <a
-              href={gmeetDraft || 'https://meet.google.com/new'}
+              href={/^https:\/\//i.test(gmeetDraft.trim()) ? gmeetDraft.trim() : 'https://meet.google.com/new'}
               target="_blank"
               rel="noreferrer noopener noreferrer"
               className="w-full bw-btn bw-btn-outline no-underline"
@@ -1178,7 +1192,7 @@ export default function MeetingsPage() {
               />
             </label>
             <a
-              href={zoomUrlDraft || 'https://zoom.us/start/videomeeting'}
+              href={/^https:\/\//i.test(zoomUrlDraft.trim()) ? zoomUrlDraft.trim() : 'https://zoom.us/start/videomeeting'}
               target="_blank"
               rel="noreferrer noopener noreferrer"
               className="w-full bw-btn bw-btn-outline no-underline"

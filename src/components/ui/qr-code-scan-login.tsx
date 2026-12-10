@@ -62,6 +62,7 @@ export function QrCodeScanLogin({
   const [view, setView] = useState<'qr' | 'password'>('qr');
   const [status, setStatus] = useState<QrLoginStatus>('loading');
   const [challengeId, setChallengeId] = useState('');
+  const [pollSecret, setPollSecret] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [approveUrl, setApproveUrl] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(120);
@@ -128,6 +129,7 @@ export function QrCodeScanLogin({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not generate QR code');
       setChallengeId(data.challengeId);
+      setPollSecret(typeof data.pollSecret === 'string' ? data.pollSecret : '');
       setQrDataUrl(data.qrDataUrl);
       setApproveUrl(data.approveUrl || '');
       const ttl = Number(data.ttlSeconds || 120);
@@ -167,6 +169,7 @@ export function QrCodeScanLogin({
       try {
         const res = await fetch(`/api/v1/auth/qr-session?challengeId=${encodeURIComponent(challengeId)}`, {
           cache: 'no-store',
+          headers: pollSecret ? { 'x-qr-poll-secret': pollSecret } : undefined,
         });
         if (!res.ok) return;
         const data = (await res.json()) as {
@@ -194,7 +197,7 @@ export function QrCodeScanLogin({
       }
     }, 2200);
     return () => clearInterval(id);
-  }, [challengeId, status]);
+  }, [challengeId, pollSecret, status]);
 
   const handlePwSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

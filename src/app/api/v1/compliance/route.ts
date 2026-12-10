@@ -203,7 +203,11 @@ export async function POST(req: Request) {
         .order('id', { ascending: true })
         .range(offset, offset + 999);
       if (!page || page.length === 0) break;
-      hit = page.find((s) => s.full_name.toLowerCase().includes(q) || q.includes(s.full_name.toLowerCase()));
+      hit = page.find((s) => {
+        const name = String(s.full_name || '').trim().toLowerCase();
+        if (name.length < 2) return false;
+        return name.includes(q) || q.includes(name);
+      });
       if (hit || page.length < 1000) break;
     }
     const allowedTypes = new Set(['KFS_SIGN', 'SANCTIONS_SCREEN', 'PDPL_CONSENT', 'GOAML_STR']);

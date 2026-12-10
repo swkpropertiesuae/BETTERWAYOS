@@ -43,7 +43,7 @@ const SELF_EMPLOYED_INFO_FIELDS = [
 
 function parseNumbersList(raw: string): number[] {
   return raw
-    .split(/[\n,;+\s]+/)
+    .split(/[\n;+\s]+/)
     .map((s) => s.trim().replace(/,/g, ''))
     .filter(Boolean)
     .map(Number)
@@ -110,7 +110,7 @@ export function CreditStatementSuiteTab() {
           month: m.month,
           creditsAed: m.sumAed,
           minBalanceAed: Math.round(dailyLowest * (ctoCurrency === 'USD' ? usdRate : 1)),
-          avgBalanceAed: dailyRes.ok ? Math.round(dailyRes.averageAed) : 25000,
+          avgBalanceAed: dailyRes.ok ? Math.round(dailyRes.averageAed) : 0,
         })),
       ),
     [ctoMonthlySums, dailyLowest, ctoCurrency, usdRate, dailyRes],

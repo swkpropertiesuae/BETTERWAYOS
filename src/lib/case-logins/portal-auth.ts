@@ -101,12 +101,17 @@ export function sanitizeCaseLoginForClient(record: CaseLoginRecord): ClientSafeC
     updatedAt: record.updatedAt,
     advisorName: record.createdByName,
     pipelineStage: record.pipelineStage,
-    stageHistory: record.stageHistory,
+    // Internal stage notes (owner briefings, bank RM mail) and staff ids never reach the client.
+    stageHistory: record.stageHistory.map(({ stage, updatedAt }) => ({ stage, updatedAt, updatedBy: '' })),
     propertyDetails: record.propertyDetails,
     mainApplicant: record.mainApplicant,
     coBorrower: record.coBorrower,
     // Storage keys stay server-side; the client only sees each slot's status and file name.
-    documents: record.documents.map(({ storagePath: _storagePath, ...doc }) => doc),
+    documents: record.documents.map((doc) => {
+      const copy = { ...doc };
+      delete copy.storagePath;
+      return copy;
+    }),
     notes: record.notes,
     bankApplications: (record.bankLogins ?? []).map((b) => ({ bankName: b.bankName, status: b.status, appliedAt: b.appliedAt })),
     portalActivated: record.clientPortal.activated,

@@ -22,6 +22,12 @@ jobs:
       BW_BACKEND_AUTH_EMAIL: ${{ secrets.BW_BACKEND_AUTH_EMAIL }}
       BW_BACKEND_AUTH_PASSWORD: ${{ secrets.BW_BACKEND_AUTH_PASSWORD }}
     steps:
+      - name: Verify Supabase backup secrets are configured
+        if: env.NEXT_PUBLIC_SUPABASE_URL == '' || env.SUPABASE_SERVICE_ROLE_KEY == ''
+        run: |
+          echo "::error title=Missing Supabase secrets::NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured for daily cloud backup."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -34,18 +40,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate 17-Sheet Master Excel & JSON Daily Backup
+      - name: Generate 17-Sheet Master Excel & Upload to Private Supabase Storage
+        # Backups contain client & staff PII and are stored exclusively in the private Supabase
+        # `daily-backups` bucket (never uploaded as unencrypted GitHub Actions artifacts).
         run: |
           if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
             echo "::error::Backup secrets are missing; refusing to report a green run without a backup."
             exit 1
           fi
           npx tsx scripts/daily-backup.ts
-
-      - name: Archive Daily Excel Backup (14-Day Retention — Minimized PII Window)
-        if: hashFiles('backups/daily/*.xlsx') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: betterway-daily-excel-backup-${{ github.run_number }}
-          path: backups/daily/
-          retention-days: 14

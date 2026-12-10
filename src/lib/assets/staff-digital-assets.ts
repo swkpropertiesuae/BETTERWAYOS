@@ -100,6 +100,15 @@ export function formatDisplayPhone(raw: string): string {
   return raw;
 }
 
+function escVCard(s: string): string {
+  return String(s || '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .trim();
+}
+
 /** RFC-6350 vCard (.vcf) for instant iPhone / Android "Save Contact" on NFC tap. */
 export function generateStaffVCard(staff: StaffProfileSeed): string {
   const parts = staff.name.trim().split(/\s+/);
@@ -107,21 +116,26 @@ export function generateStaffVCard(staff: StaffProfileSeed): string {
   const last = parts.slice(1).join(' ');
   const cardUrl = getStaffPublicCardUrl(staff);
   const cleanTel = staff.phone.replace(/[^\d+]/g, '');
+  const cleanEmail = String(staff.email || '').replace(/[\r\n\s]/g, '');
+  const safeLinkedIn =
+    staff.linkedin && /^https?:\/\//i.test(staff.linkedin.trim())
+      ? staff.linkedin.trim().replace(/[\r\n]/g, '')
+      : '';
 
   return [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    `N:${last};${first};;;`,
-    `FN:${staff.name}`,
-    `ORG:${BETTERWAY_WEBSITE_CORP_DATA.legalName}`,
-    `TITLE:${staff.designation}`,
+    `N:${escVCard(last)};${escVCard(first)};;;`,
+    `FN:${escVCard(staff.name)}`,
+    `ORG:${escVCard(BETTERWAY_WEBSITE_CORP_DATA.legalName)}`,
+    `TITLE:${escVCard(staff.designation)}`,
     `TEL;TYPE=CELL,VOICE:${cleanTel}`,
-    `EMAIL;TYPE=WORK,INTERNET:${staff.email}`,
-    `URL:${cardUrl}`,
-    `URL;TYPE=COMPANY:${BETTERWAY_WEBSITE_CORP_DATA.websiteUrl}`,
-    ...(staff.linkedin ? [`X-SOCIALPROFILE;TYPE=linkedin:${staff.linkedin}`] : []),
-    `ADR;TYPE=WORK:;;${BETTERWAY_WEBSITE_CORP_DATA.addressLine};Dubai;;UAE`,
-    `NOTE:DET Licence #${BETTERWAY_WEBSITE_CORP_DATA.detLicence} | DUL ${BETTERWAY_WEBSITE_CORP_DATA.dulNumber} | ${staff.department}`,
+    `EMAIL;TYPE=WORK,INTERNET:${cleanEmail}`,
+    `URL:${cardUrl.replace(/[\r\n]/g, '')}`,
+    `URL;TYPE=COMPANY:${BETTERWAY_WEBSITE_CORP_DATA.websiteUrl.replace(/[\r\n]/g, '')}`,
+    ...(safeLinkedIn ? [`X-SOCIALPROFILE;TYPE=linkedin:${safeLinkedIn}`] : []),
+    `ADR;TYPE=WORK:;;${escVCard(BETTERWAY_WEBSITE_CORP_DATA.addressLine)};Dubai;;UAE`,
+    `NOTE:${escVCard(`DET Licence #${BETTERWAY_WEBSITE_CORP_DATA.detLicence} | DUL ${BETTERWAY_WEBSITE_CORP_DATA.dulNumber} | ${staff.department}`)}`,
     'END:VCARD',
   ].join('\r\n');
 }
@@ -188,6 +202,10 @@ export function generateNfcCardBackSvg(
 ): string {
   const p = LUXURY_CARD_FINISHES[finish];
   const cardUrl = getStaffPublicCardUrl(staff).replace(/^https?:\/\//, '');
+  const safeQrDataUrl =
+    qrDataUrl && /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(qrDataUrl.trim())
+      ? qrDataUrl.trim()
+      : '';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1050" height="662" viewBox="0 0 1050 662">
   <defs>
@@ -202,8 +220,8 @@ export function generateNfcCardBackSvg(
   <!-- Quiet Centered QR Frame -->
   <rect x="415" y="132" width="220" height="220" rx="20" fill="${p.qrLight}" stroke="${p.accent}" stroke-width="1.5"/>
   ${
-    qrDataUrl
-      ? `<image href="${escXml(qrDataUrl)}" x="431" y="148" width="188" height="188"/>`
+    safeQrDataUrl
+      ? `<image href="${escXml(safeQrDataUrl)}" x="431" y="148" width="188" height="188"/>`
       : `<text x="525" y="250" text-anchor="middle" font-family="monospace" font-size="16" fill="${p.qrDark}">NFC / QR CARD</text>`
   }
 

@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Video,
 } from '@/components/ui/icons';
+import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill, fmtAed } from '@/components/os/UiKit';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
 import { useUrlTab } from '@/lib/use-url-tab';
@@ -62,10 +63,15 @@ const ACADEMY_TABS: ReadonlyArray<SubFeatureItem<AcademyTab>> = [
   { id: 'workbook', num: '10', label: 'Master Workbook', icon: FileText },
 ];
 
-const PROGRESS_KEY = 'bw_academy_completed_v1';
-const CHECKLIST_KEY = 'bw_role_checklist_ticks_v1';
+const PROGRESS_KEY_PREFIX = 'bw_academy_completed_v1';
+const CHECKLIST_KEY_PREFIX = 'bw_role_checklist_ticks_v1';
+const VALID_ACADEMY_MODULE_IDS = new Set(ACADEMY_MODULES.map((m) => m.id));
 
 export default function AcademyPage() {
+  const { user } = useOs();
+  const userScope = user?.id || 'guest';
+  const progressKey = `${PROGRESS_KEY_PREFIX}:${userScope}`;
+  const checklistKey = `${CHECKLIST_KEY_PREFIX}:${userScope}`;
   const [tab, setTab] = useUrlTab<AcademyTab>(ACADEMY_TABS.map((t) => t.id), 'sales-class');
   const [activeModId, setActiveModId] = useState(ACADEMY_MODULES[0].id);
   const [completedMods, setCompletedMods] = useState<string[]>([]);
@@ -94,20 +100,25 @@ export default function AcademyPage() {
 
   useEffect(() => {
     try {
-      const savedMods = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '[]');
-      if (Array.isArray(savedMods)) setCompletedMods(savedMods);
-      const savedTicks = JSON.parse(localStorage.getItem(CHECKLIST_KEY) || '{}');
-      if (savedTicks && typeof savedTicks === 'object') setCheckedItems(savedTicks);
+      const savedMods = JSON.parse(localStorage.getItem(progressKey) || '[]');
+      setCompletedMods(
+        Array.isArray(savedMods)
+          ? Array.from(new Set(savedMods.filter((id): id is string => typeof id === 'string' && VALID_ACADEMY_MODULE_IDS.has(id))))
+          : [],
+      );
+      const savedTicks = JSON.parse(localStorage.getItem(checklistKey) || '{}');
+      setCheckedItems(savedTicks && typeof savedTicks === 'object' ? savedTicks : {});
     } catch {
-      /* ignore */
+      setCompletedMods([]);
+      setCheckedItems({});
     }
-  }, []);
+  }, [progressKey, checklistKey]);
 
   function toggleCompleteMod(modId: string) {
     setCompletedMods((prev) => {
       const next = prev.includes(modId) ? prev.filter((x) => x !== modId) : [...prev, modId];
       try {
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
+        localStorage.setItem(progressKey, JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -119,7 +130,7 @@ export default function AcademyPage() {
     setCheckedItems((prev) => {
       const next = { ...prev, [key]: !prev[key] };
       try {
-        localStorage.setItem(CHECKLIST_KEY, JSON.stringify(next));
+        localStorage.setItem(checklistKey, JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -128,7 +139,10 @@ export default function AcademyPage() {
   }
 
   const activeModule = ACADEMY_MODULES.find((m) => m.id === activeModId) ?? ACADEMY_MODULES[0];
-  const progressPct = Math.round((completedMods.length / ACADEMY_MODULES.length) * 100);
+  const progressPct =
+    ACADEMY_MODULES.length > 0
+      ? Math.min(100, Math.round((completedMods.length / ACADEMY_MODULES.length) * 100))
+      : 0;
 
   const filteredEnc = useMemo(() => {
     const q = encQuery.trim().toLowerCase();
@@ -157,20 +171,26 @@ export default function AcademyPage() {
 
   // Live Sandbox calculations
   const calcSandbox = useMemo(() => {
-    const calcEmi = (p: number, annualRate: number, yrs: number) => {
+    const safePos = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+    const loan = safePos(sandboxLoan);
+    const rate = safePos(sandboxRate);
+    const yrs = Math.max(1, Math.min(25, Number.isFinite(sandboxYears) && sandboxYears > 0 ? sandboxYears : 25));
+    const salary = safePos(sandboxSalary);
+    const calcEmi = (p: number, annualRate: number, y: number) => {
+      if (p <= 0) return 0;
       const r = annualRate / 100 / 12;
-      const n = Math.max(1, yrs * 12);
+      const n = Math.max(1, Math.round(y * 12));
       if (r <= 0) return p / n;
       const f = Math.pow(1 + r, n);
       return (p * r * f) / (f - 1);
     };
-    const emiToday = calcEmi(sandboxLoan, sandboxRate, sandboxYears);
-    const emiStressed = calcEmi(sandboxLoan, sandboxRate + 2, sandboxYears);
-    const cardLiability = sandboxCardLimits * 0.05;
-    const totalMonthlyDebt = emiStressed + sandboxOtherEmi + cardLiability;
-    const stressedDbrPct = sandboxSalary > 0 ? (totalMonthlyDebt / sandboxSalary) * 100 : 0;
-    const ctoMonthly = (sandboxCtoCredits * (sandboxCtoMargin / 100) * (sandboxCtoShare / 100)) / 12;
-    const earlyExitCap = Math.min(sandboxLoan * 0.01, 10_000) * 1.05;
+    const emiToday = calcEmi(loan, rate, yrs);
+    const emiStressed = calcEmi(loan, rate + 2, yrs);
+    const cardLiability = safePos(sandboxCardLimits) * 0.05;
+    const totalMonthlyDebt = emiStressed + safePos(sandboxOtherEmi) + cardLiability;
+    const stressedDbrPct = salary > 0 ? (totalMonthlyDebt / salary) * 100 : 0;
+    const ctoMonthly = (safePos(sandboxCtoCredits) * (safePos(sandboxCtoMargin) / 100) * (Math.min(100, safePos(sandboxCtoShare)) / 100)) / 12;
+    const earlyExitCap = Math.min(loan * 0.01, 10_000) * 1.05;
     return { emiToday, emiStressed, cardLiability, stressedDbrPct, ctoMonthly, earlyExitCap };
   }, [sandboxLoan, sandboxRate, sandboxYears, sandboxCardLimits, sandboxOtherEmi, sandboxSalary, sandboxCtoCredits, sandboxCtoMargin, sandboxCtoShare]);
 

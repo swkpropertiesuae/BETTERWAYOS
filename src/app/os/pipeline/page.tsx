@@ -65,7 +65,12 @@ export default function PipelinePage() {
     const r = await fetch('/api/v1/pipeline/cases');
     if (r.ok) {
       const d = await r.json();
-      setCases(d.cases ?? []);
+      const list = Array.isArray(d.cases) ? d.cases : [];
+      setCases(list);
+      setSelected((prev: any) => {
+        if (!prev) return null;
+        return list.find((c: any) => String(c.id) === String(prev.id)) ?? null;
+      });
     }
   }, []);
   useLiveRefresh(load, ['pipeline', 'cases']);
@@ -83,6 +88,9 @@ export default function PipelinePage() {
       if (match) {
         setSelected(match);
         setDealPageMode(qView === 'page');
+      } else {
+        setSelected(null);
+        setDealPageMode(false);
       }
     } else if (qView !== 'page') {
       setDealPageMode(false);

@@ -24,7 +24,8 @@ let lastAlertAt = 0;
  */
 export function AppUpdateBanner() {
   const { data } = useApi<UpdateStatus>('/mobile/update-status', { pollMs: 10 * 60_000 });
-  const url = data?.downloadUrl || data?.releasePageUrl || null;
+  const rawUrl = data?.downloadUrl || data?.releasePageUrl || null;
+  const url = rawUrl && /^https:\/\//i.test(rawUrl.trim()) ? rawUrl.trim() : null;
 
   useEffect(() => {
     if (!data?.needsUpdate || !data.latestBuild || !url) return;

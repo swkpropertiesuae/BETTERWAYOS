@@ -231,6 +231,7 @@ function MortgageDeskInner() {
   const stressRatePct = calc.interestRatePct + customStressAddPct;
   const elig = calculateCbuaeEligibility({
     ...calc,
+    monthlyIncomeAed: calcIsSelfEmployed ? 0 : calc.monthlyIncomeAed,
     stressRatePct,
     selfEmployedMethod: calcIsSelfEmployed ? calc.selfEmployedMethod : undefined,
     annualCompanyTurnover12mAed:
@@ -266,7 +267,7 @@ function MortgageDeskInner() {
         sealedBy: user?.name || 'Betterway Mortgages LLC',
         metaPairs: [
           { label: 'Eligibility Verdict', value: elig.verdictStatus },
-          { label: 'Monthly Income', value: fmtAed(calc.monthlyIncomeAed) },
+          { label: 'Assessed Monthly Income', value: fmtAed(elig.assessedMonthlyIncomeAed) },
           { label: 'Property Price', value: fmtAed(calc.propertyPriceAed) },
           { label: 'Recommended Max Loan', value: `${fmtAed(elig.eligibleLoanAed)} (${elig.actualLtvPct}% LTV · ${elig.maxTenureYears} yrs)` },
           { label: 'Stressed DBR %', value: `${elig.stressedDbrPct}% (Existing ${elig.existingDbrPct}% · Full LTV ${elig.targetStressedDbrPct}%)` },
@@ -414,6 +415,18 @@ function MortgageDeskInner() {
                         ))}
                       </select>
                     </Field>
+                    {calc.industryKey === 'custom' && (
+                      <Field label="Custom Industry Margin %">
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={calc.industryMarginPct}
+                          onChange={(e) => setCalc({ ...calc, industryMarginPct: Math.min(60, Math.max(1, pos(e.target.value))) })}
+                          className={inp}
+                        />
+                      </Field>
+                    )}
                     <Field label="Company Shareholding %"><input type="number" min={1} max={100} value={calc.companySharePct} onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })} className={inp} /></Field>
                     <Field label="Company Loan EMIs (AED/mo)"><input type="number" min={0} value={calc.companyMonthlyEmisAed} onChange={(e) => setCalc({ ...calc, companyMonthlyEmisAed: pos(e.target.value) })} className={inp} /></Field>
                   </>
@@ -466,16 +479,18 @@ function MortgageDeskInner() {
                         className={inp}
                       />
                     </Field>
-                    <Field label="Company Shareholding %">
-                      <input
-                        type="number"
-                        min={1}
-                        max={100}
-                        value={calc.companySharePct}
-                        onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })}
-                        className={inp}
-                      />
-                    </Field>
+                    {calc.creditsBelongToCompany && (
+                      <Field label="Company Shareholding %">
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={calc.companySharePct}
+                          onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })}
+                          className={inp}
+                        />
+                      </Field>
+                    )}
                     <Field label="Company Loan EMIs (AED/mo)">
                       <input
                         type="number"

@@ -37,14 +37,29 @@ import {
  *  - Non-Owner / non-Admin staff NEVER see unshared Vault Lead threads, and shared Vault Lead
  *    threads have `phoneKey: 'vault:<id>'`, `phoneE164: '••••••••••••'`, masked alias, and redacted bodies.
  */
+const EXTERNAL_LINE_ROLES = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'ADVISOR']);
+const EXTERNAL_LINE_FULL_ROLES = new Set(['OWNER', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER']);
+
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (!EXTERNAL_LINE_ROLES.has(auth.user.role)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: External client messaging lines are restricted to mortgage sales & operations.' },
+      { status: 403 },
+    );
+  }
 
   const url = new URL(req.url);
   const phoneParam = (url.searchParams.get('phone') || '').trim();
-  const vaultIdx = await buildVaultPhoneIndex();
+  let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>>;
+  try {
+    vaultIdx = await buildVaultPhoneIndex();
+  } catch {
+    return NextResponse.json({ error: 'Vault shield unavailable. Please retry.' }, { status: 503 });
+  }
   const privileged = isVaultPrivilegedUser(auth.user);
+  const canSeeAllNonVault = EXTERNAL_LINE_FULL_ROLES.has(auth.user.role);
 
   if (phoneParam) {
     let vaultLead: VaultLeadRecord | null = null;
@@ -96,13 +111,20 @@ export async function GET(req: Request) {
         { status: 403 },
       );
     }
+    if (!canSeeAllNonVault && !safeThread.vaultLocked && safeThread.assignedUserId && safeThread.assignedUserId !== auth.user.id) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: This conversation is assigned to another advisor.' },
+        { status: 403 },
+      );
+    }
     return NextResponse.json({ thread: safeThread }, { headers: { 'Cache-Control': 'no-store' } });
   }
 
   const allThreads = await listExternalThreads();
   const visibleThreads = allThreads
     .map((t) => serializeExternalSummaryForUser(t, auth.user, vaultIdx))
-    .filter((t): t is NonNullable<typeof t> => Boolean(t));
+    .filter((t): t is NonNullable<typeof t> => Boolean(t))
+    .filter((t) => canSeeAllNonVault || t.vaultLocked || !t.assignedUserId || t.assignedUserId === auth.user.id);
 
   const totalUnread = visibleThreads.reduce((sum, t) => sum + (t.unreadCount || 0), 0);
   return NextResponse.json(
@@ -122,6 +144,12 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (!EXTERNAL_LINE_ROLES.has(auth.user.role)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: External client messaging lines are restricted to mortgage sales & operations.' },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = (await req.json()) as {
@@ -166,7 +194,14 @@ export async function POST(req: Request) {
     }
 
     if (!vaultLead) {
-      const matched = await findVaultLeadByPhone(phoneE164).catch(() => null);
+      let matched: VaultLeadRecord | null = null;
+      try {
+        matched = await findVaultLeadByPhone(phoneE164);
+      } catch {
+        if (!privileged) {
+          return NextResponse.json({ error: 'Vault shield unavailable. Please retry.' }, { status: 503 });
+        }
+      }
       if (matched) {
         vaultLead = matched;
         if (!canUserAccessVaultLead(matched, auth.user)) {
@@ -437,6 +472,12 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (!EXTERNAL_LINE_ROLES.has(auth.user.role)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: External client messaging lines are restricted to mortgage sales & operations.' },
+      { status: 403 },
+    );
+  }
 
   try {
     const body = (await req.json()) as {
@@ -451,6 +492,7 @@ export async function PATCH(req: Request) {
     };
 
     const privileged = isVaultPrivilegedUser(auth.user);
+    const canSeeAllNonVault = EXTERNAL_LINE_FULL_ROLES.has(auth.user.role);
     const rawPhone = String(body.phone || '').trim();
     const vaultToken =
       clampString(body.vaultId || '', 60) ||
@@ -469,12 +511,26 @@ export async function PATCH(req: Request) {
     if (!targetPhone) return NextResponse.json({ error: 'phone is required.' }, { status: 400 });
 
     if (!vaultLead) {
-      const matched = await findVaultLeadByPhone(targetPhone).catch(() => null);
+      let matched: VaultLeadRecord | null = null;
+      try {
+        matched = await findVaultLeadByPhone(targetPhone);
+      } catch {
+        if (!privileged) {
+          return NextResponse.json({ error: 'Vault shield unavailable. Please retry.' }, { status: 503 });
+        }
+      }
       if (matched) {
         vaultLead = matched;
         if (!canUserAccessVaultLead(matched, auth.user)) {
           return NextResponse.json({ error: 'FORBIDDEN: Vault Lead not shared with you.' }, { status: 403 });
         }
+      }
+    }
+
+    if (!canSeeAllNonVault && !vaultLead) {
+      const existing = await getExternalThread(targetPhone);
+      if (existing?.assignedUserId && existing.assignedUserId !== auth.user.id) {
+        return NextResponse.json({ error: 'FORBIDDEN: This thread is assigned to another advisor.' }, { status: 403 });
       }
     }
 

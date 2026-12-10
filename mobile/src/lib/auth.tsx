@@ -235,7 +235,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (!user || !password) throw new Error('Password required');
-      await api('/auth/login', { body: { email: user.email, password } }); // verify before storing
+      await api('/auth/login', {
+        body: { email: user.email, password },
+        skipUnauthorizedHandler: true,
+      }); // verify before storing without triggering global 401 sign-out on mistyped password
       await secure.set(K_CREDS, JSON.stringify({ email: user.email, password }), true);
       await secure.set(K_CREDS_FLAG, '1');
       setBioEnabled(true);
@@ -269,6 +272,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // token is cleared these requests would be refused and the phone would keep getting this person's alerts.
         await Promise.allSettled([unregisterDevicePushToken(), unregisterVoipToken()]);
         await api('/auth/logout', { body: {} }).catch(() => {});
+        // Explicit sign-out must also purge biometric-stored credentials so shared/reassigned devices cannot auto-relogin.
+        await secure.del(K_CREDS).catch(() => {});
+        await secure.del(K_CREDS_FLAG).catch(() => {});
+        setBioEnabled(false);
         await clearSession();
       },
       unlock: async () => {

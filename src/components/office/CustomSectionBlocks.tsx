@@ -593,7 +593,7 @@ function TableEditor({
                           className="w-full min-w-[100px] rounded-md border border-transparent hover:border-[var(--bw-line)] focus:border-[var(--bw-primary)] bg-transparent px-1.5 py-1 text-xs outline-none"
                         />
                       ) : col.type === 'link' && /^https?:\/\//i.test(val) ? (
-                        <a href={val} target="_blank" rel="noreferrer noopener noreferrer" className="text-[var(--bw-primary)] underline inline-flex items-center gap-1">
+                        <a href={val} target="_blank" rel="noopener noreferrer" className="text-[var(--bw-primary)] underline inline-flex items-center gap-1">
                           Open <ExternalLink size={11} />
                         </a>
                       ) : col.type === 'status' ? (

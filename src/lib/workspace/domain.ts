@@ -269,6 +269,7 @@ export function summarizeChequeLedger(cheques: ChequeLedgerRow[]) {
   let pendingAed = 0;
   let bouncedAed = 0;
   let cancelledAed = 0;
+  let replacedAed = 0;
   let activeCheques = 0;
 
   for (const c of cheques) {
@@ -280,6 +281,10 @@ export function summarizeChequeLedger(cheques: ChequeLedgerRow[]) {
     }
     if (c.status === 'Cancelled') {
       cancelledAed += amt;
+      continue;
+    }
+    if (c.status === 'Replaced') {
+      replacedAed += amt;
       continue;
     }
     activeCheques += 1;
@@ -299,6 +304,7 @@ export function summarizeChequeLedger(cheques: ChequeLedgerRow[]) {
     pendingAed: Math.round(pendingAed * 100) / 100,
     bouncedAed: Math.round(bouncedAed * 100) / 100,
     cancelledAed: Math.round(cancelledAed * 100) / 100,
+    replacedAed: Math.round(replacedAed * 100) / 100,
   };
 }
 

@@ -670,6 +670,7 @@ export function HomeExpensePettyCashHub({
     grossAed: number;
     status: string;
     isCashIn: boolean;
+    linkedSettlement?: boolean;
   };
 
   const allTimeUniverse = useMemo<UnifiedReportEntry[]>(() => {
@@ -713,12 +714,13 @@ export function HomeExpensePettyCashHub({
         });
       }
       for (const p of data?.pettyCashLedger ?? []) {
+        const isLinked = Boolean(p.linkedClaimId || p.linkedCompanyExpenseId);
         rows.push({
           id: `pc_${p.id}`,
           ref: p.voucherNo,
           date: p.date,
           source: 'PETTY_CASH',
-          sourceLabel: p.entryType === 'TOP_UP' ? 'Petty Cash Float In' : 'Petty Cash Out',
+          sourceLabel: p.entryType === 'TOP_UP' ? 'Petty Cash Float In' : isLinked ? 'Petty Cash Settlement' : 'Petty Cash Out',
           category: p.category,
           party: p.partyName,
           person: p.recordedByName,
@@ -728,6 +730,7 @@ export function HomeExpensePettyCashHub({
           grossAed: p.amountAed,
           status: p.entryType === 'TOP_UP' ? 'FLOAT IN' : 'CASH OUT',
           isCashIn: p.entryType === 'TOP_UP',
+          linkedSettlement: isLinked,
         });
       }
     }
@@ -787,6 +790,10 @@ export function HomeExpensePettyCashHub({
         totalFloatInAed += r.grossAed;
         continue;
       }
+      // Avoid double-counting linked petty cash disbursements when unified across all ledgers.
+      if (repScope === 'ALL' && r.source === 'PETTY_CASH' && r.linkedSettlement) {
+        continue;
+      }
       totalSpendAed += r.grossAed;
       totalNetAed += r.netAed;
       totalVatAed += r.vatAed;
@@ -821,7 +828,7 @@ export function HomeExpensePettyCashHub({
       months: [...byMonth.values()].sort((a, b) => b.month.localeCompare(a.month)),
       categories: [...byCategory.values()].sort((a, b) => b.totalAed - a.totalAed),
     };
-  }, [filteredReportRows]);
+  }, [filteredReportRows, repScope]);
 
   // Exports (CSV + Official Branded Betterway Letterhead PDF)
   const exportCurrentCsv = () => {
@@ -2999,43 +3006,55 @@ export function HomeExpensePettyCashHub({
               </button>
             </div>
 
-            {inspectingProof.proof.mimeType.startsWith('image/') && (inspectingProof.proof.dataUrl || inspectingProof.proof.url) ? (
-              <div className="max-h-[65vh] overflow-auto rounded-[14px] border border-[var(--bw-line)] bg-[#f7f6f2] p-2 flex justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={inspectingProof.proof.dataUrl || inspectingProof.proof.url}
-                  alt={inspectingProof.proof.name}
-                  className="max-h-[60vh] w-auto rounded-[10px] object-contain"
-                />
-              </div>
-            ) : (
-              <div className="rounded-[14px] border border-[var(--bw-line)] bg-[var(--bw-soft)] p-6 text-center space-y-3">
-                <FileText size={32} className="mx-auto text-[var(--bw-primary)]" />
-                <div className="text-[13px] font-semibold text-[var(--bw-ink)]">{inspectingProof.proof.name}</div>
-                <div className="text-[11.5px] text-[var(--bw-muted)]">{inspectingProof.proof.mimeType}</div>
-              </div>
-            )}
+            {(() => {
+              const rawSrc = inspectingProof.proof.dataUrl || inspectingProof.proof.url || '';
+              const isSafeProofSrc =
+                /^https?:\/\//i.test(rawSrc) ||
+                /^\/(?!\/|\\)/.test(rawSrc) ||
+                /^data:(?:image\/(?:png|jpe?g|webp|gif)|application\/pdf);base64,[A-Za-z0-9+/=]+$/i.test(rawSrc);
+              const safeSrc = isSafeProofSrc ? rawSrc : '';
+              return (
+                <>
+                  {inspectingProof.proof.mimeType.startsWith('image/') && safeSrc ? (
+                    <div className="max-h-[65vh] overflow-auto rounded-[14px] border border-[var(--bw-line)] bg-[#f7f6f2] p-2 flex justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={safeSrc}
+                        alt={inspectingProof.proof.name}
+                        className="max-h-[60vh] w-auto rounded-[10px] object-contain"
+                      />
+                    </div>
+                  ) : (
+                    <div className="rounded-[14px] border border-[var(--bw-line)] bg-[var(--bw-soft)] p-6 text-center space-y-3">
+                      <FileText size={32} className="mx-auto text-[var(--bw-primary)]" />
+                      <div className="text-[13px] font-semibold text-[var(--bw-ink)]">{inspectingProof.proof.name}</div>
+                      <div className="text-[11.5px] text-[var(--bw-muted)]">{inspectingProof.proof.mimeType}</div>
+                    </div>
+                  )}
 
-            <div className="flex justify-end gap-2">
-              {(inspectingProof.proof.dataUrl || inspectingProof.proof.url) && (
-                <a
-                  href={inspectingProof.proof.dataUrl || inspectingProof.proof.url}
-                  download={inspectingProof.proof.name}
-                  target="_blank"
-                  rel="noreferrer noopener noreferrer"
-                  className="bw-btn bw-btn-primary text-[12px] no-underline"
-                >
-                  <Download size={13} /> Download Proof
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => setInspectingProof(null)}
-                className="btn outline sm cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
+                  <div className="flex justify-end gap-2">
+                    {safeSrc && (
+                      <a
+                        href={safeSrc}
+                        download={inspectingProof.proof.name}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bw-btn bw-btn-primary text-[12px] no-underline"
+                      >
+                        <Download size={13} /> Download Proof
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setInspectingProof(null)}
+                      className="btn outline sm cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

@@ -86,13 +86,18 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GITHUB_REF: ${{ github.ref }}
         run: |
           set -eo pipefail
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/betterway-release.jks"
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/betterway-release.jks"
+            export BW_REQUIRE_RELEASE_SIGNING="true"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is required when building Android releases from main."
+            exit 1
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 not set: release is signed with the debug key (sideload preview only, not Play Store)."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 not set on non-main preview branch."
           fi
           # Expo's generated gradle.properties caps the heap at 2 GB; bundleRelease ran out of it ("Java heap space").
           ./gradlew assembleRelease bundleRelease --no-daemon -Porg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
@@ -163,7 +168,7 @@ jobs:
     if: >-
       always() &&
       needs.verify.result == 'success' &&
-      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' &&
       (needs.build-android.result == 'success' || needs.build-ios.result == 'success')
     needs: [verify, build-android, build-ios]
     runs-on: ubuntu-latest

@@ -1,132 +1,133 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
-  <title>Betterway Mortgages — Brandmark Icon (fullcolor)</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <!-- Circular Bowl Clip -->
-    <clipPath id="ico-full-bowl-clip">
-      <circle cx="256" cy="300" r="146"/>
+    <!-- Emerald Teal Gradient (Stem & Upper Arch) -->
+    <linearGradient id="bw-emerald" x1="12%" y1="4%" x2="72%" y2="96%">
+      <stop offset="0%" stop-color="#22E2AD"/>
+      <stop offset="38%" stop-color="#119C78"/>
+      <stop offset="78%" stop-color="#095E4A"/>
+      <stop offset="100%" stop-color="#053B2E"/>
+    </linearGradient>
+
+    <!-- Emerald Arch Highlight -->
+    <linearGradient id="bw-emerald-hi" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34F0BC" stop-opacity="0.55"/>
+      <stop offset="60%" stop-color="#119C78" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#053B2E" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Emerald-to-Gold Soft Inner Depth -->
+    <linearGradient id="bw-inner-depth" x1="25%" y1="0%" x2="75%" y2="100%">
+      <stop offset="0%" stop-color="#063D2F" stop-opacity="0.72"/>
+      <stop offset="52%" stop-color="#0B5442" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#D4AE52" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Metallic Champagne Gold Gradient (Lower Bowl) -->
+    <linearGradient id="bw-gold" x1="15%" y1="15%" x2="88%" y2="85%">
+      <stop offset="0%" stop-color="#8C651D"/>
+      <stop offset="32%" stop-color="#D4AE52"/>
+      <stop offset="62%" stop-color="#FBE8A4"/>
+      <stop offset="84%" stop-color="#CFA547"/>
+      <stop offset="100%" stop-color="#8F671E"/>
+    </linearGradient>
+
+    <!-- Metallic Gold Roof & Door Gradient -->
+    <linearGradient id="bw-gold-roof" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0B8"/>
+      <stop offset="48%" stop-color="#D9B356"/>
+      <stop offset="100%" stop-color="#9A7123"/>
+    </linearGradient>
+
+    <!-- Squircle Background -->
+    <linearGradient id="bw-navy-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#12233D"/>
+      <stop offset="100%" stop-color="#070E1A"/>
+    </linearGradient>
+
+    <!-- Clip Path for the 'b' Outer Silhouette -->
+    <clipPath id="bw-b-clip">
+      <path d="M 108,36
+               C 162,36 196,76 196,132
+               L 196,190
+               C 224,168 260,156 298,156
+               C 389,156 462,229 462,320
+               C 462,411 389,484 298,484
+               C 207,484 108,420 108,312
+               Z"/>
     </clipPath>
-
-    <!-- Gold Metallic Base Disc Gradient -->
-    <linearGradient id="ico-full-gold-base" x1="158" y1="218" x2="386" y2="418" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#144538"/>
-      <stop offset="22%"  stop-color="#6B6D37"/>
-      <stop offset="46%"  stop-color="#B98D37"/>
-      <stop offset="70%"  stop-color="#E7C469"/>
-      <stop offset="86%"  stop-color="#FCF1B7"/>
-      <stop offset="100%" stop-color="#CEA449"/>
+      <!-- Shining Glossy Black Home Icon Gradient & Specular Gloss -->
+    <linearGradient id="bw-shining-black-home" x1="8%" y1="6%" x2="92%" y2="94%">
+      <stop offset="0%" stop-color="#273244"/>
+      <stop offset="26%" stop-color="#0B0F17"/>
+      <stop offset="56%" stop-color="#030508"/>
+      <stop offset="84%" stop-color="#141C29"/>
+      <stop offset="100%" stop-color="#020305"/>
     </linearGradient>
-
-    <!-- Satin Sweeping Gold Ribbon Fold on Lower-Right Arc -->
-    <linearGradient id="ico-full-gold-ribbon" x1="184" y1="436" x2="398" y2="270" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#A67B2B"/>
-      <stop offset="28%"  stop-color="#D2AA52"/>
-      <stop offset="56%"  stop-color="#F7E195"/>
-      <stop offset="74%"  stop-color="#FFF3C0"/>
-      <stop offset="92%"  stop-color="#D8B056"/>
-      <stop offset="100%" stop-color="#9A7024"/>
+    <linearGradient id="bw-home-gloss" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.52"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="72%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
     </linearGradient>
-
-    <!-- Deep Concave Recessed Shadow behind Roof & Chimney -->
-    <radialGradient id="ico-full-bowl-inner-depth" cx="250" cy="236" r="158" fx="242" fy="206" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#063128" stop-opacity="0.97"/>
-      <stop offset="38%"  stop-color="#0D4B3C" stop-opacity="0.90"/>
-      <stop offset="63%"  stop-color="#2A5B42" stop-opacity="0.54"/>
-      <stop offset="83%"  stop-color="#7B7436" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#B88E38" stop-opacity="0"/>
-    </radialGradient>
-
-    <!-- Soft Cast Shadow from Emerald Stem Tongue onto Gold Bowl -->
-    <linearGradient id="ico-full-stem-cast" x1="152" y1="364" x2="216" y2="424" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#052620" stop-opacity="0.60"/>
-      <stop offset="55%"  stop-color="#4A411B" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#997228" stop-opacity="0"/>
-    </linearGradient>
-
-    <!-- Primary Sculpted Emerald Ribbon (Stem + Tapered Upper Arch) -->
-    <linearGradient id="ico-full-emerald-arch" x1="156" y1="84" x2="368" y2="378" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#34DFAC"/>
-      <stop offset="24%"  stop-color="#22BA90"/>
-      <stop offset="52%"  stop-color="#179373"/>
-      <stop offset="80%"  stop-color="#0E6954"/>
-      <stop offset="100%" stop-color="#0A4A3E"/>
-    </linearGradient>
-
-    <!-- Silky Outer Left Shading of Ascender Stem (Blends Seamlessly into Lower Tongue) -->
-    <linearGradient id="ico-full-emerald-stem-outer" x1="110" y1="74" x2="152" y2="396" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#2AD1A2" stop-opacity="0.92"/>
-      <stop offset="32%"  stop-color="#199B7A" stop-opacity="0.82"/>
-      <stop offset="66%"  stop-color="#0F6753" stop-opacity="0.72"/>
-      <stop offset="92%"  stop-color="#0A4A3E" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#0A4A3E" stop-opacity="0"/>
-    </linearGradient>
-
-    <!-- Soft Vertical Luminous Highlight Ridge on Inner Stem Fold -->
-    <linearGradient id="ico-full-emerald-ridge" x1="148" y1="90" x2="180" y2="394" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#52F0C0" stop-opacity="0.48"/>
-      <stop offset="35%"  stop-color="#27C599" stop-opacity="0.22"/>
-      <stop offset="75%"  stop-color="#137C63" stop-opacity="0.04"/>
-      <stop offset="100%" stop-color="#0A4A3E" stop-opacity="0"/>
-    </linearGradient>
-
-    <!-- Architectural Gold Pitched Roof & Chimney (Unified Luminous Satin) -->
-    <linearGradient id="ico-full-roof-gold" x1="210" y1="226" x2="338" y2="306" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#CE9E43"/>
-      <stop offset="32%"  stop-color="#F7DF8D"/>
-      <stop offset="48%"  stop-color="#FFF2B6"/>
-      <stop offset="72%"  stop-color="#DDB355"/>
-      <stop offset="100%" stop-color="#AA7D29"/>
-    </linearGradient>
-
-    <!-- Wordmark Metallic Gold Gradient (Dark Backgrounds) -->
-    <linearGradient id="ico-full-text-gold" x1="0%" y1="0%" x2="100%" y2="15%">
-      <stop offset="0%"   stop-color="#C89E44"/>
-      <stop offset="28%"  stop-color="#EED380"/>
-      <stop offset="54%"  stop-color="#D7AF55"/>
-      <stop offset="82%"  stop-color="#F3DA8A"/>
-      <stop offset="100%" stop-color="#C89C41"/>
-    </linearGradient>
-
-    <!-- Wordmark Rich Burnished Gold Gradient (Light Backgrounds) -->
-    <linearGradient id="ico-full-text-gold-light" x1="0%" y1="0%" x2="100%" y2="15%">
-      <stop offset="0%"   stop-color="#9B7222"/>
-      <stop offset="30%"  stop-color="#C99E41"/>
-      <stop offset="56%"  stop-color="#AF832C"/>
-      <stop offset="84%"  stop-color="#D2A748"/>
-      <stop offset="100%" stop-color="#966E20"/>
-    </linearGradient>
-
-    <!-- Monochrome Luxury Gold Vertical Sheen -->
-    <linearGradient id="ico-full-mono-gold" x1="110" y1="66" x2="402" y2="446" gradientUnits="userSpaceOnUse">
-      <stop offset="0%"   stop-color="#F5DC8E"/>
-      <stop offset="35%"  stop-color="#E0B95F"/>
-      <stop offset="68%"  stop-color="#C69B40"/>
-      <stop offset="100%" stop-color="#F1D683"/>
-    </linearGradient>
-    
   </defs>
-  
-    <g id="Brandmark-b-House">
-      <!-- Layer 1: Circular Brushed Metallic Gold Bowl -->
-      <g id="Gold-Bowl" clip-path="url(#ico-full-bowl-clip)">
-        <circle cx="256" cy="300" r="146" fill="url(#ico-full-gold-base)"/>
-        <path id="Gold-Sweeping-Ribbon" d="M 136 402 C 208 426, 298 404, 346 338 C 376 296, 394 250, 406 218 L 422 460 L 118 460 Z" fill="url(#ico-full-gold-ribbon)" opacity="0.72"/>
-        <circle id="Bowl-Inner-Depth" cx="256" cy="300" r="146" fill="url(#ico-full-bowl-inner-depth)"/>
-        <path id="Stem-Cast-Shadow" d="M 184 358 L 204 358 C 204 404, 178 430, 146 414 L 150.98 401.42 C 165.57 416.53, 190 396, 190 360 Z" fill="url(#ico-full-stem-cast)"/>
-      </g>
-
-      <!-- Layer 2: Sculpted Emerald 'b' Ribbon & Tapered Upper Arch -->
-      <g id="Emerald-Ribbon">
-        <path id="Emerald-Main-Arch" d="M 110 66 C 150 66, 178 96, 178 138 L 178 176.58 A 146.0 146.0 0 0 1 401.8 292.36 C 394 233, 336 188, 270 188 C 218 188, 190 218, 190 272 L 190 360 C 190 396, 165.57 416.53, 150.98 401.42 A 146.0 146.0 0 0 1 110 300 L 110 66 Z" fill="url(#ico-full-emerald-arch)"/>
-        <path id="Emerald-Outer-Facet" d="M 110 66 C 136 66, 148 86, 148 118 L 148 338 C 148 372, 155 394, 165 408 C 160 408, 155 405, 150.98 401.42 A 146.0 146.0 0 0 1 110 300 L 110 66 Z" fill="url(#ico-full-emerald-stem-outer)"/>
-        <path id="Emerald-Highlight-Ridge" d="M 148 102 C 164 110, 176 124, 176 146 L 176 350 C 176 376, 169 392, 161 400 C 153 386, 148 362, 148 334 L 148 102 Z" fill="url(#ico-full-emerald-ridge)"/>
-      </g>
-
-      <!-- Layer 3: Architectural House, Gold Pitched Roof, Chimney & Door -->
-      <g id="House-Emblem">
-        <path id="House-Body" d="M 256 240 L 319 295 L 319 366 L 275 366 L 275 314 L 237 314 L 237 366 L 193 366 L 193 295 Z" fill="#081120"/>
-        <path id="House-Roof-Chimney" d="M 256 214 L 293 247 L 293 229 L 319 229 L 319 270 L 349 296 L 319 296 L 256 241 L 193 296 L 163 296 Z" fill="url(#ico-full-roof-gold)"/>
-        
-      </g>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bw-navy-bg)" stroke="url(#bw-gold-roof)" stroke-width="10"/>
+  <g transform="translate(26, 44) scale(0.82)">
+    <g clip-path="url(#bw-b-clip)">
+      <!-- Full Gold Lower Bowl -->
+      <rect x="90" y="30" width="390" height="470" fill="url(#bw-gold)"/>
+      <!-- Soft Emerald-to-Gold Transition Behind Roof -->
+      <ellipse cx="302" cy="242" rx="145" ry="105" fill="url(#bw-inner-depth)"/>
+      <!-- Emerald Teal Stem & Sweeping Upper Arch -->
+      <path d="M 96,30
+               L 206,30
+               L 206,184
+               C 232,162 266,150 304,150
+               C 394,150 468,224 468,314
+               C 452,248 394,204 322,204
+               C 254,204 204,252 204,322
+               L 204,394
+               C 204,424 180,444 152,444
+               C 120,444 96,400 96,312
+               Z" fill="url(#bw-emerald)"/>
+      <!-- Subtle Inner Rim Highlight -->
+      <path d="M 108,36
+               C 158,36 190,74 190,130
+               L 190,196
+               C 220,172 258,160 298,160
+               C 382,160 448,222 458,302
+               C 442,232 380,186 306,186
+               C 242,186 196,222 178,274
+               L 178,130
+               C 178,86 150,52 108,46 Z" fill="url(#bw-emerald-hi)"/>
     </g>
+
+        <!-- Shining Glossy Black House Interior -->
+    <path d="M 294,244
+             L 372,312
+             L 372,398
+             L 216,398
+             L 216,312 Z" fill="url(#bw-shining-black-home)"/>
+    <path d="M 294,244
+             L 354,296
+             L 216,356
+             L 216,312 Z" fill="url(#bw-home-gloss)"/>
+    <path d="M 294,244
+             L 372,312
+             L 372,398
+             L 216,398
+             L 216,312 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2.5"/>
+
+    <!-- Metallic Gold Roof & Chimney -->
+    <path d="M 294,218
+             L 394,306
+             L 378,322
+             L 294,248
+             L 210,322
+             L 194,306 Z" fill="url(#bw-gold-roof)"/>
+    <rect x="342" y="236" width="24" height="44" rx="2" fill="url(#bw-gold-roof)"/>
+
+    <!-- Metallic Gold Door & Doorknob -->
+    <rect x="272" y="330" width="44" height="70" rx="2" fill="url(#bw-gold-roof)"/>
+    <circle cx="283" cy="366" r="4.5" fill="#04070C"/>
+  </g>
 </svg>

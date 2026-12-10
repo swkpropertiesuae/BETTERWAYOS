@@ -15,26 +15,43 @@ export const fmtDuration = (sec: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+function toInlineAudioUrl(raw: string): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  return trimmed.replace(/([?&])download=1(&|$)/, (_, sep: string, end: string) => {
+    if (sep === '?' && end === '&') return '?';
+    if (end === '&') return sep;
+    return '';
+  });
+}
+
 /** Inline play/pause bubble for a chat voice message. Loads the audio on first play, not on render. */
 export function VoiceNote({ attachment, color, accent, fallbackSeconds }: { attachment: ChatAttachment; color: string; accent: string; fallbackSeconds?: number }) {
   const player = useAudioPlayer(null);
   const status = useAudioPlayerStatus(player);
-  const loaded = useRef(false);
+  const loadedUrl = useRef<string | null>(null);
 
   const toggle = () => {
     if (status.playing) {
       player.pause();
       return;
     }
-    if (!loaded.current) {
-      const url = (attachment.downloadUrl || '').replace(/&download=1/, '');
+    const rawUrl = attachment.downloadUrl || '';
+    const streamUrl = toInlineAudioUrl(rawUrl);
+    if (!streamUrl) return;
+    if (loadedUrl.current !== streamUrl) {
       const token = getAuthToken();
-      player.replace(
-        /^https?:\/\//.test(url)
-          ? url
-          : { uri: `${getActiveApiBaseUrl()}${url}`, headers: { 'X-BW-Client': 'native', ...(token ? { Authorization: `Bearer ${token}` } : {}) } },
-      );
-      loaded.current = true;
+      if (/^https:\/\//i.test(streamUrl)) {
+        player.replace(streamUrl);
+      } else if (streamUrl.startsWith('/')) {
+        player.replace({
+          uri: `${getActiveApiBaseUrl()}${streamUrl}`,
+          headers: { 'X-BW-Client': 'native', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        });
+      } else {
+        return;
+      }
+      loadedUrl.current = streamUrl;
     } else if (status.duration > 0 && status.currentTime >= status.duration - 0.1) {
       void player.seekTo(0);
     }

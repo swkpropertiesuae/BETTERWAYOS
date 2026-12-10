@@ -23,8 +23,14 @@ export function scrubPiiForLlm(input: string): { sanitized: string; redactions: 
   replacePattern(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[REDACTED_EMAIL]');
   // Payment card numbers (13-19 digits grouped by spaces/hyphens or continuous)
   replacePattern(/\b(?:\d{4}[\s-]){3}\d{1,7}\b|\b\d{13,19}\b/g, '[REDACTED_CARD]');
-  // UAE & International phone numbers (+971, 00971, +44, +91, local mobile formats)
+  // UAE & International phone numbers (+971, 00971, +44, +91, local UAE 05x mobile formats)
   replacePattern(/(?:(?:\+|00)\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)\d{3,4}[\s-]?\d{4,6}\b/g, '[REDACTED_PHONE]');
+  replacePattern(/\b05[024568]\s*-?\s*\d{3}\s*-?\s*\d{4}\b/g, '[REDACTED_PHONE]');
+  // Bank account numbers prefixed by label
+  text = text.replace(/\b((?:bank\s+)?account(?:\s*(?:no|number|#))?[:\s]+)(\d{8,20})\b/gi, (_m: string, p1: string) => {
+    redactions += 1;
+    return `${p1}[REDACTED_ACCOUNT]`;
+  });
   // Passport numbers prefixed by label
   text = text.replace(/\b(passport(?:\s*(?:no|number|#))?[:\s]+)([A-Z0-9]{6,12})\b/gi, (_m: string, p1: string) => {
     redactions += 1;

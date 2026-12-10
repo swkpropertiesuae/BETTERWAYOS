@@ -15,6 +15,10 @@ export type QrChallengeStatus = 'pending' | 'scanned' | 'confirmed' | 'expired';
 interface QrChallengeRecord {
   challengeId: string;
   secretCode: string;
+  /** Separate secret held only by the requesting desktop browser (never encoded in the QR code). */
+  pollSecret?: string;
+  /** Bound user id for 'unlock' challenges so another account cannot approve or redeem them. */
+  expectedUserId?: string;
   purpose: 'signin' | 'unlock';
   status: QrChallengeStatus;
   deviceLabel: string;
@@ -27,6 +31,7 @@ interface QrChallengeRecord {
 }
 
 const KEY_PREFIX = 'auth:qr_challenge:';
+const QR_POLL_COOKIE = 'bw_qr_poll';
 const TTL_SECONDS = 120;
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 const CHALLENGE_ID_RE = /^qr_[a-zA-Z0-9_-]{8,50}$/;
@@ -47,6 +52,26 @@ async function pruneExpiredQrChallenges(): Promise<void> {
   } catch {
     /* opportunistic cleanup */
   }
+}
+
+function extractQrPollSecret(req: Request, challengeId: string): string {
+  const hdr = req.headers.get('x-qr-poll-secret')?.trim();
+  if (hdr) return hdr;
+  const cookieHeader = req.headers.get('cookie') || '';
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    if (part.slice(0, idx).trim() === QR_POLL_COOKIE) {
+      try {
+        const val = decodeURIComponent(part.slice(idx + 1).trim());
+        const prefix = `${challengeId}:`;
+        if (val.startsWith(prefix)) return val.slice(prefix.length);
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
 }
 
 function getOrigin(req: Request): string {
@@ -92,6 +117,14 @@ export async function GET(req: Request) {
     return NextResponse.json({ status: 'expired' as QrChallengeStatus, expiresAt: rec.expiresAt }, { headers: NO_STORE });
   }
 
+  // Only the browser that created this QR challenge may poll its status or redeem the session cookie.
+  if (rec.pollSecret) {
+    const providedPollSecret = extractQrPollSecret(req, challengeId);
+    if (!providedPollSecret || !timingSafeStringEqual(providedPollSecret, rec.pollSecret)) {
+      return NextResponse.json({ error: 'Unauthorized QR poll.' }, { status: 403, headers: NO_STORE });
+    }
+  }
+
   if (rec.status === 'confirmed' && rec.approvedUserId && !rec.consumed) {
     return withSharedLock(`qr_consume_${challengeId}`, async () => {
       const fresh = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
@@ -111,6 +144,17 @@ export async function GET(req: Request) {
       }
 
       const sessionUser = toSessionUser(userRow);
+      // An unlock must belong to the account that is already signed in on this workstation;
+      // otherwise a QR approved by someone else could swap the active session.
+      if (fresh.purpose === 'unlock') {
+        const current = await getCurrentSessionUser().catch(() => null);
+        if (!current || current.id !== sessionUser.id || (fresh.expectedUserId && fresh.expectedUserId !== sessionUser.id)) {
+          return NextResponse.json(
+            { error: 'This QR belongs to a different account.', status: 'expired' as QrChallengeStatus },
+            { status: 403, headers: NO_STORE },
+          );
+        }
+      }
       await writeSetting(keyFor(challengeId), { ...fresh, consumed: true }, sessionUser.id);
 
       // Log OS workstation screen-time check-in or unlock (physical attendance requires verified Reception QR / Hikvision / GPS)
@@ -136,6 +180,7 @@ export async function GET(req: Request) {
         },
         { headers: NO_STORE },
       );
+      res.cookies.delete(QR_POLL_COOKIE);
       return attachSessionCookie(res, token);
     });
   }
@@ -174,8 +219,17 @@ export async function POST(req: Request) {
 
     if (action === 'create') {
       const purpose: 'signin' | 'unlock' = body.purpose === 'unlock' ? 'unlock' : 'signin';
+      let expectedUserId: string | undefined;
+      if (purpose === 'unlock') {
+        const current = await getCurrentSessionUser().catch(() => null);
+        if (!current) {
+          return NextResponse.json({ error: 'Sign in required to create an unlock QR.' }, { status: 401, headers: NO_STORE });
+        }
+        expectedUserId = current.id;
+      }
       const challengeId = `qr_${crypto.randomBytes(12).toString('hex')}`;
       const secretCode = crypto.randomBytes(16).toString('hex');
+      const pollSecret = crypto.randomBytes(16).toString('hex');
       const now = Date.now();
       const expiresAt = new Date(now + TTL_SECONDS * 1000).toISOString();
       const deviceLabel = String(body.deviceLabel || 'Betterway Desktop OS').slice(0, 80);
@@ -193,6 +247,8 @@ export async function POST(req: Request) {
       const rec: QrChallengeRecord = {
         challengeId,
         secretCode,
+        pollSecret,
+        expectedUserId,
         purpose,
         status: 'pending',
         deviceLabel,
@@ -202,16 +258,28 @@ export async function POST(req: Request) {
       await writeSetting(keyFor(challengeId), rec, 'SYSTEM-QR');
       await pruneExpiredQrChallenges();
 
-      return NextResponse.json({
-        ok: true,
-        challengeId,
-        purpose,
-        status: 'pending' as QrChallengeStatus,
-        qrDataUrl,
-        approveUrl,
-        expiresAt,
-        ttlSeconds: TTL_SECONDS,
+      const res = NextResponse.json(
+        {
+          ok: true,
+          challengeId,
+          pollSecret,
+          purpose,
+          status: 'pending' as QrChallengeStatus,
+          qrDataUrl,
+          approveUrl,
+          expiresAt,
+          ttlSeconds: TTL_SECONDS,
+        },
+        { headers: NO_STORE },
+      );
+      res.cookies.set(QR_POLL_COOKIE, `${challengeId}:${pollSecret}`, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/api/v1/auth/qr-session',
+        maxAge: TTL_SECONDS,
       });
+      return res;
     }
 
     if (action === 'approve') {
@@ -225,7 +293,6 @@ export async function POST(req: Request) {
       if (!challengeId || !CHALLENGE_ID_RE.test(challengeId)) {
         return NextResponse.json({ error: 'Invalid challengeId.' }, { status: 400 });
       }
-
       return withSharedLock(`qr_consume_${challengeId}`, async () => {
         const rec = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
         if (!rec) return NextResponse.json({ error: 'QR session not found or expired.' }, { status: 404 });
@@ -234,6 +301,9 @@ export async function POST(req: Request) {
         }
         if (!secretCode || !timingSafeStringEqual(secretCode, rec.secretCode)) {
           return NextResponse.json({ error: 'Invalid QR verification code.' }, { status: 403 });
+        }
+        if (rec.expectedUserId && rec.expectedUserId !== user.id) {
+          return NextResponse.json({ error: 'This unlock QR belongs to a different signed-in staff account.' }, { status: 403 });
         }
 
         const updated: QrChallengeRecord = {

@@ -7,9 +7,16 @@ import { buildMasterBackupWorkbook } from '@/lib/backup/master-workbook';
 import { timingSafeStringEqual } from '@/lib/security/guards';
 import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
-async function runDailyBackupJob(actorId: string, actorRole: string, actorLabel: string) {
+import type { SessionUser } from '@/lib/domain/types';
+
+async function runDailyBackupJob(
+  viewer: SessionUser | null,
+  actorId: string,
+  actorRole: string,
+  actorLabel: string,
+) {
   const db = await getSupabaseAdmin();
-  const result = await buildMasterBackupWorkbook(db, null, { systemCron: true });
+  const result = await buildMasterBackupWorkbook(db, viewer, { systemCron: viewer === null });
 
   let localSavedPath: string | null = null;
   let localError: string | null = null;
@@ -90,7 +97,7 @@ export async function GET(req: Request) {
   const bearer = req.headers.get('authorization')?.trim() || '';
   if (cronSecret && bearer && timingSafeStringEqual(bearer, `Bearer ${cronSecret}`)) {
     try {
-      const out = await runDailyBackupJob('SYSTEM_CRON', 'SYSTEM_CRON', 'Automated 00:00 Dubai GST Daily Backup');
+      const out = await runDailyBackupJob(null, 'SYSTEM_CRON', 'SYSTEM_CRON', 'Automated 00:00 Dubai GST Daily Backup');
       return NextResponse.json(out);
     } catch (err: unknown) {
       return NextResponse.json(
@@ -182,7 +189,7 @@ export async function POST() {
     return NextResponse.json({ error: 'OWNER_ONLY: Only Owners can trigger full company-wide backups.' }, { status: 403 });
   }
   try {
-    const out = await runDailyBackupJob(auth.user.id, auth.user.role, auth.user.name);
+    const out = await runDailyBackupJob(auth.user, auth.user.id, auth.user.role, auth.user.name);
     return NextResponse.json(out);
   } catch (err: unknown) {
     return NextResponse.json(

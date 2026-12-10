@@ -400,16 +400,23 @@ export async function GET() {
   });
 
   const vaultPrivileged = isVaultPrivilegedUser(auth.user);
-  const vaultIdx = vaultPrivileged
-    ? null
-    : await buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] }));
+  let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>> | null = null;
+  let vaultUnavailable = false;
+  if (!vaultPrivileged) {
+    try {
+      vaultIdx = await buildVaultPhoneIndex();
+    } catch {
+      vaultUnavailable = true;
+    }
+  }
 
-  const safeLeadsForUi =
-    vaultPrivileged || !vaultIdx
-      ? leads
+  const safeLeadsForUi = vaultPrivileged
+    ? leads
+    : vaultUnavailable || !vaultIdx
+      ? []
       : leads
           .map((l) => {
-            const vHit = matchPhoneInVaultIndex(vaultIdx, String(l.contact_phone || ''));
+            const vHit = matchPhoneInVaultIndex(vaultIdx!, String(l.contact_phone || ''));
             if (!vHit) return l;
             if (!canUserAccessVaultLead(vHit, auth.user)) return null;
             return {

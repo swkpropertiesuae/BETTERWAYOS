@@ -73,7 +73,7 @@ const SETTING_AREAS: Array<[prefix: string, area: string | null]> = [
 
 export function areaForTable(table: string): string | null {
   if (QUIET_TABLES.has(table)) return null;
-  return TABLE_AREAS[table] ?? table;
+  return TABLE_AREAS[table] ?? null;
 }
 
 export function areaForSettingKey(key: string): string | null {

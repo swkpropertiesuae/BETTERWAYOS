@@ -16,6 +16,14 @@ import {
 } from '@/lib/cms/website-forms';
 
 import { maskPhoneForRole } from '@/lib/auth/masking';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
 
 const STUDIO_ROLES = new Set(['OWNER', 'IT_MARKETING', 'OFFICE_ADMIN', 'TEAM_MANAGER', 'OPERATIONS_MANAGER']);
 const VALID_STATUSES = new Set<WebsiteFormStatus>(['New', 'Contacted', 'Qualified', 'Converted', 'Archived']);
@@ -27,6 +35,16 @@ export async function GET() {
     return NextResponse.json({ error: 'FORBIDDEN: Website forms sync is restricted to authorised staff.' }, { status: 403 });
   }
 
+  const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+  let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>> | null = null;
+  if (!vaultPrivileged) {
+    try {
+      vaultIdx = await buildVaultPhoneIndex();
+    } catch {
+      return NextResponse.json({ error: 'Vault shield unavailable. Please retry.' }, { status: 503 });
+    }
+  }
+
   const db = await getSupabaseAdmin();
   const [config, forms, chats, websiteLeadsRes] = await Promise.all([
     readWebsiteSyncConfig(),
@@ -34,30 +52,82 @@ export async function GET() {
     listWebsiteLiveChats(200),
     db
       .from('leads')
-      .select('id,reference_code,received_date_dubai,contact_name,contact_email,residency,goal,property_price_aed,community,source_channel,source_page,campaign_utm,status,created_at,users(name)')
+      .select('id,reference_code,received_date_dubai,contact_name,contact_phone,contact_email,residency,goal,property_price_aed,community,source_channel,source_page,campaign_utm,status,created_at,users(name)')
       .or('source_channel.ilike.%web%,source_channel.ilike.%partner%,source_page.neq.')
       .order('created_at', { ascending: false })
       .limit(100),
   ]);
 
-  const safeForms = auth.user.isOwner
-    ? forms
-    : forms.map((f) => ({
-        ...f,
-        contactPhone: maskPhoneForRole(f.contactPhone, auth.user, false),
-      }));
-  const safeChats = auth.user.isOwner
-    ? chats
-    : chats.map((c) => ({
-        ...c,
-        visitorPhone: c.visitorPhone ? maskPhoneForRole(c.visitorPhone, auth.user, false) : c.visitorPhone,
-      }));
+  const safeForms = forms
+    .map((f) => {
+      if (vaultIdx) {
+        const vHit = matchPhoneInVaultIndex(vaultIdx, f.contactPhone);
+        if (vHit) {
+          if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+          return {
+            ...f,
+            contactName: buildHardMaskedVaultName(vHit),
+            contactPhone: VAULT_HARD_MASK_PHONE,
+            contactEmail: '••••••••@••••••',
+            notes: 'Protected · Vault Locked',
+          };
+        }
+      }
+      return auth.user.isOwner
+        ? f
+        : {
+            ...f,
+            contactPhone: maskPhoneForRole(f.contactPhone, auth.user, false),
+          };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  const safeChats = chats
+    .map((c) => {
+      if (vaultIdx && c.visitorPhone) {
+        const vHit = matchPhoneInVaultIndex(vaultIdx, c.visitorPhone);
+        if (vHit) {
+          if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+          return {
+            ...c,
+            visitorName: buildHardMaskedVaultName(vHit),
+            visitorPhone: VAULT_HARD_MASK_PHONE,
+            visitorEmail: '••••••••@••••••',
+          };
+        }
+      }
+      return auth.user.isOwner
+        ? c
+        : {
+            ...c,
+            visitorPhone: c.visitorPhone ? maskPhoneForRole(c.visitorPhone, auth.user, false) : c.visitorPhone,
+          };
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+  const safeWebsiteLeads = (websiteLeadsRes.data ?? [])
+    .map((lead) => {
+      const { contact_phone: rawPhone, ...rest } = lead as Record<string, unknown>;
+      if (vaultIdx && rawPhone) {
+        const vHit = matchPhoneInVaultIndex(vaultIdx, String(rawPhone));
+        if (vHit) {
+          if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+          return {
+            ...rest,
+            contact_name: buildHardMaskedVaultName(vHit),
+            contact_email: '••••••••@••••••',
+          };
+        }
+      }
+      return rest;
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x));
 
   return NextResponse.json({
     config,
     forms: safeForms,
     chats: safeChats,
-    websiteLeads: websiteLeadsRes.data ?? [],
+    websiteLeads: safeWebsiteLeads,
     envStatus: {
       hmacConfigured: Boolean(process.env.BW_INTAKE_HMAC_SECRET?.trim()),
       cmsRevalidateConfigured: Boolean(

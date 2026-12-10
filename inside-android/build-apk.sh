@@ -106,8 +106,19 @@ if [ -z "$KS_PATH" ] && [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
   echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KS_PATH"
 fi
 
-if [ -z "$KS_PATH" ] || [ ! -f "$KS_PATH" ]; then
-  echo "    Note: ANDROID_KEYSTORE_PATH/BASE64 not provided — generating ephemeral signing key for preview/verification."
+if [ -n "$KS_PATH" ] && [ -f "$KS_PATH" ]; then
+  if [ -z "$KS_PASS" ]; then
+    echo "ERROR: ANDROID_KEYSTORE_PASSWORD must be provided with release keystore." >&2
+    exit 1
+  fi
+else
+  if [ "${CI:-}" = "true" ] || [ "${BW_REQUIRE_RELEASE_SIGNING:-}" = "true" ] || [ "${ALLOW_EPHEMERAL_PREVIEW_KEYSTORE:-}" != "true" ]; then
+    if [ "${CI:-}" = "true" ] || [ "${BW_REQUIRE_RELEASE_SIGNING:-}" = "true" ]; then
+      echo "ERROR: Release keystore (ANDROID_KEYSTORE_PATH or ANDROID_KEYSTORE_BASE64) is required in CI/release mode." >&2
+      exit 1
+    fi
+  fi
+  echo "    Note: Local dev preview build — generating ephemeral signing key (never use for production release)."
   KS_PATH="$WORK_DIR/preview-inside.jks"
   KS_PASS="betterway-inside-preview-2026"
   KEY_ALIAS="betterway_inside"

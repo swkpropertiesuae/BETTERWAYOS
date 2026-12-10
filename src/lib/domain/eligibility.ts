@@ -432,9 +432,12 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
       const targetStressEmi = annuityPayment(byLtv, stressRate, months);
       const targetStressed =
         income > 0 ? ((otherDebt + targetStressEmi) / income) * 100 : byLtv > 0 || otherDebt > 0 ? 100 : 0;
-      const monthlyExcessForFullLtv = Math.max(0, Math.ceil(otherDebt + targetStressEmi - maxAllowedDebt));
-      const monthlyDeficitNow = rawRoom < 0 ? Math.ceil(Math.abs(rawRoom)) : monthlyExcessForFullLtv;
-      const cardCutNeeded = monthlyDeficitNow > 0 && rules.cardFactor > 0 ? Math.ceil(monthlyDeficitNow / rules.cardFactor) : 0;
+      const monthlyExcessForFullLtv = Math.max(
+        0,
+        Math.ceil(otherDebt + targetStressEmi - maxAllowedDebt),
+        rawRoom < 0 ? Math.ceil(Math.abs(rawRoom)) : 0,
+      );
+      const cardCutNeeded = monthlyExcessForFullLtv > 0 && rules.cardFactor > 0 ? Math.ceil(monthlyExcessForFullLtv / rules.cardFactor) : 0;
       const shortfallAed = Math.max(0, byLtv - maxLoan);
 
       const closing = calculateDldClosingCosts(propVal, maxLoan);
@@ -483,7 +486,7 @@ export function evaluateBanks(i: EligibilityInput): EligibilityRow[] {
           shortfallAed: byLtv,
           stressedDbrPct: existingDbrPct,
           targetStressedDbrPct: Math.round(targetStressed * 10) / 10,
-          excessMonthlyDebtAed: monthlyDeficitNow,
+          excessMonthlyDebtAed: monthlyExcessForFullLtv,
           requiredCardReductionAed: cardCutNeeded,
           downPaymentAed: propVal,
           estimatedFeesAed: estFees,
@@ -590,8 +593,17 @@ export function buildEligibilitySummary(i: EligibilityInput, rows: EligibilityRo
     excessMonthly > 0 ? Math.ceil(excessMonthly / (rules.dbrCapPct / 100)) : 0,
     incomeShortfallForMultiple,
   );
-  const maxAffordablePropertyAed =
+  const rawMaxAffordablePropertyAed =
     benchmarkBank && ltvCapPct > 0 ? Math.floor(benchmarkBank.byDbrAed / (ltvCapPct / 100)) : 0;
+  const isLowerFirstHomeTier =
+    i.firstProperty &&
+    !i.offPlan &&
+    i.residency !== 'non_resident' &&
+    i.selfEmployedMethod !== 'bank_credits_low_doc' &&
+    i.customLtvCapPct == null &&
+    (ltvCapPct === 80 || ltvCapPct === 85);
+  const maxAffordablePropertyAed =
+    isLowerFirstHomeTier && rawMaxAffordablePropertyAed > 5_000_000 ? 5_000_000 : rawMaxAffordablePropertyAed;
 
   const overallStatus: EligibilityDetailedSummary['overallStatus'] =
     eligibleCount > 0 ? 'Eligible' : limitedCount > 0 ? 'Limited by DBR' : 'Not Eligible';

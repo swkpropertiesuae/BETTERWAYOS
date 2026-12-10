@@ -15,7 +15,7 @@ export const OFFICIAL_OFFICE_WIFI = {
   bandChannel: '5 GHz (Channel 44)',
   gatewayIp: '10.255.254.1',
   lanCidr: '10.255.254.0/24',
-  defaultAllowedCidr: '10.255.254.0/24,127.0.0.1/32',
+  defaultAllowedCidr: '10.255.254.0/24',
   dnsServers: ['213.42.20.20', '195.229.241.222'] as readonly string[],
   ispProvider: 'Etisalat by e& UAE',
   referenceStationMac: '9C:C7:D3:B8:75:FC',

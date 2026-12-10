@@ -2564,12 +2564,13 @@ export async function activateClientPortalAccount(params: {
 
   return withCaseLoginLock(initialRec.id, async () => {
     const rec = (await readCaseLoginByIdRaw(initialRec.id)) ?? initialRec;
-    if (rec.clientPortal.activated) {
-      throw new Error('CONFLICT: Portal account is already activated. Please use Sign In with your permanent password.');
-    }
+    // Verify temporary password BEFORE revealing activation state (prevents unauthenticated refId enumeration oracle).
     const ok = verifyPassword(tempPw, rec.clientPortal.tempPasswordHash);
     if (!ok) {
       throw new Error('UNAUTHORIZED: Invalid Reference ID or Temporary Password.');
+    }
+    if (rec.clientPortal.activated) {
+      throw new Error('CONFLICT: Portal account is already activated. Please use Sign In with your permanent password.');
     }
 
     const nowIso = new Date().toISOString();

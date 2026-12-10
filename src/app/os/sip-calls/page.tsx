@@ -292,6 +292,31 @@ export default function BetterwaySipCallsPage() {
 
       </GlossyBlackCard>
 
+      {/* SIP Desk Module Switcher */}
+      <nav aria-label="SIP Call Desk sections" className="flex flex-wrap gap-2">
+        {(
+          [
+            ['dialer', 'WebRTC Softphone & Dialer'],
+            ['directory', 'Team Extensions (100–108)'],
+            ['history', `Call History & Recordings (${history.length})`],
+            ...(isOwnerOrAdmin ? ([['trunk', 'SIP Trunk & PBX Setup']] as const) : []),
+          ] as ReadonlyArray<readonly [PhoneTab, string]>
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors border cursor-pointer ${
+              tab === k
+                ? 'bg-[var(--bw-primary)] text-white border-[var(--bw-primary)] shadow-sm'
+                : 'bg-[var(--bw-card)] text-[var(--bw-body)] border-[var(--bw-line-strong)] hover:border-[var(--bw-primary)]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {/* TAB 1: SOFTPHONE & LIVE DIALER */}
       {tab === 'dialer' && (
         <div className="grid lg:grid-cols-12 gap-5">
@@ -349,7 +374,7 @@ export default function BetterwaySipCallsPage() {
                 <select
                   value={dialCategory}
                   onChange={(e) => setDialCategory(e.target.value as SipCallCategory)}
-                  className="h-9 px-2.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-soft)] font-semibold"
+                  className="h-9 px-2.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] font-semibold"
                 >
                   <option value="Bank RM">Bank RM</option>
                   <option value="Borrower">Borrower</option>
@@ -483,7 +508,7 @@ export default function BetterwaySipCallsPage() {
                             className="flex-1 h-9 px-2.5 rounded-xl bg-[#0B2A22] border border-white/15 text-xs text-white"
                           >
                             {BETTERWAY_EXTENSIONS.map((ext) => (
-                              <option key={ext.ext} value={`Ext ${ext.ext} (${ext.name})`} className="text-black">
+                              <option key={ext.ext} value={`Ext ${ext.ext} (${ext.name})`} className="bg-[#0B2A22] text-white">
                                 Ext {ext.ext} · {ext.name}
                               </option>
                             ))}
@@ -510,7 +535,7 @@ export default function BetterwaySipCallsPage() {
                             className="h-9 px-2 rounded-xl bg-[#0B2A22] border border-white/15 text-xs text-white"
                           >
                             {OUTCOMES.map((o) => (
-                              <option key={o} value={o} className="text-black">
+                              <option key={o} value={o} className="bg-[#0B2A22] text-white">
                                 {o}
                               </option>
                             ))}

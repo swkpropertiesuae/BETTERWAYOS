@@ -67,7 +67,6 @@ export default function CheckIn() {
       const res = await api<{ dubaiTimeStr?: string; lateMinutes?: number }>('/attendance/checkin', {
         body: {
           action: 'wifi_checkin',
-          wifiSsid: office.branch?.wifi_ssid || OFFICE_WIFI_SSID,
           localIp: office.localIp ?? undefined,
           ...coords,
         },
@@ -89,7 +88,6 @@ export default function CheckIn() {
       const res = await api<{ dubaiTimeStr?: string; lateMinutes?: number }>('/attendance/checkin', {
         body: {
           qrToken,
-          wifiSsid: office.branch?.wifi_ssid || OFFICE_WIFI_SSID,
           localIp: office.localIp ?? undefined,
           ...coords,
         },

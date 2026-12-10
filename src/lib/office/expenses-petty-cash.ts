@@ -544,7 +544,7 @@ export function computeCompanyExpensesSummary(expenses: CompanyExpenseRecord[]):
 export function buildSafeCsv(headers: string[], rows: Array<Array<string | number | null | undefined>>): string {
   const esc = (val: string | number | null | undefined): string => {
     const raw = String(val ?? '');
-    const neutralized = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    const neutralized = /^[\s]*[=+\-@|\t\r\n]/.test(raw) ? `'${raw}` : raw;
     if (/[",\n\r]/.test(neutralized)) {
       return `"${neutralized.replace(/"/g, '""')}"`;
     }

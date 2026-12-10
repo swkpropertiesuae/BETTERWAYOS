@@ -178,22 +178,23 @@ export interface UaeMilestoneDate {
   dayName: string;
 }
 
-/** Adds UAE working days (Mon–Fri, skipping Saturday & Sunday federal weekend) using pure UTC calendar math. */
+/** Adds UAE working days (Mon–Fri, skipping Saturday & Sunday federal weekend) in Asia/Dubai (UTC+4). */
 export function addUaeBusinessDays(startIso: string, days: number): Date {
-  const m = String(startIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(startIso || '').trim());
   const baseMs = m
-    ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 5, 0, 0) // 09:00 GST (UTC+4)
+    ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 5, 0, 0) // 09:00 Asia/Dubai === 05:00 UTC
     : Date.parse(`${startIso}T09:00:00+04:00`);
   if (!Number.isFinite(baseMs)) return new Date();
-  const d = new Date(baseMs);
-  const targetDays = Number.isFinite(days) ? Math.min(3650, Math.max(0, Math.floor(days))) : 0;
+  const targetDays = Number.isFinite(days) && days > 0 ? Math.min(Math.floor(days), 3650) : 0;
+  // Shift by +4h so getUTCDay() matches Asia/Dubai calendar day regardless of host TZ (UAE has no DST).
+  let dubaiMs = baseMs + 4 * 3_600_000;
   let added = 0;
   while (added < targetDays) {
-    d.setUTCDate(d.getUTCDate() + 1);
-    const dow = d.getUTCDay();
+    dubaiMs += 86_400_000;
+    const dow = new Date(dubaiMs).getUTCDay();
     if (dow !== 0 && dow !== 6) added++;
   }
-  return d;
+  return new Date(dubaiMs - 4 * 3_600_000);
 }
 
 export function calculateUaeMortgageTimeline(startDateIso: string): UaeMilestoneDate[] {
@@ -256,7 +257,7 @@ export function generateSecureClientPassword(length = 12): string {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
     crypto.getRandomValues(arr);
   } else {
-    for (let i = 0; i < length; i++) arr[i] = Math.floor(Math.random() * chars.length);
+    throw new Error('Secure random generator unavailable.');
   }
   return Array.from(arr, (n) => chars[n % chars.length]).join('');
 }

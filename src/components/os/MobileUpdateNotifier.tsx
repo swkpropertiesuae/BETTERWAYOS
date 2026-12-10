@@ -208,15 +208,17 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
             hour until your phone is updated.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <a
-              href={downloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={snoozePopup}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] px-4 py-2 text-sm font-bold hover:opacity-95 transition"
-            >
-              <Download size={14} /> Download update
-            </a>
+            {(/^(?:https?:\/\/|\/(?!\/|\\))/i.test(String(downloadUrl || '').trim())) && (
+              <a
+                href={String(downloadUrl).trim()}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={snoozePopup}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bw-gold)] text-[var(--bw-panel)] px-4 py-2 text-sm font-bold hover:opacity-95 transition"
+              >
+                <Download size={14} /> Download update
+              </a>
+            )}
             <Link
               href="/os/utilities?tab=mobile"
               onClick={snoozePopup}
@@ -250,6 +252,11 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
     const d = new Date(release.publishedAt);
     return Number.isNaN(d.getTime()) ? 'Latest build' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   })();
+
+  const safeApkHref =
+    release.assets.androidApk?.url && /^(?:https?:\/\/|\/(?!\/|\\))/i.test(String(release.assets.androidApk.url).trim())
+      ? String(release.assets.androidApk.url).trim()
+      : '';
 
   return (
     <div
@@ -286,9 +293,9 @@ export function MobileUpdateNotifier({ user }: { user: SessionUser | null }) {
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {release.assets.androidApk ? (
+        {safeApkHref ? (
           <a
-            href={release.assets.androidApk.url}
+            href={safeApkHref}
             target="_blank"
             rel="noopener noreferrer"
             onClick={dismiss}

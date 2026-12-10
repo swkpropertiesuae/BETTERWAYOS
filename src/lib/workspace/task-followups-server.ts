@@ -54,12 +54,17 @@ export async function getTaskMeta(
   taskId: string,
   fallbackStatus?: string,
   viewer?: SessionUser | null,
+  strictRead = false,
 ): Promise<TaskMetaRecord> {
-  const { data } = await db
+  const { data, error } = await db
     .from('app_settings')
     .select('value')
     .eq('key', taskMetaKey(taskId))
     .maybeSingle();
+
+  if (error && strictRead) {
+    throw new Error(`Unable to read existing task metadata: ${error.message}`);
+  }
 
   const base = defaultTaskMeta(taskId, fallbackStatus);
   if (!data?.value || typeof data.value !== 'object') return base;
@@ -202,10 +207,15 @@ export async function appendTaskFollowUp(
   },
 ): Promise<{ meta: TaskMetaRecord; entry: TaskFollowUpEntry; deduplicated?: boolean }> {
   return withSharedLock(taskMetaLockName(taskId), async () => {
-    const existing = await getTaskMeta(db, taskId);
+    const existing = await getTaskMeta(db, taskId, undefined, null, true);
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
     const trimmedNote = input.note.trim();
+
+    const maskForCaller = (m: TaskMetaRecord): TaskMetaRecord => ({
+      ...m,
+      contactPhone: m.contactPhone ? maskPhoneForRole(m.contactPhone, user, false) : '',
+    });
 
     // Rapid double-submit guard (30s window on identical author + channel + outcome + stage + note)
     const latest = existing.followUps[0];
@@ -218,8 +228,7 @@ export async function appendTaskFollowUp(
       latest.note === trimmedNote &&
       nowMs - new Date(latest.createdAt).getTime() < 30_000
     ) {
-      const maskedExisting = await getTaskMeta(db, taskId, undefined, user);
-      return { meta: maskedExisting, entry: latest, deduplicated: true };
+      return { meta: maskForCaller(existing), entry: latest, deduplicated: true };
     }
 
     const entry: TaskFollowUpEntry = {
@@ -256,8 +265,7 @@ export async function appendTaskFollowUp(
     };
 
     await saveTaskMeta(db, updated, user.id);
-    const maskedMeta = await getTaskMeta(db, taskId, undefined, user);
-    return { meta: maskedMeta, entry };
+    return { meta: maskForCaller(updated), entry };
   });
 }
 
@@ -269,9 +277,9 @@ export async function syncTaskStatusToMeta(
 ): Promise<void> {
   await withSharedLock(taskMetaLockName(taskId), async () => {
     const key = taskMetaKey(taskId);
-    const { data } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
-    if (!data?.value || typeof data.value !== 'object') return;
-    const existing = await getTaskMeta(db, taskId, nextStatus);
+    const { data, error } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
+    if (error || !data?.value || typeof data.value !== 'object') return;
+    const existing = await getTaskMeta(db, taskId, nextStatus, null, true);
     const desiredStage: TaskFollowUpStage =
       nextStatus === 'Done'
         ? 'Done'

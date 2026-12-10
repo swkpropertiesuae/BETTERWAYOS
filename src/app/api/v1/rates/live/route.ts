@@ -19,6 +19,7 @@ import {
   loadLiveRatesHistory,
   loadPendingRateDrafts,
   loadRatesAutoSyncConfig,
+  mergeEiborTenors,
   mirrorRatesToWebsiteAndSettings,
   saveLiveRatesHistory,
   savePendingRateDrafts,
@@ -258,7 +259,7 @@ export async function POST(req: Request) {
       if (eiborRes.ok && eiborRes.eibor) {
         const incomingDate = eiborRes.eibor.asOfDate || prev.eibor.asOfDate;
         if (!prev.eibor.asOfDate || !incomingDate || incomingDate >= prev.eibor.asOfDate) {
-          nextEibor = { ...nextEibor, ...eiborRes.eibor, asOfDate: incomingDate };
+          nextEibor = mergeEiborTenors(nextEibor, { ...eiborRes.eibor, asOfDate: incomingDate });
         }
       }
       if (fxRes.ok && fxRes.fxPerAed) {
@@ -352,17 +353,20 @@ export async function POST(req: Request) {
       }
     } else if (body.action === 'update_eibor' && body.eibor) {
       const e = body.eibor as Partial<LiveRatesSnapshot['eibor']>;
+      // A published fixing must be a real, positive percentage (rejects '', null, 0, negatives, NaN).
+      const validRate = (v: unknown): v is number | string =>
+        v !== null && v !== '' && v !== undefined && Number.isFinite(Number(v)) && Number(v) > 0 && Number(v) <= 50;
       const dubaiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
       nextEibor = {
         asOfDate: typeof e.asOfDate === 'string' && e.asOfDate ? e.asOfDate.slice(0, 20) : dubaiToday,
         valueDate: typeof e.valueDate === 'string' && e.valueDate ? e.valueDate.slice(0, 20) : prev.eibor.valueDate,
-        baseRatePct: Number.isFinite(Number(e.baseRatePct)) ? Number(e.baseRatePct) : prev.eibor.baseRatePct,
-        overnight: Number.isFinite(Number(e.overnight)) ? Number(e.overnight) : prev.eibor.overnight,
-        oneWeek: Number.isFinite(Number(e.oneWeek)) ? Number(e.oneWeek) : prev.eibor.oneWeek,
-        oneMonth: Number.isFinite(Number(e.oneMonth)) ? Number(e.oneMonth) : prev.eibor.oneMonth,
-        threeMonth: Number.isFinite(Number(e.threeMonth)) ? Number(e.threeMonth) : prev.eibor.threeMonth,
-        sixMonth: Number.isFinite(Number(e.sixMonth)) ? Number(e.sixMonth) : prev.eibor.sixMonth,
-        oneYear: Number.isFinite(Number(e.oneYear)) ? Number(e.oneYear) : prev.eibor.oneYear,
+        baseRatePct: validRate(e.baseRatePct) ? Number(e.baseRatePct) : prev.eibor.baseRatePct,
+        overnight: validRate(e.overnight) ? Number(e.overnight) : prev.eibor.overnight,
+        oneWeek: validRate(e.oneWeek) ? Number(e.oneWeek) : prev.eibor.oneWeek,
+        oneMonth: validRate(e.oneMonth) ? Number(e.oneMonth) : prev.eibor.oneMonth,
+        threeMonth: validRate(e.threeMonth) ? Number(e.threeMonth) : prev.eibor.threeMonth,
+        sixMonth: validRate(e.sixMonth) ? Number(e.sixMonth) : prev.eibor.sixMonth,
+        oneYear: validRate(e.oneYear) ? Number(e.oneYear) : prev.eibor.oneYear,
         source: `Verified CBUAE Fixing (${auth.user.name})`,
         fetchedAtIso: new Date().toISOString(),
       };

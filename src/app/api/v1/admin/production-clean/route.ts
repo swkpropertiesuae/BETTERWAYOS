@@ -16,11 +16,17 @@ export async function POST(req: Request) {
       { status: 403 },
     );
   }
+  if (process.env.NODE_ENV === 'production' && process.env.BW_ALLOW_PRODUCTION_CLEAN !== 'true') {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Production clean reset is disabled by environment policy (BW_ALLOW_PRODUCTION_CLEAN).' },
+      { status: 403 },
+    );
+  }
   try {
     const body = (await req.json().catch(() => ({}))) as { confirm?: string };
     if (String(body.confirm || '').trim() !== PRODUCTION_CLEAN_CONFIRM_PHRASE) {
       return NextResponse.json(
-        { error: `Confirmation phrase required: ${PRODUCTION_CLEAN_CONFIRM_PHRASE}` },
+        { error: 'Confirmation phrase required.' },
         { status: 400 },
       );
     }

@@ -158,7 +158,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         }
         await db
           .from('delete_bin_requests')
-          .update({ status: 'PURGED' })
+          .update({ status: 'PURGED', purged_at: new Date().toISOString() })
           .eq('id', updated.reference_id);
       } else if (updated.status === 'REJECTED') {
         const { data: delReq } = await db

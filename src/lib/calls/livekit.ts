@@ -60,10 +60,21 @@ export function normalizeLiveKitWsUrl(raw: string | null | undefined): string | 
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol !== 'wss:' && parsed.protocol !== 'ws:') return null;
+    if (parsed.username || parsed.password) return null;
     if (!parsed.hostname || parsed.hostname.length > 253) return null;
-    // Block cloud metadata SSRF targets
-    const host = parsed.hostname.toLowerCase();
-    if (host === '169.254.169.254' || host === 'metadata.google.internal' || host === 'fd00:ec2::254') {
+    // Block cloud metadata SSRF targets and loopback in production
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (
+      host === '169.254.169.254' ||
+      host.startsWith('169.254.') ||
+      host === '100.100.100.200' ||
+      host === 'metadata.google.internal' ||
+      host === 'metadata.goog' ||
+      host === 'fd00:ec2::254' ||
+      host === '0.0.0.0' ||
+      (process.env.NODE_ENV === 'production' &&
+        (host === 'localhost' || host.endsWith('.localhost') || host.startsWith('127.') || host === '::1'))
+    ) {
       return null;
     }
     const pathname = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
@@ -224,9 +235,12 @@ export async function testLiveKitConnection(override?: {
   const hasDraft = Boolean(override?.url?.trim() || override?.apiKey?.trim() || override?.apiSecret?.trim());
   if (hasDraft) {
     const existing = await resolveLiveKitConfig();
-    url = normalizeLiveKitWsUrl(override?.url || existing?.url);
-    apiKey = String(override?.apiKey ?? '').trim() || existing?.apiKey || '';
-    apiSecret = String(override?.apiSecret ?? '').trim() || existing?.apiSecret || '';
+    const overrideUrl = override?.url?.trim() ? normalizeLiveKitWsUrl(override.url) : null;
+    const isDifferentHost = Boolean(overrideUrl && existing?.url && overrideUrl !== existing.url);
+    url = overrideUrl || existing?.url || null;
+    apiKey = String(override?.apiKey ?? '').trim() || (isDifferentHost ? '' : existing?.apiKey || '');
+    // Never send stored credentials to a different host override (prevents JWT/secret exfiltration).
+    apiSecret = String(override?.apiSecret ?? '').trim() || (isDifferentHost ? '' : existing?.apiSecret || '');
   } else {
     const resolved = await resolveLiveKitConfig();
     if (resolved) {

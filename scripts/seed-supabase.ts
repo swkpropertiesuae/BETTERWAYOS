@@ -16,7 +16,8 @@ import { SEED_CASE_STUDIES } from '../src/lib/domain/case-studies';
  * (e.g. before Supabase API keys are copied into .env.local).
  */
 async function createDirectPgSeedAdapter(databaseUrl: string) {
-  const client = new Client({ connectionString: databaseUrl, ssl: { rejectUnauthorized: false } });
+  const allowInsecureSsl = process.env.BW_DB_SSL_INSECURE === 'true';
+  const client = new Client({ connectionString: databaseUrl, ssl: { rejectUnauthorized: !allowInsecureSsl } });
   await client.connect();
 
   const colTypesRes = await client.query(
@@ -299,51 +300,54 @@ async function main() {
     for (const ip of issuedPasswords) console.log(`   ${ip.email}  ${ip.password}`);
   }
 
-  console.log('2. Seeding Betterway Office Branch (Betterway_Mortgage Wi-Fi), Departments, Roles...');
-  await db.from('office_branches').upsert(
-    {
-      id: 'BR-OUDMETHA',
-      code: 'DXB-OM-HQ',
-      name: 'Betterway Mortgages HQ — Umm Hurair 2 / Oud Metha',
-      building: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building',
-      plot_number: 'Plot 319-310',
-      street: 'Oud Metha Road',
-      district: 'Umm Hurair 2 / Oud Metha',
-      city: 'Dubai',
-      country: 'United Arab Emirates',
-      latitude: 25.2397,
-      longitude: 55.3119,
-      geofence_radius_m: 150,
-      wifi_ssid: 'Betterway_Mortgage',
-      wifi_bssid: '9C:C7:D3:B8:75:FC',
-      office_ip_cidr: '10.255.254.0/24,127.0.0.1/32',
-      wifi_lock_enabled: true,
-      geofence_lock_enabled: true,
-      hikvision_device_serial: 'DS-K1T342MFX-OUDMETHA',
-      hikvision_local_ip: '10.255.254.64',
-      hikvision_reader_mode: 'SINGLE_ENTRY_READER',
-      shift_start_gst: '09:25',
-      shift_end_gst: '18:30',
-      grace_minutes: 5,
-      status: 'Active',
-    },
-    { onConflict: 'id' },
-  );
+  const mustUpsert = async (table: string, rows: unknown, onConflict = 'id') => {
+    const { error } = await db.from(table).upsert(rows, { onConflict });
+    if (error) throw new Error(`seed ${table}: ${error.message}`);
+  };
 
-  await db.from('departments').upsert(DEPARTMENTS, { onConflict: 'id' });
-  await db.from('roles_permissions').upsert(ROLES_SEED, { onConflict: 'id' });
-  await db.from('developers').upsert(DEVELOPERS, { onConflict: 'id' });
-  await db.from('currencies').upsert(CURRENCIES, { onConflict: 'id' });
-  await db.from('vat_codes').upsert(VAT_CODES, { onConflict: 'id' });
-  await db.from('payment_terms').upsert(PAYMENT_TERMS, { onConflict: 'id' });
+  console.log('2. Seeding Betterway Office Branch (Betterway_Mortgage Wi-Fi), Departments, Roles...');
+  await mustUpsert('office_branches', {
+    id: 'BR-OUDMETHA',
+    code: 'DXB-OM-HQ',
+    name: 'Betterway Mortgages HQ — Umm Hurair 2 / Oud Metha',
+    building: 'Office 603, B1, Abdulla Ali Hamad Saeed Bu Haleeba Building',
+    plot_number: 'Plot 319-310',
+    street: 'Oud Metha Road',
+    district: 'Umm Hurair 2 / Oud Metha',
+    city: 'Dubai',
+    country: 'United Arab Emirates',
+    latitude: 25.2397,
+    longitude: 55.3119,
+    geofence_radius_m: 150,
+    wifi_ssid: 'Betterway_Mortgage',
+    wifi_bssid: '9C:C7:D3:B8:75:FC',
+    office_ip_cidr: '10.255.254.0/24',
+    wifi_lock_enabled: true,
+    geofence_lock_enabled: true,
+    hikvision_device_serial: 'DS-K1T342MFX-OUDMETHA',
+    hikvision_local_ip: '10.255.254.64',
+    hikvision_reader_mode: 'SINGLE_ENTRY_READER',
+    shift_start_gst: '09:25',
+    shift_end_gst: '18:30',
+    grace_minutes: 5,
+    status: 'Active',
+  });
+
+  await mustUpsert('departments', DEPARTMENTS);
+  await mustUpsert('roles_permissions', ROLES_SEED);
+  await mustUpsert('developers', DEVELOPERS);
+  await mustUpsert('currencies', CURRENCIES);
+  await mustUpsert('vat_codes', VAT_CODES);
+  await mustUpsert('payment_terms', PAYMENT_TERMS);
 
   console.log('3. Seeding 50 IFRS/UAE Chart of Accounts & 60 UAE Communities...');
-  await db.from('chart_of_accounts').upsert(
+  await mustUpsert(
+    'chart_of_accounts',
     COA_SEED.map((c) => ({ id: `COA-${c.code}`, ...c, is_system: true, status: 'Active' })),
-    { onConflict: 'id' },
   );
 
-  await db.from('communities').upsert(
+  await mustUpsert(
+    'communities',
     UAE_COMMUNITIES.map((c, idx) => ({
       id: `COM-${String(idx + 1).padStart(3, '0')}`,
       code: c.slug.toUpperCase().slice(0, 18),
@@ -361,11 +365,11 @@ async function main() {
       image_url: c.image,
       status: 'Active',
     })),
-    { onConflict: 'id' },
   );
 
   console.log('4. Seeding 24 Official UAE Partner Banks & Document Checklists...');
-  await db.from('banks').upsert(
+  await mustUpsert(
+    'banks',
     UAE_BANKS.map((b) => ({
       id: b.id,
       bank_key: b.key,
@@ -387,7 +391,6 @@ async function main() {
       apl_developers: ['Emaar', 'DAMAC', 'Sobha', 'Nakheel', 'Aldar'],
       status: 'Active',
     })),
-    { onConflict: 'id' },
   );
 
   const checklistRows = CORE_DOCUMENT_CHECKLIST.flatMap((doc, idx) =>
@@ -403,40 +406,35 @@ async function main() {
       status: 'Active',
     })),
   );
-  await db.from('document_checklists').upsert(checklistRows, { onConflict: 'id' });
-  await db.from('document_templates').upsert(DOC_TEMPLATES, { onConflict: 'id' });
+  await mustUpsert('document_checklists', checklistRows);
+  await mustUpsert('document_templates', DOC_TEMPLATES);
 
   console.log('5. Seeding Internal Partner Broker (SWK), Routing Rules, HR Compliance, Settings...');
-  await db.from('rera_brokers').upsert(
-    {
-      id: 'BRK-SWK',
-      code: 'PARTNER-SWK',
-      broker_name: 'Muhammad Haseeb',
-      agency_name: 'SWK Properties LLC',
-      orn_number: 'ORN-SWK-INTERNAL',
-      brn_number: 'BRN-SWK-01',
-      phone: '+971500000000',
-      email: 'desk@swkproperties.com',
-      commission_split_pct: 30,
-      corporate_bank_name: 'Wio Business UAE',
-      corporate_iban: 'AE000000000000000000001',
-      corporate_bank_verified: true,
-      is_internal_sister_partner: true,
-      status: 'Active',
-    },
-    { onConflict: 'id' },
-  );
+  await mustUpsert('rera_brokers', {
+    id: 'BRK-SWK',
+    code: 'PARTNER-SWK',
+    broker_name: 'Muhammad Haseeb',
+    agency_name: 'SWK Properties LLC',
+    orn_number: 'ORN-SWK-INTERNAL',
+    brn_number: 'BRN-SWK-01',
+    phone: '+971500000000',
+    email: 'desk@swkproperties.com',
+    commission_split_pct: 30,
+    corporate_bank_name: 'Wio Business UAE',
+    corporate_iban: 'AE000000000000000000001',
+    corporate_bank_verified: true,
+    is_internal_sister_partner: true,
+    status: 'Active',
+  });
 
-  await db.from('lead_routing_rules').upsert(
-    [
-      { id: 'RTE-01', code: 'VIP-5M', name: 'Jumbo > AED 5M → Executive & Team Manager', source_channel: 'ALL', emirate: 'ALL', min_loan_aed: 5_000_000, target_user_id: 'USR-03', priority: 1, active: true },
-      { id: 'RTE-02', code: 'WEB-STD', name: 'Website Standard Leads → Asif Khan', source_channel: 'Website', emirate: 'Dubai', min_loan_aed: 0, target_user_id: 'USR-07', priority: 10, active: true },
-      { id: 'RTE-03', code: 'CHAT-RES', name: 'WhatsApp / Chat / Bayut → Reshma', source_channel: 'WhatsApp', emirate: 'ALL', min_loan_aed: 0, target_user_id: 'USR-08', priority: 20, active: true },
-    ],
-    { onConflict: 'id' },
-  );
+  await mustUpsert('lead_routing_rules', [
+    { id: 'RTE-01', code: 'VIP-5M', name: 'Jumbo > AED 5M → Executive & Team Manager', source_channel: 'ALL', emirate: 'ALL', min_loan_aed: 5_000_000, target_user_id: 'USR-03', priority: 1, active: true },
+    { id: 'RTE-02', code: 'WEB-STD', name: 'Website Standard Leads → Asif Khan', source_channel: 'Website', emirate: 'Dubai', min_loan_aed: 0, target_user_id: 'USR-07', priority: 10, active: true },
+    { id: 'RTE-03', code: 'CHAT-RES', name: 'WhatsApp / Chat / Bayut → Reshma', source_channel: 'WhatsApp', emirate: 'ALL', min_loan_aed: 0, target_user_id: 'USR-08', priority: 20, active: true },
+  ]);
 
-  await db.from('hr_staff_compliance').upsert(
+  await mustUpsert(
+    'hr_staff_compliance',
     OFFICIAL_ROSTER.map((s) => ({
       user_id: s.id,
       emirates_id_no: `784-1990-${s.empCode.replace(/\D/g, '').padStart(7, '0')}-1`,
@@ -452,99 +450,95 @@ async function main() {
       allowances_aed: Math.round(s.basicSalaryAed * 0.25),
       annual_leave_balance: 30,
     })),
-    { onConflict: 'user_id' },
+    'user_id',
   );
 
-  await db.from('app_settings').upsert(
+  await mustUpsert(
+    'app_settings',
     [
       { key: 'company_trn', value: { trn: '100000000000003', legalName: 'Betterway Mortgages LLC', molEmployerId: '0000000000001' } },
       { key: 'corporate_ibans', value: { whitelisted: ['AE460260001015889900101', 'AE720330000019876543201'], bankName: 'Emirates NBD Corporate' } },
       { key: 'eibor_snapshot', value: { threeMonth: 4.20677, oneMonth: 4.1425, sixMonth: 4.68714, oneYear: 4.80361, asOfDate: '2026-11-06' } },
     ],
-    { onConflict: 'key' },
+    'key',
   );
 
   console.log('6. Seeding Live Website CMS Tables (betterwaymortgages.ae two-way sync)...');
-  await db.from('website_offers').upsert(
-    [
-      {
-        id: 'OFF-01',
-        slug: 'first-home',
-        tab_label: 'First-Home Desk',
-        badge: 'Up to 80% / 85% CBUAE LTV',
-        headline: 'Compare 24 UAE Banks Before Signing Form F',
-        summary: 'Expat residents (up to 80% LTV) and UAE Nationals (up to 85% LTV) on first properties up to AED 5M — with full 4% DLD fee clarity and stressed 50% DBR verification upfront.',
-        highlights: [
-          'Conventional & Islamic (Ijara / Murabaha) options side by side',
-          'Written post-fixed EIBOR revert margin & floor comparison',
-          'Zero upfront advisory consultation fee from our Dubai desk',
-        ],
-        bank_key: 'emirates-nbd',
-        rate_badge: 'From 3.89% Fixed',
-        cta_href: '/get-started?goal=new-mortgage',
-        cta_label: 'Review 24-Bank Eligibility',
-        spotlight: true,
-        published: true,
-        sort_order: 1,
-      },
-      {
-        id: 'OFF-02',
-        slug: 'buyout',
-        tab_label: 'Buyout & Refinance',
-        badge: '1% / AED 10k Statutory Cap',
-        headline: 'Audit Your Post-Fixed EIBOR Revert Rate',
-        summary: 'Finished your introductory fixed term? Under CBUAE rules, early settlement exit fees are capped at 1% of remaining balance or AED 10,000 (+5% VAT), whichever is lower.',
-        highlights: [
-          'Full break-even month analysis against current CBUAE EIBOR',
-          'Liability letter & mortgage-to-mortgage settlement coordination',
-          'Equity release planning for UAE villas and apartments',
-        ],
-        bank_key: 'hsbc',
-        rate_badge: 'From 3.84% Fixed',
-        cta_href: '/calculators/buyout-refinance-savings',
-        cta_label: 'Calculate Your Buyout Break-Even',
-        spotlight: true,
-        published: true,
-        sort_order: 2,
-      },
-      {
-        id: 'OFF-03',
-        slug: 'golden-visa',
-        tab_label: 'Non-Resident & Visa',
-        badge: 'AED 2M+ Golden Visa Desk',
-        headline: 'Overseas Buyers & 10-Year UAE Golden Visa Finance',
-        summary: 'Dedicated international underwriting across 25 countries plus AED 2,000,000+ Title Deed & Oqood Golden Visa eligibility structuring with bank NOC coordination.',
-        highlights: [
-          'UK, India, USA, Canada, EU, GCC & Asia documentation desk',
-          'Remote Power of Attorney & FX remittance milestone guidance',
-          'Includes free 2026 UAE Mortgage & DLD PDF Buyer Pack',
-        ],
-        bank_key: 'mashreq',
-        rate_badge: '48h Digital Pre-Approval',
-        cta_href: '/mortgages/non-resident-dubai',
-        cta_label: 'Explore Non-Resident Financing',
-        spotlight: false,
-        published: true,
-        sort_order: 3,
-      },
-    ],
-    { onConflict: 'id' },
-  );
-
-  await db.from('website_banners').upsert(
+  await mustUpsert('website_offers', [
     {
-      id: 'BNR-TOP',
-      placement: 'top_bar',
-      badge: 'LIVE 24-BANK DESK',
-      message: 'Compare 24 UAE Conventional & Islamic Banks · Up to 80%/85% LTV & AED 10k Capped Buyout Audits — Live from our Oud Metha Advisory Desk.',
-      cta_label: 'View Hot Offers',
-      cta_href: '/hot-offers',
-      active: true,
+      id: 'OFF-01',
+      slug: 'first-home',
+      tab_label: 'First-Home Desk',
+      badge: 'Up to 80% / 85% CBUAE LTV',
+      headline: 'Compare 24 UAE Banks Before Signing Form F',
+      summary: 'Expat residents (up to 80% LTV) and UAE Nationals (up to 85% LTV) on first properties up to AED 5M — with full 4% DLD fee clarity and stressed 50% DBR verification upfront.',
+      highlights: [
+        'Conventional & Islamic (Ijara / Murabaha) options side by side',
+        'Written post-fixed EIBOR revert margin & floor comparison',
+        'Zero upfront advisory consultation fee from our Dubai desk',
+      ],
+      bank_key: 'emirates-nbd',
+      rate_badge: 'From 3.89% Fixed',
+      cta_href: '/get-started?goal=new-mortgage',
+      cta_label: 'Review 24-Bank Eligibility',
+      spotlight: true,
+      published: true,
+      sort_order: 1,
     },
-    { onConflict: 'id' },
-  );
+    {
+      id: 'OFF-02',
+      slug: 'buyout',
+      tab_label: 'Buyout & Refinance',
+      badge: '1% / AED 10k Statutory Cap',
+      headline: 'Audit Your Post-Fixed EIBOR Revert Rate',
+      summary: 'Finished your introductory fixed term? Under CBUAE rules, early settlement exit fees are capped at 1% of remaining balance or AED 10,000 (+5% VAT), whichever is lower.',
+      highlights: [
+        'Full break-even month analysis against current CBUAE EIBOR',
+        'Liability letter & mortgage-to-mortgage settlement coordination',
+        'Equity release planning for UAE villas and apartments',
+      ],
+      bank_key: 'hsbc',
+      rate_badge: 'From 3.84% Fixed',
+      cta_href: '/calculators/buyout-refinance-savings',
+      cta_label: 'Calculate Your Buyout Break-Even',
+      spotlight: true,
+      published: true,
+      sort_order: 2,
+    },
+    {
+      id: 'OFF-03',
+      slug: 'golden-visa',
+      tab_label: 'Non-Resident & Visa',
+      badge: 'AED 2M+ Golden Visa Desk',
+      headline: 'Overseas Buyers & 10-Year UAE Golden Visa Finance',
+      summary: 'Dedicated international underwriting across 25 countries plus AED 2,000,000+ Title Deed & Oqood Golden Visa eligibility structuring with bank NOC coordination.',
+      highlights: [
+        'UK, India, USA, Canada, EU, GCC & Asia documentation desk',
+        'Remote Power of Attorney & FX remittance milestone guidance',
+        'Includes free 2026 UAE Mortgage & DLD PDF Buyer Pack',
+      ],
+      bank_key: 'mashreq',
+      rate_badge: '48h Digital Pre-Approval',
+      cta_href: '/mortgages/non-resident-dubai',
+      cta_label: 'Explore Non-Resident Financing',
+      spotlight: false,
+      published: true,
+      sort_order: 3,
+    },
+  ]);
 
-  await db.from('website_bank_rates').upsert(
+  await mustUpsert('website_banners', {
+    id: 'BNR-TOP',
+    placement: 'top_bar',
+    badge: 'LIVE 24-BANK DESK',
+    message: 'Compare 24 UAE Conventional & Islamic Banks · Up to 80%/85% LTV & AED 10k Capped Buyout Audits — Live from our Oud Metha Advisory Desk.',
+    cta_label: 'View Hot Offers',
+    cta_href: '/hot-offers',
+    active: true,
+  });
+
+  await mustUpsert(
+    'website_bank_rates',
     UAE_BANKS.slice(0, 12).map((b, i) => ({
       id: `WBR-${String(i + 1).padStart(2, '0')}`,
       bank_key: b.key,
@@ -558,10 +552,10 @@ async function main() {
       featured: i < 6,
       published: true,
     })),
-    { onConflict: 'id' },
   );
 
-  await db.from('website_team_sync').upsert(
+  await mustUpsert(
+    'website_team_sync',
     OFFICIAL_ROSTER.filter((s) => s.role !== 'OFFICE_ADMIN').map((s, idx) => ({
       id: `WTM-${String(idx + 1).padStart(2, '0')}`,
       slug: s.slug,
@@ -577,7 +571,6 @@ async function main() {
       sort_order: idx + 1,
       published: true,
     })),
-    { onConflict: 'id' },
   );
 
   console.log('7. Seeding 12 Betterway Underwriting Case Studies for AI Model...');

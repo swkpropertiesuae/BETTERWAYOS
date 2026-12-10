@@ -19,6 +19,14 @@ export async function POST(req: Request) {
       if (!process.env.BW_HIKVISION_HMAC_SECRET?.trim()) {
         return NextResponse.json({ error: 'HIKVISION_DISABLED: Door reader webhook is currently paused.' }, { status: 503 });
       }
+      const tsHeader = req.headers.get('x-betterway-timestamp')?.trim();
+      if (tsHeader) {
+        const tsNum = Number(tsHeader);
+        const tsMs = Number.isFinite(tsNum) ? (tsNum < 1e12 ? tsNum * 1000 : tsNum) : Date.parse(tsHeader);
+        if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60_000) {
+          return NextResponse.json({ error: 'Stale or invalid Hikvision timestamp header' }, { status: 401 });
+        }
+      }
       if (!verifyHikvisionSignature(rawText, sig)) {
         return NextResponse.json({ error: 'Invalid Hikvision HMAC signature' }, { status: 401 });
       }
@@ -35,11 +43,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Maximum 100 Hikvision events per webhook batch.' }, { status: 400 });
     }
     const events = rawEvents;
+    const nowMs = Date.now();
     const results = [];
     for (const ev of events) {
+      const rawTime = String(ev.eventTime || new Date().toISOString());
+      const parsedMs = Date.parse(rawTime);
+      if (!Number.isFinite(parsedMs) || parsedMs > nowMs + 10 * 60_000 || parsedMs < nowMs - 30 * 86_400_000) {
+        return NextResponse.json({ error: 'Hikvision eventTime is outside the valid attendance window.' }, { status: 400 });
+      }
       const res = await processHikvisionDoorEvent({
         employeeNoString: String(ev.employeeNoString || ev.empCode || ''),
-        eventTime: String(ev.eventTime || new Date().toISOString()),
+        eventTime: rawTime,
         deviceSerial: String(ev.deviceSerial || 'DS-K1T342MFX-OUDMETHA'),
         readerDirection: ev.readerDirection,
         verifyMode: ev.verifyMode || 'fingerprint',

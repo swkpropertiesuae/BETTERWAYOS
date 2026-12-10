@@ -77,8 +77,10 @@ function below1000(n: number): string {
   return [h ? `${ONES[h]} Hundred` : '', rest].filter(Boolean).join(' and ');
 }
 export function amountInWords(amount: number, currency: string): string {
-  const whole = Math.floor(Math.abs(amount));
-  const cents = Math.round((Math.abs(amount) - whole) * 100);
+  const safe = Number.isFinite(amount) ? Math.min(Math.abs(amount), 999_999_999_999.99) : 0;
+  const totalMinor = Math.round(safe * 100);
+  const whole = Math.floor(totalMinor / 100);
+  const cents = totalMinor % 100;
   const scales: Array<[number, string]> = [[1e9, 'Billion'], [1e6, 'Million'], [1e3, 'Thousand'], [1, '']];
   let n = whole;
   const parts: string[] = [];

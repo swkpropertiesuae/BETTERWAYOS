@@ -191,7 +191,7 @@ export function EligibilityTab() {
 
   const evalInput = useMemo(
     () => ({
-      monthlyIncomeAed: income,
+      monthlyIncomeAed: isSelfEmployed ? 0 : income,
       annualBonusAed: isSelfEmployed ? 0 : annualBonusAed,
       annualRentalIncomeAed,
       propertyValueAed: propVal,

@@ -252,11 +252,16 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   const db = await getSupabaseAdmin();
 
   const fetchAll = async <T extends Record<string, unknown>>(
-    build: () => { order: (c: string, o: { ascending: boolean }) => { range: (from: number, to: number) => PromiseLike<{ data: T[] | null }> } },
+    build: () => {
+      order: (c: string, o: { ascending: boolean }) => {
+        range: (from: number, to: number) => PromiseLike<{ data: T[] | null; error?: { message: string } | null }>;
+      };
+    },
   ): Promise<T[]> => {
     const out: T[] = [];
     for (let offset = 0; offset < 25_000; offset += 1000) {
-      const { data } = await build().order('id', { ascending: true }).range(offset, offset + 999);
+      const { data, error } = await build().order('id', { ascending: true }).range(offset, offset + 999);
+      if (error) throw new Error(`VAT ledger query failed: ${error.message}`);
       if (!data || data.length === 0) break;
       out.push(...data);
       if (data.length < 1000) break;

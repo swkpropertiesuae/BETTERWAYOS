@@ -69,7 +69,13 @@ export async function ingestDailyEnquiry(input: {
   const contactName = clampString(input.contactName, 160);
   const contactPhone = clampString(input.contactPhone, 40);
   if (!contactName || !contactPhone) throw new Error('Contact name and phone are required.');
-  const VALID_PROFILES: readonly BorrowerProfileType[] = ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'];
+  const VALID_PROFILES: readonly BorrowerProfileType[] = [
+    'salaried',
+    'self_employed_full',
+    'self_employed_low_doc',
+    'non_resident',
+    'non_resident_self_employed',
+  ];
   const borrowerProfile = VALID_PROFILES.includes(input.borrowerProfile as BorrowerProfileType)
     ? (input.borrowerProfile as BorrowerProfileType)
     : 'salaried';

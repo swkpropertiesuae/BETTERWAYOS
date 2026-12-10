@@ -62,8 +62,9 @@ function layoutContainsBlock(layout: PageLayout | null | undefined, blockId: str
 }
 
 async function isOwnerOnlyCustomStorageScope(scopeKey: string): Promise<boolean> {
-  const lower = scopeKey.toLowerCase();
-  if (/^(?:_?os_)?(?:executive|place|corner|owners[_.-]private)(?:[_.-]|$)/.test(lower)) {
+  const normalized = safeScope(scopeKey);
+  const lower = normalized.toLowerCase();
+  if (/(?:^|[_.-])(?:executive|place|corner|owners[_.-]private)(?:[_.-]|$)/.test(lower)) {
     return true;
   }
   const modStore = await readSetting<CustomModulesStore | null>('office:custom_modules_v1', null);

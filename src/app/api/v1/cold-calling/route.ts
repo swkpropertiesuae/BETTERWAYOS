@@ -30,12 +30,8 @@ import type { SessionUser } from '@/lib/domain/types';
 async function loadVaultIndexForUser(user: SessionUser): Promise<{ vaultPrivileged: boolean; vaultIdx: VaultPhoneIndex | null }> {
   const vaultPrivileged = isVaultPrivilegedUser(user);
   if (vaultPrivileged) return { vaultPrivileged: true, vaultIdx: null };
-  const vaultIdx = await buildVaultPhoneIndex().catch(() => ({
-    byTail: new Map(),
-    byId: new Map(),
-    byLegacyId: new Map(),
-    all: [],
-  }));
+  // Fail closed: throw when Vault index cannot be built so no unshielded rows ever leak.
+  const vaultIdx = await buildVaultPhoneIndex();
   return { vaultPrivileged: false, vaultIdx };
 }
 
@@ -111,7 +107,13 @@ export async function GET(req: Request) {
   const rawRows = isDemoSandboxUser(auth.user)
     ? getDemoColdCalls()
     : await listColdCallsForUser(auth.user);
-  const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
+  let vaultState: Awaited<ReturnType<typeof loadVaultIndexForUser>>;
+  try {
+    vaultState = await loadVaultIndexForUser(auth.user);
+  } catch {
+    return NextResponse.json({ error: 'Vault check unavailable. Please retry.' }, { status: 503 });
+  }
+  const { vaultPrivileged, vaultIdx } = vaultState;
 
   const rows = rawRows
     .map((r) => sanitizeColdCallRow(r, auth.user, vaultPrivileged, vaultIdx, false))

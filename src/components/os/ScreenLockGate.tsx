@@ -268,11 +268,14 @@ export function ScreenLockGate({ user, demoMode = false }: { user: SessionUser |
               : undefined
           }
           onPasswordSubmit={async (em, pw) => {
+            if (em.trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+              return `Enter the password for ${user.email} to unlock this workstation.`;
+            }
             try {
               const res = await fetch('/api/v1/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: em, password: pw }),
+                body: JSON.stringify({ email: user.email, password: pw }),
               });
               const data = await res.json();
               if (!res.ok) return data.error || 'Incorrect password';

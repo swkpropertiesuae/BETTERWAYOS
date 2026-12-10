@@ -125,6 +125,8 @@ export async function GET(req: Request) {
   }
 }
 
+const MAX_FINANCIAL_AMOUNT_AED = 1_000_000_000;
+
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -139,8 +141,8 @@ export async function POST(req: Request) {
 
     if (body.kind === 'payout') {
       const amountAed = Number(body.amountAed);
-      if (!Number.isFinite(amountAed) || amountAed <= 0) {
-        return NextResponse.json({ error: 'Payout amountAed must be a positive number.' }, { status: 400 });
+      if (!Number.isFinite(amountAed) || amountAed <= 0 || amountAed > MAX_FINANCIAL_AMOUNT_AED) {
+        return NextResponse.json({ error: 'Payout amountAed must be a positive number up to AED 1,000,000,000.' }, { status: 400 });
       }
       if (!body.brokerId) {
         return NextResponse.json(
@@ -234,8 +236,8 @@ export async function POST(req: Request) {
 
     if (body.kind === 'expense') {
       const amt = Number(body.amountAed);
-      if (!Number.isFinite(amt) || amt <= 0) {
-        return NextResponse.json({ error: 'Expense amountAed must be a positive number.' }, { status: 400 });
+      if (!Number.isFinite(amt) || amt <= 0 || amt > MAX_FINANCIAL_AMOUNT_AED) {
+        return NextResponse.json({ error: 'Expense amountAed must be a positive number up to AED 1,000,000,000.' }, { status: 400 });
       }
       const vendorName = clampString(body.vendorName, 160);
       const description = clampString(body.description, 500);
@@ -279,8 +281,8 @@ export async function POST(req: Request) {
 
     // Standard Bank DSA / Advisory Invoice (strictly whitelisted Betterway Corporate IBAN)
     const subtotal = Number(body.subtotalAed);
-    if (!Number.isFinite(subtotal) || subtotal <= 0) {
-      return NextResponse.json({ error: 'Invoice subtotalAed must be a positive number.' }, { status: 400 });
+    if (!Number.isFinite(subtotal) || subtotal <= 0 || subtotal > MAX_FINANCIAL_AMOUNT_AED) {
+      return NextResponse.json({ error: 'Invoice subtotalAed must be a positive number up to AED 1,000,000,000.' }, { status: 400 });
     }
     const counterpartyName = clampString(body.counterpartyName, 160);
     const invoiceType = clampString(body.invoiceType || 'BANK_DSA', 40);

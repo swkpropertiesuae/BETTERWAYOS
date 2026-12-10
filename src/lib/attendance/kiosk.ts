@@ -172,7 +172,11 @@ export function extractKioskCookieFromRequest(req: Request): string | null {
     if (idx <= 0) continue;
     const name = part.slice(0, idx).trim();
     if (name === KIOSK_COOKIE_NAME) {
-      return decodeURIComponent(part.slice(idx + 1).trim());
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return null; // malformed percent-encoding must not throw (URIError → 500)
+      }
     }
   }
   return null;

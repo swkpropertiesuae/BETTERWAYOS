@@ -73,7 +73,17 @@ export async function POST(req: Request) {
     }
 
     if (!vaultLead) {
-      const matched = await findVaultLeadByPhone(phoneE164).catch(() => null);
+      let matched: Awaited<ReturnType<typeof findVaultLeadByPhone>> = null;
+      try {
+        matched = await findVaultLeadByPhone(phoneE164);
+      } catch {
+        if (!isVaultPrivilegedUser(auth.user)) {
+          return NextResponse.json(
+            { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Lead Vault privacy shield.' },
+            { status: 503 },
+          );
+        }
+      }
       if (matched) {
         vaultLead = matched;
         if (!canUserAccessVaultLead(matched, auth.user)) {

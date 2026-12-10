@@ -30,7 +30,7 @@ export default function CoordinatorAndLoginsPage() {
     clientName: '',
     clientPhone: '+971 50 ',
     clientEmail: '',
-    advisor: user?.name || 'Daniel Xavier',
+    advisor: user?.name || '',
     thirdPartyName: '',
     thirdPartyPhone: '',
     otherPartnerName: '',

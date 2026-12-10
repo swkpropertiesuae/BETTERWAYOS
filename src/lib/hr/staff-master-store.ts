@@ -741,6 +741,9 @@ async function loadAllStaffRaw(): Promise<StaffHrMasterRecord[]> {
       if (byId.size > 0) {
         return [...byId.values()].map(computeDerivedFields);
       }
+      if (process.env.NODE_ENV === 'production') {
+        return [];
+      }
       const seeded = buildSeedStaffRecords();
       for (const r of seeded) {
         await writeSetting(`${STAFF_PREFIX}${r.id}`, r, 'system:seed').catch(() => null);
@@ -821,19 +824,25 @@ export function sanitizeStaffForViewer(record: StaffHrMasterRecord, viewer: Sess
 
   return {
     ...record,
-    // Redact confidential personal IDs, demographics, leaves, targets & compensation from non-HR peers
+    // Redact confidential personal IDs, documents, demographics, leaves, targets & compensation from non-HR peers
     dateOfBirth: canSeeFullHr ? record.dateOfBirth : '',
-    maritalStatus: canSeeFullHr ? record.maritalStatus : 'Other',
     bloodGroup: canSeeFullHr ? record.bloodGroup : '',
+    maritalStatus: canSeeFullHr ? record.maritalStatus : 'Other',
+    personalEmail: canSeeFullHr ? record.personalEmail : '',
     passportNo: canSeeFullHr ? record.passportNo : 'Restricted (HR/Owner)',
+    passportExpiryDate: canSeeFullHr ? record.passportExpiryDate : '',
     emiratesIdNo: canSeeFullHr ? record.emiratesIdNo : 'Restricted (HR/Owner)',
+    emiratesIdExpiryDate: canSeeFullHr ? record.emiratesIdExpiryDate : '',
     visaUidNo: canSeeFullHr ? record.visaUidNo : 'Restricted',
     visaNumber: canSeeFullHr ? record.visaNumber : 'Restricted',
+    visaExpiryDate: canSeeFullHr ? record.visaExpiryDate : '',
     mohreLabourCardNo: canSeeFullHr ? record.mohreLabourCardNo : 'Restricted',
     mohreContractNo: canSeeFullHr ? record.mohreContractNo : 'Restricted',
+    labourCardExpiryDate: canSeeFullHr ? record.labourCardExpiryDate : '',
     medicalPolicyNo: canSeeFullHr ? record.medicalPolicyNo : 'Restricted',
+    medicalExpiryDate: canSeeFullHr ? record.medicalExpiryDate : '',
     iloeCertNo: canSeeFullHr ? record.iloeCertNo : 'Restricted',
-    personalEmail: canSeeFullHr ? record.personalEmail : '',
+    iloeExpiryDate: canSeeFullHr ? record.iloeExpiryDate : '',
     uaeAddress: canSeeFullHr ? record.uaeAddress : 'Dubai, UAE',
     homeCountryAddress: canSeeFullHr ? record.homeCountryAddress : 'Restricted',
     emergencyContact: canSeeFullHr
@@ -845,8 +854,6 @@ export function sanitizeStaffForViewer(record: StaffHrMasterRecord, viewer: Sess
     emergencyLeaveTakenDays: canSeeFullHr ? record.emergencyLeaveTakenDays : 0,
     unpaidLeaveTakenDays: canSeeFullHr ? record.unpaidLeaveTakenDays : 0,
     lastLeaveSummary: canSeeFullHr ? record.lastLeaveSummary : '',
-    hrDocuments: canSeeFullHr ? record.hrDocuments : [],
-    permissionOverrides: canSeeFullHr ? record.permissionOverrides : {},
     basicSalaryAed: undefined,
     housingAllowanceAed: undefined,
     transportAllowanceAed: undefined,
@@ -862,8 +869,11 @@ export function sanitizeStaffForViewer(record: StaffHrMasterRecord, viewer: Sess
     wpsRoutingCode: undefined,
     eosbGratuityAed: undefined,
     compensationRedacted: true,
+    hrDocuments: canSeeFullHr ? record.hrDocuments : [],
+    assetsIssued: canSeeFullHr ? record.assetsIssued : [],
     hrNotesLog: canSeeFullHr ? record.hrNotesLog : [],
     appraisals: canSeeFullHr ? record.appraisals : [],
+    permissionOverrides: canSeeFullHr ? record.permissionOverrides : {},
   };
 }
 
@@ -1369,7 +1379,9 @@ function pickAllowedFields<T extends object, K extends keyof T>(
   const out: Partial<Pick<T, K>> = {};
   for (const key of allowedKeys) {
     if (Object.prototype.hasOwnProperty.call(src, key as string) && src[key as string] !== undefined) {
-      out[key] = src[key as string] as T[K];
+      const val = src[key as string];
+      if (typeof val === 'number' && (!Number.isFinite(val) || val < 0)) continue;
+      out[key] = val as T[K];
     }
   }
   return out;
@@ -1521,7 +1533,9 @@ async function updateStaffHrRecordUnlocked(
 
 export async function getRoleAccessChecklistState(viewer: SessionUser) {
   const [state, staff] = await Promise.all([loadRoleAccessRaw(), loadAllStaffRaw()]);
-  const staffSummaries = staff.map((s) => {
+  const canManage = canManageRoleAccess(viewer);
+  const visibleStaff = canManage ? staff : staff.filter((s) => s.id === viewer.id);
+  const staffSummaries = visibleStaff.map((s) => {
     const effective = resolveEffectivePermissions(s.role, state.rolePermissions, s.permissionOverrides);
     const grantedCount = PERMISSION_CATALOG.filter((p) => effective[p.key]).length;
     return {
@@ -1549,8 +1563,8 @@ export async function getRoleAccessChecklistState(viewer: SessionUser) {
     })),
     rolePermissions: state.rolePermissions,
     staffAccess: staffSummaries,
-    auditLog: state.auditLog.slice(0, 60),
-    canEditRoles: canManageRoleAccess(viewer),
+    auditLog: canManage ? state.auditLog.slice(0, 60) : [],
+    canEditRoles: canManage,
     canEditOwnerRole: viewer.role === 'OWNER',
     updatedAt: state.updatedAt,
   };
@@ -1568,6 +1582,9 @@ async function updateRolePermissionsChecklistUnlocked(
   if (role === 'OWNER' && actor.role !== 'OWNER') {
     throw new Error('FORBIDDEN: Only Owners can modify the Owner role checklist.');
   }
+  if (role === actor.role && actor.role !== 'OWNER') {
+    throw new Error('FORBIDDEN: Only Owners can modify the Office Admin role checklist.');
+  }
 
   const state = await loadRoleAccessRaw();
   const prevRoleMap = state.rolePermissions[role];
@@ -1576,6 +1593,9 @@ async function updateRolePermissionsChecklistUnlocked(
 
   for (const def of PERMISSION_CATALOG) {
     if (typeof permissions[def.key] === 'boolean' && permissions[def.key] !== prevRoleMap[def.key]) {
+      if (def.sensitivity === 'OWNER_CRITICAL' && actor.role !== 'OWNER') {
+        throw new Error(`FORBIDDEN: Only Owners can modify Owner-Critical permission "${def.label}".`);
+      }
       nextRoleMap[def.key] = permissions[def.key]!;
       changedLabels.push(`${permissions[def.key] ? '+' : '-'} ${def.label}`);
     }
@@ -1622,6 +1642,9 @@ async function updateStaffAccessOverridesUnlocked(
   if (!canManageRoleAccess(actor)) {
     throw new Error('FORBIDDEN: Only Owners or Office Admin can modify individual staff access checklists.');
   }
+  if (staffId === actor.id && actor.role !== 'OWNER') {
+    throw new Error('FORBIDDEN: You cannot modify your own role or permission overrides.');
+  }
   const [all, access] = await Promise.all([loadAllStaffRaw(), loadRoleAccessRaw()]);
   const idx = all.findIndex((s) => s.id === staffId);
   if (idx < 0) throw new Error('NOT_FOUND: Staff member not found.');
@@ -1639,6 +1662,9 @@ async function updateStaffAccessOverridesUnlocked(
     const incoming = payload.overrides ?? {};
     for (const def of PERMISSION_CATALOG) {
       if (typeof incoming[def.key] === 'boolean' && incoming[def.key] !== baseRolePerms[def.key]) {
+        if (def.sensitivity === 'OWNER_CRITICAL' && actor.role !== 'OWNER') {
+          throw new Error(`FORBIDDEN: Only Owners can grant or revoke Owner-Critical permission "${def.label}".`);
+        }
         // Store only actual deltas from the role baseline so role updates cascade cleanly
         nextOverrides[def.key] = incoming[def.key]!;
       }

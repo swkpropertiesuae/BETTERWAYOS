@@ -19,10 +19,12 @@ export async function POST(req: Request) {
     }
     const res = await signPortalUploadUrl({
       portalToken: String(body.portalToken || '').trim(),
-      docType: String(body.docType || 'Passport').trim(),
+      docType: String(body.docType || 'Passport').trim().slice(0, 60),
       fileName,
     });
-    return NextResponse.json({ ok: true, ...res }, { status: 201 });
+    const { storagePath: _hiddenPath, ...publicRes } = res as Record<string, unknown>;
+    void _hiddenPath;
+    return NextResponse.json({ ok: true, ...publicRes }, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Upload URL error';
     const isInvalidToken = msg.includes('INVALID_PORTAL_TOKEN');

@@ -68,6 +68,20 @@ export async function recordLoginFailureShared(
       return recordLoginFailure(login);
     }
     const now = Date.now();
+    if (customLocalFailures.size > 5000) {
+      for (const [ck, cv] of customLocalFailures.entries()) {
+        if (now - cv.lastFailMs > LOCKOUT_MS && cv.lockedUntilMs <= now) {
+          customLocalFailures.delete(ck);
+        }
+      }
+      if (customLocalFailures.size > 10000) {
+        let drop = customLocalFailures.size - 10000;
+        for (const ck of customLocalFailures.keys()) {
+          if (drop-- <= 0) break;
+          customLocalFailures.delete(ck);
+        }
+      }
+    }
     const prev = customLocalFailures.get(k);
     const failures = prev && now - prev.lastFailMs <= LOCKOUT_MS ? prev.failures + 1 : 1;
     const locked = failures >= maxFailures;

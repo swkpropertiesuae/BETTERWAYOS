@@ -217,8 +217,8 @@ export function sanitizeSpreadsheetCell(value: unknown): string | number {
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   const str = String(value);
   if (str.length === 0) return '';
-  // Allow purely signed numbers like "-1500" or "+250" if strictly numeric? Neutralize leading formula triggers for strings.
-  if (/^[=+\-@\t\r]/.test(str)) {
+  // Neutralize leading formula triggers (including after leading whitespace/newlines or DDE pipe syntax).
+  if (/^[\s\t\r\n]*[=+\-@|]|^[\t\r\n]/.test(str)) {
     return `'${str}`;
   }
   return str;
@@ -239,7 +239,7 @@ export function sanitizeHeaderFileName(name: string, fallback = 'export'): strin
 }
 
 /**
- * Allows all non-executable business, media, archive, document, and custom file formats
+ * Allows vetted business, media, archive, document, and CAD file formats
  * while strictly blocking path traversal and executable/active-script extensions.
  */
 export function isAllowedUploadFileName(fileName: string): boolean {
@@ -249,14 +249,15 @@ export function isAllowedUploadFileName(fileName: string): boolean {
   if (parts.length < 2 || !parts[0]) return false;
   const ext = parts[parts.length - 1];
   if (!ext || !/^[a-z0-9]{1,16}$/.test(ext)) return false;
-  return !BLOCKED_UPLOAD_EXTENSIONS.has(ext);
+  return !BLOCKED_UPLOAD_EXTENSIONS.has(ext) && ALLOWED_UPLOAD_EXTENSIONS.has(ext);
 }
 
 export function sanitizeSafeHref(raw: unknown, fallback = '/'): string {
   const s = String(raw ?? '').trim();
   if (!s) return fallback;
-  if (s.startsWith('/') && !s.startsWith('//')) {
-    return s.replace(/[\r\n\t]/g, '');
+  const cleaned = s.replace(/[\u0000-\u001f\u007f]/g, '');
+  if (cleaned.startsWith('/') && !cleaned.startsWith('//') && !cleaned.startsWith('/\\')) {
+    return cleaned;
   }
   try {
     const u = new URL(s);
@@ -319,6 +320,11 @@ const DANGEROUS_HTML_TAGS =
  * event handlers, srcdoc, and entity/control-char obfuscated javascript:/vbscript:/data:text/* URIs)
  * before storing or rendering server-side rich text.
  */
+const SAFE_HTML_TAGS = new Set([
+  'p', 'br', 'b', 'i', 'u', 's', 'strong', 'em', 'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'blockquote', 'span', 'div', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a',
+]);
+
 export function sanitizeSafeHtml(raw: unknown, maxLen = 60_000): string {
   let html = String(raw ?? '').slice(0, maxLen).replace(/\0/g, '');
   const pairedTagRe = new RegExp(
@@ -327,34 +333,41 @@ export function sanitizeSafeHtml(raw: unknown, maxLen = 60_000): string {
   );
   const singleTagRe = new RegExp(`<\\s*\\/?\\s*(?:${DANGEROUS_HTML_TAGS})(?:[\\s/][^>]*)?\\/?>`, 'gi');
 
+  // Iterative pass strips nested/obfuscated active elements (e.g. <scr<script>ipt>) and comments first.
   for (let pass = 0; pass < 8; pass++) {
     const prev = html;
     html = html.replace(/<!--[\s\S]*?-->/g, '');
     html = html.replace(pairedTagRe, '');
     html = html.replace(singleTagRe, '');
-    // Strip slash-, whitespace-, or newline-delimited event handlers (`on*`) and `srcdoc` attributes
-    html = html.replace(/(?:[\s/]+)on[a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-    html = html.replace(/(?:[\s/]+)srcdoc(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
-    // Neutralize entity-encoded or control-char-obfuscated dangerous URI schemes in link/media attributes
-    html = html.replace(
-      /([\s/]+)(href|src|xlink:href|action|formaction|poster|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
-      (full, _sep: string, attr: string, dq?: string, sq?: string, bare?: string) => {
-        const val = dq ?? sq ?? bare ?? '';
-        const norm = normalizeUriValueForCheck(val);
-        if (
-          norm.startsWith('javascript:') ||
-          norm.startsWith('vbscript:') ||
-          norm.startsWith('data:text/') ||
-          norm.startsWith('data:image/svg') ||
-          norm.startsWith('data:application/')
-        ) {
-          return ` ${attr}="#blocked"`;
-        }
-        return full;
-      },
-    );
     if (html === prev) break;
   }
+
+  // Strict allowlist: keep only known-safe tags and drop every attribute except a vetted <a href>.
+  html = html.replace(/<\s*(\/?)\s*([a-zA-Z][a-zA-Z0-9-]*)(?:[\s/][^>]*)?>/g, (full, slash: string, name: string) => {
+    const tag = name.toLowerCase();
+    if (!SAFE_HTML_TAGS.has(tag)) return '';
+    if (slash) return `</${tag}>`;
+    if (tag === 'a') {
+      const m = full.match(/(?:[\s/]+)href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      const rawHref = m ? (m[1] ?? m[2] ?? m[3] ?? '') : '';
+      const norm = normalizeUriValueForCheck(rawHref);
+      const cleanedHref = rawHref.replace(/[\u0000-\u0020\u007f]/g, '');
+      if (
+        norm &&
+        !norm.startsWith('javascript:') &&
+        !norm.startsWith('vbscript:') &&
+        !norm.startsWith('data:') &&
+        /^(https?:\/\/|mailto:|\/(?!\/|\\))/i.test(cleanedHref)
+      ) {
+        return `<a href="${cleanedHref.replace(/"/g, '&quot;').replace(/</g, '&lt;')}" rel="noopener noreferrer">`;
+      }
+      return '<a>';
+    }
+    return `<${tag}>`;
+  });
+
+  // Any remaining "<" is not part of a recognised tag: neutralise it.
+  html = html.replace(/<(?!\/?(?:p|br|b|i|u|s|strong|em|ul|ol|li|h[1-6]|blockquote|span|div|hr|table|thead|tbody|tr|th|td|a)\b)/gi, '&lt;');
   return html.trim();
 }
 
@@ -425,12 +438,14 @@ export function extractTrustedClientIp(req: Request): string {
     const realIp = req.headers.get('x-real-ip')?.trim();
     if (realIp) return realIp;
   }
-  return '127.0.0.1';
+  // Never synthesise a loopback address in production: it would satisfy loopback allow-lists.
+  return process.env.NODE_ENV === 'production' ? 'unknown' : '127.0.0.1';
 }
 
 // In-memory sliding window rate limiter & login lockout store (per-instance defense-in-depth)
 interface RateBucket {
   hits: number[];
+  windowMs?: number;
 }
 interface LockoutEntry {
   failures: number;
@@ -448,13 +463,24 @@ export function checkRateLimit(
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
   if (rateBuckets.size > 5000) {
+    // Prune by each bucket's own window (not the caller's), then hard-cap memory.
     for (const [k, v] of rateBuckets.entries()) {
-      if (v.hits.length === 0 || now - v.hits[v.hits.length - 1] > windowMs) {
+      const w = v.windowMs ?? windowMs;
+      if (v.hits.length === 0 || now - v.hits[v.hits.length - 1] > w) {
+        rateBuckets.delete(k);
+      }
+    }
+    if (rateBuckets.size > 20000) {
+      const excess = rateBuckets.size - 20000;
+      let i = 0;
+      for (const k of rateBuckets.keys()) {
+        if (i++ >= excess) break;
         rateBuckets.delete(k);
       }
     }
   }
   const bucket = rateBuckets.get(key) ?? { hits: [] };
+  bucket.windowMs = windowMs;
   bucket.hits = bucket.hits.filter((ts) => now - ts < windowMs);
   if (bucket.hits.length >= maxHits) {
     const oldest = bucket.hits[0];

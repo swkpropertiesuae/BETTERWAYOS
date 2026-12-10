@@ -59,7 +59,14 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
   if (caps.pipelineScope === 'OWN') leadQ = leadQ.eq('assigned_to', user.id);
 
   // 3. Master Data (Communities, Developers, Banks, Case Studies) + App-Settings Case Logins & Unified Leads
-  const [casesRes, leadsRes, comRes, devRes, bankRes, csRes, caseLogins, unifiedLeads, vaultIdx] = await Promise.all([
+  let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>> = {
+    byTail: new Map(),
+    byId: new Map(),
+    byLegacyId: new Map(),
+    all: [],
+  };
+  let vaultUnavailable = false;
+  const [casesRes, leadsRes, comRes, devRes, bankRes, csRes, caseLogins, unifiedLeads] = await Promise.all([
     caps.pipelineScope !== 'NONE' ? caseQ : Promise.resolve({ data: [] }),
     caps.pipelineScope !== 'NONE' ? leadQ : Promise.resolve({ data: [] }),
     db.from('communities').select('id,code,name,emirate').or(`name.ilike.${pattern},code.ilike.${pattern}`).limit(5),
@@ -70,7 +77,13 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
       : Promise.resolve({ data: [] }),
     caps.pipelineScope !== 'NONE' ? listCaseLoginsForUser(user).catch(() => []) : Promise.resolve([]),
     caps.pipelineScope !== 'NONE' ? listUnifiedLeadsForUser(user).catch(() => []) : Promise.resolve([]),
-    buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
+    buildVaultPhoneIndex()
+      .then((idx) => {
+        vaultIdx = idx;
+      })
+      .catch(() => {
+        vaultUnavailable = true;
+      }),
   ]);
   const vaultPrivileged = isVaultPrivilegedUser(user);
 
@@ -116,34 +129,36 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
   }
 
   const seenLeadRefs = new Set<string>();
-  for (const l of leadsRes.data ?? []) {
-    const vHit = !vaultPrivileged ? matchPhoneInVaultIndex(vaultIdx, String((l as { contact_phone?: string }).contact_phone || '')) : null;
-    if (vHit) {
-      // Prevent name/phone oracle in global search: never expose real name of a Vault Lead to non-privileged users
-      continue;
-    }
-    const ref = String(l.reference_code || '').trim().toUpperCase();
-    if (ref) seenLeadRefs.add(ref);
-    hits.push({ type: 'Enquiry', title: `${l.reference_code} · ${l.contact_name}`, subtitle: `${l.source_channel} · ${l.community}`, href: '/os/crm' });
-  }
-  if (caps.pipelineScope !== 'NONE') {
-    let addedLeads = 0;
-    for (const ul of unifiedLeads) {
-      if (addedLeads >= 8) break;
-      const vHit = !vaultPrivileged ? matchPhoneInVaultIndex(vaultIdx, ul.contact_phone) : null;
-      if (vHit) continue;
-      const ref = String(ul.reference_code || '').trim().toUpperCase();
-      if (ref && seenLeadRefs.has(ref)) continue;
-      const hay = `${ul.reference_code || ''} ${ul.contact_name || ''} ${ul.community || ''} ${ul.source_channel || ''}`.toLowerCase();
-      if (!hay.includes(qLower)) continue;
+  if (vaultPrivileged || !vaultUnavailable) {
+    for (const l of leadsRes.data ?? []) {
+      const vHit = !vaultPrivileged ? matchPhoneInVaultIndex(vaultIdx, String((l as { contact_phone?: string }).contact_phone || '')) : null;
+      if (vHit) {
+        // Prevent name/phone oracle in global search: never expose real name of a Vault Lead to non-privileged users
+        continue;
+      }
+      const ref = String(l.reference_code || '').trim().toUpperCase();
       if (ref) seenLeadRefs.add(ref);
-      hits.push({
-        type: 'Enquiry',
-        title: `${ul.reference_code} · ${ul.contact_name}`,
-        subtitle: `${ul.source_channel} · ${ul.community}`,
-        href: '/os/crm',
-      });
-      addedLeads += 1;
+      hits.push({ type: 'Enquiry', title: `${l.reference_code} · ${l.contact_name}`, subtitle: `${l.source_channel} · ${l.community}`, href: '/os/crm' });
+    }
+    if (caps.pipelineScope !== 'NONE') {
+      let addedLeads = 0;
+      for (const ul of unifiedLeads) {
+        if (addedLeads >= 8) break;
+        const vHit = !vaultPrivileged ? matchPhoneInVaultIndex(vaultIdx, ul.contact_phone) : null;
+        if (vHit) continue;
+        const ref = String(ul.reference_code || '').trim().toUpperCase();
+        if (ref && seenLeadRefs.has(ref)) continue;
+        const hay = `${ul.reference_code || ''} ${ul.contact_name || ''} ${ul.community || ''} ${ul.source_channel || ''}`.toLowerCase();
+        if (!hay.includes(qLower)) continue;
+        if (ref) seenLeadRefs.add(ref);
+        hits.push({
+          type: 'Enquiry',
+          title: `${ul.reference_code} · ${ul.contact_name}`,
+          subtitle: `${ul.source_channel} · ${ul.community}`,
+          href: '/os/crm',
+        });
+        addedLeads += 1;
+      }
     }
   }
 

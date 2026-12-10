@@ -30,7 +30,7 @@ interface IssuedLink {
   emailBody: string;
 }
 
-const inputCls = 'w-full rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-sm';
+const inputCls = 'w-full rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-2 text-sm';
 const labelCls = 'block text-[10.5px] font-bold uppercase text-[var(--bw-muted)] mb-1';
 
 export default function AccountPasswordPage() {

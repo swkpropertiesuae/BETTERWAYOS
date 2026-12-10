@@ -153,36 +153,37 @@ export async function finishCallUnlocked(call: CallRecord, actorId: string): Pro
   const latest = await getCall(call.id);
   if (latest && isTerminal(latest.status) && latest.endedAt) return; // already closed by another caller
   if (isTerminal(call.status) && call.endedAt) return;
-  const status = effectiveStatus(call);
+  const effectiveInput: CallRecord = isTerminal(call.status) ? call : (latest ?? call);
+  const status = effectiveStatus(effectiveInput);
   if (!isTerminal(status)) return;
-  const done: CallRecord = { ...call, status, endedAt: call.endedAt ?? new Date().toISOString() };
+  const done: CallRecord = { ...effectiveInput, status, endedAt: effectiveInput.endedAt ?? new Date().toISOString() };
   await saveCall(done, actorId);
-  const members = call.group ? [call.callerId, ...call.group.invitees.map((i) => i.id)] : [call.callerId, call.calleeId];
-  await Promise.all(members.map((uid) => releaseMember(call, uid)));
-  if (call.group && (await readSetting<string | null>(channelKey(call.group.channel), null).catch(() => null)) === call.id) {
-    await deleteSetting(channelKey(call.group.channel)).catch(() => undefined);
+  const members = done.group ? [done.callerId, ...done.group.invitees.map((i) => i.id)] : [done.callerId, done.calleeId];
+  await Promise.all(members.map((uid) => releaseMember(done, uid)));
+  if (done.group && (await readSetting<string | null>(channelKey(done.group.channel), null).catch(() => null)) === done.id) {
+    await deleteSetting(channelKey(done.group.channel)).catch(() => undefined);
   }
-  const room = await readSetting<MeetingRoom | null>(roomKey(call.roomId), null).catch(() => null);
-  if (room && room.status !== 'ended') await writeSetting(roomKey(call.roomId), { ...room, status: 'ended', activeParticipants: [], updatedAt: done.endedAt }, actorId);
-  await deleteSetting(signalKey(call.roomId)).catch(() => undefined);
-  await livekitCloseRoom(call.roomId);
+  const room = await readSetting<MeetingRoom | null>(roomKey(done.roomId), null).catch(() => null);
+  if (room && room.status !== 'ended') await writeSetting(roomKey(done.roomId), { ...room, status: 'ended', activeParticipants: [], updatedAt: done.endedAt }, actorId);
+  await deleteSetting(signalKey(done.roomId)).catch(() => undefined);
+  await livekitCloseRoom(done.roomId);
   // Phones still ringing with the app killed (Android) stop now instead of at their own timeout.
-  const stillRinging = call.group ? call.group.invitees.map((i) => i.id).filter((uid) => !call.group!.joined.includes(uid)) : call.answeredAt ? [] : [call.calleeId];
-  await sendCallEndedPush(stillRinging, call.id, done.status === 'missed' ? 'unanswered' : 'remoteEnded').catch(() => undefined);
-  if (call.group && !call.group.channel) {
-    await broadcastLive(members, 'call', { callId: call.id, status: done.status }); // ad-hoc: no chat to leave a line in
+  const stillRinging = done.group ? done.group.invitees.map((i) => i.id).filter((uid) => !done.group!.joined.includes(uid)) : done.answeredAt ? [] : [done.calleeId];
+  await sendCallEndedPush(stillRinging, done.id, done.status === 'missed' ? 'unanswered' : 'remoteEnded').catch(() => undefined);
+  if (done.group && !done.group.channel) {
+    await broadcastLive(members, 'call', { callId: done.id, status: done.status }); // ad-hoc: no chat to leave a line in
     return;
   }
 
   // Leave a call line in the chat, from the caller's side, like a messenger's call bubble.
-  const chatChannel = call.group ? call.group.channel : dmChannelFor(call.callerId, call.calleeId);
+  const chatChannel = done.group ? done.group.channel : dmChannelFor(done.callerId, done.calleeId);
   const db = await getSupabaseAdmin();
   const { data } = await db
     .from('chat_messages')
     .insert({
       channel: chatChannel,
-      sender_id: call.callerId,
-      sender_name: call.callerName,
+      sender_id: done.callerId,
+      sender_name: done.callerName,
       sender_role: 'CALL',
       sender_avatar: '',
       message_kind: 'TEXT',
@@ -192,7 +193,7 @@ export async function finishCallUnlocked(call: CallRecord, actorId: string): Pro
     .select('*')
     .single();
   // A missed 1:1 call pushes like WhatsApp; group call lines just appear (members already got the ring).
-  if (data && done.status !== 'ended' && !call.group) await notifyNewChatMessage(data);
+  if (data && done.status !== 'ended' && !done.group) await notifyNewChatMessage(data);
   else await broadcastLive(members, 'chat', { channel: chatChannel });
 }
 

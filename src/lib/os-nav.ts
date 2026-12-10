@@ -456,9 +456,9 @@ export function findNav(pathname: string, search = ''): { section: NavSection; i
 
 export type LauncherApp = { key: string; label: string; blurb: string; icon: LucideIcon; tone: AppTone; items: NavItem[]; landing: string };
 
-/** Owner-hidden menu entries apply to everyone but the Owner, who still sees them to switch them back on. */
+/** Owner/Office Admin hidden menu entries apply to other staff while staying visible to Customise UI editors to switch back on. */
 export function hiddenFor(user: NavUser, hiddenNav: readonly string[] = []): Set<string> {
-  return new Set(user?.role === 'OWNER' ? [] : hiddenNav);
+  return new Set(user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN' ? [] : hiddenNav);
 }
 
 export function launcherApps(

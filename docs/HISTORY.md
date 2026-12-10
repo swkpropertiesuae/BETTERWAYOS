@@ -5,27 +5,31 @@ a variable or a deployment step.
 
 ## December 2026
 
-- **Full-repository security, reliability, and UX audit remediation.** Fixed critical and high-priority flaws across
-  authentication, Vault Shield, private group isolation, HR access controls, financial math, Cloud PBX, mobile apps,
-  CI workflows, and frontend UX:
+- **Full-repository security, CBUAE math, concurrency, mobile & infra hardening (migrations `012`–`014`).** Fixed
+  critical and high-priority flaws across authentication, Vault Shield, private group isolation, HR access controls,
+  Case Logins, financial math, Cloud PBX, mobile apps, Android APK, CI workflows, and frontend UX:
   - *Vault, Auth & Access Control:* fixed legacy `vault_leads` query/pagination, fail-closed Vault Shield caching, and
     owner revocation logic; enforced `grp:*` custom-group isolation across chat, notifications, attachments, and calls;
-    enforced strict per-section HR field allowlists and peer redaction; restricted `GET /api/v1/hr/role-access` to
-    privileged roles; enforced mandatory session password-hash fingerprint (`pv`) verification; added `ownIds()`
-    ownership enforcement on `office/extras`; added `download` disposition, strict extension allowlists, and orphan
-    file cleanup on private storage uploads; renamed duplicate `004_duty_shift_hours.sql` to `012_duty_shift_hours.sql`
-    and added `013_audit_hardening_rls_and_indexes.sql` (`notifications` `success` severity, `case_logins` RLS policies,
-    `app_settings` prefix index, and SVG removal from `brand-and-team`).
+    enforced strict per-section HR field allowlists and peer PII redaction; restricted `GET /api/v1/hr/role-access` to
+    privileged roles; enforced mandatory session password-hash fingerprint (`pv`) verification; made Co-Borrower optional
+    on Case Logins with 1:1 parity when added; hardened client portal uploads, rate limits, redaction, `download`
+    disposition, strict extension allowlists, and orphan file cleanup; renamed duplicate `004_duty_shift_hours.sql` to
+    `012_duty_shift_hours.sql`, added `013_audit_hardening_rls_and_indexes.sql`, and added
+    `014_audit_truncate_guard_and_indexes.sql` (`BEFORE TRUNCATE` audit guard, optional `co_borrower`, migration `010`
+    RLS, `ON DELETE SET NULL` foreign keys, hot indexes, and storage MIME allowlists).
   - *Finance, CBUAE & Shared Concurrency:* stopped recursive +5% VAT compounding on expense edits; locked Paid FTA
-    invoices against downgrade/deletion; guarded EIBOR/rate parsing against `null`/empty `0%` coercion; fixed CBUAE
-    remediation, Off-Plan LTV, and co-borrower low-doc rules; hardened WPS `.SIF` field sanitization, RFC-4180 CSV
-    parsing, UTC UAE business-day math, and `usesSharedDatabase()` checks across API routes; added `withSharedLock`
-    around shared `app_settings` read-modify-write paths.
-  - *Comms, Mobile, Frontend & CI:* eliminated infinite `/inside` read-receipt and LiveKit call-poll loops; added HTTP
-    `Range` (`206`) audio streaming, RFC-1738 `~` encoding, and fail-loud `daily-backup.yml` checks; fixed mobile
-    `/inside` and `?group=` deep links, custom-group call routing, and chat-only realtime reloads; hardened Android
-    `MainActivity`, `rel="noopener noreferrer"` links, sandboxed preview iframes, opaque `<select>` menus, and dark-mode
-    customizer CSS scoping; fixed remaining lint warnings (`react-hooks/exhaustive-deps` and anonymous config exports).
+    invoices against downgrade/deletion; guarded EIBOR/rate parsing against `null`/empty `0%` coercion and added live
+    tenor merging; fixed CBUAE DBR remediation, AED 5M LTV cap, Off-Plan LTV, RAK 2% transfer fee, cheque ledger totals,
+    and co-borrower low-doc rules; hardened WPS `.SIF` field sanitization, RFC-4180 + comma-price CSV parsing, UTC/Dubai
+    UAE business-day math, and `usesSharedDatabase()` checks across API routes; added `withSharedLock` around shared
+    `app_settings` read-modify-write paths.
+  - *Comms, Mobile, Android, Frontend & CI:* eliminated infinite `/inside` read-receipt and LiveKit call-poll loops;
+    added HTTP `Range` (`206`) audio streaming, RFC-1738 `~` encoding, fail-loud `daily-backup.yml` checks, and removed
+    plaintext PII backup artifact uploads from GitHub Actions; fixed mobile `useApi` stability, native CallKit/Telecom
+    handoff, inline voice-note streaming, field-duty waypoints, `/inside` and `?group=` deep links, custom-group call
+    routing, and chat-only realtime reloads; hardened Android `MainActivity` and fail-closed APK signing,
+    `rel="noopener noreferrer"` links, sandboxed preview iframes, opaque `<select>` menus, and dark-mode customizer CSS
+    scoping.
 - **Cloud PBX browser softphone upgraded to v9 (`/inside`).** Upgraded the embedded WebRTC softphone loader to v9
   (`loader-phone-lib.js?sub_v=3` and `loader-phone-fn.js?sub_v=2`), fixed the position argument to pass a structured
   `{ right, bottom }` object instead of a string, added readiness waiting for dynamically appended WebRTC child

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { api, ApiError } from './api';
@@ -163,5 +163,11 @@ export function useApi<T>(path: string | null, opts: { pollMs?: number; areas?: 
     [path],
   );
 
-  return { data, error, loading, refreshing, refresh: () => load('refresh'), reload: () => load('silent'), mutate };
+  const refresh = useCallback(() => load('refresh'), [load]);
+  const reload = useCallback(() => load('silent'), [load]);
+
+  return useMemo(
+    () => ({ data, error, loading, refreshing, refresh, reload, mutate }),
+    [data, error, loading, refreshing, refresh, reload, mutate],
+  );
 }

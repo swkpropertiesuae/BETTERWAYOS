@@ -130,13 +130,19 @@ export async function GET(req: Request) {
     }
   }
 
-  const vaultIdx = await buildVaultPhoneIndex().catch(() => ({
-    byTail: new Map(),
-    byId: new Map(),
-    byLegacyId: new Map(),
-    all: [],
-  }));
   const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+  let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>>;
+  try {
+    vaultIdx = await buildVaultPhoneIndex();
+  } catch {
+    if (!vaultPrivileged) {
+      return NextResponse.json(
+        { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Lead Vault privacy shield.' },
+        { status: 503 },
+      );
+    }
+    vaultIdx = { byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] };
+  }
 
   const seenRefs = new Set(unifiedLeads.map((l) => l.reference_code.toUpperCase()));
   const rawMerged = [

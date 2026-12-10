@@ -163,14 +163,12 @@ export async function POST(req: Request) {
       await logAudit(auth.user, 'case_documents', docRow.id, 'VAULT_DOWNLOAD_URL_SIGNED', { caseId: docRow.case_id });
       return NextResponse.json({ ok: true, signedUrl: signed.signedUrl });
     }
-
     if (!DOC_VERIFY_ROLES.has(auth.user.role)) {
       return NextResponse.json(
         { error: 'FORBIDDEN: Only Owners, Operations Manager, or Office Admin can verify or reject KYC documents.' },
         { status: 403 },
       );
     }
-
     const nextStatus = body.status === 'Rejected' ? 'Rejected' : 'Verified';
     if (nextStatus === 'Verified' && !docRow.storage_path) {
       return NextResponse.json(

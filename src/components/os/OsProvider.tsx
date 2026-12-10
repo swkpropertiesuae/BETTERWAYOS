@@ -5,7 +5,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { usePathname } from 'next/navigation';
 import type { SessionUser } from '@/lib/domain/types';
 import type { RoleCapabilities } from '@/lib/auth/rbac';
-import { invalidateApiCache, markClientHydrated, prefetchApi, readCachedJson, writeCachedJson } from '@/lib/client-cache';
+import { invalidateApiCache, markClientHydrated, prefetchApi, readCachedJson, setCacheUserId, writeCachedJson } from '@/lib/client-cache';
 import {
   applyUiCustomConfigToDom,
   DEFAULT_UI_CONFIG,
@@ -168,6 +168,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const data = (await res.json()) as AuthMePayload;
+      setCacheUserId(data.user?.id ?? null);
       setUser(data.user ?? null);
       setCapabilities(data.capabilities ?? null);
       setDemoMode(Boolean(data.demoMode));

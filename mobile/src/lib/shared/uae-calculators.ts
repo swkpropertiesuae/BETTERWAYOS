@@ -139,7 +139,7 @@ export function calcUpfrontCashToClose(input: {
   const rawFeeFinanceRequested = baseLoanAed > 0 ? Math.round((price * feeFinPct) / 100) : 0;
   const downPaymentAed = Math.max(0, price - baseLoanAed);
 
-  const transferFeeRate = input.emirate === 'Abu Dhabi (ADM)' ? 0.02 : 0.04;
+  const transferFeeRate = input.emirate === 'Abu Dhabi (ADM)' || input.emirate === 'Ras Al Khaimah' ? 0.02 : 0.04;
   const landDeptTransferFeeAed = price > 0 ? Math.round(price * transferFeeRate + (input.emirate === 'Dubai (DLD)' ? 580 : 0)) : 0;
   // Dubai registration trustee (DLD scale, incl. VAT); not a fee in the other emirates.
   const trusteeFeeAed = input.emirate === 'Dubai (DLD)' && price > 0 ? (price >= 500_000 ? 4200 : 2100) : 0;

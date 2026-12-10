@@ -74,9 +74,7 @@ public class MainActivity extends Activity {
 
     private static final Set<String> TRUSTED_HOSTS = new HashSet<>(Arrays.asList(
             "os.betterwaymortgages.ae",
-            "inside.betterwaymortgages.ae",
-            "betterwaymortgages.ae",
-            "www.betterwaymortgages.ae"
+            "inside.betterwaymortgages.ae"
     ));
 
     private FrameLayout rootContainer;
@@ -87,15 +85,19 @@ public class MainActivity extends Activity {
 
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingWebPermissionRequest;
-    private volatile boolean vaultSecureActive = false;
+    private volatile boolean vaultSecureActive = true;
+    private volatile boolean currentPageTrusted = false;
+    private boolean mainFrameError = false;
     private boolean firstPaintDone = false;
-    private boolean mainFrameFailed = false;
     private String startUrl;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Fail-closed screenshot/screen-recording protection from first frame until trusted app page toggles it.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
 
         startUrl = getString(R.string.inside_start_url);
         configureSystemBars();
@@ -132,11 +134,11 @@ public class MainActivity extends Activity {
         setContentView(rootContainer);
         registerModernBackHandler();
 
-        String initialUrl = resolveIntentUrl(getIntent());
+        String initialUrl = resolveIntentUrl(getIntent(), true);
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
-            webView.loadUrl(initialUrl);
+            webView.loadUrl(initialUrl != null ? initialUrl : startUrl);
         }
     }
 
@@ -144,21 +146,33 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        String target = resolveIntentUrl(intent);
+        // Only navigate when launched from an explicit trusted deep link; reopening from a notification preserves active state.
+        String target = resolveIntentUrl(intent, false);
         if (target != null && !target.isEmpty() && webView != null && !target.equals(webView.getUrl())) {
             webView.loadUrl(target);
         }
     }
 
-    private String resolveIntentUrl(Intent intent) {
+    private boolean isTrustedAppUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isEmpty()) return false;
+        try {
+            Uri uri = Uri.parse(rawUrl);
+            String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.US) : "";
+            String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
+            return "https".equals(scheme) && TRUSTED_HOSTS.contains(host);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private String resolveIntentUrl(Intent intent, boolean fallbackToStartUrl) {
         if (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
             Uri uri = intent.getData();
-            String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
-            if ("https".equalsIgnoreCase(uri.getScheme()) && TRUSTED_HOSTS.contains(host)) {
+            if (isTrustedAppUrl(uri.toString())) {
                 return uri.toString();
             }
         }
-        return startUrl;
+        return fallbackToStartUrl ? startUrl : null;
     }
 
     private void configureSystemBars() {
@@ -222,11 +236,18 @@ public class MainActivity extends Activity {
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
-        cm.setAcceptThirdPartyCookies(wv, true);
+        cm.setAcceptThirdPartyCookies(wv, false);
 
         wv.addJavascriptInterface(new InsideNativeBridge(), "BetterwayInsideNative");
 
         wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                mainFrameError = false;
+                currentPageTrusted = isTrustedAppUrl(url);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -243,7 +264,7 @@ public class MainActivity extends Activity {
                     return false;
                 }
 
-                if ("https".equals(scheme) || "http".equals(scheme) || "mailto".equals(scheme) || "tel".equals(scheme) || "geo".equals(scheme)) {
+                if ("https".equals(scheme) || "mailto".equals(scheme) || "tel".equals(scheme) || "geo".equals(scheme)) {
                     try {
                         Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                         startActivity(intent);
@@ -258,14 +279,16 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
-                mainFrameFailed = false;
+                mainFrameError = false;
+                currentPageTrusted = isTrustedAppUrl(url);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
-                if (!mainFrameFailed) {
+                currentPageTrusted = isTrustedAppUrl(url);
+                if (!mainFrameError) {
                     offlineOverlay.setVisibility(View.GONE);
                 }
                 if (!firstPaintDone) {
@@ -283,7 +306,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
-                    mainFrameFailed = true;
+                    mainFrameError = true;
                     splashOverlay.setVisibility(View.GONE);
                     offlineDetailText.setText("Check your Wi-Fi or mobile network and tap Reconnect.");
                     offlineOverlay.setVisibility(View.VISIBLE);
@@ -330,8 +353,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 Uri origin = request.getOrigin();
+                String scheme = origin != null && origin.getScheme() != null ? origin.getScheme().toLowerCase(Locale.US) : "";
                 String host = origin != null && origin.getHost() != null ? origin.getHost().toLowerCase(Locale.US) : "";
-                if (!TRUSTED_HOSTS.contains(host)) {
+                if (!"https".equals(scheme) || !TRUSTED_HOSTS.contains(host)) {
                     request.deny();
                     return;
                 }
@@ -349,13 +373,15 @@ public class MainActivity extends Activity {
             public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimetype, long contentLength) {
                 try {
                     Uri uri = Uri.parse(url);
-                    String filename = URLUtil.guessFileName(url, contentDisposition, mimetype);
+                    if (!isTrustedAppUrl(url)) {
+                        return; // never attach session cookies or download from untrusted origins
+                    }
+                    String rawName = URLUtil.guessFileName(url, contentDisposition, mimetype);
+                    String filename = rawName.replaceAll("[/\\\\:*?\"<>|\\r\\n]+", "_").replaceAll("^\\.+", "");
+                    if (filename.isEmpty()) filename = "betterway-download";
+
                     DownloadManager.Request req = new DownloadManager.Request(uri);
                     req.setMimeType(mimetype);
-                    String dlHost = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
-                    if (!"https".equalsIgnoreCase(uri.getScheme()) || !TRUSTED_HOSTS.contains(dlHost)) {
-                        return; // never attach session cookies to untrusted origins
-                    }
                     String cookies = CookieManager.getInstance().getCookie(url);
                     if (cookies != null && !cookies.isEmpty()) {
                         req.addRequestHeader("Cookie", cookies);
@@ -364,7 +390,12 @@ public class MainActivity extends Activity {
                     req.setTitle(filename);
                     req.setDescription("Downloading from Betterway Inside");
                     req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                    req.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, filename);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+                    } else {
+                        // API 26-28: avoid SecurityException without WRITE_EXTERNAL_STORAGE permission.
+                        req.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, filename);
+                    }
                     DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                     if (dm != null) {
                         dm.enqueue(req);
@@ -377,19 +408,27 @@ public class MainActivity extends Activity {
     }
 
     private void handleWebPermissionRequest(PermissionRequest request) {
+        List<String> requestedSafe = new ArrayList<>();
         List<String> needed = new ArrayList<>();
         for (String res : request.getResources()) {
-            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)
-                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.RECORD_AUDIO);
-            }
-            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)
-                    && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(Manifest.permission.CAMERA);
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
+                requestedSafe.add(res);
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    needed.add(Manifest.permission.RECORD_AUDIO);
+                }
+            } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                requestedSafe.add(res);
+                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                    needed.add(Manifest.permission.CAMERA);
+                }
             }
         }
+        if (requestedSafe.isEmpty()) {
+            request.deny();
+            return;
+        }
         if (needed.isEmpty()) {
-            request.grant(request.getResources());
+            request.grant(requestedSafe.toArray(new String[0]));
             return;
         }
         if (pendingWebPermissionRequest != null) {
@@ -415,9 +454,6 @@ public class MainActivity extends Activity {
                     allowed.add(res);
                 } else if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)
                         && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                    allowed.add(res);
-                } else if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)
-                        && !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
                     allowed.add(res);
                 }
             }
@@ -664,18 +700,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean isNativeAndroid() {
-            return true;
+            return currentPageTrusted;
         }
 
         @JavascriptInterface
         public String getAppVersion() {
-            return getString(R.string.inside_version_name);
+            return currentPageTrusted ? getString(R.string.inside_version_name) : "";
         }
 
         @JavascriptInterface
         public int getBuildNumber() {
+            if (!currentPageTrusted) return 0;
             try {
-                return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+                }
+                @SuppressWarnings("deprecation")
+                int legacyCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                return legacyCode;
             } catch (Exception e) {
                 return APP_BUILD_NUMBER;
             }
@@ -683,10 +725,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void setScreenSecure(final boolean blocked) {
-            vaultSecureActive = blocked;
+            if (!currentPageTrusted) return;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (webView == null || !isTrustedAppUrl(webView.getUrl())) {
+                        return;
+                    }
+                    vaultSecureActive = blocked;
                     if (blocked) {
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
                     } else {
@@ -698,9 +744,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void haptic(final String style) {
+            if (!currentPageTrusted) return;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (webView == null || !isTrustedAppUrl(webView.getUrl())) {
+                        return;
+                    }
                     try {
                         long ms = "heavy".equals(style) ? 35 : "medium".equals(style) ? 20 : 12;
                         Vibrator vibrator = null;
@@ -730,9 +780,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void showNotification(final String title, final String body, final String tag) {
+            if (!currentPageTrusted) return;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
+                    if (webView == null || !isTrustedAppUrl(webView.getUrl())) {
+                        return;
+                    }
                     try {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -743,14 +797,21 @@ public class MainActivity extends Activity {
                         int piFlags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
                         PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 0, openIntent, piFlags);
 
+                        String safeTitle = title != null && !title.isEmpty()
+                                ? title.substring(0, Math.min(title.length(), 140))
+                                : "Betterway Inside";
+                        String safeBody = body != null
+                                ? body.substring(0, Math.min(body.length(), 400))
+                                : "";
+
                         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                                 ? new Notification.Builder(MainActivity.this, CHANNEL_ID)
                                 : new Notification.Builder(MainActivity.this);
 
                         builder.setSmallIcon(R.drawable.ic_notification)
                                 .setColor(Color.parseColor("#0E6954"))
-                                .setContentTitle(title != null && !title.isEmpty() ? title : "Betterway Inside")
-                                .setContentText(body != null ? body : "")
+                                .setContentTitle(safeTitle)
+                                .setContentText(safeBody)
                                 .setAutoCancel(true)
                                 .setContentIntent(pi);
 

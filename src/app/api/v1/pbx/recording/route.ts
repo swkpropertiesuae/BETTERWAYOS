@@ -27,8 +27,10 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'call_id or pbx_call_id is required.' }, { status: 400 });
   }
 
-  // Enforce fail-closed Lead Vault access check on CDR before exposing or streaming any recording
+  // Enforce fail-closed Lead Vault + ownership check on CDR before exposing or streaming any recording
   const privileged = isVaultPrivilegedUser(auth.user);
+  const isSupervisor =
+    privileged || auth.user.role === 'TEAM_MANAGER' || auth.user.role === 'OPERATIONS_MANAGER';
   if (!privileged) {
     const [cdrs, vaultIdx] = await Promise.all([listZadarmaCdrs(500), buildVaultPhoneIndex()]);
     const cdr = cdrs.find(
@@ -51,6 +53,12 @@ export async function GET(req: Request) {
         { status: 403 },
       );
     }
+    if (!isSupervisor && cdr.staffUserId !== auth.user.id && !(vMatch && canUserAccessVaultLead(vMatch, auth.user))) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: You can only listen to recordings of your own calls.' },
+        { status: 403 },
+      );
+    }
   }
 
   const { creds } = await resolveZadarmaCredentials();
@@ -68,7 +76,7 @@ export async function GET(req: Request) {
       lifetime: 3600,
     });
     const upstreamLink = rec.link || rec.links?.[0] || null;
-    if (!upstreamLink) {
+    if (!upstreamLink || !/^https:\/\//i.test(upstreamLink)) {
       return NextResponse.json(
         { ok: false, error: 'No recording file is available for this call.' },
         { status: 404 },
@@ -79,6 +87,7 @@ export async function GET(req: Request) {
       const range = req.headers.get('range');
       const upstreamRes = await fetch(upstreamLink, {
         cache: 'no-store',
+        redirect: 'error',
         headers: range ? { Range: range } : undefined,
       });
       if ((!upstreamRes.ok && upstreamRes.status !== 206) || !upstreamRes.body) {

@@ -788,9 +788,9 @@ export function InternalWhatsAppPane({
                           )}
 
                           {/* Location Pin Link */}
-                          {isLocation && m.metadata?.mapsLink && (
+                          {isLocation && typeof m.metadata?.mapsLink === 'string' && /^https?:\/\//i.test(m.metadata.mapsLink.trim()) && (
                             <a
-                              href={m.metadata.mapsLink}
+                              href={m.metadata.mapsLink.trim()}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#070E1A] text-[#D7B158] text-[11px] font-bold"

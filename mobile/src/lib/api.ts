@@ -85,7 +85,10 @@ async function fetchWithTimeout(
   }
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; signal?: AbortSignal; skipUnauthorizedHandler?: boolean } = {},
+): Promise<T> {
   const candidates = getApiBaseUrlCandidates();
   const reqInit: RequestInit = {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
@@ -137,7 +140,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
 
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
-    if (res.status === 401 && authToken) onUnauthorized?.();
+    if (res.status === 401 && authToken && !init.skipUnauthorizedHandler) onUnauthorized?.();
     throw new ApiError(data?.error || `Request failed (${res.status})`, res.status);
   }
   return data;
@@ -155,9 +158,13 @@ export interface PickedMobileFile {
 export interface UploadedAttachment {
   id: string;
   name: string;
-  mime: string;
-  size: number;
-  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  scope?: string;
+  entityId?: string;
+  downloadUrl?: string | null;
+  dataUrl?: string | null;
+  uploadedAt?: string;
 }
 
 /**

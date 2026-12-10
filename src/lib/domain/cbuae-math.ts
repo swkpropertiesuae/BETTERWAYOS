@@ -179,8 +179,8 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
 
   const hasTurnoverInput = (Number(input.annualCompanyTurnover12mAed) || 0) > 0;
   const hasAuditInput =
-    (input.netProfitYear1Aed != null && Number.isFinite(Number(input.netProfitYear1Aed)) && Number(input.netProfitYear1Aed) !== 0) ||
-    (input.netProfitYear2Aed != null && Number.isFinite(Number(input.netProfitYear2Aed)) && Number(input.netProfitYear2Aed) !== 0);
+    (input.netProfitYear1Aed != null && Number.isFinite(Number(input.netProfitYear1Aed))) ||
+    (input.netProfitYear2Aed != null && Number.isFinite(Number(input.netProfitYear2Aed)));
   const hasLowDocInput = (Number(input.avgMonthlyBankCreditsAed) || 0) > 0;
 
   let grossMonthlyBeforeHaircutAed = Math.max(0, Number(input.monthlyIncomeAed) || 0);
@@ -240,10 +240,22 @@ export function calculateAssessedMonthlyIncome(input: IncomeAssessmentInput): In
       } else if (y2 > 0) {
         effectiveProfit = y2;
         profitNote = `Audited Profit AED ${Math.round(y2).toLocaleString('en-US')}`;
+        if (y1 < 0) {
+          policyWarnings.push(
+            'Year 1 audited financials show a net loss — UAE banks may require credit-committee review despite Year 2 profitability.',
+          );
+        }
       } else if (y1 <= 0 && y2 <= 0) {
         effectiveProfit = Math.min(y1, y2);
-        profitNote = `Audited Net Loss AED ${Math.round(effectiveProfit).toLocaleString('en-US')}`;
-        policyWarnings.push('Audited financial statements show a net loss — net business profit contribution is AED 0/mo.');
+        profitNote =
+          effectiveProfit < 0
+            ? `Audited Net Loss AED ${Math.round(effectiveProfit).toLocaleString('en-US')}`
+            : 'Audited Net Profit AED 0';
+        policyWarnings.push(
+          effectiveProfit < 0
+            ? 'Audited financial statements show a net loss — net business profit contribution is AED 0/mo.'
+            : 'Audited financial statements show AED 0 net profit — net business profit contribution is AED 0/mo.',
+        );
       }
       const bizMonthly = Math.max(0, ((effectiveProfit + dep) * (sharePct / 100)) / 12);
       grossMonthlyBeforeHaircutAed = Math.round(bizMonthly + directorSal + rentalMonthlyAddBackAed);
@@ -559,10 +571,10 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
 
   // Remediation / gap calculations
   const monthlyShortfallForTarget = Math.max(0, Math.ceil(exactTargetStressEmi + existingMonthlyDebtAed - monthlyIncome * 0.5));
-  const excessMonthlyDebtAed =
-    rawEmiRoom < 0
-      ? Math.ceil(Math.abs(rawEmiRoom))
-      : monthlyShortfallForTarget;
+  const excessMonthlyDebtAed = Math.max(
+    monthlyShortfallForTarget,
+    rawEmiRoom < 0 ? Math.ceil(Math.abs(rawEmiRoom)) : 0,
+  );
   const requiredCardLimitReductionAed = excessMonthlyDebtAed > 0 ? Math.ceil(excessMonthlyDebtAed / 0.05) : 0;
   const incomeShortfallForMultiple =
     maxLoanByLtvAed > maxLoanByIncomeMultipleAed
@@ -573,8 +585,13 @@ export function calculateCbuaeEligibility(input: CbuaeEligibilityInput): CbuaeEl
     incomeShortfallForMultiple,
   );
   const loanShortfallVsLtvAed = Math.max(0, maxLoanByLtvAed - eligibleLoanAed);
-  const maxAffordablePropertyPriceAed =
+  const rawMaxAffordablePriceAed =
     maxLtvPct > 0 ? Math.floor(Math.min(maxLoanByDbrAed, maxLoanByIncomeMultipleAed) / (maxLtvPct / 100)) : 0;
+  // CBUAE restricts 80%/85% first-home LTV strictly to properties <= AED 5,000,000.
+  const isLowerFirstHomeLtvTier =
+    Boolean(input.isFirstHome) && !input.isOffPlan && !isNonResident && !isLowDoc && (maxLtvPct === 80 || maxLtvPct === 85);
+  const maxAffordablePropertyPriceAed =
+    isLowerFirstHomeLtvTier && rawMaxAffordablePriceAed > 5_000_000 ? 5_000_000 : rawMaxAffordablePriceAed;
 
   if (propertyPrice <= 0) {
     reasons.push('Enter a valid target property price greater than AED 0.');

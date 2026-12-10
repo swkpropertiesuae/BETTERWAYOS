@@ -59,7 +59,8 @@ export type BorrowerProfileType =
   | 'salaried'
   | 'self_employed_full'
   | 'self_employed_low_doc'
-  | 'non_resident';
+  | 'non_resident'
+  | 'non_resident_self_employed';
 
 export interface CoreDocRequirement {
   category: string;
@@ -71,29 +72,30 @@ export interface CoreDocRequirement {
 
 /** Complete per-client Document Vault core checklist covering all user-specified + CBUAE/Betterway docs. */
 export const CORE_DOCUMENT_CHECKLIST: readonly CoreDocRequirement[] = [
-  { category: 'Identity', name: 'Passport Copy (Color — All Pages)', mandatory: true, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
+  { category: 'Identity', name: 'Passport Copy (Color — All Pages)', mandatory: true, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
   { category: 'Identity', name: 'Emirates ID (Front & Back)', mandatory: true, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc'] },
   { category: 'Identity', name: 'UAE Residency Visa Page', mandatory: true, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc'] },
   { category: 'Income', name: 'Latest Salary Certificate (Addressed to Bank)', mandatory: true, recencyDays: 30, profiles: ['salaried', 'non_resident'] },
   { category: 'Income', name: 'Last 6 Months Payslips', mandatory: true, recencyDays: 30, profiles: ['salaried', 'non_resident'] },
-  { category: 'Banking', name: 'Last 6 Months Bank Statements (Salary / Personal Credits)', mandatory: true, recencyDays: 30, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Credit', name: 'AECB Credit Report (or Home Country Bureau)', mandatory: true, recencyDays: 30, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Bank Forms', name: 'Signed Bank Application Form', mandatory: true, recencyDays: 60, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Bank Forms', name: 'Signed Information Sheet & CBUAE KFS', mandatory: true, recencyDays: 60, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Property', name: 'Property Form F (MOU / Sale Contract)', mandatory: true, recencyDays: 90, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Property', name: 'Oqood (Off-Plan / Handover Registration)', mandatory: false, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Property', name: 'Title Deed (Ready Property / Buyout / Equity)', mandatory: false, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Property', name: 'Developer Statement of Account (SOA) & NOC', mandatory: true, recencyDays: 30, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident'] },
-  { category: 'Business', name: 'Trade License (Min 2 Years), MOA & Share Certificate', mandatory: true, recencyDays: 365, profiles: ['self_employed_full', 'self_employed_low_doc'] },
+  { category: 'Banking', name: 'Last 6 Months Bank Statements (Salary / Personal Credits)', mandatory: true, recencyDays: 30, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Credit', name: 'AECB Credit Report (or Home Country Bureau)', mandatory: true, recencyDays: 30, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Bank Forms', name: 'Signed Bank Application Form', mandatory: true, recencyDays: 60, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Bank Forms', name: 'Signed Information Sheet & CBUAE KFS', mandatory: true, recencyDays: 60, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Property', name: 'Property Form F (MOU / Sale Contract)', mandatory: true, recencyDays: 90, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Property', name: 'Oqood (Off-Plan / Handover Registration)', mandatory: false, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Property', name: 'Title Deed (Ready Property / Buyout / Equity)', mandatory: false, recencyDays: 365, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Property', name: 'Developer Statement of Account (SOA) & NOC', mandatory: true, recencyDays: 30, profiles: ['salaried', 'self_employed_full', 'self_employed_low_doc', 'non_resident', 'non_resident_self_employed'] },
+  { category: 'Business', name: 'Trade License (Min 2 Years), MOA & Share Certificate', mandatory: true, recencyDays: 365, profiles: ['self_employed_full', 'self_employed_low_doc', 'non_resident_self_employed'] },
   { category: 'Business', name: 'Last 4 Quarters UAE VAT Returns & Office Ejari', mandatory: true, recencyDays: 90, profiles: ['self_employed_full', 'self_employed_low_doc'] },
-  { category: 'Business', name: '2 Years Audited Financials & 12m Corporate Bank Statements', mandatory: true, recencyDays: 365, profiles: ['self_employed_full'] },
+  { category: 'Business', name: '2 Years Audited Financials & 12m Corporate Bank Statements', mandatory: true, recencyDays: 365, profiles: ['self_employed_full', 'non_resident_self_employed'] },
   { category: 'Business', name: 'Bank Pre-Approval Fee Cheque (AED 1,050) & Active Website Proof', mandatory: true, recencyDays: 30, profiles: ['self_employed_low_doc'] },
-  { category: 'International', name: 'Home Country National ID, Utility Bill & HR Verification Email', mandatory: true, recencyDays: 90, profiles: ['non_resident'] },
+  { category: 'International', name: 'Home Country National ID, Utility Bill & HR Verification Email', mandatory: true, recencyDays: 90, profiles: ['non_resident', 'non_resident_self_employed'] },
 ];
 
 export function normalizeBorrowerProfileForChecklist(profile: string): BorrowerProfileType {
+  if (profile === 'non_resident_self_employed') return 'non_resident_self_employed';
   if (profile === 'self_employed_low_doc') return 'self_employed_low_doc';
-  if (profile === 'self_employed_full' || profile === 'non_resident_self_employed') return 'self_employed_full';
+  if (profile === 'self_employed_full' || profile === 'self_employed') return 'self_employed_full';
   if (profile === 'non_resident' || profile === 'non_resident_salaried') return 'non_resident';
   return 'salaried';
 }

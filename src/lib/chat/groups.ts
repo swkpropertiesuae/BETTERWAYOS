@@ -58,6 +58,15 @@ export async function canUserAccessCustomGroup(
   return { ok: false, reason: 'Group restricted to its members.' };
 }
 
+/** Filters candidate recipient user IDs down to actual group members for `grp:*` channels. */
+export async function filterCustomGroupRecipients(channel: string, candidateIds: string[]): Promise<string[]> {
+  if (!channel.trim().toLowerCase().startsWith('grp:')) return candidateIds;
+  const grp = await findCustomGroup(channel).catch(() => null);
+  if (!grp) return [];
+  const members = new Set([grp.createdBy, ...grp.memberIds].map(String));
+  return candidateIds.filter((id) => members.has(id));
+}
+
 export async function createCustomGroup(input: {
   name: string;
   description?: string;
@@ -91,7 +100,9 @@ export async function createCustomGroup(input: {
 
   return withSharedLock(GROUPS_LOCK_KEY, async () => {
     const current = await readAllCustomGroups();
-    await writeSetting(GROUPS_KEY, [grp, ...current].slice(0, MAX_GROUPS), input.createdBy);
+    const active = current.filter((g) => !g.archived);
+    const archived = current.filter((g) => g.archived).slice(0, MAX_GROUPS);
+    await writeSetting(GROUPS_KEY, [grp, ...active].slice(0, MAX_GROUPS).concat(archived), input.createdBy);
     return grp;
   });
 }

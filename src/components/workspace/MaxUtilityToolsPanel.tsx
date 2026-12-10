@@ -465,7 +465,7 @@ export function UaeFinancialAndOpsTools({ onToast }: { onToast: (msg: string, ki
   }, [qrInput]);
 
   // 7. Password Generator + CSV to JSON
-  const [genPass, setGenPass] = useState('BW-Ref#8492Kx');
+  const [genPass, setGenPass] = useState('');
   const [csvText, setCsvText] = useState(
     'Name,Phone,LoanAED,Profile\nAmina Al Hashemi,+971501112233,2800000,Salaried\nOmar Mansoor,+971559998877,4200000,Self-Employed',
   );

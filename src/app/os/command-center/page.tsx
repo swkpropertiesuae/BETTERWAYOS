@@ -251,6 +251,19 @@ export default function CommandCenterPage() {
                   <StatusPill label={ap.approval_mode} tone={ap.approval_mode === '2_OF_2' ? 'red' : 'emerald'} />
                 </div>
               ))}
+              {(execData?.pendingMasterRequests ?? []).map((req: any) => (
+                <div key={req.id} className="p-3.5 rounded-xl border border-[var(--bw-line)] flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-extrabold">
+                      Master Log Change · {req.entity_table || req.table_name || 'Master Record'}
+                    </div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">
+                      {req.summary || req.reason || req.action_type || 'Pending Owner sign-off'}
+                    </div>
+                  </div>
+                  <StatusPill label="1_OF_2 · MASTER" tone="gold" />
+                </div>
+              ))}
             </div>
           )}
         </div>

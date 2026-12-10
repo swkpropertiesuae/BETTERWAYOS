@@ -29,7 +29,7 @@ export async function GET(req: Request) {
     : 'id,emp_code,name,name_ar,email,phone,role,tier,designation,department,avatar_url,portrait_url,initials,specialties,active';
 
   let compQ = db.from('hr_staff_compliance').select('*');
-  let leaveQ = db.from('hr_leave_requests').select('*, users(name,designation)').order('created_at', { ascending: false });
+  let leaveQ = db.from('hr_leave_requests').select('*, users!hr_leave_requests_user_id_fkey(name,designation)').order('created_at', { ascending: false });
   if (!canSeeSalaries) {
     compQ = compQ.eq('user_id', auth.user.id);
     leaveQ = leaveQ.eq('user_id', auth.user.id);

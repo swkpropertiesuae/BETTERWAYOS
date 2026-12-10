@@ -670,69 +670,122 @@ const STORAGE_KEY = 'bw_customise_ui_v9_clean';
 const LEGACY_STORAGE_KEY = 'bw_customise_ui_v8_studio';
 
 const SAFE_HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const BANNED_NEON_RGB_HEXES = new Set([
+  '34f0bc',
+  '22e2ad',
+  '34dfac',
+  'e1b84c',
+  'fbf6e6',
+  'fbe8a4',
+  '0284c7',
+  '6d28d9',
+]);
 
 function safeHex(val: unknown, fallback: string): string {
   const s = String(val ?? '').trim();
-  return SAFE_HEX_RE.test(s) ? s : fallback;
+  if (!SAFE_HEX_RE.test(s)) return fallback;
+  if (BANNED_NEON_RGB_HEXES.has(s.slice(1).toLowerCase())) return fallback;
+  return s;
+}
+
+function pickStr<T extends string>(val: unknown, fallback: T, maxLen = 40): T {
+  if (typeof val !== 'string') return fallback;
+  const clean = val.trim();
+  if (!clean || clean.length > maxLen || !/^[A-Za-z0-9_-]+$/.test(clean)) return fallback;
+  return clean as T;
 }
 
 function sanitizeShortcuts(raw: unknown): PinnedShortcutItem[] {
   if (!Array.isArray(raw)) return DEFAULT_UI_CONFIG.pinnedShortcuts;
-  const clean = raw
-    .filter(
-      (item): item is PinnedShortcutItem =>
-        Boolean(item) &&
-        typeof item === 'object' &&
-        typeof (item as PinnedShortcutItem).id === 'string' &&
-        typeof (item as PinnedShortcutItem).label === 'string' &&
-        typeof (item as PinnedShortcutItem).href === 'string' &&
-        (item as PinnedShortcutItem).href.startsWith('/') &&
-        !(item as PinnedShortcutItem).href.startsWith('//'),
-    )
-    .slice(0, 16);
+  const clean: PinnedShortcutItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Partial<PinnedShortcutItem>;
+    if (typeof rec.id !== 'string' || typeof rec.label !== 'string' || typeof rec.href !== 'string') continue;
+    const href = rec.href.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+    if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\')) continue;
+    const accent = rec.accent === 'emerald' || rec.accent === 'gold' || rec.accent === 'navy' ? rec.accent : undefined;
+    clean.push({
+      id: rec.id.slice(0, 60),
+      label: rec.label.slice(0, 80),
+      href: href.slice(0, 240),
+      ...(accent ? { accent } : {}),
+    });
+    if (clean.length >= 16) break;
+  }
   return clean.length > 0 ? clean : DEFAULT_UI_CONFIG.pinnedShortcuts;
 }
 
 export function sanitizeUiConfig(raw: Partial<UiCustomConfig>): UiCustomConfig {
-  const fontSize = Number(raw.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
-  const radius = Number(raw.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
-  const borderW = Number(raw.cardBorderWidthPx ?? DEFAULT_UI_CONFIG.cardBorderWidthPx);
-  const inputRad = Number(raw.inputRadiusPx ?? DEFAULT_UI_CONFIG.inputRadiusPx);
-  const headW = Number(raw.headingWeight ?? DEFAULT_UI_CONFIG.headingWeight);
-  const bodyW = Number(raw.bodyWeight ?? DEFAULT_UI_CONFIG.bodyWeight);
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const fontSize = Number(src.fontSizePct ?? DEFAULT_UI_CONFIG.fontSizePct);
+  const radius = Number(src.cardRadiusPx ?? DEFAULT_UI_CONFIG.cardRadiusPx);
+  const borderW = Number(src.cardBorderWidthPx ?? DEFAULT_UI_CONFIG.cardBorderWidthPx);
+  const inputRad = Number(src.inputRadiusPx ?? DEFAULT_UI_CONFIG.inputRadiusPx);
+  const headW = Number(src.headingWeight ?? DEFAULT_UI_CONFIG.headingWeight);
+  const bodyW = Number(src.bodyWeight ?? DEFAULT_UI_CONFIG.bodyWeight);
 
   return {
-    ...DEFAULT_UI_CONFIG,
-    ...raw,
-    cardMotionEnabled: Boolean(raw.cardMotionEnabled ?? DEFAULT_UI_CONFIG.cardMotionEnabled),
-    showLiveWorkspacePopup: Boolean(raw.showLiveWorkspacePopup ?? DEFAULT_UI_CONFIG.showLiveWorkspacePopup),
-    bgColor: safeHex(raw.bgColor, DEFAULT_UI_CONFIG.bgColor),
-    cardBgColor: safeHex(raw.cardBgColor, DEFAULT_UI_CONFIG.cardBgColor),
-    heroBgColor: safeHex(raw.heroBgColor, DEFAULT_UI_CONFIG.heroBgColor),
-    sidebarBgColor: safeHex(raw.sidebarBgColor, DEFAULT_UI_CONFIG.sidebarBgColor),
-    topbarBgColor: safeHex(raw.topbarBgColor, DEFAULT_UI_CONFIG.topbarBgColor),
-    textColor: safeHex(raw.textColor, DEFAULT_UI_CONFIG.textColor),
-    mutedColor: safeHex(raw.mutedColor, DEFAULT_UI_CONFIG.mutedColor),
-    highlightColor: safeHex(raw.highlightColor, DEFAULT_UI_CONFIG.highlightColor),
-    goldColor: safeHex(raw.goldColor, DEFAULT_UI_CONFIG.goldColor),
-    borderColor: safeHex(raw.borderColor, DEFAULT_UI_CONFIG.borderColor),
-    buttonBgColor: safeHex(raw.buttonBgColor, DEFAULT_UI_CONFIG.buttonBgColor),
-    buttonTextColor: safeHex(raw.buttonTextColor, DEFAULT_UI_CONFIG.buttonTextColor),
-    tableHeaderBgColor: safeHex(raw.tableHeaderBgColor, DEFAULT_UI_CONFIG.tableHeaderBgColor),
-    inputBgColor: safeHex(raw.inputBgColor, DEFAULT_UI_CONFIG.inputBgColor),
+    presetId: pickStr(src.presetId, DEFAULT_UI_CONFIG.presetId, 48),
+    bgColor: safeHex(src.bgColor, DEFAULT_UI_CONFIG.bgColor),
+    useCustomBgSolid: Boolean(src.useCustomBgSolid ?? DEFAULT_UI_CONFIG.useCustomBgSolid),
+    cardBgColor: safeHex(src.cardBgColor, DEFAULT_UI_CONFIG.cardBgColor),
+    heroBgColor: safeHex(src.heroBgColor, DEFAULT_UI_CONFIG.heroBgColor),
+    sidebarBgColor: safeHex(src.sidebarBgColor, DEFAULT_UI_CONFIG.sidebarBgColor),
+    topbarBgColor: safeHex(src.topbarBgColor, DEFAULT_UI_CONFIG.topbarBgColor),
+    textColor: safeHex(src.textColor, DEFAULT_UI_CONFIG.textColor),
+    mutedColor: safeHex(src.mutedColor, DEFAULT_UI_CONFIG.mutedColor),
+    highlightColor: safeHex(src.highlightColor, DEFAULT_UI_CONFIG.highlightColor),
+    goldColor: safeHex(src.goldColor, DEFAULT_UI_CONFIG.goldColor),
+    borderColor: safeHex(src.borderColor, DEFAULT_UI_CONFIG.borderColor),
+    buttonBgColor: safeHex(src.buttonBgColor, DEFAULT_UI_CONFIG.buttonBgColor),
+    buttonTextColor: safeHex(src.buttonTextColor, DEFAULT_UI_CONFIG.buttonTextColor),
+    tableHeaderBgColor: safeHex(src.tableHeaderBgColor, DEFAULT_UI_CONFIG.tableHeaderBgColor),
+    inputBgColor: safeHex(src.inputBgColor, DEFAULT_UI_CONFIG.inputBgColor),
+    canvasPattern: pickStr(src.canvasPattern, DEFAULT_UI_CONFIG.canvasPattern),
+    ambientMotion: Boolean(src.ambientMotion ?? DEFAULT_UI_CONFIG.ambientMotion),
+    cardMotionEnabled: Boolean(src.cardMotionEnabled ?? DEFAULT_UI_CONFIG.cardMotionEnabled),
+    showLiveWorkspacePopup: Boolean(src.showLiveWorkspacePopup ?? DEFAULT_UI_CONFIG.showLiveWorkspacePopup),
+    fontFamily: pickStr(src.fontFamily, DEFAULT_UI_CONFIG.fontFamily),
+    headingFontFamily: pickStr(src.headingFontFamily, DEFAULT_UI_CONFIG.headingFontFamily),
     fontSizePct: Number.isFinite(fontSize) ? Math.min(125, Math.max(85, Math.round(fontSize))) : DEFAULT_UI_CONFIG.fontSizePct,
     headingWeight: Number.isFinite(headW) ? Math.min(900, Math.max(500, Math.round(headW / 100) * 100)) : DEFAULT_UI_CONFIG.headingWeight,
     bodyWeight: Number.isFinite(bodyW) ? Math.min(600, Math.max(400, Math.round(bodyW / 100) * 100)) : DEFAULT_UI_CONFIG.bodyWeight,
+    fontStyle: pickStr(src.fontStyle, DEFAULT_UI_CONFIG.fontStyle),
+    letterSpacing: pickStr(src.letterSpacing, DEFAULT_UI_CONFIG.letterSpacing),
+    lineHeight: pickStr(src.lineHeight, DEFAULT_UI_CONFIG.lineHeight),
+    numericStyle: pickStr(src.numericStyle, DEFAULT_UI_CONFIG.numericStyle),
+    cardStyle: pickStr(src.cardStyle, DEFAULT_UI_CONFIG.cardStyle),
     cardRadiusPx: Number.isFinite(radius) ? Math.min(32, Math.max(0, Math.round(radius))) : DEFAULT_UI_CONFIG.cardRadiusPx,
     cardBorderWidthPx: Number.isFinite(borderW) ? Math.min(3, Math.max(0, Math.round(borderW))) : DEFAULT_UI_CONFIG.cardBorderWidthPx,
+    cardBorderStyle: pickStr(src.cardBorderStyle, DEFAULT_UI_CONFIG.cardBorderStyle),
+    cardShadow: pickStr(src.cardShadow, DEFAULT_UI_CONFIG.cardShadow),
+    cardBlur: pickStr(src.cardBlur, DEFAULT_UI_CONFIG.cardBlur),
+    cardHoverEffect: pickStr(src.cardHoverEffect, DEFAULT_UI_CONFIG.cardHoverEffect),
+    density: pickStr(src.density, DEFAULT_UI_CONFIG.density),
+    buttonStyle: pickStr(src.buttonStyle, DEFAULT_UI_CONFIG.buttonStyle),
+    buttonShape: pickStr(src.buttonShape, DEFAULT_UI_CONFIG.buttonShape),
+    inputStyle: pickStr(src.inputStyle, DEFAULT_UI_CONFIG.inputStyle),
     inputRadiusPx: Number.isFinite(inputRad) ? Math.min(28, Math.max(0, Math.round(inputRad))) : DEFAULT_UI_CONFIG.inputRadiusPx,
-    pinnedAppKeys: Array.isArray(raw.pinnedAppKeys) ? raw.pinnedAppKeys.filter((k) => typeof k === 'string').slice(0, 24) : DEFAULT_UI_CONFIG.pinnedAppKeys,
-    appOrder: Array.isArray(raw.appOrder) && raw.appOrder.length > 0 ? raw.appOrder.filter((k) => typeof k === 'string') : DEFAULT_UI_CONFIG.appOrder,
-    pinnedShortcuts: sanitizeShortcuts(raw.pinnedShortcuts),
-    hiddenNav: Array.isArray(raw.hiddenNav) ? raw.hiddenNav.filter((k) => typeof k === 'string').slice(0, 300) : [],
+    tableStyle: pickStr(src.tableStyle, DEFAULT_UI_CONFIG.tableStyle),
+    badgeStyle: pickStr(src.badgeStyle, DEFAULT_UI_CONFIG.badgeStyle),
+    sidebarStyle: pickStr(src.sidebarStyle, DEFAULT_UI_CONFIG.sidebarStyle),
+    sidebarWidth: pickStr(src.sidebarWidth, DEFAULT_UI_CONFIG.sidebarWidth),
+    topbarStyle: pickStr(src.topbarStyle, DEFAULT_UI_CONFIG.topbarStyle),
+    kpiTemplate: pickStr(src.kpiTemplate, DEFAULT_UI_CONFIG.kpiTemplate),
+    stickyTheme: pickStr(src.stickyTheme, DEFAULT_UI_CONFIG.stickyTheme),
+    stickyPinStyle: pickStr(src.stickyPinStyle, DEFAULT_UI_CONFIG.stickyPinStyle),
+    highlightEnabled: Boolean(src.highlightEnabled ?? DEFAULT_UI_CONFIG.highlightEnabled),
+    highlightStyle: pickStr(src.highlightStyle, DEFAULT_UI_CONFIG.highlightStyle),
+    motionSpeed: pickStr(src.motionSpeed, DEFAULT_UI_CONFIG.motionSpeed),
+    pinnedAppKeys: Array.isArray(src.pinnedAppKeys) ? src.pinnedAppKeys.filter((k): k is string => typeof k === 'string').slice(0, 24) : DEFAULT_UI_CONFIG.pinnedAppKeys,
+    appOrder: Array.isArray(src.appOrder) && src.appOrder.length > 0 ? src.appOrder.filter((k): k is string => typeof k === 'string') : DEFAULT_UI_CONFIG.appOrder,
+    pinnedShortcuts: sanitizeShortcuts(src.pinnedShortcuts),
+    dockMode: src.dockMode === 'floating' ? 'floating' : 'hidden',
+    hiddenNav: Array.isArray(src.hiddenNav) ? src.hiddenNav.filter((k): k is string => typeof k === 'string').slice(0, 300) : [],
     dockPos:
-      raw.dockPos && typeof raw.dockPos.x === 'number' && typeof raw.dockPos.y === 'number'
-        ? { x: Math.min(90, Math.max(0, raw.dockPos.x)), y: Math.min(92, Math.max(0, raw.dockPos.y)) }
+      src.dockPos && typeof src.dockPos.x === 'number' && typeof src.dockPos.y === 'number' && Number.isFinite(src.dockPos.x) && Number.isFinite(src.dockPos.y)
+        ? { x: Math.min(90, Math.max(0, src.dockPos.x)), y: Math.min(92, Math.max(0, src.dockPos.y)) }
         : DEFAULT_UI_CONFIG.dockPos,
   };
 }

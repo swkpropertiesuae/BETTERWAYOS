@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { SessionUser } from '@/lib/domain/types';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { matchPhoneInBetterwayCrm, normalizePhoneE164 } from '@/lib/zadarma/store';
@@ -243,27 +243,29 @@ async function saveExternalThread(detail: ExternalThreadDetail, actorId: string)
     messages: (detail.messages || []).map(normalizeMessageRecord),
   };
   await writeSetting(threadKey(normalized.phoneKey), normalized, actorId);
-  const index = await listExternalThreads();
-  const summary: ExternalThreadSummary = {
-    phoneKey: normalized.phoneKey,
-    phoneE164: normalized.phoneE164,
-    displayName: normalized.displayName,
-    channelsUsed: normalized.channelsUsed,
-    lastChannel: normalized.lastChannel,
-    lastMessageAt: normalized.lastMessageAt,
-    lastMessagePreview: normalized.lastMessagePreview,
-    unreadCount: normalized.unreadCount,
-    assignedUserId: normalized.assignedUserId,
-    leadId: normalized.leadId,
-    caseRef: normalized.caseRef,
-    vaultId: normalized.vaultId,
-    vaultLocked: normalized.vaultLocked,
-    status: normalized.status,
-    pinned: normalized.pinned,
-    createdAt: normalized.createdAt,
-  };
-  const nextIndex = [summary, ...index.filter((t) => t.phoneKey !== normalized.phoneKey)].slice(0, MAX_THREADS);
-  await writeSetting(INDEX_KEY, nextIndex, actorId);
+  await withSharedLock('ext_lines_index', async () => {
+    const index = await listExternalThreads();
+    const summary: ExternalThreadSummary = {
+      phoneKey: normalized.phoneKey,
+      phoneE164: normalized.phoneE164,
+      displayName: normalized.displayName,
+      channelsUsed: normalized.channelsUsed,
+      lastChannel: normalized.lastChannel,
+      lastMessageAt: normalized.lastMessageAt,
+      lastMessagePreview: normalized.lastMessagePreview,
+      unreadCount: normalized.unreadCount,
+      assignedUserId: normalized.assignedUserId,
+      leadId: normalized.leadId,
+      caseRef: normalized.caseRef,
+      vaultId: normalized.vaultId,
+      vaultLocked: normalized.vaultLocked,
+      status: normalized.status,
+      pinned: normalized.pinned,
+      createdAt: normalized.createdAt,
+    };
+    const nextIndex = [summary, ...index.filter((t) => t.phoneKey !== normalized.phoneKey)].slice(0, MAX_THREADS);
+    await writeSetting(INDEX_KEY, nextIndex, actorId);
+  });
   return normalized;
 }
 
@@ -278,7 +280,18 @@ export async function broadcastExternalLineUpdate(phoneOrKey: string, assignedUs
     const { data: users } = await db.from('users').select('id,role').eq('active', true);
     const activeUsers = (users ?? []) as Array<{ id: string; role: string }>;
 
-    const vaultMatch = await findVaultLeadByPhone(phoneOrKey).catch(() => null);
+    let vaultMatch: VaultLeadRecord | null = null;
+    try {
+      vaultMatch = await findVaultLeadByPhone(phoneOrKey);
+    } catch {
+      // Fail closed on Vault lookup failure: notify only privileged Owners/Office Admin.
+      const privilegedIds = activeUsers
+        .filter((u) => u.role === 'OWNER' || u.role === 'OFFICE_ADMIN')
+        .map((u) => u.id);
+      await broadcastLive(privilegedIds, 'data', { areas: 'external_lines,lead_vault' });
+      return;
+    }
+
     let ids: string[];
     if (vaultMatch) {
       const privilegedIds = activeUsers
@@ -322,74 +335,79 @@ export async function appendExternalLineMessage(input: {
   actorId?: string;
 }): Promise<{ thread: ExternalThreadDetail; message: ExternalLineMessage; deduplicated: boolean }> {
   const { phoneKey, phoneE164 } = phoneToThreadKey(input.phone);
-  const existing = await getExternalThread(phoneKey);
-  const nowIso = input.createdAt || new Date().toISOString();
-  const normChannel = normalizeExternalChannel(input.channel);
+  const result = await withSharedLock(`ext_thread:${phoneKey}`, async () => {
+    const existing = await getExternalThread(phoneKey);
+    const nowIso = input.createdAt || new Date().toISOString();
+    const normChannel = normalizeExternalChannel(input.channel);
 
-  if (existing && input.externalId) {
-    const dup = existing.messages.find((m) => m.externalId && m.externalId === input.externalId);
-    if (dup) {
-      return { thread: existing, message: dup, deduplicated: true };
+    if (existing && input.externalId) {
+      const dup = existing.messages.find((m) => m.externalId && m.externalId === input.externalId);
+      if (dup) {
+        return { thread: existing, message: dup, deduplicated: true };
+      }
     }
+
+    const vaultMatch = await findVaultLeadByPhone(phoneE164).catch(() => null);
+    let crmMatch = null;
+    if (!vaultMatch && (!existing || (!existing.leadId && !existing.caseRef))) {
+      crmMatch = await matchPhoneInBetterwayCrm(phoneE164).catch(() => null);
+    }
+
+    const msg: ExternalLineMessage = {
+      id: `extmsg_${crypto.randomBytes(6).toString('hex')}`,
+      channel: normChannel,
+      direction: input.direction,
+      body: scrubVendorText(input.body).slice(0, 4000),
+      senderName: input.senderName.slice(0, 120),
+      senderUserId: input.senderUserId,
+      externalId: input.externalId,
+      status: input.status,
+      createdAt: nowIso,
+      callMeta: input.callMeta,
+    };
+
+    const prevMessages = existing?.messages ?? [];
+    const nextMessages = [...prevMessages, msg].slice(-MAX_MESSAGES_PER_THREAD);
+    const channelsSet = new Set<ExternalLineChannel>(existing?.channelsUsed ?? []);
+    channelsSet.add(normChannel);
+
+    const isGenericName = (n?: string) =>
+      !n || /^WhatsApp (Client|Enquiry)$/i.test(n.trim()) || /^\+?\d[\d\s-]+$/.test(n.trim());
+
+    const resolvedName =
+      vaultMatch?.clientName ||
+      crmMatch?.contactName ||
+      (!isGenericName(existing?.displayName) ? existing?.displayName : undefined) ||
+      (!isGenericName(input.contactName) ? input.contactName : undefined) ||
+      phoneE164;
+
+    const detail: ExternalThreadDetail = {
+      phoneKey,
+      phoneE164,
+      displayName: resolvedName,
+      channelsUsed: [...channelsSet],
+      lastChannel: normChannel,
+      lastMessageAt: nowIso,
+      lastMessagePreview: msg.body.slice(0, 160),
+      unreadCount: input.direction === 'INBOUND' ? (existing?.unreadCount ?? 0) + 1 : 0,
+      assignedUserId: input.assignedUserId || vaultMatch?.assignedTo || existing?.assignedUserId || crmMatch?.assignedUserId,
+      leadId: input.leadId || existing?.leadId || crmMatch?.leadId,
+      caseRef: input.caseRef || vaultMatch?.vaultCode || existing?.caseRef || crmMatch?.caseRef,
+      vaultId: input.vaultId || vaultMatch?.id || existing?.vaultId,
+      vaultLocked: Boolean(input.vaultId || vaultMatch?.id || existing?.vaultLocked),
+      status: existing?.status === 'CLOSED' && input.direction === 'INBOUND' ? 'OPEN' : existing?.status ?? 'OPEN',
+      pinned: existing?.pinned ?? false,
+      createdAt: existing?.createdAt ?? nowIso,
+      messages: nextMessages,
+    };
+
+    await saveExternalThread(detail, input.actorId || input.senderUserId || 'SYSTEM_EXT');
+    return { thread: detail, message: msg, deduplicated: false };
+  });
+  if (!result.deduplicated) {
+    await broadcastExternalLineUpdate(phoneE164, result.thread.assignedUserId);
   }
-
-  const vaultMatch = await findVaultLeadByPhone(phoneE164).catch(() => null);
-  let crmMatch = null;
-  if (!vaultMatch && (!existing || (!existing.leadId && !existing.caseRef))) {
-    crmMatch = await matchPhoneInBetterwayCrm(phoneE164).catch(() => null);
-  }
-
-  const msg: ExternalLineMessage = {
-    id: `extmsg_${crypto.randomBytes(6).toString('hex')}`,
-    channel: normChannel,
-    direction: input.direction,
-    body: scrubVendorText(input.body).slice(0, 4000),
-    senderName: input.senderName.slice(0, 120),
-    senderUserId: input.senderUserId,
-    externalId: input.externalId,
-    status: input.status,
-    createdAt: nowIso,
-    callMeta: input.callMeta,
-  };
-
-  const prevMessages = existing?.messages ?? [];
-  const nextMessages = [...prevMessages, msg].slice(-MAX_MESSAGES_PER_THREAD);
-  const channelsSet = new Set<ExternalLineChannel>(existing?.channelsUsed ?? []);
-  channelsSet.add(normChannel);
-
-  const isGenericName = (n?: string) =>
-    !n || /^WhatsApp (Client|Enquiry)$/i.test(n.trim()) || /^\+?\d[\d\s-]+$/.test(n.trim());
-
-  const resolvedName =
-    vaultMatch?.clientName ||
-    crmMatch?.contactName ||
-    (!isGenericName(existing?.displayName) ? existing?.displayName : undefined) ||
-    (!isGenericName(input.contactName) ? input.contactName : undefined) ||
-    phoneE164;
-
-  const detail: ExternalThreadDetail = {
-    phoneKey,
-    phoneE164,
-    displayName: resolvedName,
-    channelsUsed: [...channelsSet],
-    lastChannel: normChannel,
-    lastMessageAt: nowIso,
-    lastMessagePreview: msg.body.slice(0, 160),
-    unreadCount: input.direction === 'INBOUND' ? (existing?.unreadCount ?? 0) + 1 : 0,
-    assignedUserId: input.assignedUserId || vaultMatch?.assignedTo || existing?.assignedUserId || crmMatch?.assignedUserId,
-    leadId: input.leadId || existing?.leadId || crmMatch?.leadId,
-    caseRef: input.caseRef || vaultMatch?.vaultCode || existing?.caseRef || crmMatch?.caseRef,
-    vaultId: input.vaultId || vaultMatch?.id || existing?.vaultId,
-    vaultLocked: Boolean(input.vaultId || vaultMatch?.id || existing?.vaultLocked),
-    status: existing?.status === 'CLOSED' && input.direction === 'INBOUND' ? 'OPEN' : existing?.status ?? 'OPEN',
-    pinned: existing?.pinned ?? false,
-    createdAt: existing?.createdAt ?? nowIso,
-    messages: nextMessages,
-  };
-
-  await saveExternalThread(detail, input.actorId || input.senderUserId || 'SYSTEM_EXT');
-  await broadcastExternalLineUpdate(phoneE164, detail.assignedUserId);
-  return { thread: detail, message: msg, deduplicated: false };
+  return result;
 }
 
 /** Updates an outbound WhatsApp message's delivery/read status when Meta sends a status webhook. */
@@ -399,19 +417,23 @@ export async function updateExternalWhatsAppStatus(
   status: 'sent' | 'delivered' | 'read' | 'failed',
 ): Promise<boolean> {
   const { phoneKey } = phoneToThreadKey(recipientPhone);
-  const existing = await getExternalThread(phoneKey);
-  if (!existing) return false;
-  let changed = false;
-  const nextMessages = existing.messages.map((m) => {
-    if (m.externalId === wamid) {
-      changed = true;
-      return { ...m, status };
-    }
-    return m;
+  const updated = await withSharedLock(`ext_thread:${phoneKey}`, async () => {
+    const existing = await getExternalThread(phoneKey);
+    if (!existing) return null;
+    let changed = false;
+    const nextMessages = existing.messages.map((m) => {
+      if (m.externalId === wamid) {
+        changed = true;
+        return { ...m, status };
+      }
+      return m;
+    });
+    if (!changed) return null;
+    await saveExternalThread({ ...existing, messages: nextMessages }, 'SYSTEM_WA_STATUS');
+    return existing;
   });
-  if (!changed) return false;
-  await saveExternalThread({ ...existing, messages: nextMessages }, 'SYSTEM_WA_STATUS');
-  await broadcastExternalLineUpdate(existing.phoneE164, existing.assignedUserId);
+  if (!updated) return false;
+  await broadcastExternalLineUpdate(updated.phoneE164, updated.assignedUserId);
   return true;
 }
 
@@ -422,26 +444,30 @@ export async function attachRecordingToExternalThread(
   callIdWithRec: string,
 ): Promise<boolean> {
   const { phoneKey } = phoneToThreadKey(phone);
-  const existing = await getExternalThread(phoneKey);
-  if (!existing) return false;
-  let changed = false;
-  const nextMessages = existing.messages.map((m) => {
-    if (normalizeExternalChannel(m.channel) === 'PBX_CALL' && m.callMeta?.pbxCallId === pbxCallId) {
-      changed = true;
-      return {
-        ...m,
-        callMeta: {
-          ...m.callMeta,
-          callIdWithRec,
-          hasRecording: true,
-        },
-      };
-    }
-    return m;
+  const updated = await withSharedLock(`ext_thread:${phoneKey}`, async () => {
+    const existing = await getExternalThread(phoneKey);
+    if (!existing) return null;
+    let changed = false;
+    const nextMessages = existing.messages.map((m) => {
+      if (normalizeExternalChannel(m.channel) === 'PBX_CALL' && m.callMeta?.pbxCallId === pbxCallId) {
+        changed = true;
+        return {
+          ...m,
+          callMeta: {
+            ...m.callMeta,
+            callIdWithRec,
+            hasRecording: true,
+          },
+        };
+      }
+      return m;
+    });
+    if (!changed) return null;
+    await saveExternalThread({ ...existing, messages: nextMessages }, 'SYSTEM_PBX');
+    return existing;
   });
-  if (!changed) return false;
-  await saveExternalThread({ ...existing, messages: nextMessages }, 'SYSTEM_PBX');
-  await broadcastExternalLineUpdate(existing.phoneE164, existing.assignedUserId);
+  if (!updated) return false;
+  await broadcastExternalLineUpdate(updated.phoneE164, updated.assignedUserId);
   return true;
 }
 
@@ -450,19 +476,24 @@ export async function updateExternalThreadMeta(
   patch: Partial<Pick<ExternalThreadSummary, 'displayName' | 'assignedUserId' | 'leadId' | 'caseRef' | 'status' | 'pinned' | 'unreadCount'>>,
   actorId: string,
 ): Promise<ExternalThreadDetail | null> {
-  const existing = await getExternalThread(phoneOrKey);
-  if (!existing) return null;
-  const updated: ExternalThreadDetail = {
-    ...existing,
-    ...(patch.displayName !== undefined ? { displayName: patch.displayName.trim().slice(0, 120) || existing.displayName } : {}),
-    ...(patch.assignedUserId !== undefined ? { assignedUserId: patch.assignedUserId || undefined } : {}),
-    ...(patch.leadId !== undefined ? { leadId: patch.leadId || undefined } : {}),
-    ...(patch.caseRef !== undefined ? { caseRef: patch.caseRef.trim().slice(0, 60) || undefined } : {}),
-    ...(patch.status !== undefined ? { status: patch.status } : {}),
-    ...(patch.pinned !== undefined ? { pinned: Boolean(patch.pinned) } : {}),
-    ...(patch.unreadCount !== undefined ? { unreadCount: Math.max(0, patch.unreadCount) } : {}),
-  };
-  await saveExternalThread(updated, actorId);
+  const { phoneKey } = phoneToThreadKey(phoneOrKey);
+  const updated = await withSharedLock(`ext_thread:${phoneKey}`, async () => {
+    const existing = await getExternalThread(phoneKey);
+    if (!existing) return null;
+    const next: ExternalThreadDetail = {
+      ...existing,
+      ...(patch.displayName !== undefined ? { displayName: patch.displayName.trim().slice(0, 120) || existing.displayName } : {}),
+      ...(patch.assignedUserId !== undefined ? { assignedUserId: patch.assignedUserId || undefined } : {}),
+      ...(patch.leadId !== undefined ? { leadId: patch.leadId || undefined } : {}),
+      ...(patch.caseRef !== undefined ? { caseRef: patch.caseRef.trim().slice(0, 60) || undefined } : {}),
+      ...(patch.status !== undefined ? { status: patch.status } : {}),
+      ...(patch.pinned !== undefined ? { pinned: Boolean(patch.pinned) } : {}),
+      ...(patch.unreadCount !== undefined ? { unreadCount: Math.max(0, patch.unreadCount) } : {}),
+    };
+    await saveExternalThread(next, actorId);
+    return next;
+  });
+  if (!updated) return null;
   await broadcastExternalLineUpdate(updated.phoneE164, updated.assignedUserId);
   return updated;
 }

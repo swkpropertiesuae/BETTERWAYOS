@@ -30,6 +30,8 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 /** Runs constant-time scrypt work when an email is not found to prevent timing-based user enumeration. */
 export function dummyVerifyPassword(password: string): void {
-  const safe = typeof password === 'string' ? password.slice(0, MAX_PASSWORD_LENGTH) : 'dummy';
-  verifyPassword(safe || 'dummy', DUMMY_HASH);
+  if (typeof password !== 'string' || password.length === 0 || password.length > MAX_PASSWORD_LENGTH) {
+    return;
+  }
+  verifyPassword(password, DUMMY_HASH);
 }

@@ -49,16 +49,17 @@ export default function FieldDuty() {
   const [busy, setBusy] = useState<string | null>(null);
 
   // While a visit is open and this screen is visible, drop a GPS waypoint every 2 minutes.
-  // shortcut: foreground only; upgrade to background location updates if owners need full trails.
+  // Keyed on activeVisitId (not the polled `mine` object reference) so 30s polls never reset the 2m timer.
+  const activeVisitId = mine?.id ?? null;
   useEffect(() => {
-    if (!mine) return;
+    if (!activeVisitId) return;
     const timer = setInterval(() => {
       here()
-        .then((g) => api('/field-gps', { body: { action: 'waypoint', visitId: mine.id, lat: g.lat, lng: g.lng, note: 'Auto waypoint' } }))
+        .then((g) => api('/field-gps', { body: { action: 'waypoint', visitId: activeVisitId, lat: g.lat, lng: g.lng, note: 'Auto waypoint' } }))
         .catch(() => {});
     }, WAYPOINT_EVERY_MS);
     return () => clearInterval(timer);
-  }, [mine]);
+  }, [activeVisitId]);
 
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setBusy(label);
@@ -140,7 +141,12 @@ export default function FieldDuty() {
       }
       ListEmptyComponent={data ? <EmptyState icon="pin" title="No field visits yet" /> : undefined}
       renderItem={({ item: v }) => (
-        <Card onPress={() => void Linking.openURL(`https://maps.google.com/?q=${v.last_lat},${v.last_lng}`)}>
+        <Card
+          onPress={() => {
+            if (Number.isFinite(v.last_lat) && Number.isFinite(v.last_lng)) {
+              void Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(`${v.last_lat},${v.last_lng}`)}`);
+            }
+          }}>
           <Row style={{ alignItems: 'flex-start' }}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
               <Txt variant="bodyStrong">

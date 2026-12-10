@@ -58,6 +58,7 @@ const OWNER_ONLY_PREFIXES = [
   '/os/corner',
   '/api/v1/executive',
   '/api/v1/approvals',
+  '/api/v1/admin',
   '/api/v1/workspace/closings',
   '/api/v1/workspace/commissions-expenses',
   '/api/v1/workspace/catalog-studio',
@@ -180,7 +181,11 @@ function resolvePublicOrigin(req: NextRequest): string {
   if (candidateHost) {
     const candidateOrigin = `${proto}://${candidateHost}`;
     const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(candidateHost);
-    if (isLocal || configuredOrigins.size === 0 || configuredOrigins.has(candidateOrigin)) {
+    if (isLocal || configuredOrigins.has(candidateOrigin)) {
+      return candidateOrigin;
+    }
+    // Outside production (local dev / previews without NEXT_PUBLIC_APP_URL), accept the request host.
+    if (configuredOrigins.size === 0 && process.env.NODE_ENV !== 'production') {
       return candidateOrigin;
     }
   }
@@ -192,6 +197,10 @@ function resolvePublicOrigin(req: NextRequest): string {
     } catch {
       /* fall through */
     }
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    return 'https://os.betterwaymortgages.ae';
   }
 
   try {
@@ -206,19 +215,22 @@ function isAllowedCsrfOrigin(req: NextRequest): boolean {
   if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
   const origin = req.headers.get('origin');
   if (!origin) return true; // Non-browser / same-origin clients without Origin header
+  const isProd = process.env.NODE_ENV === 'production';
+  const matchesHost = (h: string | undefined): boolean => {
+    if (!h || !SAFE_HOST_RE.test(h)) return false;
+    if (origin === `https://${h}`) return true;
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(h);
+    return (!isProd || isLocal) && origin === `http://${h}`;
+  };
   try {
     const reqOrigin = new URL(req.url).origin;
     if (origin === reqOrigin) return true;
     if (getConfiguredOrigins().has(origin)) return true;
     const host = req.headers.get('host')?.split(',')[0]?.trim();
-    if (host && SAFE_HOST_RE.test(host) && (origin === `https://${host}` || origin === `http://${host}`)) {
-      return true;
-    }
+    if (matchesHost(host)) return true;
     if (process.env.BW_TRUST_CLOUDFLARE === 'true' || process.env.BW_TRUST_PROXY === 'true') {
       const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
-      if (fwdHost && SAFE_HOST_RE.test(fwdHost) && (origin === `https://${fwdHost}` || origin === `http://${fwdHost}`)) {
-        return true;
-      }
+      if (matchesHost(fwdHost)) return true;
     }
   } catch {
     return false;
@@ -265,7 +277,7 @@ export async function middleware(req: NextRequest) {
 
   if (isPublicPath(pathname)) {
     const res = NextResponse.next();
-    if (pathname.startsWith('/api/v1/portal/') || pathname.startsWith('/api/v1/partner-portal/')) {
+    if (pathname.startsWith('/api/') && !pathname.startsWith('/api/v1/public/')) {
       res.headers.set('Cache-Control', 'private, no-store');
     }
     return res;

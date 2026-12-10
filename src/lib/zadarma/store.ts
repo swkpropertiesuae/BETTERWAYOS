@@ -1,5 +1,5 @@
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
-import { deleteSetting, readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { zadarmaApi, type ZadarmaCredentials } from './client';
 
@@ -517,7 +517,7 @@ export async function matchPhoneInBetterwayCrm(rawPhone: string): Promise<CrmPho
     // 1. Check mortgage_cases (active pipeline clients)
     const { data: cases } = await db
       .from('mortgage_cases')
-      .select('id,case_code,borrower_name,borrower_phone,assigned_to')
+      .select('id,case_code,borrower_name,borrower_phone,advisor_id')
       .order('updated_at', { ascending: false })
       .limit(250);
     const caseHit = (cases ?? []).find((c) => phoneMatchTail(String(c.borrower_phone ?? '')) === tail);
@@ -525,7 +525,7 @@ export async function matchPhoneInBetterwayCrm(rawPhone: string): Promise<CrmPho
       return {
         contactName: String(caseHit.borrower_name || 'Mortgage Client'),
         caseRef: String(caseHit.case_code || ''),
-        assignedUserId: caseHit.assigned_to ? String(caseHit.assigned_to) : undefined,
+        assignedUserId: caseHit.advisor_id ? String(caseHit.advisor_id) : undefined,
         sourceTable: 'mortgage_cases',
       };
     }
@@ -551,15 +551,15 @@ export async function matchPhoneInBetterwayCrm(rawPhone: string): Promise<CrmPho
     // 3. Check case_logins
     const { data: logins } = await db
       .from('case_logins')
-      .select('id,reference_code,applicant_name,applicant_phone,created_by')
+      .select('id,ref_id,main_applicant,created_by_user_id')
       .order('created_at', { ascending: false })
       .limit(200);
-    const loginHit = (logins ?? []).find((cl) => phoneMatchTail(String(cl.applicant_phone ?? '')) === tail);
+    const loginHit = (logins ?? []).find((cl) => phoneMatchTail(String((cl.main_applicant as { phone?: string } | null)?.phone ?? '')) === tail);
     if (loginHit) {
       return {
-        contactName: String(loginHit.applicant_name || 'Case Login Client'),
-        caseRef: String(loginHit.reference_code || ''),
-        assignedUserId: loginHit.created_by ? String(loginHit.created_by) : undefined,
+        contactName: String((loginHit.main_applicant as { fullName?: string } | null)?.fullName || 'Case Login Client'),
+        caseRef: String(loginHit.ref_id || ''),
+        assignedUserId: loginHit.created_by_user_id ? String(loginHit.created_by_user_id) : undefined,
         sourceTable: 'case_logins',
       };
     }
@@ -577,18 +577,22 @@ export async function listZadarmaActiveCalls(): Promise<ZadarmaActiveCall[]> {
 }
 
 export async function upsertZadarmaActiveCall(call: ZadarmaActiveCall, actorId = 'SYSTEM_PBX'): Promise<ZadarmaActiveCall[]> {
-  const current = await listZadarmaActiveCalls();
-  const next = [call, ...current.filter((c) => c.pbxCallId !== call.pbxCallId)].slice(0, 30);
-  await writeSetting(ZADARMA_ACTIVE_CALLS_KEY, next, actorId).catch(() => undefined);
-  return next;
+  return withSharedLock('zadarma_active_calls', async () => {
+    const current = await listZadarmaActiveCalls();
+    const next = [call, ...current.filter((c) => c.pbxCallId !== call.pbxCallId)].slice(0, 30);
+    await writeSetting(ZADARMA_ACTIVE_CALLS_KEY, next, actorId).catch(() => undefined);
+    return next;
+  });
 }
 
 export async function removeZadarmaActiveCall(pbxCallId: string, actorId = 'SYSTEM_PBX'): Promise<void> {
-  const current = await listZadarmaActiveCalls();
-  const next = current.filter((c) => c.pbxCallId !== pbxCallId);
-  if (next.length !== current.length) {
-    await writeSetting(ZADARMA_ACTIVE_CALLS_KEY, next, actorId).catch(() => undefined);
-  }
+  return withSharedLock('zadarma_active_calls', async () => {
+    const current = await listZadarmaActiveCalls();
+    const next = current.filter((c) => c.pbxCallId !== pbxCallId);
+    if (next.length !== current.length) {
+      await writeSetting(ZADARMA_ACTIVE_CALLS_KEY, next, actorId).catch(() => undefined);
+    }
+  });
 }
 
 /** Persistent CDR Call Log helpers (in `app_settings`). */
@@ -598,30 +602,32 @@ export async function listZadarmaCdrs(limit = 150): Promise<ZadarmaCdrRecord[]> 
 }
 
 export async function upsertZadarmaCdr(rec: ZadarmaCdrRecord, actorId = 'SYSTEM_PBX'): Promise<ZadarmaCdrRecord[]> {
-  const current = await listZadarmaCdrs(MAX_CDR_ENTRIES);
-  const existingIdx = current.findIndex((c) => c.pbxCallId === rec.pbxCallId || c.id === rec.id);
-  let next: ZadarmaCdrRecord[];
-  if (existingIdx >= 0) {
-    const prev = current[existingIdx];
-    const merged: ZadarmaCdrRecord = {
-      ...prev,
-      ...rec,
-      callIdWithRec: rec.callIdWithRec || prev.callIdWithRec,
-      hasRecording: Boolean(rec.hasRecording || prev.hasRecording || rec.callIdWithRec || prev.callIdWithRec),
-      matchedLeadId: rec.matchedLeadId || prev.matchedLeadId,
-      matchedCaseRef: rec.matchedCaseRef || prev.matchedCaseRef,
-      vaultId: rec.vaultId || prev.vaultId,
-      vaultLocked: Boolean(rec.vaultLocked || prev.vaultLocked || rec.vaultId || prev.vaultId),
-      notes: rec.notes ?? prev.notes,
-      outcome: rec.outcome ?? prev.outcome,
-    };
-    next = [...current];
-    next[existingIdx] = merged;
-  } else {
-    next = [rec, ...current].slice(0, MAX_CDR_ENTRIES);
-  }
-  await writeSetting(ZADARMA_CDR_KEY, next, actorId).catch(() => undefined);
-  return next;
+  return withSharedLock('zadarma_cdr_log', async () => {
+    const current = await listZadarmaCdrs(MAX_CDR_ENTRIES);
+    const existingIdx = current.findIndex((c) => c.pbxCallId === rec.pbxCallId || c.id === rec.id);
+    let next: ZadarmaCdrRecord[];
+    if (existingIdx >= 0) {
+      const prev = current[existingIdx];
+      const merged: ZadarmaCdrRecord = {
+        ...prev,
+        ...rec,
+        callIdWithRec: rec.callIdWithRec || prev.callIdWithRec,
+        hasRecording: Boolean(rec.hasRecording || prev.hasRecording || rec.callIdWithRec || prev.callIdWithRec),
+        matchedLeadId: rec.matchedLeadId || prev.matchedLeadId,
+        matchedCaseRef: rec.matchedCaseRef || prev.matchedCaseRef,
+        vaultId: rec.vaultId || prev.vaultId,
+        vaultLocked: Boolean(rec.vaultLocked || prev.vaultLocked || rec.vaultId || prev.vaultId),
+        notes: rec.notes ?? prev.notes,
+        outcome: rec.outcome ?? prev.outcome,
+      };
+      next = [...current];
+      next[existingIdx] = merged;
+    } else {
+      next = [rec, ...current].slice(0, MAX_CDR_ENTRIES);
+    }
+    await writeSetting(ZADARMA_CDR_KEY, next, actorId).catch(() => undefined);
+    return next;
+  });
 }
 
 export async function attachRecordingToZadarmaCdr(
@@ -629,18 +635,20 @@ export async function attachRecordingToZadarmaCdr(
   callIdWithRec: string,
   actorId = 'SYSTEM_PBX',
 ): Promise<ZadarmaCdrRecord | null> {
-  const current = await listZadarmaCdrs(MAX_CDR_ENTRIES);
-  const idx = current.findIndex((c) => c.pbxCallId === pbxCallId);
-  if (idx < 0) return null;
-  const updated: ZadarmaCdrRecord = {
-    ...current[idx],
-    callIdWithRec,
-    hasRecording: true,
-  };
-  const next = [...current];
-  next[idx] = updated;
-  await writeSetting(ZADARMA_CDR_KEY, next, actorId).catch(() => undefined);
-  return updated;
+  return withSharedLock('zadarma_cdr_log', async () => {
+    const current = await listZadarmaCdrs(MAX_CDR_ENTRIES);
+    const idx = current.findIndex((c) => c.pbxCallId === pbxCallId);
+    if (idx < 0) return null;
+    const updated: ZadarmaCdrRecord = {
+      ...current[idx],
+      callIdWithRec,
+      hasRecording: true,
+    };
+    const next = [...current];
+    next[idx] = updated;
+    await writeSetting(ZADARMA_CDR_KEY, next, actorId).catch(() => undefined);
+    return updated;
+  });
 }
 
 export async function updateZadarmaCdrMeta(
@@ -648,17 +656,19 @@ export async function updateZadarmaCdrMeta(
   patch: { notes?: string; outcome?: string; matchedCaseRef?: string },
   actorId: string,
 ): Promise<ZadarmaCdrRecord | null> {
-  const current = await listZadarmaCdrs(MAX_CDR_ENTRIES);
-  const idx = current.findIndex((c) => c.id === idOrPbxCallId || c.pbxCallId === idOrPbxCallId);
-  if (idx < 0) return null;
-  const updated: ZadarmaCdrRecord = {
-    ...current[idx],
-    ...(patch.notes !== undefined ? { notes: patch.notes.slice(0, 1000) } : {}),
-    ...(patch.outcome !== undefined ? { outcome: patch.outcome.slice(0, 80) } : {}),
-    ...(patch.matchedCaseRef !== undefined ? { matchedCaseRef: patch.matchedCaseRef.slice(0, 60) } : {}),
-  };
-  const next = [...current];
-  next[idx] = updated;
-  await writeSetting(ZADARMA_CDR_KEY, next, actorId);
-  return updated;
+  return withSharedLock('zadarma_cdr_log', async () => {
+    const current = await listZadarmaCdrs(MAX_CDR_ENTRIES);
+    const idx = current.findIndex((c) => c.id === idOrPbxCallId || c.pbxCallId === idOrPbxCallId);
+    if (idx < 0) return null;
+    const updated: ZadarmaCdrRecord = {
+      ...current[idx],
+      ...(patch.notes !== undefined ? { notes: patch.notes.slice(0, 1000) } : {}),
+      ...(patch.outcome !== undefined ? { outcome: patch.outcome.slice(0, 80) } : {}),
+      ...(patch.matchedCaseRef !== undefined ? { matchedCaseRef: patch.matchedCaseRef.slice(0, 60) } : {}),
+    };
+    const next = [...current];
+    next[idx] = updated;
+    await writeSetting(ZADARMA_CDR_KEY, next, actorId);
+    return updated;
+  });
 }

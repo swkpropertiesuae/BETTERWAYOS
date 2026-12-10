@@ -32,7 +32,6 @@ export const OPERATIONAL_TABLES_TO_CLEAN: readonly string[] = [
   'privacy_fast_track_docs',
   'privacy_fast_track_invoices',
   'privacy_fast_track_jobs',
-  'owner_approvals',
   'delete_bin_requests',
   'word_documents',
   'attendance_events',
@@ -66,6 +65,8 @@ export const PROTECTED_STAFF_AND_MASTER_TABLES: readonly string[] = [
   'payment_terms',
   'document_checklists',
   'document_templates',
+  'audit_events',
+  'owner_approvals',
 ] as const;
 
 const OPERATIONAL_SETTING_EXACT_KEYS = [
@@ -110,6 +111,7 @@ const OPERATIONAL_SETTING_PREFIXES = [
   'office:extras:master:',
   'office:screen_time:',
   'auth:qr_challenge:',
+  'auth:pw_reset_',
   'website:form_submissions:',
   'website:live_chat:',
   'website:publish_proposal:',
@@ -117,8 +119,8 @@ const OPERATIONAL_SETTING_PREFIXES = [
   'home_sticky:',
   'office:desk:',
   'office:custom_storage:',
-  'bw_lock:',
-  'auth:lockout:',
+  'lock:',
+  'login_fail:',
   'office:backup:',
 ];
 

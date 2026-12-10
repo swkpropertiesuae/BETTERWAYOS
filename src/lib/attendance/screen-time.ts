@@ -36,6 +36,13 @@ export interface DailyScreenTimeRecord {
 
 const PREFIX = 'office:screen_time:';
 const keyFor = (dateDubai: string, userId: string) => `${PREFIX}${dateDubai}:${userId}`;
+const FORBIDDEN_PAGE_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf']);
+
+function sanitizePageKey(raw: string | undefined): string {
+  const clean = String(raw || '/os').split('?')[0].trim().slice(0, 80);
+  if (!clean || !clean.startsWith('/') || FORBIDDEN_PAGE_KEYS.has(clean)) return '/os';
+  return clean;
+}
 
 export function dubaiClockLabel(d = new Date()): string {
   return new Intl.DateTimeFormat('en-GB', {
@@ -81,17 +88,7 @@ export async function recordScreenTimeEvent(
       input.kind === 'heartbeat' && Number.isFinite(rawDelta)
         ? Math.min(300, Math.max(0, Math.round(rawDelta)))
         : 0;
-
-    let delta = requestedDelta;
-    if (input.kind === 'heartbeat' && existing?.lastSeenAt) {
-      const prevMs = Date.parse(existing.lastSeenAt);
-      if (Number.isFinite(prevMs)) {
-        const serverElapsedSec = Math.max(0, Math.ceil((now.getTime() - prevMs) / 1000) + 5);
-        delta = Math.min(requestedDelta, serverElapsedSec);
-      }
-    }
-
-    const pageKey = (input.page || '/os').split('?')[0].slice(0, 80);
+    const pageKey = sanitizePageKey(input.page);
 
     const base: DailyScreenTimeRecord = existing ?? {
       userId: user.id,
@@ -110,6 +107,19 @@ export async function recordScreenTimeEvent(
       events: [],
     };
 
+    const prevActiveSec = Number.isFinite(base.activeSeconds) ? base.activeSeconds : 0;
+    // Cap client-reported heartbeat seconds to actual server-observed elapsed time since lastSeenAt.
+    let delta = requestedDelta;
+    if (delta > 0 && existing?.lastSeenAt) {
+      const lastMs = Date.parse(existing.lastSeenAt);
+      if (Number.isFinite(lastMs)) {
+        const serverElapsedSec = Math.max(0, Math.ceil((now.getTime() - lastMs) / 1000) + 5);
+        delta = Math.min(delta, serverElapsedSec);
+      }
+    }
+    const maxRemainingToday = Math.max(0, 86_400 - prevActiveSec);
+    delta = Math.min(delta, maxRemainingToday);
+
     const ev: ScreenTimeEvent = {
       id: `st_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
       kind: input.kind,
@@ -121,10 +131,14 @@ export async function recordScreenTimeEvent(
       deltaSec: delta || undefined,
     };
 
-    const pageSeconds = { ...(base.pageSeconds ?? {}) };
+    const pageSeconds: Record<string, number> = Object.create(null);
+    for (const [k, v] of Object.entries(base.pageSeconds ?? {})) {
+      if (!FORBIDDEN_PAGE_KEYS.has(k) && typeof v === 'number' && Number.isFinite(v)) {
+        pageSeconds[k] = v;
+      }
+    }
     if (delta > 0) {
-      const prevPageSec = Number.isFinite(pageSeconds[pageKey]) ? pageSeconds[pageKey] : 0;
-      pageSeconds[pageKey] = prevPageSec + delta;
+      pageSeconds[pageKey] = (pageSeconds[pageKey] ?? 0) + delta;
     }
 
     // Keep heartbeat events compact so the timeline stays focused on checkin/unlock/lock transitions
@@ -133,7 +147,6 @@ export async function recordScreenTimeEvent(
         ? base.events
         : [...(base.events ?? []).slice(-119), ev];
 
-    const prevActiveSec = Number.isFinite(base.activeSeconds) ? base.activeSeconds : 0;
     const next: DailyScreenTimeRecord = {
       ...base,
       userName: user.name,
@@ -151,7 +164,7 @@ export async function recordScreenTimeEvent(
           : input.kind === 'unlock' || input.kind === 'checkin' || input.kind === 'heartbeat'
             ? false
             : base.currentlyLocked,
-      pageSeconds,
+      pageSeconds: { ...pageSeconds },
       events,
     };
 

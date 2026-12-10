@@ -749,9 +749,10 @@ export async function pushSupabaseNotificationBestEffort(params: {
   }
   try {
     const db = await getSupabaseAdmin();
+    const dbSeverity = params.severity === 'warning' ? 'warning' : 'info';
     await db.from('notifications').insert({
       recipient_user_id: params.recipientUserId,
-      severity: params.severity,
+      severity: dbSeverity,
       title: params.title,
       body: params.body,
       href: params.href,

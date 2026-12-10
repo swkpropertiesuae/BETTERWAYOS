@@ -84,7 +84,14 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
     // Skip obvious CSV headers
     if (/^(name|client|borrower|contact)\b/i.test(line) && /phone|mobile/i.test(line)) continue;
 
-    const parts = splitBulkLeadFields(line);
+    // Collapse thousands commas in unquoted numbers (e.g. "AED 4,800,000" or "2,500,000") without touching quoted CSV fields.
+    const normalizedLine = line.includes('"')
+      ? line
+      : line.replace(
+          /(^|[\s,|;\t])((?:AED\s*)?\d{1,3}(?:,\d{3})+(?:\.\d+)?[mMkK]?)(?=$|[\s,|;\t])/gi,
+          (_match, prefix: string, token: string) => `${prefix}${token.replace(/,/g, '')}`,
+        );
+    const parts = splitBulkLeadFields(normalizedLine);
 
     const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     const numParts = parts.filter((p) => /^(?:AED\s*)?[\d,.]+(?:[mMkK])?$/i.test(p));

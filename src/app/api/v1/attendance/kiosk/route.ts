@@ -248,28 +248,37 @@ export async function POST(req: Request) {
         );
       }
       const lockKey = `kiosk_pin:${clientIp || 'unknown'}`;
-      const lockStatus = await checkLoginLockoutShared(lockKey);
-      if (lockStatus.locked) {
+      const globalLockKey = 'kiosk_pin:global';
+      const [lockStatus, globalLock] = await Promise.all([
+        checkLoginLockoutShared(lockKey),
+        checkLoginLockoutShared(globalLockKey),
+      ]);
+      if (lockStatus.locked || globalLock.locked) {
+        const waitSec = Math.max(lockStatus.retryAfterSec, globalLock.retryAfterSec);
         return NextResponse.json(
-          { error: `Too many wrong Kiosk PIN attempts. Try again in ${Math.ceil(lockStatus.retryAfterSec / 60)} min.` },
+          { error: `Too many wrong Kiosk PIN attempts. Try again in ${Math.ceil(waitSec / 60)} min.` },
           { status: 429 },
         );
       }
 
       const pin = String(body.pin || '').trim();
       if (!isValidKioskPinFormat(pin) || !verifyKioskPin(pin, cfg.kioskPinHash)) {
-        const fail = await recordLoginFailureShared(lockKey, 8);
+        const [fail, gFail] = await Promise.all([
+          recordLoginFailureShared(lockKey, 8),
+          recordLoginFailureShared(globalLockKey, 15),
+        ]);
+        const isLocked = fail.locked || gFail.locked;
         return NextResponse.json(
           {
-            error: fail.locked
+            error: isLocked
               ? 'Too many incorrect PIN attempts. Kiosk locked for 15 minutes.'
-              : `Invalid Reception Kiosk PIN (${fail.attemptsRemaining} attempts left).`,
+              : `Invalid Reception Kiosk PIN (${Math.min(fail.attemptsRemaining, gFail.attemptsRemaining)} attempts left).`,
           },
-          { status: fail.locked ? 429 : 401 },
+          { status: isLocked ? 429 : 401 },
         );
       }
 
-      await clearLoginFailuresShared(lockKey);
+      await Promise.all([clearLoginFailuresShared(lockKey), clearLoginFailuresShared(globalLockKey)]);
       const token = signKioskSessionToken({
         sessionVersion: cfg.kioskSessionVersion,
         label: cfg.kioskLabel,

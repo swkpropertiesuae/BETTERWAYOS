@@ -42,12 +42,31 @@ export async function GET() {
     ? 'id,agency_name,orn_number,broker_name,commission_split_pct,corporate_bank_verified'
     : 'id,agency_name,orn_number,corporate_bank_verified';
 
-  const [{ data: brokers }, { data: cases }, { data: referrals }, vaultIdx] = await Promise.all([
+  let vaultIdx: Awaited<ReturnType<typeof buildVaultPhoneIndex>> = {
+    byTail: new Map(),
+    byId: new Map(),
+    byLegacyId: new Map(),
+    all: [],
+  };
+  let vaultFailed = false;
+  const [{ data: brokers }, { data: cases }, { data: referrals }] = await Promise.all([
     db.from('rera_brokers').select(brokerCols).order('agency_name', { ascending: true }),
     casesQ.limit(100),
     refQ.limit(50),
-    buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
+    buildVaultPhoneIndex()
+      .then((idx) => {
+        vaultIdx = idx;
+      })
+      .catch(() => {
+        vaultFailed = true;
+      }),
   ]);
+  if (vaultFailed && !isOwnerOrAdmin) {
+    return NextResponse.json(
+      { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Lead Vault privacy shield.' },
+      { status: 503 },
+    );
+  }
 
   const safeCases = (cases ?? [])
     .map((c) => {
@@ -92,7 +111,15 @@ export async function POST(req: Request) {
     const body = await req.json();
     const rawPhone = clampString(body.contactPhone, 40);
     if (!isVaultPrivilegedUser(auth.user) && rawPhone) {
-      const vHit = await findVaultLeadByPhone(rawPhone).catch(() => null);
+      let vHit: Awaited<ReturnType<typeof findVaultLeadByPhone>>;
+      try {
+        vHit = await findVaultLeadByPhone(rawPhone);
+      } catch {
+        return NextResponse.json(
+          { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Lead Vault privacy shield.' },
+          { status: 503 },
+        );
+      }
       if (vHit) {
         return NextResponse.json(
           { error: 'VAULT_LOCKED: This contact belongs to the Confidential Lead Vault and cannot be duplicated into public referrals.' },

@@ -323,7 +323,7 @@ export function AllMortgageCalculatorsSuite() {
     () =>
       calculateCbuaeEligibility({
         propertyPriceAed: dbrIn.propertyPriceAed,
-        monthlyIncomeAed: dbrIn.monthlyIncomeAed,
+        monthlyIncomeAed: dbrIsSelfEmployed ? 0 : dbrIn.monthlyIncomeAed,
         annualBonusAed: dbrIsSelfEmployed ? 0 : dbrIn.annualBonusAed,
         annualRentalIncomeAed: dbrIn.annualRentIncomeAed,
         existingEmisAed: dbrIn.existingEmisAed,

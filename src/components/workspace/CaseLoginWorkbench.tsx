@@ -423,8 +423,8 @@ function printInformationSheetWindow(item: StaffSafeCaseLogin): void {
   <h2>1. CBUAE 2026 Eligibility &amp; Financial Snapshot</h2>
   <div class="grid">
     <div class="box"><div class="lbl">Assessed Monthly Income</div><div class="val">AED ${Number(info?.cbuaeMetrics?.assessedMonthlyIncomeAed ?? 0).toLocaleString('en-US')}</div></div>
-    <div class="box"><div class="lbl">Stressed DBR (@ ${info?.cbuaeMetrics?.stressedRatePct ?? 6}% Stress)</div><div class="val">${info?.cbuaeMetrics?.stressedDbrPct ?? 0}% (${info?.cbuaeMetrics?.eligible ? 'WITHIN 50% CAP' : 'REVIEW REQUIRED'})</div></div>
-    <div class="box"><div class="lbl">Requested Loan &amp; LTV</div><div class="val">AED ${reqLoan.toLocaleString('en-US')} (${Number(item.propertyDetails?.ltvPct ?? 0)}% / Max ${info?.cbuaeMetrics?.maxLtvPct ?? 80}%)</div></div>
+    <div class="box"><div class="lbl">Stressed DBR (@ ${escapeHtml(String(Number(info?.cbuaeMetrics?.stressedRatePct ?? 6)))}% Stress)</div><div class="val">${escapeHtml(String(Number(info?.cbuaeMetrics?.stressedDbrPct ?? 0)))}% (${info?.cbuaeMetrics?.eligible ? 'WITHIN 50% CAP' : 'REVIEW REQUIRED'})</div></div>
+    <div class="box"><div class="lbl">Requested Loan &amp; LTV</div><div class="val">AED ${reqLoan.toLocaleString('en-US')} (${escapeHtml(String(Number(item.propertyDetails?.ltvPct ?? 0)))}% / Max ${escapeHtml(String(Number(info?.cbuaeMetrics?.maxLtvPct ?? 80)))}%)</div></div>
   </div>
 
   <h2>2. Applicant &amp; Property Summary</h2>

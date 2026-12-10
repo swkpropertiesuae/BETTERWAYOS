@@ -122,7 +122,7 @@ export async function readResetToken(token: string): Promise<(StoredToken & { to
   if (!isValidResetTokenFormat(token)) return null;
   const tokenHash = hashResetToken(token);
   const stored = await readSetting<StoredToken | null>(`${TOKEN_PREFIX}${tokenHash}`, null);
-  if (!stored || Date.parse(stored.expiresAt) <= Date.now()) return null;
+  if (!stored || !(Date.parse(stored.expiresAt) > Date.now())) return null; // NaN expiry fails closed
   return { ...stored, tokenHash };
 }
 
@@ -136,12 +136,20 @@ export function resetLinkFor(origin: string, token: string): string {
   return `${origin.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(token)}`;
 }
 
-/** The address links should point at: the configured app URL, else the request's own origin. */
+/** The address links should point at: the configured app URL, else the request's own origin (never 0.0.0.0/loopback in prod). */
 export function appOrigin(req: Request): string {
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
   if (envUrl && /^https?:\/\//.test(envUrl)) return envUrl.replace(/\/$/, '');
   try {
-    return new URL(req.url).origin;
+    const u = new URL(req.url);
+    const host = u.hostname.toLowerCase();
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (host === '0.0.0.0' || host === '127.0.0.1' || host === 'localhost' || host === '::1')
+    ) {
+      return 'https://os.betterwaymortgages.ae';
+    }
+    return u.origin;
   } catch {
     return 'https://os.betterwaymortgages.ae';
   }
