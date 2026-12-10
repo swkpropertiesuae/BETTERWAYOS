@@ -27,6 +27,8 @@ describe('Betterway OS Sales Mastery Academy (Digital Videos, Interactive Labs &
         expect(q.correctIndex).toBeLessThan(q.options.length);
       }
     }
+    const middlewareSrc = fs.readFileSync(path.join(ROOT, 'src/middleware.ts'), 'utf8');
+    expect(middlewareSrc).toContain("'/academy/'");
   });
 
   it('provides 12 A.C.E. objection scenarios, 5 CBUAE deal labs, and a 12-question capstone exam', () => {

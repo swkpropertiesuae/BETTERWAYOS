@@ -43,6 +43,7 @@ const PUBLIC_PREFIXES = [
   '/staff/',
   '/images/',
   '/projects/',
+  '/academy/',
   '/_next/',
 ];
 
