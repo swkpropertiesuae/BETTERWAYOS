@@ -16,6 +16,7 @@ import {
   verifyKioskSessionToken,
 } from '@/lib/attendance/kiosk';
 import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
+import { getMobileAppDownloadUrl } from '@/lib/attendance/poster-content';
 import {
   checkLoginLockoutShared,
   clearLoginFailuresShared,
@@ -130,12 +131,21 @@ export async function GET(req: Request) {
     }
     const [cfg, branch] = await Promise.all([loadAttendanceKioskConfig(), loadPublicBranchInfo()]);
     const fixedWallQrToken = generateFixedWallQrToken(cfg.fixedWallQrVersion, branch.id);
-    const fixedWallQrDataUrl = await QRCode.toDataURL(fixedWallQrToken, {
-      width: 512,
-      margin: 2,
-      errorCorrectionLevel: 'H',
-      color: { dark: '#070e1a', light: '#ffffff' },
-    });
+    const appDownloadUrl = getMobileAppDownloadUrl();
+    const [fixedWallQrDataUrl, appDownloadQrDataUrl] = await Promise.all([
+      QRCode.toDataURL(fixedWallQrToken, {
+        width: 512,
+        margin: 2,
+        errorCorrectionLevel: 'H',
+        color: { dark: '#070e1a', light: '#ffffff' },
+      }),
+      QRCode.toDataURL(appDownloadUrl, {
+        width: 384,
+        margin: 2,
+        errorCorrectionLevel: 'H',
+        color: { dark: '#070e1a', light: '#ffffff' },
+      }),
+    ]);
     return NextResponse.json({
       kioskEnabled: cfg.kioskEnabled,
       kioskLabel: cfg.kioskLabel,
@@ -149,6 +159,8 @@ export async function GET(req: Request) {
       fixedWallQrRotatedBy: cfg.fixedWallQrRotatedBy,
       fixedWallQrToken,
       fixedWallQrDataUrl,
+      appDownloadUrl,
+      appDownloadQrDataUrl,
       kioskPath: '/kiosk',
       wallPosterPath: '/os/qr-scanner/poster',
       branch,
@@ -385,12 +397,21 @@ export async function PUT(req: Request) {
 
     const branch = await loadPublicBranchInfo();
     const fixedWallQrToken = generateFixedWallQrToken(next.fixedWallQrVersion, branch.id);
-    const fixedWallQrDataUrl = await QRCode.toDataURL(fixedWallQrToken, {
-      width: 512,
-      margin: 2,
-      errorCorrectionLevel: 'H',
-      color: { dark: '#070e1a', light: '#ffffff' },
-    });
+    const appDownloadUrl = getMobileAppDownloadUrl();
+    const [fixedWallQrDataUrl, appDownloadQrDataUrl] = await Promise.all([
+      QRCode.toDataURL(fixedWallQrToken, {
+        width: 512,
+        margin: 2,
+        errorCorrectionLevel: 'H',
+        color: { dark: '#070e1a', light: '#ffffff' },
+      }),
+      QRCode.toDataURL(appDownloadUrl, {
+        width: 384,
+        margin: 2,
+        errorCorrectionLevel: 'H',
+        color: { dark: '#070e1a', light: '#ffffff' },
+      }),
+    ]);
 
     return NextResponse.json({
       ok: true,
@@ -406,6 +427,8 @@ export async function PUT(req: Request) {
       fixedWallQrRotatedBy: next.fixedWallQrRotatedBy,
       fixedWallQrToken,
       fixedWallQrDataUrl,
+      appDownloadUrl,
+      appDownloadQrDataUrl,
       kioskPath: '/kiosk',
       wallPosterPath: '/os/qr-scanner/poster',
       branch,

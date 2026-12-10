@@ -17,6 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import QRCode from 'qrcode';
 import { OFFICIAL_ROSTER, BETTERWAY_WEBSITE_CORP_DATA as C, type StaffProfileSeed } from '../src/lib/domain/staff';
+import { generateReceptionPosterAsset } from './generate-reception-poster';
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'print-kits');
@@ -242,6 +243,7 @@ async function main() {
       execFileSync('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--no-pdf-header-footer', `--print-to-pdf=${f.replace(/\.html$/, '.pdf')}`, 'file://' + f], { stdio: 'ignore' });
     }
   }
-  console.log(`Generated ${written.length} files in ${OUT}`);
+  await generateReceptionPosterAsset();
+  console.log(`Generated ${written.length + 1} print kits in ${OUT}`);
 }
 main();

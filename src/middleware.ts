@@ -7,6 +7,7 @@ const PUBLIC_EXACT = new Set([
   '/reset-password',
   '/portal',
   '/kiosk',
+  '/app',
   '/api/health',
   '/api/v1/auth/login',
   '/api/v1/auth/forgot-password',
