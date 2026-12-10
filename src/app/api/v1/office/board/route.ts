@@ -46,6 +46,7 @@ export async function GET() {
     ]);
     if (usersRes.error) throw new Error(usersRes.error.message);
     if (tasksRes.error) throw new Error(tasksRes.error.message);
+    if (casesRes.error) throw new Error(casesRes.error.message);
     const users = (usersRes.data ?? []) as Array<{ id: string; name: string; designation: string; department: string }>;
     const nameOf = new Map(users.map((u) => [u.id, u.name]));
     const rawTasks = (tasksRes.data ?? []) as Array<{
@@ -123,9 +124,17 @@ export async function GET() {
       };
     });
 
+    const priorityRank = (p: string) => (p === 'Critical' ? 0 : p === 'High' ? 1 : p === 'Normal' ? 2 : 3);
     const visibleRaw = rawTasks
       .filter((t) => seeAllTasks || t.assigned_to === me.id || t.created_by === me.id)
       .filter((t) => t.due_date >= today || t.status !== 'Done' || dubaiDayFromIso(t.completed_at) === today)
+      .sort((a, b) => {
+        const doneDiff = (a.status === 'Done' ? 1 : 0) - (b.status === 'Done' ? 1 : 0);
+        if (doneDiff !== 0) return doneDiff;
+        const dueDiff = String(a.due_date || '').localeCompare(String(b.due_date || ''));
+        if (dueDiff !== 0) return dueDiff;
+        return priorityRank(a.priority) - priorityRank(b.priority);
+      })
       .slice(0, 150);
 
     const hydrated = await hydrateTasksWithMeta(db, visibleRaw, me);

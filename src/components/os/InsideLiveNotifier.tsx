@@ -46,6 +46,13 @@ export function channelDisplayLabel(channel: string, myUserId?: string): string 
     const staff = OFFICIAL_ROSTER.find((m) => m.id === peerId);
     return staff ? staff.name : 'Direct Message';
   }
+  if (channel.startsWith('grp:')) {
+    const raw = channel.slice(4).trim();
+    const readable = raw && !/^[0-9a-f-]{8,}$/i.test(raw)
+      ? raw.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+      : '';
+    return readable ? `Group · ${readable}` : 'Team Group';
+  }
   return `#${CHAT_CHANNEL_LABELS[channel.toLowerCase()] ?? channel}`;
 }
 
@@ -55,6 +62,9 @@ export function channelHrefForUser(channel: string, myUserId?: string): string {
     const peerId = parts[1] === myUserId ? parts[2] : parts[1];
     if (peerId) return `/os/inside?dm=${encodeURIComponent(peerId)}`;
     return '/os/inside';
+  }
+  if (channel.startsWith('grp:')) {
+    return `/inside?group=${encodeURIComponent(channel)}`;
   }
   return channel === 'attendance-checkin' ? '/os/inside' : `/os/inside?tab=${encodeURIComponent(channel)}`;
 }

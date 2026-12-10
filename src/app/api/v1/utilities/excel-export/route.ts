@@ -69,7 +69,7 @@ export async function GET(req: Request) {
     for (const b of data ?? []) addRow([b.code, b.name, b.status, b.updated_at]);
   } else if (spec.exportEntity === 'staff') {
     const { data } = await db.from('users').select('emp_code,name,role,department,active');
-    for (const u of data ?? []) addRow([u.emp_code, 'BR-OUDMETHA', u.role, u.department, u.active === false ? 'Inactive' : 'Active']);
+    for (const u of data ?? []) addRow([u.emp_code, u.name, u.role, u.department, u.active === false ? 'Inactive' : 'Active']);
   } else if (spec.exportEntity === 'cases' || spec.exportEntity === 'quotes') {
     let q = db.from('mortgage_cases').select('case_code,mortgage_type,stage_code,updated_at,advisor_id,next_action,ltv_pct,dbr_pct,requested_loan_aed').eq('deleted_soft', false);
     if (caps.pipelineScope === 'OWN') q = q.eq('advisor_id', auth.user.id);
@@ -138,15 +138,16 @@ export async function GET(req: Request) {
       addRow([l.reference_code, l.contact_name, maskPhoneForRole(l.contact_phone, auth.user, false), l.source_channel, l.assigned_to, l.status, l.received_date_dubai]);
     }
   } else if (spec.exportEntity === 'documents') {
-    let caseIds: string[] | null = null;
-    if (caps.pipelineScope === 'OWN') {
-      const { data: myCases } = await db.from('mortgage_cases').select('id').eq('advisor_id', auth.user.id);
-      caseIds = (myCases ?? []).map((c) => c.id);
-    }
-    if (!caseIds || caseIds.length > 0) {
-      let q = db.from('case_documents').select('case_id,doc_name,doc_category,status,mandatory,expiry_date,updated_at');
-      if (caseIds) q = q.in('case_id', caseIds);
-      const { data } = await q.limit(300);
+    let caseQ = db.from('mortgage_cases').select('id').eq('deleted_soft', false);
+    if (caps.pipelineScope === 'OWN') caseQ = caseQ.eq('advisor_id', auth.user.id);
+    const { data: activeCases } = await caseQ.limit(2000);
+    const caseIds = (activeCases ?? []).map((c) => c.id);
+    if (caseIds.length > 0) {
+      const { data } = await db
+        .from('case_documents')
+        .select('case_id,doc_name,doc_category,status,mandatory,expiry_date,updated_at')
+        .in('case_id', caseIds)
+        .limit(300);
       for (const d of data ?? []) addRow([d.case_id, d.doc_name, d.doc_category, d.status, d.mandatory, d.expiry_date, d.updated_at]);
     }
   } else if (spec.exportEntity === 'finance') {

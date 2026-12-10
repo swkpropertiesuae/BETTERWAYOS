@@ -1156,8 +1156,14 @@ export default function DashboardPage() {
             amount={fmtAed(data.kpis.expectedDsaAed, true)}
             subLabel="Corporate Bank Payouts · AED 0 Client Broker Fee"
             footerLeft="Betterway Mortgages LLC"
-            footerHref={user?.isOwner ? '/os/executive?tab=commissions' : '/os/accounts'}
-            footerLinkLabel="Open Ledger"
+            footerHref={
+              user?.isOwner
+                ? '/os/executive?tab=commissions'
+                : user?.role === 'OFFICE_ADMIN'
+                  ? '/os/accounts'
+                  : '/os/expenses'
+            }
+            footerLinkLabel={user?.isOwner || user?.role === 'OFFICE_ADMIN' ? 'Open Ledger' : 'My Expenses'}
           />
           <section className="bw-card p-5 space-y-3">
             <h2 className="font-display text-sm font-extrabold text-[var(--bw-ink)]">Quick Shortcuts</h2>

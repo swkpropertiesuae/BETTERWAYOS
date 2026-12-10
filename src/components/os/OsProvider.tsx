@@ -163,7 +163,10 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch('/api/v1/auth/me', { cache: 'no-store' });
       // A server hiccup (5xx, Cloudflare error page) is not a sign-out: keep the current user and retry later.
-      if (!res.ok) return;
+      if (!res.ok) {
+        invalidateApiCache('/api/v1/auth/me');
+        return;
+      }
       const data = (await res.json()) as AuthMePayload;
       setUser(data.user ?? null);
       setCapabilities(data.capabilities ?? null);
@@ -178,8 +181,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         if (data.user.isOwner) {
           prefetchApi('/api/v1/executive/overview');
         }
+      } else {
+        invalidateApiCache('/api/v1/auth/me');
       }
     } catch {
+      invalidateApiCache('/api/v1/auth/me');
       /* offline: keep whoever is signed in; the next refresh settles it */
     } finally {
       setLoading(false);
@@ -208,15 +214,24 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshUser]);
 
+  const prefsHydratedRef = React.useRef(false);
+
   useEffect(() => {
     markClientHydrated();
+    let savedDark = false;
+    let savedRtl = false;
     try {
-      setDark(window.localStorage.getItem('bw.theme.dark') === '1');
-      setRtl(window.localStorage.getItem('bw.dir.rtl') === '1');
+      savedDark = window.localStorage.getItem('bw.theme.dark') === '1';
+      savedRtl = window.localStorage.getItem('bw.dir.rtl') === '1';
+      setDark(savedDark);
+      setRtl(savedRtl);
       setGuideModeState(window.localStorage.getItem('bw.guide.mode') === '1');
     } catch {
       /* ignore */
     }
+    document.documentElement.classList.toggle('dark', savedDark);
+    document.documentElement.dataset.theme = savedDark ? 'dark' : 'light';
+    document.documentElement.dir = savedRtl ? 'rtl' : 'ltr';
     const savedUi = loadUiCustomConfig();
     setUiConfigState(savedUi);
     applyUiCustomConfigToDom(savedUi);
@@ -257,6 +272,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   }, [guideMode]);
 
   useEffect(() => {
+    if (!prefsHydratedRef.current) return;
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     try {
@@ -267,6 +283,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
   }, [dark]);
 
   useEffect(() => {
+    if (!prefsHydratedRef.current) return;
     document.documentElement.dir = rtl ? 'rtl' : 'ltr';
     try {
       window.localStorage.setItem('bw.dir.rtl', rtl ? '1' : '0');
@@ -274,6 +291,14 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
       /* ignore */
     }
   }, [rtl]);
+
+  // Mark preferences hydrated AFTER initial dark/rtl effects run so mount/StrictMode never wipes stored values.
+  useEffect(() => {
+    prefsHydratedRef.current = true;
+    return () => {
+      prefsHydratedRef.current = false;
+    };
+  }, []);
 
   const logout = useCallback(async () => {
     await fetch('/api/v1/auth/logout', { method: 'POST' });

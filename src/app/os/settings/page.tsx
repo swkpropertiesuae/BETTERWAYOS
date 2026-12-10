@@ -265,7 +265,8 @@ export default function SettingsPage() {
       const r = await fetch('/api/v1/staff/sync-website', { method: 'POST' });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || 'Staff sync failed');
-      setNotice(`Synced ${j.synced ?? 9} real staff profiles & studio portraits from BetterwayMortgages.com (passwords untouched).`);
+      const count = j.updatedUsers ?? j.rosterCount ?? 0;
+      setNotice(`Synced ${count} real staff profiles & studio portraits from BetterwayMortgages.com (passwords untouched).`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Sync failed');
     } finally {

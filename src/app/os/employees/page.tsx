@@ -295,19 +295,40 @@ export default function EmployeesPage() {
   }
 
   async function decideLeave(leaveId: string, decision: 'Approved' | 'Rejected') {
-    const r = await fetch('/api/v1/hr', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'decide_leave', leaveId, decision }),
-    });
-    if (r.ok) {
+    setError('');
+    setNotice('');
+    try {
+      const r = await fetch('/api/v1/hr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'decide_leave', leaveId, decision }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const msg = j.error || 'Could not update leave request';
+        setError(msg);
+        toast(msg, 'err');
+        return;
+      }
       setNotice(`Leave request marked ${decision}.`);
+      toast(`Leave request marked ${decision}.`);
       await loadHr();
+    } catch {
+      const msg = 'Network error updating leave request';
+      setError(msg);
+      toast(msg, 'err');
     }
   }
 
+  const [wpsMonth, setWpsMonth] = useState('');
+  useEffect(() => {
+    setWpsMonth(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 7));
+  }, []);
+  const activeWpsMonth = qr?.todayDubai?.slice(0, 7) || wpsMonth;
+
+  const canExportMasterExcel = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
   const leadership = (hr?.staff ?? []).filter((s) => s.role === 'OWNER');
-  const teamMembers = (hr?.staff ?? []).filter((s) => s.role !== 'OWNER' && s.role !== 'OFFICE_ADMIN');
+  const teamMembers = (hr?.staff ?? []).filter((s) => s.role !== 'OWNER');
   const leaderboard = [...(hr?.staff ?? [])]
     .filter((s) => Number(s.monthly_target_aed) > 0)
     .sort((a, b) => Number(b.monthly_target_aed) - Number(a.monthly_target_aed));
@@ -461,16 +482,18 @@ export default function EmployeesPage() {
                   { key: 'join', label: 'Joining date' },
                   { key: 'docs', label: 'Labour · NOC · Undertaking' },
                   { key: 'basic', label: 'Basic' },
-                  { key: 'allow', label: 'Home + Transport' },
-                  { key: 'other', label: 'Other / Ded.' },
+                  { key: 'allow', label: 'Allowances' },
+                  { key: 'other', label: 'WPS Routing' },
                   { key: 'total', label: 'Total salary' },
-                  { key: 'airfare', label: 'Airfare / Leave salary' },
+                  { key: 'airfare', label: 'EOSB Gratuity' },
                 ]}
               />
             </span>
-            <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">
-              <Download size={13} className="text-[var(--bw-primary-bright)]" /> Export HR Excel
-            </a>
+            {canExportMasterExcel && (
+              <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">
+                <Download size={13} className="text-[var(--bw-primary-bright)]" /> Export HR Excel
+              </a>
+            )}
           </div>
           <table className="w-full text-[11.5px] min-w-[1060px]">
             <thead>
@@ -479,10 +502,10 @@ export default function EmployeesPage() {
                 {staffC.show('join') && <th className="py-2.5 px-2.5 text-start">Joining Date</th>}
                 {staffC.show('docs') && <th className="py-2.5 px-2.5 text-center">Labour · NOC · Undertaking</th>}
                 {staffC.show('basic') && <th className="py-2.5 px-2.5 text-end">Basic</th>}
-                {staffC.show('allow') && <th className="py-2.5 px-2.5 text-end">Home + Transport</th>}
-                {staffC.show('other') && <th className="py-2.5 px-2.5 text-end">Other / Ded.</th>}
+                {staffC.show('allow') && <th className="py-2.5 px-2.5 text-end">Allowances</th>}
+                {staffC.show('other') && <th className="py-2.5 px-2.5 text-end">WPS Routing</th>}
                 {staffC.show('total') && <th className="py-2.5 px-2.5 text-end">Total Salary</th>}
-                {staffC.show('airfare') && <th className="py-2.5 px-2.5 text-end">Airfare / Leave Sal.</th>}
+                {staffC.show('airfare') && <th className="py-2.5 px-2.5 text-end">EOSB Gratuity</th>}
                 <ExtraTh c={staffC} className="py-2.5 px-2.5 text-start" />
               </tr>
             </thead>
@@ -764,7 +787,17 @@ export default function EmployeesPage() {
       )}
 
       {/* 06 VISAS & EMIRATES IDS */}
-      {tab === 'visas' && (
+      {tab === 'visas' && (() => {
+        const complianceRows = hr?.compliance ?? [];
+        const expiringCount = complianceRows.filter((comp) => {
+          const visaExp = comp.visa_expiry ? String(comp.visa_expiry) : '';
+          const eidExp = comp.emirates_id_expiry ? String(comp.emirates_id_expiry) : '';
+          return [visaExp, eidExp].some((d) => {
+            const ms = Date.parse(d);
+            return Number.isFinite(ms) && ms - Date.now() < 60 * 86_400_000;
+          });
+        }).length;
+        return (
         <div className="bw-card p-5 space-y-4 overflow-x-auto text-xs">
           <div className="flex items-center justify-between">
             <div>
@@ -773,7 +806,16 @@ export default function EmployeesPage() {
             </div>
             <span className="flex items-center gap-2">
               <FormCustomiser form="page:hr_visas" builtIns={[{ key: 'eid', label: 'Emirates ID' }, { key: 'visa', label: 'Residence visa no.' }, { key: 'validity', label: 'Validity' }]} />
-              <StatusPill label="100% Valid" tone="emerald" />
+              <StatusPill
+                label={
+                  complianceRows.length === 0
+                    ? 'No Records'
+                    : expiringCount > 0
+                      ? `${expiringCount} Renew <60d`
+                      : '100% Valid'
+                }
+                tone={complianceRows.length === 0 ? 'slate' : expiringCount > 0 ? 'gold' : 'emerald'}
+              />
             </span>
           </div>
           <table className="w-full min-w-[780px]">
@@ -788,7 +830,7 @@ export default function EmployeesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--bw-line)]">
-              {(hr?.compliance ?? []).map((comp) => {
+              {complianceRows.map((comp) => {
                 const staffMatch = (hr?.staff ?? []).find((s) => s.id === String(comp.user_id));
                 const visaExp = comp.visa_expiry ? String(comp.visa_expiry) : '—';
                 const eidExp = comp.emirates_id_expiry ? String(comp.emirates_id_expiry) : '—';
@@ -812,7 +854,7 @@ export default function EmployeesPage() {
                   </tr>
                 );
               })}
-              {(hr?.compliance?.length ?? 0) === 0 && (
+              {complianceRows.length === 0 && (
                 <tr>
                   <td colSpan={5} className="py-6 text-center text-[var(--bw-muted)]">
                     No HR compliance records accessible for this account.
@@ -822,7 +864,8 @@ export default function EmployeesPage() {
             </tbody>
           </table>
         </div>
-      )}
+        );
+      })()}
 
       {/* 07 PAYROLL (WPS) */}
       {tab === 'payroll' && (
@@ -833,13 +876,13 @@ export default function EmployeesPage() {
               <p className="text-[11px] text-[var(--bw-muted)]">Generates Central Bank compliant EDR + SCR fixed-format `.SIF` file for corporate bank upload.</p>
             </div>
             {hr?.canManageHr && (
-              <a href={`/api/v1/hr?wpsPeriod=${new Date().toISOString().slice(0, 7)}`} className="bw-btn bw-btn-obsidian text-xs">
-                <Download size={14} className="text-[var(--bw-primary-bright)]" /> Download MOHRE WPS .SIF ({new Date().toISOString().slice(0, 7)})
+              <a href={`/api/v1/hr${activeWpsMonth ? `?wpsPeriod=${encodeURIComponent(activeWpsMonth)}` : '?wpsPeriod=current'}`} className="bw-btn bw-btn-obsidian text-xs">
+                <Download size={14} className="text-[var(--bw-primary-bright)]" /> Download MOHRE WPS .SIF{activeWpsMonth ? ` (${activeWpsMonth})` : ''}
               </a>
             )}
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
-            <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">Pay Period</div><div className="font-mono-num text-lg font-extrabold">{new Date().toISOString().slice(0, 7)}</div></div>
+            <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">Pay Period</div><div className="font-mono-num text-lg font-extrabold" suppressHydrationWarning>{activeWpsMonth || '—'}</div></div>
             <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">Active Payroll Seats</div><div className="font-mono-num text-lg font-extrabold">{hr?.staff.length ?? 9} Staff</div></div>
             <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">WPS Compliance</div><div className="font-mono-num text-lg font-extrabold text-[var(--bw-primary)]">MOHRE Ready</div></div>
           </div>

@@ -781,6 +781,7 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
   const colourVars: Array<[string, string, string]> = [
     ['--bw-bg', cfg.bgColor, DEFAULT_UI_CONFIG.bgColor],
     ['--bw-card', cfg.cardBgColor, DEFAULT_UI_CONFIG.cardBgColor],
+    ['--bw-soft', cfg.tableHeaderBgColor, DEFAULT_UI_CONFIG.tableHeaderBgColor],
     ['--bw-panel', cfg.heroBgColor, DEFAULT_UI_CONFIG.heroBgColor],
     ['--bw-obsidian-custom', cfg.heroBgColor, DEFAULT_UI_CONFIG.heroBgColor],
     ['--bw-sidebar-bg-custom', cfg.sidebarBgColor, DEFAULT_UI_CONFIG.sidebarBgColor],
@@ -798,9 +799,25 @@ export function applyUiCustomConfigToDom(rawCfg: UiCustomConfig): void {
     ['--bw-input-bg-custom', cfg.inputBgColor, DEFAULT_UI_CONFIG.inputBgColor],
   ];
 
+  // Never leave inline color vars on <html> (they beat .dark rules and break Dark Mode).
+  const customDecl: string[] = [];
   for (const [name, value, defVal] of colourVars) {
-    if (value === defVal) root.style.removeProperty(name);
-    else root.style.setProperty(name, value);
+    root.style.removeProperty(name);
+    if (value !== defVal && SAFE_HEX_RE.test(value)) {
+      customDecl.push(`  ${name}: ${value};`);
+    }
+  }
+
+  let styleEl = document.getElementById('bw-ui-custom-vars') as HTMLStyleElement | null;
+  if (customDecl.length > 0) {
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'bw-ui-custom-vars';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `html:not(.dark) {\n${customDecl.join('\n')}\n}`;
+  } else if (styleEl) {
+    styleEl.remove();
   }
 
   root.style.setProperty('--font-sans', bodyStack);

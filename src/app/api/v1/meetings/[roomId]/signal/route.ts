@@ -88,6 +88,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ roomId: string
       if (senderPeer && senderPeer.userId !== auth.user.id) {
         return NextResponse.json({ error: 'FORBIDDEN: peerId belongs to another participant.' }, { status: 403 });
       }
+      const serializedPayload = JSON.stringify(body.payload ?? null);
+      if (serializedPayload.length > 16_384) {
+        return NextResponse.json({ error: 'Signal payload exceeds 16 KB limit.' }, { status: 413 });
+      }
       await withSharedLock(`${lockScope(roomId)}_sig`, async () => {
         const now = Date.now();
         const nowIso = new Date(now).toISOString();

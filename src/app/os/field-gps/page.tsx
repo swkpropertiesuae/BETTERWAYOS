@@ -48,68 +48,84 @@ export default function FieldGpsPage() {
 
   const startVisit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const gps = await grabGps();
-    const r = await fetch('/api/v1/field-gps', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ purpose, destinationLabel: destination, ...gps }),
-    });
-    const out = await r.json().catch(() => ({}));
-    if (r.ok) {
-      if (visitFiles.length > 0) {
-        await uploadFilesToScope(visitFiles, 'field-gps', String(out.visit?.id || `gps-${Date.now()}`)).catch(() => null);
+    try {
+      const gps = await grabGps();
+      const r = await fetch('/api/v1/field-gps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ purpose, destinationLabel: destination, ...gps }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (r.ok) {
+        if (visitFiles.length > 0) {
+          await uploadFilesToScope(visitFiles, 'field-gps', String(out.visit?.id || `gps-${Date.now()}`)).catch(() => null);
+        }
+        toast(`Field Visit GPS Check-In active${visitFiles.length > 0 ? ` (${visitFiles.length} file attached)` : ''} — Owners & Operations can track live!`);
+        setVisitFiles([]);
+        await load();
+      } else {
+        toast(out.error || 'Could not start GPS field visit', 'err');
       }
-      toast(`Field Visit GPS Check-In active${visitFiles.length > 0 ? ` (${visitFiles.length} file attached)` : ''} — Owners & Operations can track live!`);
-      setVisitFiles([]);
-      await load();
-    } else {
-      toast(out.error || 'Could not start GPS field visit', 'err');
+    } catch {
+      toast('Network error starting GPS field visit', 'err');
     }
   };
 
   const pingWaypoint = async (visitId: string) => {
-    const gps = await grabGps();
-    const r = await fetch('/api/v1/field-gps', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'waypoint', visitId, lat: gps.lat, lng: gps.lng, note: 'Live GPS Waypoint' }),
-    });
-    if (r.ok) {
-      toast('Live GPS waypoint pinned!');
-      await load();
-    } else {
-      const out = await r.json().catch(() => ({}));
-      toast(out.error || 'Could not log GPS waypoint', 'err');
+    try {
+      const gps = await grabGps();
+      const r = await fetch('/api/v1/field-gps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'waypoint', visitId, lat: gps.lat, lng: gps.lng, note: 'Live GPS Waypoint' }),
+      });
+      if (r.ok) {
+        toast('Live GPS waypoint pinned!');
+        await load();
+      } else {
+        const out = await r.json().catch(() => ({}));
+        toast(out.error || 'Could not log GPS waypoint', 'err');
+      }
+    } catch {
+      toast('Network error logging GPS waypoint', 'err');
     }
   };
 
   const endVisit = async (visitId: string) => {
-    const r = await fetch('/api/v1/field-gps', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'end', visitId, outcomeNotes: 'Field visit completed cleanly' }),
-    });
-    if (r.ok) {
-      toast('Field visit ended and logged!');
-      await load();
-    } else {
-      const out = await r.json().catch(() => ({}));
-      toast(out.error || 'Could not end field visit', 'err');
+    try {
+      const r = await fetch('/api/v1/field-gps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'end', visitId, outcomeNotes: 'Field visit completed cleanly' }),
+      });
+      if (r.ok) {
+        toast('Field visit ended and logged!');
+        await load();
+      } else {
+        const out = await r.json().catch(() => ({}));
+        toast(out.error || 'Could not end field visit', 'err');
+      }
+    } catch {
+      toast('Network error ending field visit', 'err');
     }
   };
 
   const sendSos = async (visitId: string) => {
-    const r = await fetch('/api/v1/field-gps', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'sos', visitId, reason: 'Immediate Field Emergency SOS triggered from GPS Console' }),
-    });
-    if (r.ok) {
-      toast('SOS ALERT sent to Warda Kapadia, Shabib Siraj & #urgent-alerts!', 'err');
-      await load();
-    } else {
-      const out = await r.json().catch(() => ({}));
-      toast(out.error || 'Failed to dispatch SOS alert — call Owners directly!', 'err');
+    try {
+      const r = await fetch('/api/v1/field-gps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'sos', visitId, reason: 'Immediate Field Emergency SOS triggered from GPS Console' }),
+      });
+      if (r.ok) {
+        toast('SOS ALERT sent to Warda Kapadia, Shabib Siraj & #urgent-alerts!', 'err');
+        await load();
+      } else {
+        const out = await r.json().catch(() => ({}));
+        toast(out.error || 'Failed to dispatch SOS alert — call Owners directly!', 'err');
+      }
+    } catch {
+      toast('Network error sending SOS alert — call Owners directly immediately!', 'err');
     }
   };
 
@@ -203,7 +219,7 @@ export default function FieldGpsPage() {
                   <a
                     href={`https://maps.google.com/?q=${v.last_lat},${v.last_lng}`}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="font-mono-num text-[var(--bw-primary-hover)] font-bold inline-flex items-center gap-1 hover:underline"
                   >
                     GPS {Number(v.last_lat).toFixed(4)}, {Number(v.last_lng).toFixed(4)} ({(v.waypoints ?? []).length} pins) <ExternalLink size={11} />

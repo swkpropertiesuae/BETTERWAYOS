@@ -366,6 +366,8 @@ export default function DocumentStudioPage() {
         return;
       }
       toast('Company letterhead & address saved across all devices.');
+    } catch {
+      toast('Network error while saving company letterhead.', 'err');
     } finally {
       setSavingLh(false);
     }
@@ -402,7 +404,7 @@ export default function DocumentStudioPage() {
           bodyText: renderedBody,
         }),
       });
-      const out = await res.json();
+      const out = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast(out.error || 'Failed to archive document', 'err');
         return;
@@ -413,6 +415,8 @@ export default function DocumentStudioPage() {
           : `Archived (${out.doc.doc_code}) — queued for Owner Corporate Seal.`,
       );
       await loadAll();
+    } catch {
+      toast('Network error while archiving document.', 'err');
     } finally {
       setSavingDoc(false);
     }
@@ -422,28 +426,32 @@ export default function DocumentStudioPage() {
     e.preventDefault();
     if (!newTplTitle.trim() || !newTplBody.trim()) return;
     const catMeta = DOCUMENT_STUDIO_CATEGORIES.find((c) => c.id === newTplCat);
-    const res = await fetch('/api/v1/utilities/word-studio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        kind: 'create_template',
-        title: newTplTitle.trim(),
-        categoryId: newTplCat,
-        category: catMeta?.label || 'Company Ops, DSA & Finance',
-        stageTag: 'Custom Studio Template',
-        bodyTemplate: newTplBody,
-      }),
-    });
-    const out = await res.json();
-    if (!res.ok) {
-      toast(out.error || 'Could not create custom template', 'err');
-      return;
+    try {
+      const res = await fetch('/api/v1/utilities/word-studio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: 'create_template',
+          title: newTplTitle.trim(),
+          categoryId: newTplCat,
+          category: catMeta?.label || 'Company Ops, DSA & Finance',
+          stageTag: 'Custom Studio Template',
+          bodyTemplate: newTplBody,
+        }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast(out.error || 'Could not create custom template', 'err');
+        return;
+      }
+      toast(`Created custom template ${out.template.code}`);
+      setNewTplOpen(false);
+      setNewTplTitle('');
+      await loadAll();
+      selectTemplate(out.template);
+    } catch {
+      toast('Network error while saving custom template.', 'err');
     }
-    toast(`Created custom template ${out.template.code}`);
-    setNewTplOpen(false);
-    setNewTplTitle('');
-    await loadAll();
-    selectTemplate(out.template);
   };
 
   // Signature pad helpers
@@ -454,12 +462,14 @@ export default function DocumentStudioPage() {
     if (!ctx) return;
     drawingRef.current = true;
     const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width ? canvas.width / rect.width : 1;
+    const scaleY = rect.height ? canvas.height / rect.height : 1;
     ctx.strokeStyle = '#063d30';
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.moveTo((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
   };
   const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawingRef.current) return;
@@ -468,7 +478,9 @@ export default function DocumentStudioPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+    const scaleX = rect.width ? canvas.width / rect.width : 1;
+    const scaleY = rect.height ? canvas.height / rect.height : 1;
+    ctx.lineTo((e.clientX - rect.left) * scaleX, (e.clientY - rect.top) * scaleY);
     ctx.stroke();
   };
   const endDraw = () => {
@@ -899,9 +911,11 @@ export default function DocumentStudioPage() {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {caseLogins.length > 0 && (
                 <select
-                  defaultValue=""
+                  value=""
                   onChange={(e) => {
-                    const found = caseLogins.find((c) => c.id === e.target.value || c.refId === e.target.value);
+                    const val = e.target.value;
+                    if (!val) return;
+                    const found = caseLogins.find((c) => c.id === val || c.refId === val);
                     if (found) autoFillFromCaseLogin(found);
                   }}
                   className="h-9 rounded-xl border border-[var(--bw-gold-line)] bg-[var(--bw-gold-tint)] px-3 text-xs font-bold text-[var(--bw-gold-deep)]"
@@ -916,9 +930,11 @@ export default function DocumentStudioPage() {
               )}
               {leads.length > 0 && (
                 <select
-                  defaultValue=""
+                  value=""
                   onChange={(e) => {
-                    const found = leads.find((l) => String(l.id) === e.target.value);
+                    const val = e.target.value;
+                    if (!val) return;
+                    const found = leads.find((l) => String(l.id) === val);
                     if (found) autoFillFromLead(found);
                   }}
                   className="h-9 rounded-xl border border-[var(--bw-primary-line)] bg-[var(--bw-primary-tint)] px-3 text-xs font-bold text-[var(--bw-primary-ink)]"
@@ -1095,6 +1111,7 @@ export default function DocumentStudioPage() {
               <div className="overflow-hidden rounded-2xl border border-[var(--bw-line-strong)] bg-[#edf5f2]">
                 <iframe
                   title="Corporate A4 Document Preview"
+                  sandbox=""
                   srcDoc={livePreviewHtml}
                   className="w-full h-[720px] border-0 bg-white"
                 />

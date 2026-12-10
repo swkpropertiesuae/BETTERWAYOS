@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
@@ -77,7 +78,7 @@ export async function POST(req: Request) {
           body.banner?.placement ||
           body.rate?.id ||
           body.rate?.bank_key ||
-          `WEBSITE-${String(body.kind).toUpperCase()}`,
+          `WEBSITE-${crypto.randomUUID().slice(0, 8)}`,
       );
       const approval = await createOwnerApproval({
         approvalKind: 'WEBSITE_PUBLISH',

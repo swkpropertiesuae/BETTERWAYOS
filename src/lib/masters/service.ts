@@ -6,6 +6,16 @@ import { createOwnerApproval, decideOwnerApproval, logAudit } from '@/lib/auth/a
 import { hashPassword } from '@/lib/auth/password';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { maskPhoneForRole } from '@/lib/auth/masking';
+import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+  redactVaultSecretsFromText,
+  VAULT_HARD_MASK_EMAIL,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
 
 const PROTECTED_EMPLOYEE_FIELDS = new Set([
   'id',
@@ -127,10 +137,40 @@ export async function listMasterRecords(registryKey: MasterRegistryKey, user: Se
   const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
 
   if (registryKey === 'contacts' && !user.isOwner) {
-    return rows.map((r) => ({
-      ...r,
-      phone: maskPhoneForRole(String(r.phone || ''), user, false),
-    }));
+    const vaultPrivileged = isVaultPrivilegedUser(user);
+    const vaultIdx = vaultPrivileged
+      ? null
+      : await buildVaultPhoneIndex().catch(() => ({
+          byTail: new Map(),
+          byId: new Map(),
+          byLegacyId: new Map(),
+          all: [],
+        }));
+    return rows
+      .map((r) => {
+        const rawPhone = String(r.phone || '');
+        if (!vaultPrivileged && vaultIdx) {
+          const vHit = matchPhoneInVaultIndex(vaultIdx, rawPhone);
+          if (vHit) {
+            if (!canUserAccessVaultLead(vHit, user)) return null;
+            const maskedName = buildHardMaskedVaultName(vHit);
+            return {
+              ...r,
+              ...(r.full_name !== undefined ? { full_name: maskedName } : {}),
+              ...(r.name !== undefined ? { name: maskedName } : {}),
+              phone: VAULT_HARD_MASK_PHONE,
+              ...(r.email !== undefined ? { email: VAULT_HARD_MASK_EMAIL } : {}),
+              ...(r.notes !== undefined ? { notes: redactVaultSecretsFromText(String(r.notes || ''), vHit) } : {}),
+              vault_locked: true,
+            };
+          }
+        }
+        return {
+          ...r,
+          phone: maskPhoneForRole(rawPhone, user, false),
+        };
+      })
+      .filter((r) => Boolean(r)) as Record<string, unknown>[];
   }
   return rows;
 }

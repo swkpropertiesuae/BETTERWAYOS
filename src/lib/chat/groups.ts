@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 
 /**
  * Custom WhatsApp-style internal staff groups (`grp:<id>`) persisted in `app_settings`.
@@ -9,6 +9,7 @@ import { readSetting, writeSetting } from '@/lib/office/store';
  */
 
 const GROUPS_KEY = 'inside:custom_groups';
+const GROUPS_LOCK_KEY = 'inside_custom_groups';
 const MAX_GROUPS = 80;
 
 export interface InsideCustomGroup {
@@ -22,9 +23,15 @@ export interface InsideCustomGroup {
   archived?: boolean;
 }
 
-export async function listCustomGroups(): Promise<InsideCustomGroup[]> {
+/** Raw unfiltered groups list including archived groups, used by write paths so mutations never drop archived history. */
+export async function readAllCustomGroups(): Promise<InsideCustomGroup[]> {
   const raw = await readSetting<InsideCustomGroup[]>(GROUPS_KEY, []).catch(() => []);
-  return Array.isArray(raw) ? raw.filter((g) => g && g.id && !g.archived) : [];
+  return Array.isArray(raw) ? raw.filter((g) => g && typeof g.id === 'string' && g.id.length > 0) : [];
+}
+
+export async function listCustomGroups(): Promise<InsideCustomGroup[]> {
+  const all = await readAllCustomGroups();
+  return all.filter((g) => !g.archived);
 }
 
 export async function listCustomGroupsForUser(user: { id: string; isOwner: boolean }): Promise<InsideCustomGroup[]> {
@@ -62,11 +69,12 @@ export async function createCustomGroup(input: {
   if (cleanName.length < 2) {
     throw new Error('Group name must be at least 2 characters.');
   }
-  const slug = cleanName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 24) || 'group';
+  const slug =
+    cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 24) || 'group';
   const suffix = crypto.randomBytes(3).toString('hex');
   const id = `grp:${slug}-${suffix}`;
   const members = [...new Set([input.createdBy, ...input.memberIds.map((m) => m.trim()).filter(Boolean)])].slice(0, 30);
@@ -81,9 +89,11 @@ export async function createCustomGroup(input: {
     caseRef: input.caseRef?.trim().slice(0, 60) || undefined,
   };
 
-  const current = await listCustomGroups();
-  await writeSetting(GROUPS_KEY, [grp, ...current].slice(0, MAX_GROUPS), input.createdBy);
-  return grp;
+  return withSharedLock(GROUPS_LOCK_KEY, async () => {
+    const current = await readAllCustomGroups();
+    await writeSetting(GROUPS_KEY, [grp, ...current].slice(0, MAX_GROUPS), input.createdBy);
+    return grp;
+  });
 }
 
 export async function updateCustomGroup(
@@ -91,25 +101,48 @@ export async function updateCustomGroup(
   patch: { name?: string; description?: string; memberIds?: string[]; caseRef?: string; archived?: boolean },
   actor: { id: string; isOwner: boolean },
 ): Promise<InsideCustomGroup> {
-  const all = await listCustomGroups();
-  const idx = all.findIndex((g) => g.id === groupId);
-  if (idx < 0) throw new Error('Group not found.');
-  const existing = all[idx];
-  if (!actor.isOwner && existing.createdBy !== actor.id && !existing.memberIds.includes(actor.id)) {
-    throw new Error('Only group members or Owners can update this group.');
-  }
-  const next: InsideCustomGroup = {
-    ...existing,
-    ...(patch.name !== undefined && patch.name.trim().length >= 2 ? { name: patch.name.trim().slice(0, 64) } : {}),
-    ...(patch.description !== undefined ? { description: patch.description.trim().slice(0, 200) } : {}),
-    ...(Array.isArray(patch.memberIds) && patch.memberIds.length > 0
-      ? { memberIds: [...new Set([existing.createdBy, ...patch.memberIds.map((m) => m.trim()).filter(Boolean)])].slice(0, 30) }
-      : {}),
-    ...(patch.caseRef !== undefined ? { caseRef: patch.caseRef.trim().slice(0, 60) || undefined } : {}),
-    ...(patch.archived !== undefined ? { archived: Boolean(patch.archived) } : {}),
-  };
-  const updated = [...all];
-  updated[idx] = next;
-  await writeSetting(GROUPS_KEY, updated, actor.id);
-  return next;
+  return withSharedLock(GROUPS_LOCK_KEY, async () => {
+    const all = await readAllCustomGroups();
+    const normId = groupId.trim().toLowerCase();
+    const idx = all.findIndex((g) => g.id.toLowerCase() === normId);
+    if (idx < 0) throw new Error('Group not found.');
+    const existing = all[idx];
+    const isGroupAdmin = actor.isOwner || existing.createdBy === actor.id;
+    const isMember = existing.memberIds.includes(actor.id);
+
+    if (!isGroupAdmin && (!isMember || existing.archived)) {
+      throw new Error('Only group members or Owners can update this group.');
+    }
+
+    if (patch.archived !== undefined && Boolean(patch.archived) !== Boolean(existing.archived) && !isGroupAdmin) {
+      throw new Error('FORBIDDEN: Only the group creator or Owners can archive or restore this group.');
+    }
+
+    let nextMemberIds = existing.memberIds;
+    if (Array.isArray(patch.memberIds)) {
+      const requested = [...new Set(patch.memberIds.map((m) => m.trim()).filter(Boolean))].slice(0, 30);
+      const removedOthers = existing.memberIds.filter((uid) => uid !== actor.id && !requested.includes(uid));
+      if (removedOthers.length > 0 && !isGroupAdmin) {
+        throw new Error('FORBIDDEN: Only the group creator or Owners can remove other members.');
+      }
+      // Always retain the creator; allow a regular member to remove themselves cleanly
+      const merged = [...new Set([existing.createdBy, ...requested])].slice(0, 30);
+      if (merged.length > 0) {
+        nextMemberIds = merged;
+      }
+    }
+
+    const next: InsideCustomGroup = {
+      ...existing,
+      ...(patch.name !== undefined && patch.name.trim().length >= 2 ? { name: patch.name.trim().slice(0, 64) } : {}),
+      ...(patch.description !== undefined ? { description: patch.description.trim().slice(0, 200) } : {}),
+      memberIds: nextMemberIds,
+      ...(patch.caseRef !== undefined ? { caseRef: patch.caseRef.trim().slice(0, 60) || undefined } : {}),
+      ...(patch.archived !== undefined ? { archived: Boolean(patch.archived) } : {}),
+    };
+    const updated = [...all];
+    updated[idx] = next;
+    await writeSetting(GROUPS_KEY, updated, actor.id);
+    return next;
+  });
 }

@@ -292,6 +292,7 @@ export function InsideIntegrationsPanel({
           <Link
             href="/os"
             target="_blank"
+            rel="noopener noreferrer"
             className="h-9 px-3 rounded-xl bg-[#070E1A] text-[#D7B158] text-xs font-extrabold inline-flex items-center gap-1.5"
           >
             Open Betterway OS <ExternalLink size={12} />

@@ -86,7 +86,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
             : 'REJECTED';
       await db.from('payout_requests').update({ status: nextStatus }).eq('id', updated.reference_id);
     } else if (updated.reference_table === 'delete_bin_requests') {
-      if (updated.status === 'APPROVED') {
+      if (updated.status === 'OWNER_1_APPROVED') {
+        await db
+          .from('delete_bin_requests')
+          .update({ status: 'OWNER_1_APPROVED' })
+          .eq('id', updated.reference_id);
+      } else if (updated.status === 'APPROVED') {
         const { data: delReq } = await db
           .from('delete_bin_requests')
           .select('*')
@@ -104,7 +109,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
             if (docRow?.storage_path) {
               await db.storage.from('client-vault').remove([docRow.storage_path]).catch(() => undefined);
             }
-            await db.from('case_documents').delete().eq('id', delReq.entity_id);
+            const { error: delErr } = await db.from('case_documents').delete().eq('id', delReq.entity_id);
+            if (delErr) throw new Error(`Purge failed for case_documents: ${delErr.message}`);
           } else if (delReq.entity_table === 'mortgage_cases') {
             const { data: caseDocs } = await db
               .from('case_documents')
@@ -116,21 +122,33 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
             if (docPaths.length > 0) {
               await db.storage.from('client-vault').remove(docPaths).catch(() => undefined);
             }
-            await db.from('mortgage_cases').delete().eq('id', delReq.entity_id);
+            const { error: delErr } = await db.from('mortgage_cases').delete().eq('id', delReq.entity_id);
+            if (delErr) throw new Error(`Purge failed for mortgage_cases: ${delErr.message}`);
             await db
               .from('app_settings')
               .delete()
-              .in('key', [`bw_attachments:pipeline:${safeEid}`, `office:extras:page:pipeline:${safeEid}`])
+              .in('key', [
+                `bw_attachments:pipeline:${safeEid}`,
+                `office:extras:page:pipeline_cases:${safeEid}`,
+                `office:extras:page:pipeline:${safeEid}`,
+              ])
               .then(() => undefined, () => undefined);
           } else if (delReq.entity_table === 'leads') {
-            await db.from('leads').delete().eq('id', delReq.entity_id);
+            const { error: delErr } = await db.from('leads').delete().eq('id', delReq.entity_id);
+            if (delErr) throw new Error(`Purge failed for leads: ${delErr.message}`);
             await db
               .from('app_settings')
               .delete()
-              .in('key', [`bw_attachments:lead:${safeEid}`, `office:extras:page:crm:${safeEid}`])
+              .in('key', [
+                `bw_unified_lead:${safeEid}`,
+                `bw_attachments:lead:${safeEid}`,
+                `office:extras:page:crm_leads:${safeEid}`,
+                `office:extras:page:crm:${safeEid}`,
+              ])
               .then(() => undefined, () => undefined);
           } else if (delReq.entity_table === 'contacts') {
-            await db.from('contacts').delete().eq('id', delReq.entity_id);
+            const { error: delErr } = await db.from('contacts').delete().eq('id', delReq.entity_id);
+            if (delErr) throw new Error(`Purge failed for contacts: ${delErr.message}`);
             await db
               .from('app_settings')
               .delete()

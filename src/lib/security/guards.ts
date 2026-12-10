@@ -34,6 +34,7 @@ export const BLOCKED_UPLOAD_EXTENSIONS = new Set([
   'zsh',
   'hta',
   'jar',
+  'apk',
   'php',
   'phtml',
   'jsp',
@@ -44,8 +45,16 @@ export const BLOCKED_UPLOAD_EXTENSIONS = new Set([
   'htm',
   'xhtml',
   'shtml',
+  'mhtml',
+  'mht',
   'svg',
   'svgz',
+  'xml',
+  'xsl',
+  'xslt',
+  'xlsm',
+  'docm',
+  'pptm',
 ]);
 
 export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
@@ -63,7 +72,6 @@ export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
   'tiff',
   'xlsx',
   'xls',
-  'xlsm',
   'xlsb',
   'csv',
   'tsv',
@@ -81,7 +89,6 @@ export const ALLOWED_UPLOAD_EXTENSIONS = new Set([
   'txt',
   'md',
   'json',
-  'xml',
   'yaml',
   'yml',
   'zip',
@@ -126,7 +133,6 @@ export const ALLOWED_UPLOAD_MIMES = new Set([
   'image/tiff',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
-  'application/vnd.ms-excel.sheet.macroenabled.12',
   'text/csv',
   'text/tab-separated-values',
   'application/msword',
@@ -140,7 +146,6 @@ export const ALLOWED_UPLOAD_MIMES = new Set([
   'text/plain',
   'text/markdown',
   'application/json',
-  'application/xml',
   'application/zip',
   'application/x-rar-compressed',
   'application/x-7z-compressed',
@@ -289,16 +294,67 @@ export function sanitizeSafeImageDataUrl(raw: unknown): string | null {
   return null;
 }
 
+function normalizeUriValueForCheck(rawVal: string): string {
+  return rawVal
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex: string) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&#(\d+);?/g, (_, dec: string) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) && cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&colon;/gi, ':')
+    .replace(/&tab;/gi, '')
+    .replace(/&newline;/gi, '')
+    .replace(/[\u0000-\u0020]+/g, '')
+    .toLowerCase();
+}
+
+const DANGEROUS_HTML_TAGS =
+  'script|iframe|object|embed|applet|form|svg|math|style|link|meta|base|template|noscript';
+
 /**
- * Strips dangerous active HTML constructs (script/iframe/object/svg/style, event handlers, javascript:/data: URIs)
+ * Iteratively strips dangerous active HTML constructs (nested tags, comments, slash/newline-delimited
+ * event handlers, srcdoc, and entity/control-char obfuscated javascript:/vbscript:/data:text/* URIs)
  * before storing or rendering server-side rich text.
  */
 export function sanitizeSafeHtml(raw: unknown, maxLen = 60_000): string {
-  let html = String(raw ?? '').slice(0, maxLen);
-  html = html.replace(/<\s*(script|iframe|object|embed|applet|form|svg|math|style|link|meta|base)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
-  html = html.replace(/<\s*(script|iframe|object|embed|applet|form|svg|math|style|link|meta|base)[^>]*\/?>/gi, '');
-  html = html.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-  html = html.replace(/\s(href|src|xlink:href|action|formaction)\s*=\s*(["']?)\s*(?:javascript|vbscript|data\s*:\s*text\/html|data\s*:\s*image\/svg)/gi, ' $1=$2#blocked:');
+  let html = String(raw ?? '').slice(0, maxLen).replace(/\0/g, '');
+  const pairedTagRe = new RegExp(
+    `<\\s*(${DANGEROUS_HTML_TAGS})(?:[\\s/][^>]*)?>[\\s\\S]*?<\\s*\\/\\s*\\1\\s*>`,
+    'gi',
+  );
+  const singleTagRe = new RegExp(`<\\s*\\/?\\s*(?:${DANGEROUS_HTML_TAGS})(?:[\\s/][^>]*)?\\/?>`, 'gi');
+
+  for (let pass = 0; pass < 8; pass++) {
+    const prev = html;
+    html = html.replace(/<!--[\s\S]*?-->/g, '');
+    html = html.replace(pairedTagRe, '');
+    html = html.replace(singleTagRe, '');
+    // Strip slash-, whitespace-, or newline-delimited event handlers (`on*`) and `srcdoc` attributes
+    html = html.replace(/(?:[\s/]+)on[a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    html = html.replace(/(?:[\s/]+)srcdoc(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
+    // Neutralize entity-encoded or control-char-obfuscated dangerous URI schemes in link/media attributes
+    html = html.replace(
+      /([\s/]+)(href|src|xlink:href|action|formaction|poster|data)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (full, _sep: string, attr: string, dq?: string, sq?: string, bare?: string) => {
+        const val = dq ?? sq ?? bare ?? '';
+        const norm = normalizeUriValueForCheck(val);
+        if (
+          norm.startsWith('javascript:') ||
+          norm.startsWith('vbscript:') ||
+          norm.startsWith('data:text/') ||
+          norm.startsWith('data:image/svg') ||
+          norm.startsWith('data:application/')
+        ) {
+          return ` ${attr}="#blocked"`;
+        }
+        return full;
+      },
+    );
+    if (html === prev) break;
+  }
   return html.trim();
 }
 
@@ -334,6 +390,7 @@ export function isValidUaeIban(iban: string): boolean {
  * Extracts the client IP from headers that a trusted edge actually controls.
  * - `cf-connecting-ip` is honoured only when `BW_TRUST_CLOUDFLARE=true` (otherwise any client could forge it).
  * - AWS (Amplify / ECS behind one proxy): the right-most `x-forwarded-for` hop is the one the proxy appended.
+ * - `x-real-ip` is honoured only when `BW_TRUST_PROXY=true`.
  * This value feeds rate limits and the office Wi-Fi IP lock, so it must never come from a client-forgeable header.
  */
 /**
@@ -364,8 +421,10 @@ export function extractTrustedClientIp(req: Request): string {
     const parts = xff.split(',').map((s) => s.trim()).filter(Boolean);
     if (parts.length > 0) return parts[parts.length - 1];
   }
-  const realIp = req.headers.get('x-real-ip')?.trim();
-  if (realIp) return realIp;
+  if (process.env.BW_TRUST_PROXY === 'true') {
+    const realIp = req.headers.get('x-real-ip')?.trim();
+    if (realIp) return realIp;
+  }
   return '127.0.0.1';
 }
 

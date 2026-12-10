@@ -93,6 +93,65 @@ const APP_LABEL_MAP: Record<string, string> = {
 
 type StudioTab = 'themes' | 'fonts' | 'cards' | 'controls' | 'templates' | 'pins' | 'menu';
 
+const HEX_6_RE = /^#[0-9a-fA-F]{6}$/;
+
+function HexColorTextInput({
+  value,
+  ariaLabel,
+  onCommit,
+}: {
+  value: string;
+  ariaLabel: string;
+  onCommit: (hex: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(value);
+  }, [value, focused]);
+
+  const tryCommit = (raw: string) => {
+    const trimmed = raw.trim();
+    const normalized = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+    if (HEX_6_RE.test(normalized)) {
+      onCommit(normalized.toLowerCase());
+      setDraft(normalized.toLowerCase());
+      return true;
+    }
+    return false;
+  };
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      aria-label={`${ariaLabel} hex code`}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        if (HEX_6_RE.test(next.trim())) {
+          onCommit(next.trim().toLowerCase());
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        if (!tryCommit(draft)) {
+          setDraft(value);
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          if (!tryCommit(draft)) setDraft(value);
+          e.currentTarget.blur();
+        }
+      }}
+      className="w-20 h-7 px-2 rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] font-mono-num text-[11px] text-[var(--bw-ink)]"
+    />
+  );
+}
+
 export function CustomiseUiDrawer({
   open,
   onClose,
@@ -469,17 +528,16 @@ export function CustomiseUiDrawer({
                           aria-label={label}
                           className="size-7 rounded-md border border-[var(--bw-line-strong)] bg-[var(--bw-card)] cursor-pointer"
                         />
-                        <input
-                          type="text"
+                        <HexColorTextInput
                           value={config[field]}
-                          onChange={(e) =>
+                          ariaLabel={label}
+                          onCommit={(hex) =>
                             update({
                               presetId: 'custom',
-                              [field]: e.target.value,
+                              [field]: hex,
                               ...(isBg ? { useCustomBgSolid: true } : {}),
                             } as Partial<UiCustomConfig>)
                           }
-                          className="w-20 h-7 px-2 rounded-md border border-[var(--bw-line)] bg-[var(--bw-card)] font-mono-num text-[11px] text-[var(--bw-ink)]"
                         />
                       </div>
                     </div>
@@ -1286,7 +1344,7 @@ export function FloatingPinnedDock({
   return (
     <div
       ref={dockRef}
-      style={{ left: `min(${clampedX}%, calc(100vw - 12px))`, top: `${clampedY}%`, maxWidth: `calc(100vw - ${Math.max(24, clampedX)}px - 12px)` }}
+      style={{ left: `min(${clampedX}vw, calc(100vw - 16px))`, top: `${clampedY}%`, maxWidth: `calc(100vw - ${clampedX}vw - 16px)` }}
       className="fixed z-[65] no-print flex items-center gap-1.5 px-2.5 py-2 rounded-full bg-[#070e1a]/95 backdrop-blur-xl text-white border border-[#d7b158]/40 shadow-2xl overflow-x-auto"
       aria-label="Pinned Quick Options Dock"
     >

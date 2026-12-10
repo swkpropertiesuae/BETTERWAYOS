@@ -163,14 +163,14 @@ export function RoleAccessChecklistClient() {
       if (r.ok) {
         const d = (await r.json()) as RoleAccessApiResponse;
         setData(d);
-        if (!selectedStaffId && d.staffAccess.length > 0) {
-          setSelectedStaffId(d.staffAccess[0].id);
+        if (d.staffAccess.length > 0) {
+          setSelectedStaffId((prev) => prev || d.staffAccess[0].id);
         }
       }
     } finally {
       setLoading(false);
     }
-  }, [selectedStaffId]);
+  }, []);
 
   useEffect(() => {
     void loadState();
@@ -671,7 +671,7 @@ export function RoleAccessChecklistClient() {
                           setStaffRoleDraft(nextR);
                           setStaffPermDraft({ ...(data.rolePermissions[nextR] ?? {}) });
                         }}
-                        className="h-8 px-3 rounded-lg bg-white/10 border border-white/25 text-white text-xs font-bold outline-none"
+                        className="h-8 px-3 rounded-lg bg-[#0B2A22] border border-white/25 text-white text-xs font-bold outline-none"
                       >
                         {ALL_ROLES.map((r) => (
                           <option key={r} value={r} className="text-black">

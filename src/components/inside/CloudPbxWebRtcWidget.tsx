@@ -38,7 +38,14 @@ function loadScriptOnce(src: string): Promise<void> {
         return;
       }
       existing.addEventListener('load', () => resolve(), { once: true });
-      existing.addEventListener('error', () => reject(new Error('Could not load Betterway Cloud PBX browser softphone library.')), { once: true });
+      existing.addEventListener(
+        'error',
+        () => {
+          existing.remove();
+          reject(new Error('Could not load Betterway Cloud PBX browser softphone library.'));
+        },
+        { once: true },
+      );
       return;
     }
     const script = document.createElement('script');
@@ -48,9 +55,45 @@ function loadScriptOnce(src: string): Promise<void> {
       script.dataset.bwLoaded = '1';
       resolve();
     };
-    script.onerror = () => reject(new Error('Could not load Betterway Cloud PBX browser softphone library.'));
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Could not load Betterway Cloud PBX browser softphone library.'));
+    };
     document.body.appendChild(script);
   });
+}
+
+/**
+ * Cleanly stops any active browser WebRTC SIP user-agent, clears global boot state,
+ * and unmounts the floating softphone widget container (used on forceRefresh and logout).
+ */
+export function teardownCloudPbxWebRtc(): void {
+  if (typeof window === 'undefined') return;
+  const w = window as unknown as Record<string, unknown>;
+  const stopCandidate = (obj: unknown) => {
+    if (!obj || typeof obj !== 'object') return;
+    const rec = obj as Record<string, unknown>;
+    for (const method of ['terminateSessions', 'unregister', 'stop', 'disconnect', 'destroy']) {
+      if (typeof rec[method] === 'function') {
+        try {
+          (rec[method] as () => void)();
+        } catch {
+          /* ignore teardown errors from third-party widget runtime */
+        }
+      }
+    }
+  };
+  for (const key of ['ua', 'phone', 'webphone', 'zdrmWebrtcPhone', 'zdrmPhone', 'webrtcPhone']) {
+    const candidate = w[key];
+    stopCandidate(candidate);
+    if (candidate && typeof candidate === 'object') {
+      stopCandidate((candidate as Record<string, unknown>).ua);
+    }
+  }
+  window.__bwPbxActiveSip = undefined;
+  window.__bwPbxBootPromise = undefined;
+  const node = document.getElementById('zdrmWPhI');
+  if (node) node.remove();
 }
 
 /**
@@ -94,6 +137,9 @@ export async function bootCloudPbxWebRtc(options: { forceRefresh?: boolean } = {
 }> {
   if (typeof window === 'undefined') {
     return { configured: false, ok: false, error: 'Browser environment required.' };
+  }
+  if (options.forceRefresh) {
+    teardownCloudPbxWebRtc();
   }
   if (!options.forceRefresh && window.__bwPbxActiveSip && document.getElementById('zdrmWPhI')) {
     return { configured: true, ok: true, sipLogin: window.__bwPbxActiveSip };

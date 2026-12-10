@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SessionUser } from '@/lib/domain/types';
 import { maskPhoneForRole } from '@/lib/auth/masking';
+import { withSharedLock } from '@/lib/office/store';
 import type {
   AttachmentItem,
   TaskFollowUpChannel,
@@ -23,6 +24,17 @@ export function scopeAttachmentsKey(scope: string, entityId: string): string {
   const safeScope = scope.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'general';
   const safeEntity = entityId.replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, 96) || 'default';
   return `${SCOPE_ATT_PREFIX}${safeScope}:${safeEntity}`;
+}
+
+function taskMetaLockName(taskId: string): string {
+  const safeTask = String(taskId || '').replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, 80);
+  return `task_meta_${safeTask}`;
+}
+
+function scopeAttLockName(scope: string, entityId: string): string {
+  const safeScope = scope.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'general';
+  const safeEntity = entityId.replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, 80) || 'default';
+  return `bw_att_${safeScope}_${safeEntity}`;
 }
 
 export function defaultTaskMeta(taskId: string, status?: string): TaskMetaRecord {
@@ -80,6 +92,27 @@ export async function saveTaskMeta(
   );
   if (error) throw new Error(error.message);
   return meta;
+}
+
+export async function patchTaskContactMeta(
+  db: SupabaseClient,
+  taskId: string,
+  patch: { contactName?: string; contactPhone?: string },
+  updatedBy: string,
+): Promise<void> {
+  const nameClean = patch.contactName?.trim();
+  const phoneClean = patch.contactPhone?.trim();
+  const isMaskedPhone = Boolean(phoneClean && /[•*]/.test(phoneClean));
+  if (!nameClean && (!phoneClean || isMaskedPhone)) return;
+  await withSharedLock(taskMetaLockName(taskId), async () => {
+    const existing = await getTaskMeta(db, taskId);
+    const updated: TaskMetaRecord = {
+      ...existing,
+      ...(nameClean ? { contactName: nameClean } : {}),
+      ...(phoneClean && !isMaskedPhone ? { contactPhone: phoneClean } : {}),
+    };
+    await saveTaskMeta(db, updated, updatedBy);
+  });
 }
 
 export async function hydrateTasksWithMeta<T extends { id: string; status?: string }>(
@@ -151,27 +184,6 @@ export async function hydrateTasksWithMeta<T extends { id: string; status?: stri
   });
 }
 
-const scopeMutexMap = new Map<string, Promise<unknown>>();
-
-async function withScopeLock<T>(lockKey: string, fn: () => Promise<T>): Promise<T> {
-  const prev = scopeMutexMap.get(lockKey) ?? Promise.resolve();
-  let release!: () => void;
-  const current = new Promise<void>((res) => {
-    release = res;
-  });
-  const chained = prev.then(() => current, () => current);
-  scopeMutexMap.set(lockKey, chained);
-  await prev.catch(() => undefined);
-  try {
-    return await fn();
-  } finally {
-    release();
-    if (scopeMutexMap.get(lockKey) === chained) {
-      scopeMutexMap.delete(lockKey);
-    }
-  }
-}
-
 export async function appendTaskFollowUp(
   db: SupabaseClient,
   taskId: string,
@@ -189,7 +201,7 @@ export async function appendTaskFollowUp(
     bankName?: string;
   },
 ): Promise<{ meta: TaskMetaRecord; entry: TaskFollowUpEntry; deduplicated?: boolean }> {
-  return withScopeLock(taskMetaKey(taskId), async () => {
+  return withSharedLock(taskMetaLockName(taskId), async () => {
     const existing = await getTaskMeta(db, taskId);
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
@@ -206,7 +218,8 @@ export async function appendTaskFollowUp(
       latest.note === trimmedNote &&
       nowMs - new Date(latest.createdAt).getTime() < 30_000
     ) {
-      return { meta: existing, entry: latest, deduplicated: true };
+      const maskedExisting = await getTaskMeta(db, taskId, undefined, user);
+      return { meta: maskedExisting, entry: latest, deduplicated: true };
     }
 
     const entry: TaskFollowUpEntry = {
@@ -243,7 +256,8 @@ export async function appendTaskFollowUp(
     };
 
     await saveTaskMeta(db, updated, user.id);
-    return { meta: updated, entry };
+    const maskedMeta = await getTaskMeta(db, taskId, undefined, user);
+    return { meta: maskedMeta, entry };
   });
 }
 
@@ -253,7 +267,7 @@ export async function syncTaskStatusToMeta(
   nextStatus: string,
   userId: string,
 ): Promise<void> {
-  await withScopeLock(taskMetaKey(taskId), async () => {
+  await withSharedLock(taskMetaLockName(taskId), async () => {
     const key = taskMetaKey(taskId);
     const { data } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
     if (!data?.value || typeof data.value !== 'object') return;
@@ -273,7 +287,7 @@ export async function syncTaskStatusToMeta(
 }
 
 export async function purgeTaskArtifacts(db: SupabaseClient, taskId: string): Promise<void> {
-  await withScopeLock(taskMetaKey(taskId), async () => {
+  await withSharedLock(taskMetaLockName(taskId), async () => {
     const meta = await getTaskMeta(db, taskId).catch(() => null);
     const byBucket = new Map<string, string[]>();
     const collectPath = (sp?: string | null) => {
@@ -336,8 +350,8 @@ export async function saveScopeAttachments(
   newItems: AttachmentItem[],
   userId: string,
 ): Promise<AttachmentItem[]> {
-  const lockKey = scope === 'task' ? taskMetaKey(entityId) : scopeAttachmentsKey(scope, entityId);
-  return withScopeLock(lockKey, async () => {
+  const lockName = scope === 'task' ? taskMetaLockName(entityId) : scopeAttLockName(scope, entityId);
+  return withSharedLock(lockName, async () => {
     if (scope === 'task') {
       const meta = await getTaskMeta(db, entityId);
       const existingIds = new Set(meta.attachments.map((a) => a.id));
@@ -369,8 +383,8 @@ export async function deleteScopeAttachment(
   attachmentId: string,
   userId: string,
 ): Promise<AttachmentItem[]> {
-  const lockKey = scope === 'task' ? taskMetaKey(entityId) : scopeAttachmentsKey(scope, entityId);
-  return withScopeLock(lockKey, async () => {
+  const lockName = scope === 'task' ? taskMetaLockName(entityId) : scopeAttLockName(scope, entityId);
+  return withSharedLock(lockName, async () => {
     if (scope === 'task') {
       const meta = await getTaskMeta(db, entityId);
       const next = meta.attachments.filter((a) => a.id !== attachmentId);

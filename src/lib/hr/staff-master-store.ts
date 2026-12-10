@@ -821,17 +821,32 @@ export function sanitizeStaffForViewer(record: StaffHrMasterRecord, viewer: Sess
 
   return {
     ...record,
-    // Redact confidential personal IDs & compensation from non-HR peers
+    // Redact confidential personal IDs, demographics, leaves, targets & compensation from non-HR peers
+    dateOfBirth: canSeeFullHr ? record.dateOfBirth : '',
+    maritalStatus: canSeeFullHr ? record.maritalStatus : 'Other',
+    bloodGroup: canSeeFullHr ? record.bloodGroup : '',
     passportNo: canSeeFullHr ? record.passportNo : 'Restricted (HR/Owner)',
     emiratesIdNo: canSeeFullHr ? record.emiratesIdNo : 'Restricted (HR/Owner)',
+    visaUidNo: canSeeFullHr ? record.visaUidNo : 'Restricted',
     visaNumber: canSeeFullHr ? record.visaNumber : 'Restricted',
     mohreLabourCardNo: canSeeFullHr ? record.mohreLabourCardNo : 'Restricted',
+    mohreContractNo: canSeeFullHr ? record.mohreContractNo : 'Restricted',
+    medicalPolicyNo: canSeeFullHr ? record.medicalPolicyNo : 'Restricted',
+    iloeCertNo: canSeeFullHr ? record.iloeCertNo : 'Restricted',
     personalEmail: canSeeFullHr ? record.personalEmail : '',
     uaeAddress: canSeeFullHr ? record.uaeAddress : 'Dubai, UAE',
     homeCountryAddress: canSeeFullHr ? record.homeCountryAddress : 'Restricted',
     emergencyContact: canSeeFullHr
       ? record.emergencyContact
       : { name: 'HR File Only', relationship: '—', phone: 'Restricted', alternatePhone: '', homeCountryContact: '' },
+    monthlyTargetAed: canSeeFullHr ? record.monthlyTargetAed : 0,
+    commissionSplitPct: canSeeFullHr ? record.commissionSplitPct : 0,
+    sickLeaveTakenDays: canSeeFullHr ? record.sickLeaveTakenDays : 0,
+    emergencyLeaveTakenDays: canSeeFullHr ? record.emergencyLeaveTakenDays : 0,
+    unpaidLeaveTakenDays: canSeeFullHr ? record.unpaidLeaveTakenDays : 0,
+    lastLeaveSummary: canSeeFullHr ? record.lastLeaveSummary : '',
+    hrDocuments: canSeeFullHr ? record.hrDocuments : [],
+    permissionOverrides: canSeeFullHr ? record.permissionOverrides : {},
     basicSalaryAed: undefined,
     housingAllowanceAed: undefined,
     transportAllowanceAed: undefined,
@@ -855,6 +870,7 @@ export function sanitizeStaffForViewer(record: StaffHrMasterRecord, viewer: Sess
 export async function listStaffHrRecords(viewer: SessionUser) {
   const [all, access] = await Promise.all([loadAllStaffRaw(), loadRoleAccessRaw()]);
   const sanitized = all.map((r) => {
+    const canSeeFullHr = canManageStaffHr(viewer) || viewer.id === r.id;
     const safe = sanitizeStaffForViewer(r, viewer);
     const effective = resolveEffectivePermissions(r.role, access.rolePermissions, r.permissionOverrides);
     const grantedCount = PERMISSION_CATALOG.filter((p) => effective[p.key]).length;
@@ -863,15 +879,17 @@ export async function listStaffHrRecords(viewer: SessionUser) {
     const docsVerified = docsApplicable.filter((d) => d.status === 'Verified').length;
     return {
       ...safe,
-      effectivePermissions: effective,
-      grantedPermissionsCount: grantedCount,
+      effectivePermissions: canSeeFullHr ? effective : ({} as Record<PermissionKey, boolean>),
+      grantedPermissionsCount: canSeeFullHr ? grantedCount : 0,
       totalPermissionsCount: PERMISSION_CATALOG.length,
-      overrideCount: Object.keys(r.permissionOverrides ?? {}).length,
-      expiryAlerts,
-      hasUrgentExpiry: expiryAlerts.some((a) => a.severity === 'EXPIRED' || a.severity === 'EXPIRING_30D' || a.severity === 'EXPIRING_60D'),
-      hrDocVerifiedCount: docsVerified,
-      hrDocApplicableCount: docsApplicable.length,
-      hrDocCompletionPct: docsApplicable.length > 0 ? Math.round((docsVerified / docsApplicable.length) * 100) : 100,
+      overrideCount: canSeeFullHr ? Object.keys(r.permissionOverrides ?? {}).length : 0,
+      expiryAlerts: canSeeFullHr ? expiryAlerts : [],
+      hasUrgentExpiry: canSeeFullHr
+        ? expiryAlerts.some((a) => a.severity === 'EXPIRED' || a.severity === 'EXPIRING_30D' || a.severity === 'EXPIRING_60D')
+        : false,
+      hrDocVerifiedCount: canSeeFullHr ? docsVerified : 0,
+      hrDocApplicableCount: canSeeFullHr ? docsApplicable.length : 0,
+      hrDocCompletionPct: canSeeFullHr && docsApplicable.length > 0 ? Math.round((docsVerified / docsApplicable.length) * 100) : canSeeFullHr ? 100 : 0,
     };
   });
 
@@ -1252,6 +1270,111 @@ export interface UpdateStaffHrPatch {
   addHrNote?: Omit<StaffHrLogEntry, 'id'>;
 }
 
+const PROFILE_KEYS = [
+  'fullName',
+  'nameAr',
+  'email',
+  'personalEmail',
+  'phone',
+  'whatsapp',
+  'sipExtension',
+  'dateOfBirth',
+  'gender',
+  'maritalStatus',
+  'nationality',
+  'bloodGroup',
+  'uaeAddress',
+  'homeCountryAddress',
+  'role',
+  'designation',
+  'department',
+  'reportingManager',
+  'workBranch',
+  'employmentType',
+  'employmentStatus',
+  'joinDate',
+  'probationEndDate',
+  'confirmationDate',
+  'contractType',
+  'contractStartDate',
+  'contractExpiryDate',
+  'noticePeriodDays',
+  'workShift',
+  'weeklyOff',
+  'fieldVisitEligible',
+  'monthlyTargetAed',
+  'commissionSplitPct',
+] as const;
+
+const IMMIGRATION_KEYS = [
+  'passportNo',
+  'passportCountry',
+  'passportIssueDate',
+  'passportExpiryDate',
+  'emiratesIdNo',
+  'emiratesIdIssueDate',
+  'emiratesIdExpiryDate',
+  'visaUidNo',
+  'visaNumber',
+  'visaSponsor',
+  'visaIssueDate',
+  'visaExpiryDate',
+  'mohreLabourCardNo',
+  'mohreContractNo',
+  'labourCardExpiryDate',
+  'medicalInsuranceProvider',
+  'medicalPolicyNo',
+  'medicalTier',
+  'medicalExpiryDate',
+  'iloeCertNo',
+  'iloeExpiryDate',
+  'reraBrokerCardNo',
+  'reraCardExpiryDate',
+] as const;
+
+const COMPENSATION_KEYS = [
+  'basicSalaryAed',
+  'housingAllowanceAed',
+  'transportAllowanceAed',
+  'phoneAllowanceAed',
+  'otherAllowanceAed',
+  'fixedDeductionsAed',
+  'annualAirfareAed',
+  'airfareCycle',
+  'leaveSalaryEligible',
+  'bankName',
+  'accountHolderName',
+  'iban',
+  'wpsRoutingCode',
+  'paymentMode',
+] as const;
+
+const LEAVE_KEYS = [
+  'annualLeaveQuotaDays',
+  'annualLeaveTakenDays',
+  'sickLeaveTakenDays',
+  'emergencyLeaveTakenDays',
+  'unpaidLeaveTakenDays',
+  'lastLeaveSummary',
+] as const;
+
+const EMERGENCY_CONTACT_KEYS = ['name', 'relationship', 'phone', 'alternatePhone', 'homeCountryContact'] as const;
+
+function pickAllowedFields<T extends object, K extends keyof T>(
+  raw: unknown,
+  allowedKeys: readonly K[],
+): Partial<Pick<T, K>> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const src = raw as Record<string, unknown>;
+  const out: Partial<Pick<T, K>> = {};
+  for (const key of allowedKeys) {
+    if (Object.prototype.hasOwnProperty.call(src, key as string) && src[key as string] !== undefined) {
+      out[key] = src[key as string] as T[K];
+    }
+  }
+  return out;
+}
+
 async function updateStaffHrRecordUnlocked(
   actor: SessionUser,
   staffId: string,
@@ -1265,39 +1388,59 @@ async function updateStaffHrRecordUnlocked(
   if (idx < 0) throw new Error('NOT_FOUND: Staff HR record not found.');
 
   const current = all[idx];
-  if (patch.compensation && actor.role !== 'OWNER' && actor.role !== 'HR_MANAGER') {
+  if (patch.compensation !== undefined && actor.role !== 'OWNER' && actor.role !== 'HR_MANAGER') {
     throw new Error('FORBIDDEN: Only Owners or HR Manager can edit compensation, allowances, and WPS bank details.');
   }
-  if (patch.profile?.role && patch.profile.role !== current.role) {
-    if (!canManageRoleAccess(actor)) {
-      throw new Error('FORBIDDEN: Only Owners or Office Admin can change a staff member role.');
+
+  const safeProfile = pickAllowedFields<StaffHrMasterRecord, (typeof PROFILE_KEYS)[number]>(patch.profile, PROFILE_KEYS);
+  const safeImmigration = pickAllowedFields<StaffHrMasterRecord, (typeof IMMIGRATION_KEYS)[number]>(
+    patch.immigration,
+    IMMIGRATION_KEYS,
+  );
+  const safeCompensation =
+    actor.role === 'OWNER' || actor.role === 'HR_MANAGER'
+      ? pickAllowedFields<StaffHrMasterRecord, (typeof COMPENSATION_KEYS)[number]>(patch.compensation, COMPENSATION_KEYS)
+      : {};
+  const safeLeaves = pickAllowedFields<StaffHrMasterRecord, (typeof LEAVE_KEYS)[number]>(patch.leaves, LEAVE_KEYS);
+  const safeEmergency = pickAllowedFields<StaffHrMasterRecord['emergencyContact'], (typeof EMERGENCY_CONTACT_KEYS)[number]>(
+    patch.emergencyContact,
+    EMERGENCY_CONTACT_KEYS,
+  );
+
+  if (safeProfile.role !== undefined) {
+    if (!ALL_ROLES.includes(safeProfile.role)) {
+      throw new Error('BAD_REQUEST: Invalid corporate role selected.');
     }
-    if ((current.role === 'OWNER' || patch.profile.role === 'OWNER') && actor.role !== 'OWNER') {
-      throw new Error('FORBIDDEN: Only Owners can assign or modify the Owner role.');
+    if (safeProfile.role !== current.role) {
+      if (!canManageRoleAccess(actor)) {
+        throw new Error('FORBIDDEN: Only Owners or Office Admin can change a staff member role.');
+      }
+      if ((current.role === 'OWNER' || safeProfile.role === 'OWNER') && actor.role !== 'OWNER') {
+        throw new Error('FORBIDDEN: Only Owners can assign or modify the Owner role.');
+      }
     }
   }
 
-  let nextProfilePatch = patch.profile;
-  if (patch.profile?.email !== undefined) {
-    const normalizedEmail = clampString(patch.profile.email, 160).toLowerCase();
+  if (safeProfile.email !== undefined) {
+    const normalizedEmail = clampString(safeProfile.email, 160).toLowerCase();
     if (!normalizedEmail || !normalizedEmail.includes('@')) {
       throw new Error('BAD_REQUEST: Valid official Betterway email is required.');
     }
     if (all.some((r) => r.id !== staffId && r.email.toLowerCase() === normalizedEmail)) {
       throw new Error('CONFLICT: Another staff record already uses this email address.');
     }
-    nextProfilePatch = { ...patch.profile, email: normalizedEmail };
+    safeProfile.email = normalizedEmail;
   }
 
   const nowIso = new Date().toISOString();
   const next: StaffHrMasterRecord = {
     ...current,
-    ...(nextProfilePatch ?? {}),
-    ...(patch.immigration ?? {}),
-    ...(patch.compensation ?? {}),
-    ...(patch.leaves ?? {}),
+    ...safeProfile,
+    ...safeImmigration,
+    ...safeCompensation,
+    ...safeLeaves,
     emergencyContact: patch.emergencyContact
-      ? { ...current.emergencyContact, ...patch.emergencyContact }
+      ? { ...current.emergencyContact, ...safeEmergency }
       : { ...current.emergencyContact },
     hrDocuments: current.hrDocuments.map((d) => ({ ...d })),
     assetsIssued: [...current.assetsIssued],
@@ -1677,5 +1820,5 @@ export function updateRolePermissionsChecklist(...args: Parameters<typeof update
 
 /** Serialised across server instances: see withSharedLock. */
 export function updateStaffAccessOverrides(...args: Parameters<typeof updateStaffAccessOverridesUnlocked>): ReturnType<typeof updateStaffAccessOverridesUnlocked> {
-  return withSharedLock('role_access', () => updateStaffAccessOverridesUnlocked(...args));
+  return withSharedLock('staff_master', () => updateStaffAccessOverridesUnlocked(...args));
 }

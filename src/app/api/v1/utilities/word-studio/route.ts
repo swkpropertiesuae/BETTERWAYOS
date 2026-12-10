@@ -6,7 +6,7 @@ import { createOwnerApproval, logAudit } from '@/lib/auth/approvals';
 import { scrubPiiForLlm } from '@/lib/ai/pii-shield';
 import { clampString } from '@/lib/security/guards';
 import { DOCUMENT_STUDIO_TEMPLATES, type DocumentStudioTemplate } from '@/lib/domain/document-studio-templates';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 
 const CUSTOM_TPL_KEY = 'document_studio_custom_templates';
 
@@ -69,36 +69,42 @@ export async function POST(req: Request) {
       if (!title || !bodyTemplate) {
         return NextResponse.json({ error: 'Template title and body are required.' }, { status: 400 });
       }
-      const existing = await readSetting<DocumentStudioTemplate[]>(CUSTOM_TPL_KEY, []);
-      const list = Array.isArray(existing) ? existing : [];
-      const existingSameTitle = list.find((t) => t.title.trim().toLowerCase() === title.trim().toLowerCase());
-      if (existingSameTitle) {
-        const updatedTpl: DocumentStudioTemplate = {
-          ...existingSameTitle,
-          category: clampString(body.category || existingSameTitle.category || 'Company Ops, DSA & Finance', 80),
-          categoryId: (body.categoryId || existingSameTitle.categoryId || 'company_ops_dsa') as DocumentStudioTemplate['categoryId'],
-          stageTag: clampString(body.stageTag || existingSameTitle.stageTag || 'Custom Template', 40),
-          audience: (body.audience || existingSameTitle.audience || 'Client') as DocumentStudioTemplate['audience'],
+      const saved = await withSharedLock('document_studio_custom_templates', async () => {
+        const existing = await readSetting<DocumentStudioTemplate[]>(CUSTOM_TPL_KEY, []);
+        const list = Array.isArray(existing) ? existing : [];
+        const existingSameTitle = list.find((t) => t.title.trim().toLowerCase() === title.trim().toLowerCase());
+        if (existingSameTitle) {
+          const updatedTpl: DocumentStudioTemplate = {
+            ...existingSameTitle,
+            category: clampString(body.category || existingSameTitle.category || 'Company Ops, DSA & Finance', 80),
+            categoryId: (body.categoryId || existingSameTitle.categoryId || 'company_ops_dsa') as DocumentStudioTemplate['categoryId'],
+            stageTag: clampString(body.stageTag || existingSameTitle.stageTag || 'Custom Template', 40),
+            audience: (body.audience || existingSameTitle.audience || 'Client') as DocumentStudioTemplate['audience'],
+            body_template: bodyTemplate,
+          };
+          const nextList = [updatedTpl, ...list.filter((t) => t.code !== existingSameTitle.code)].slice(0, 60);
+          await writeSetting(CUSTOM_TPL_KEY, nextList, auth.user.id);
+          return { template: updatedTpl, updated: true as const };
+        }
+        const code = `BW-CUSTOM-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+        const newTpl: DocumentStudioTemplate = {
+          id: `custom-${Date.now()}`,
+          code,
+          title,
+          category: clampString(body.category || 'Company Ops, DSA & Finance', 80),
+          categoryId: (body.categoryId || 'company_ops_dsa') as DocumentStudioTemplate['categoryId'],
+          stageTag: clampString(body.stageTag || 'Custom Template', 40),
+          audience: (body.audience || 'Client') as DocumentStudioTemplate['audience'],
+          status: 'Active',
           body_template: bodyTemplate,
         };
-        const nextList = [updatedTpl, ...list.filter((t) => t.code !== existingSameTitle.code)].slice(0, 60);
-        await writeSetting(CUSTOM_TPL_KEY, nextList, auth.user.id);
-        return NextResponse.json({ ok: true, template: updatedTpl, updated: true });
-      }
-      const code = `BW-CUSTOM-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-      const newTpl: DocumentStudioTemplate = {
-        id: `custom-${Date.now()}`,
-        code,
-        title,
-        category: clampString(body.category || 'Company Ops, DSA & Finance', 80),
-        categoryId: (body.categoryId || 'company_ops_dsa') as DocumentStudioTemplate['categoryId'],
-        stageTag: clampString(body.stageTag || 'Custom Template', 40),
-        audience: (body.audience || 'Client') as DocumentStudioTemplate['audience'],
-        status: 'Active',
-        body_template: bodyTemplate,
-      };
-      await writeSetting(CUSTOM_TPL_KEY, [newTpl, ...list].slice(0, 60), auth.user.id);
-      return NextResponse.json({ ok: true, template: newTpl }, { status: 201 });
+        await writeSetting(CUSTOM_TPL_KEY, [newTpl, ...list].slice(0, 60), auth.user.id);
+        return { template: newTpl, updated: false as const };
+      });
+      return NextResponse.json(
+        { ok: true, template: saved.template, ...(saved.updated ? { updated: true } : {}) },
+        { status: saved.updated ? 200 : 201 },
+      );
     }
     if (body.kind === 'translate') {
       const lang = clampString(body.targetLang || 'ar', 8).toLowerCase();

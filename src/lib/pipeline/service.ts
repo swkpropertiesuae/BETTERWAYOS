@@ -205,6 +205,8 @@ export async function createMortgageCaseWithVault(
     existingEmisAed?: number;
     cardLimitsAed?: number;
     borrowerAge?: number;
+    isFirstHome?: boolean;
+    isOffPlan?: boolean;
     primaryBankKey?: string;
     advisorId?: string;
     partnerAgency?: string;
@@ -252,6 +254,13 @@ export async function createMortgageCaseWithVault(
 
   const profile: BorrowerProfileType = input.borrowerProfile || 'salaried';
   const residency = input.residencyStatus || (profile === 'non_resident' ? 'non_resident' : 'expat_resident');
+  const borrowerAge = Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 1, max: 95 }));
+  const mortgageTypeClean = clampString(input.mortgageType || 'Resale Purchase (Secondary)', 80);
+  const isFirstHome = input.isFirstHome ?? true;
+  const isOffPlan =
+    input.isOffPlan ??
+    (mortgageTypeClean === 'Off-Plan Finance' || mortgageTypeClean.toLowerCase().includes('off-plan'));
+
   const math = calculateCbuaeEligibility({
     propertyPriceAed,
     monthlyIncomeAed,
@@ -259,8 +268,9 @@ export async function createMortgageCaseWithVault(
     creditCardLimitsAed: parseFiniteNumber(input.cardLimitsAed, { fallback: 0, min: 0, max: 20_000_000 }),
     residency,
     borrowerProfile: profile,
-    ageYears: Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 21, max: 75 })),
-    isFirstHome: true,
+    ageYears: borrowerAge,
+    isFirstHome,
+    isOffPlan,
     requestedLoanAed,
   });
 
@@ -276,7 +286,7 @@ export async function createMortgageCaseWithVault(
       borrower_email: clampString(input.borrowerEmail, 160),
       residency_status: residency,
       borrower_profile: profile,
-      mortgage_type: clampString(input.mortgageType || 'Resale Purchase (Secondary)', 80),
+      mortgage_type: mortgageTypeClean,
       stage_code: '01_ENQUIRY',
       emirate: clampString(input.emirate || 'Dubai', 40),
       community: clampString(input.community, 120),
@@ -288,7 +298,7 @@ export async function createMortgageCaseWithVault(
       monthly_income_aed: monthlyIncomeAed,
       existing_emis_aed: parseFiniteNumber(input.existingEmisAed, { fallback: 0, min: 0, max: 5_000_000 }),
       card_limits_aed: parseFiniteNumber(input.cardLimitsAed, { fallback: 0, min: 0, max: 20_000_000 }),
-      borrower_age: Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 21, max: 75 })),
+      borrower_age: borrowerAge,
       ltv_pct: math.actualLtvPct,
       dbr_pct: math.stressedDbrPct,
       primary_bank_key: clampString(input.primaryBankKey || 'emirates-nbd', 40),
@@ -382,9 +392,13 @@ export async function advanceMortgageStage(
       updated_at: new Date().toISOString(),
     })
     .eq('id', caseId)
+    .eq('stage_code', existing.stage_code)
     .select('*')
-    .single();
-  if (error || !updated) throw new Error(error?.message || 'Stage update failed');
+    .maybeSingle();
+  if (error) throw new Error(error.message || 'Stage update failed');
+  if (!updated) {
+    throw new Error('CONFLICT: Case stage was updated concurrently by another user. Refresh and try again.');
+  }
 
   await logAudit(actor, 'mortgage_cases', caseId, 'STAGE_ADVANCED', {
     from: existing.stage_code,
@@ -417,26 +431,21 @@ export async function createCaseVaultUploadUrl(docId: string, fileName: string, 
   if (!isAllowedUploadFileName(safeName)) {
     throw new Error('UNSUPPORTED_FILE_TYPE: Only PDF, JPG, PNG, WEBP, Excel, CSV, Word, or TXT files are permitted in the vault.');
   }
-  const previousPath = doc.storage_path ? String(doc.storage_path) : '';
   const storagePath = `${mc?.case_code || doc.case_id}/${doc.id}-${Date.now()}-${safeName}`;
   const { data: signed, error: signErr } = await db.storage.from('client-vault').createSignedUploadUrl(storagePath);
   if (signErr || !signed) throw new Error(`Storage signed URL error: ${signErr?.message}`);
 
+  // Do NOT delete previousPath or prematurely mark status='Uploaded' before the client PUT actually succeeds.
   await db
     .from('case_documents')
     .update({
       storage_path: storagePath,
       file_name: safeName,
-      status: 'Uploaded',
       uploaded_by: actor.name,
       document_date: todayDubaiIso(),
       updated_at: new Date().toISOString(),
     })
     .eq('id', docId);
-
-  if (previousPath && previousPath !== storagePath) {
-    await db.storage.from('client-vault').remove([previousPath]).catch(() => undefined);
-  }
 
   const vaultId = `VLT-${String(doc.id).replace(/[^a-zA-Z0-9]/g, '').toUpperCase()}`;
   await db.from('master_vault_index').upsert(

@@ -130,7 +130,12 @@ export function ColdCallingDesk({ view }: { view: 'sheet' | 'followups' }) {
     void load();
   }, [load]);
 
-  const today = payload?.todayDubai || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+  const [clientToday, setClientToday] = useState('');
+  useEffect(() => {
+    setClientToday(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()));
+  }, []);
+
+  const today = payload?.todayDubai || clientToday;
 
   const filteredRows = useMemo(() => {
     const base = view === 'followups' ? (payload?.followUps ?? []) : (payload?.rows ?? []);

@@ -5,6 +5,7 @@ import type { SessionUser, UserRole } from '@/lib/domain/types';
 import { OFFICIAL_ROSTER, toSessionUser } from '@/lib/domain/staff';
 import { DEMO_SANDBOX_CREDENTIALS, DEMO_SANDBOX_USER, isDemoAccountEnabled } from '@/lib/demo/demo-sandbox';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 
 export const SESSION_COOKIE_NAME = 'bw_os_session';
 // 24h sessions: limits the replay window of a stolen cookie (tokens are stateless and cannot be revoked server-side).
@@ -130,8 +131,8 @@ export async function getCurrentSessionUser(): Promise<SessionUser | null> {
     .maybeSingle();
 
   if (!data) return null;
-  // Sessions opened before the latest password change or reset are over.
-  if (payload.pv && payload.pv !== passwordFingerprint(data.password_hash)) return null;
+  // Sessions opened before the latest password change or reset (or missing a password fingerprint) are rejected.
+  if (data.password_hash && (!payload.pv || payload.pv !== passwordFingerprint(data.password_hash))) return null;
   const { password_hash: _ignored, ...profile } = data;
   void _ignored;
   return toSessionUser(profile);
@@ -148,14 +149,38 @@ export async function readCurrentSessionToken(): Promise<{ raw: string; payload:
 }
 
 /** Same as signSessionForUser, looking up the password fingerprint itself (QR sign-in, password change). */
-export async function signSessionForSessionUser(user: SessionUser): Promise<string> {
+export async function signSessionForSessionUser(
+  user: SessionUser,
+  existingPv?: string,
+): Promise<string> {
   let passwordHash: string | null = null;
+  const sharedDb = usesSharedDatabase();
   try {
     const db = await getSupabaseAdmin();
-    const { data } = await db.from('users').select('password_hash').eq('id', user.id).maybeSingle();
+    const { data, error } = await db.from('users').select('password_hash').eq('id', user.id).maybeSingle();
+    if (error) throw new Error(error.message);
     passwordHash = (data?.password_hash as string | undefined) ?? null;
-  } catch {
+  } catch (err) {
+    if (sharedDb) {
+      if (existingPv) {
+        return signSessionToken({
+          userId: user.id,
+          role: user.role,
+          email: user.email,
+          pv: existingPv,
+        });
+      }
+      throw err;
+    }
     /* offline dev: no fingerprint */
+  }
+  if (!passwordHash && existingPv) {
+    return signSessionToken({
+      userId: user.id,
+      role: user.role,
+      email: user.email,
+      pv: existingPv,
+    });
   }
   return signSessionForUser({ id: user.id, role: user.role, email: user.email, password_hash: passwordHash });
 }

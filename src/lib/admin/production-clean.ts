@@ -2,14 +2,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { OFFICIAL_OFFICE_WIFI } from '@/lib/attendance/office-network';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 
 /**
  * Operational tables wiped during a Commercial Production Clean Reset.
  * Ordered child-first to satisfy foreign-key constraints.
- * NEVER touches `users` (staff & owner accounts/passwords), `hr_staff_compliance`,
- * `office_branches`, `banks`, `communities`, `developers`, or `roles_permissions`.
+ * NEVER touches `users` (staff & owner accounts/passwords), `audit_events` (immutable audit ledger),
+ * `hr_staff_compliance`, `office_branches`, `banks`, `communities`, `developers`, or `roles_permissions`.
  */
 export const OPERATIONAL_TABLES_TO_CLEAN: readonly string[] = [
   'case_documents',
@@ -47,11 +48,11 @@ export const OPERATIONAL_TABLES_TO_CLEAN: readonly string[] = [
   'mortgage_cases',
   'leads',
   'contacts',
-  'audit_events',
 ] as const;
 
 export const PROTECTED_STAFF_AND_MASTER_TABLES: readonly string[] = [
   'users',
+  'audit_events',
   'hr_staff_compliance',
   'office_branches',
   'roles_permissions',
@@ -79,14 +80,21 @@ const OPERATIONAL_SETTING_EXACT_KEYS = [
   'office:commissions',
   'office:warnings',
   'office:notes',
+  'zadarma_active_calls',
+  'zadarma_cdr_log',
 ];
 
 const OPERATIONAL_SETTING_PREFIXES = [
   'case_login:',
   'bw_unified_lead:',
   'bw_cold_call:',
+  'bw_vault_lead:',
   'task_meta:',
   'bw_attachments:',
+  'partner_account:',
+  'lock:',
+  'login_fail:',
+  'chat_typing:',
   'office:exp_claim:',
   'office:cmp_expense:',
   'office:petty_cash:',
@@ -141,7 +149,7 @@ export async function runProductionCleanReset(): Promise<ProductionCleanReport> 
   const skippedTables: Array<{ table: string; reason: string }> = [];
   let clearedSettingKeysCount = 0;
 
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (usesSharedDatabase()) {
     const db = await getSupabaseAdmin();
 
     for (const table of OPERATIONAL_TABLES_TO_CLEAN) {

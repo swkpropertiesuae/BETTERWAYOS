@@ -305,7 +305,7 @@ html[dir='rtl'] .font-display {
   select,
   textarea {
     accent-color: var(--bw-primary);
-    background-color: var(--bw-card);
+    background-color: var(--bw-input-bg-custom, var(--bw-card));
     color: var(--bw-ink);
     border-radius: var(--bw-input-radius, 10px);
   }
@@ -315,7 +315,7 @@ html[dir='rtl'] .font-display {
   }
   select option,
   select optgroup {
-    background-color: var(--bw-card);
+    background-color: var(--bw-input-bg-custom, var(--bw-card));
     color: var(--bw-ink);
   }
 }
@@ -476,10 +476,12 @@ textarea:focus-visible {
 
 .bw-btn-obsidian,
 .bw-btn-dark {
-  background:
+  background: var(
+    --bw-btn-bg-custom,
     linear-gradient(180deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 52%),
-    linear-gradient(135deg, #053429 0%, #0a5443 56%, #0e6954 100%);
-  color: #ffffff;
+    linear-gradient(135deg, #053429 0%, #0a5443 56%, #0e6954 100%)
+  );
+  color: var(--bw-btn-fg-custom, #ffffff);
   border-color: rgba(215, 177, 88, 0.40);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 22px -10px rgba(5, 52, 41, 0.56);
 }
@@ -492,10 +494,12 @@ textarea:focus-visible {
 }
 
 .bw-btn-primary {
-  background:
+  background: var(
+    --bw-btn-bg-custom,
     linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 48%, transparent 52%),
-    linear-gradient(135deg, #0e6954 0%, #095240 100%);
-  color: #ffffff;
+    linear-gradient(135deg, #0e6954 0%, #095240 100%)
+  );
+  color: var(--bw-btn-fg-custom, #ffffff);
   border-color: rgba(215, 177, 88, 0.30);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 22px -10px rgba(14, 105, 84, 0.52);
 }
@@ -1101,38 +1105,51 @@ html[data-bw-button-style='minimal-ghost'] .bw-btn-outline {
   background: transparent !important;
 }
 
-/* Badges & Status Pills (5 Styles) */
-html[data-bw-badge-style='solid-dark'] [data-bw-badge] {
+/* Badges & Status Pills (5 Styles aligned with BADGE_STYLE_OPTIONS in ui-customizer.ts) */
+html[data-bw-badge-style='soft-pill'] [data-bw-badge] {
+  border-radius: 9999px;
+}
+html[data-bw-badge-style='solid-bold'] [data-bw-badge] {
   background: var(--bw-panel) !important;
   color: #ffffff !important;
   border-color: var(--bw-panel-line) !important;
+  font-weight: 800;
 }
-html[data-bw-badge-style='outline-crisp'] [data-bw-badge] {
+html[data-bw-badge-style='outlined-dot'] [data-bw-badge] {
   background: transparent !important;
   border-width: 1.5px !important;
 }
 html[data-bw-badge-style='square-tag'] [data-bw-badge] {
   border-radius: 6px !important;
 }
-html[data-bw-badge-style='gold-seal'] [data-bw-badge] {
-  border-color: var(--bw-gold) !important;
-  box-shadow: inset 0 1px 0 rgba(215, 177, 88, 0.35);
+html[data-bw-badge-style='21st-glass-chip'] [data-bw-badge] {
+  background: color-mix(in srgb, var(--bw-card) 82%, transparent) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: color-mix(in srgb, var(--bw-gold) 55%, var(--bw-line)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 4px 12px -6px rgba(7, 14, 26, 0.22);
 }
 
-/* Inputs & Dropdowns (6 Styles) */
+/* Inputs & Dropdowns (6 Styles — <select> stays opaque at all times) */
 html[data-bw-input-style='filled-stone'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
 html[data-bw-input-style='filled-stone'] select,
 html[data-bw-input-style='filled-stone'] textarea {
   background-color: var(--bw-soft) !important;
   border-color: transparent !important;
 }
-html[data-bw-input-style='underline-editorial'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
-html[data-bw-input-style='underline-editorial'] select {
+html[data-bw-input-style='underline-editorial'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
   border-top-width: 0 !important;
   border-left-width: 0 !important;
   border-right-width: 0 !important;
   border-radius: 0 !important;
   background-color: transparent !important;
+}
+html[data-bw-input-style='underline-editorial'] select {
+  border-top-width: 0 !important;
+  border-left-width: 0 !important;
+  border-right-width: 0 !important;
+  border-radius: 0 !important;
+  background-color: var(--bw-input-bg-custom, var(--bw-card)) !important;
 }
 html[data-bw-input-style='thick-border'] input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
 html[data-bw-input-style='thick-border'] select {

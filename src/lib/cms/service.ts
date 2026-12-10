@@ -351,6 +351,7 @@ export async function createSocialCampaign(
 export async function signPortalUploadUrl(input: {
   portalToken: string;
   docType: string;
+  docId?: string;
   fileName: string;
 }) {
   const token = String(input.portalToken || '').trim();
@@ -383,17 +384,42 @@ export async function signPortalUploadUrl(input: {
     throw new Error(`Storage upload signing failed: ${error?.message}`);
   }
 
+  const cleanDocId = String(input.docId || '').trim().slice(0, 80);
   const cleanDocHint = String(input.docType || 'Passport').replace(/[(),%*\\_]/g, '').trim().slice(0, 60);
-  if (cleanDocHint.length >= 2) {
-    const { data: matchingDocs } = await db
+  let allMatches: Array<{ id: string; status?: string | null; doc_name?: string | null; storage_path?: string | null }> = [];
+
+  if (cleanDocId) {
+    const { data: exactById } = await db
       .from('case_documents')
       .select('id,status,doc_name,storage_path')
       .eq('case_id', caseRow.id)
-      .ilike('doc_name', `%${cleanDocHint}%`)
-      .limit(20);
-    const allMatches = matchingDocs ?? [];
+      .eq('id', cleanDocId)
+      .limit(1);
+    allMatches = (exactById ?? []) as typeof allMatches;
+  }
+
+  if (allMatches.length === 0 && cleanDocHint.length >= 3) {
+    const { data: exactByName } = await db
+      .from('case_documents')
+      .select('id,status,doc_name,storage_path')
+      .eq('case_id', caseRow.id)
+      .ilike('doc_name', cleanDocHint)
+      .limit(10);
+    allMatches = (exactByName ?? []) as typeof allMatches;
+    if (allMatches.length === 0) {
+      const { data: matchingDocs } = await db
+        .from('case_documents')
+        .select('id,status,doc_name,storage_path')
+        .eq('case_id', caseRow.id)
+        .ilike('doc_name', `%${cleanDocHint}%`)
+        .limit(20);
+      allMatches = (matchingDocs ?? []) as typeof allMatches;
+    }
+  }
+
+  if (allMatches.length > 0) {
     const mutableMatches = allMatches.filter((d) => String(d.status || '').trim() !== 'Verified');
-    if (allMatches.length > 0 && mutableMatches.length === 0) {
+    if (mutableMatches.length === 0) {
       throw new Error('CONFLICT: This document slot has already been verified by Operations and is locked.');
     }
     const statusPriority = (statusRaw: unknown): number => {
@@ -405,14 +431,11 @@ export async function signPortalUploadUrl(input: {
     };
     const bestSlot = [...mutableMatches].sort((a, b) => statusPriority(a.status) - statusPriority(b.status))[0];
     if (bestSlot) {
-      const prevStoragePath = bestSlot.storage_path ? String(bestSlot.storage_path) : '';
+      // Do NOT delete prevStoragePath before the client PUT succeeds so interrupted uploads never destroy existing files.
       await db
         .from('case_documents')
         .update({ status: 'Uploaded', storage_path: storagePath, file_name: safeName, updated_at: new Date().toISOString() })
         .eq('id', bestSlot.id);
-      if (prevStoragePath && prevStoragePath !== storagePath) {
-        await db.storage.from('client-vault').remove([prevStoragePath]).catch(() => undefined);
-      }
     }
   }
 

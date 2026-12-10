@@ -77,6 +77,26 @@ export function QrCodeScanLogin({
   const [busy, setBusy] = useState(false);
 
   const confirmedRef = useRef(false);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onQrConfirmedRef = useRef(onQrConfirmed);
+  const onPasswordSubmitRef = useRef(onPasswordSubmit);
+
+  useEffect(() => {
+    onQrConfirmedRef.current = onQrConfirmed;
+  }, [onQrConfirmed]);
+
+  useEffect(() => {
+    onPasswordSubmitRef.current = onPasswordSubmit;
+  }, [onPasswordSubmit]);
+
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current) {
+        clearTimeout(confirmTimerRef.current);
+        confirmTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (lockedUserEmail) setEmail(lockedUserEmail);
@@ -84,6 +104,10 @@ export function QrCodeScanLogin({
 
   const createChallenge = useCallback(async () => {
     confirmedRef.current = false;
+    if (confirmTimerRef.current) {
+      clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = null;
+    }
     setStatus('loading');
     setQrError('');
     setScannedByName('');
@@ -124,16 +148,16 @@ export function QrCodeScanLogin({
   useEffect(() => {
     if (status !== 'pending' && status !== 'scanned') return;
     const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setStatus('expired');
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
   }, [status]);
+
+  useEffect(() => {
+    if (secondsLeft === 0 && (status === 'pending' || status === 'scanned')) {
+      setStatus('expired');
+    }
+  }, [secondsLeft, status]);
 
   // Poll QR handshake status every 2.2s
   useEffect(() => {
@@ -157,7 +181,11 @@ export function QrCodeScanLogin({
           confirmedRef.current = true;
           setStatus('confirmed');
           if (data.user?.name) setScannedByName(data.user.name);
-          setTimeout(() => onQrConfirmed({ user: data.user }), 650);
+          if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+          confirmTimerRef.current = setTimeout(() => {
+            confirmTimerRef.current = null;
+            onQrConfirmedRef.current({ user: data.user });
+          }, 650);
         } else if (data.status === 'expired') {
           setStatus('expired');
         }
@@ -166,14 +194,14 @@ export function QrCodeScanLogin({
       }
     }, 2200);
     return () => clearInterval(id);
-  }, [challengeId, status, onQrConfirmed]);
+  }, [challengeId, status]);
 
   const handlePwSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPwError('');
     setBusy(true);
     try {
-      const err = await onPasswordSubmit(email, password);
+      const err = await onPasswordSubmitRef.current(email, password);
       if (err) setPwError(err);
     } finally {
       setBusy(false);

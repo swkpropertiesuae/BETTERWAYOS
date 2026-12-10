@@ -3,18 +3,24 @@ import { dmChannelFor } from '@/lib/chat/access';
 import { notifyNewChatMessage } from '@/lib/chat/notify';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { DEFAULT_MEETING_CONNECTORS, generateRoomCode, type IceServerEntry, type MeetingConnectorConfig, type MeetingRoom } from '@/lib/meetings/types';
-import { deleteSetting, readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { sendCallEndedPush } from '@/lib/notifications/voip-push';
 import { livekitCloseRoom } from './livekit';
 import { callLogText, effectiveStatus, isBusyFor, isTerminal, type CallRecord } from './logic';
 
-const callKey = (id: string) => `call:${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
+const cleanCallId = (id: string) => id.replace(/[^\w-]/g, '').slice(0, 64);
+const callKey = (id: string) => `call:${cleanCallId(id)}`;
 const activeKey = (uid: string) => `call_active:${uid}`;
 const channelKey = (channel: string) => `call_channel:${channel}`;
 // Same keys as /api/v1/meetings, so a call is also a joinable in-house meeting room on the web.
 const roomKey = (id: string) => `office:meetings:${id}`;
 const signalKey = (id: string) => `office:meeting_signals:${id}`;
+
+/** Serializes state transitions for a single `call:<id>` across server instances. */
+export function withCallLock<T>(callId: string, fn: () => Promise<T>): Promise<T> {
+  return withSharedLock(`call_${cleanCallId(callId)}`, fn);
+}
 
 export async function getCall(id: string): Promise<CallRecord | null> {
   return readSetting<CallRecord | null>(callKey(id), null).catch(() => null);
@@ -142,9 +148,11 @@ export async function saveCall(call: CallRecord, actorId: string): Promise<void>
   await broadcastLive(members, 'call', { callId: call.id, status: call.status });
 }
 
-/** Closes a finished call: frees both users, closes the room, and leaves a call line in the DM. */
-export async function finishCall(call: CallRecord, actorId: string): Promise<void> {
-  if (isTerminal(call.status) && call.endedAt) return; // already closed
+/** Internal unlocked close routine (caller MUST already hold `withCallLock(call.id)`). */
+export async function finishCallUnlocked(call: CallRecord, actorId: string): Promise<void> {
+  const latest = await getCall(call.id);
+  if (latest && isTerminal(latest.status) && latest.endedAt) return; // already closed by another caller
+  if (isTerminal(call.status) && call.endedAt) return;
   const status = effectiveStatus(call);
   if (!isTerminal(status)) return;
   const done: CallRecord = { ...call, status, endedAt: call.endedAt ?? new Date().toISOString() };
@@ -186,4 +194,9 @@ export async function finishCall(call: CallRecord, actorId: string): Promise<voi
   // A missed 1:1 call pushes like WhatsApp; group call lines just appear (members already got the ring).
   if (data && done.status !== 'ended' && !call.group) await notifyNewChatMessage(data);
   else await broadcastLive(members, 'chat', { channel: chatChannel });
+}
+
+/** Closes a finished call: frees both users, closes the room, and leaves a call line in the DM. */
+export async function finishCall(call: CallRecord, actorId: string): Promise<void> {
+  return withCallLock(call.id, () => finishCallUnlocked(call, actorId));
 }

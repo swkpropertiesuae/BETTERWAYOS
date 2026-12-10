@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import {
@@ -10,6 +11,7 @@ import {
   findVaultLeadByIdOrToken,
   isVaultPrivilegedUser,
   listVaultLeadsForUser,
+  redactVaultSecretsFromText,
   serializeVaultLeadForUser,
   updateVaultLeadOwner,
   updateVaultLeadStaffProgress,
@@ -26,7 +28,10 @@ async function notifySharedStaffViaMaskedDm(
   if (recipientIds.length === 0) return;
   try {
     const db = await getSupabaseAdmin();
-    const safeNotice = `🔒 Confidential Vault Lead Shared: ${record.vaultCode} (${record.community} · ${record.propertyType} · ${record.loanRangeLabel}). Contact number & client details are hard-masked. Open Betterway Inside → Lead Vault to call or message securely.`;
+    const safeCommunity = redactVaultSecretsFromText(record.community || 'UAE', record) || 'UAE';
+    const safePropertyType = redactVaultSecretsFromText(record.propertyType || 'Residential', record) || 'Residential';
+    const safeLoanRange = redactVaultSecretsFromText(record.loanRangeLabel || 'Confidential Band', record) || 'Confidential Band';
+    const safeNotice = `🔒 Confidential Vault Lead Shared: ${record.vaultCode} (${safeCommunity} · ${safePropertyType} · ${safeLoanRange}). Contact number & client details are hard-masked. Open Betterway Inside → Lead Vault to call or message securely.`;
     for (const targetId of recipientIds) {
       if (targetId === actor.id) continue;
       const [a, b] = [actor.id, targetId].sort();
@@ -43,7 +48,7 @@ async function notifySharedStaffViaMaskedDm(
           cardType: 'CASE_CARD',
           caseCode: record.vaultCode,
           bankName: 'Confidential Vault · Hard-Masked',
-          loanAmount: record.loanRangeLabel,
+          loanAmount: safeLoanRange,
         },
       });
       await broadcastLive([targetId], 'chat', { channel: dmChannel }).catch(() => undefined);
@@ -61,34 +66,48 @@ async function notifySharedStaffViaMaskedDm(
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Confidential Lead Vault is not available in Demo Sandbox.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 
   const url = new URL(req.url);
   const idParam = url.searchParams.get('id');
   const q = url.searchParams.get('q') || '';
   const privileged = isVaultPrivilegedUser(auth.user);
 
-  if (idParam) {
-    const raw = await findVaultLeadByIdOrToken(idParam);
-    if (!raw) return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
-    const view = serializeVaultLeadForUser(raw, auth.user);
-    if (!view) {
-      return NextResponse.json({ error: 'FORBIDDEN: This Vault Lead is not shared with you.' }, { status: 403 });
+  try {
+    if (idParam) {
+      const raw = await findVaultLeadByIdOrToken(idParam);
+      if (!raw) return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
+      const view = serializeVaultLeadForUser(raw, auth.user);
+      if (!view) {
+        // Uniform 404 eliminates Vault ID existence oracle for non-privileged staff
+        return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
+      }
+      return NextResponse.json(
+        { lead: view, canManage: privileged },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     }
+
+    const leads = await listVaultLeadsForUser(auth.user, q);
     return NextResponse.json(
-      { lead: view, canManage: privileged },
+      {
+        leads,
+        totalCount: leads.length,
+        canManage: privileged,
+      },
       { headers: { 'Cache-Control': 'no-store' } },
     );
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Vault Shield unavailable.' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
-
-  const leads = await listVaultLeadsForUser(auth.user, q);
-  return NextResponse.json(
-    {
-      leads,
-      totalCount: leads.length,
-      canManage: privileged,
-    },
-    { headers: { 'Cache-Control': 'no-store' } },
-  );
 }
 
 /**
@@ -98,6 +117,12 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Confidential Lead Vault is not available in Demo Sandbox.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
   if (!isVaultPrivilegedUser(auth.user)) {
     return NextResponse.json(
       { error: 'FORBIDDEN: Only Owners & Office Admin can create or import Confidential Vault Leads.' },
@@ -200,6 +225,12 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Confidential Lead Vault is not available in Demo Sandbox.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 
   try {
     const body = (await req.json()) as Record<string, unknown>;
@@ -275,6 +306,12 @@ export async function PATCH(req: Request) {
     );
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Unable to update Vault Lead.';
+    if (!isVaultPrivilegedUser(auth.user) && (msg.startsWith('FORBIDDEN:') || msg.includes('not found'))) {
+      return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
+    }
+    if (msg.startsWith('VAULT_SHIELD_UNAVAILABLE:')) {
+      return NextResponse.json({ error: msg }, { status: 503 });
+    }
     return NextResponse.json({ error: msg }, { status: msg.startsWith('FORBIDDEN:') ? 403 : 400 });
   }
 }
@@ -286,6 +323,12 @@ export async function PATCH(req: Request) {
 export async function DELETE(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Confidential Lead Vault is not available in Demo Sandbox.' },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
   if (!isVaultPrivilegedUser(auth.user)) {
     return NextResponse.json(
       { error: 'FORBIDDEN: Only Owners & Office Admin can delete Vault Leads.' },
@@ -294,8 +337,15 @@ export async function DELETE(req: Request) {
   }
   const id = new URL(req.url).searchParams.get('id') || '';
   if (!id) return NextResponse.json({ error: 'id is required.' }, { status: 400 });
-  const deleted = await deleteVaultLead(id, auth.user);
-  if (!deleted) return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
-  await logAudit(auth.user, 'lead_vault', id, 'LEAD_VAULT_DELETED', {}).catch(() => undefined);
-  return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+  try {
+    const deleted = await deleteVaultLead(id, auth.user);
+    if (!deleted) return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
+    await logAudit(auth.user, 'lead_vault', id, 'LEAD_VAULT_DELETED', {}).catch(() => undefined);
+    return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Unable to delete Vault Lead.' },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
 }

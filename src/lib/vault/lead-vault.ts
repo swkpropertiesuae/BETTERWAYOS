@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import type { SessionUser } from '@/lib/domain/types';
-import { readSetting, writeSetting } from '@/lib/office/store';
+import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { clampString } from '@/lib/security/guards';
 import { normalizePhoneE164, phoneMatchTail } from '@/lib/zadarma/store';
 
@@ -384,10 +385,6 @@ export function invalidateVaultCache(): void {
   vaultCache = null;
 }
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
-
 function sanitizeStaffIds(ids: unknown): string[] {
   if (!Array.isArray(ids)) return [];
   const valid = new Set(OFFICIAL_ROSTER.map((m) => m.id));
@@ -399,68 +396,80 @@ function sanitizeStaffIds(ids: unknown): string[] {
   return Array.from(out);
 }
 
+const LEGACY_VAULT_PAGE_SIZE = 1000;
+
 async function readAppSettingsVaultLeads(): Promise<VaultLeadRecord[]> {
-  try {
-    const raw = await readSetting<VaultLeadRecord[]>(LEAD_VAULT_STORE_KEY, []);
-    return Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === 'string' && typeof r.rawPhone === 'string') : [];
-  } catch {
-    return [];
+  if (!usesSharedDatabase()) {
+    try {
+      const raw = await readSetting<VaultLeadRecord[]>(LEAD_VAULT_STORE_KEY, []);
+      return Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === 'string' && typeof r.rawPhone === 'string') : [];
+    } catch {
+      return [];
+    }
   }
+  const raw = await readSetting<VaultLeadRecord[]>(LEAD_VAULT_STORE_KEY, []);
+  return Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === 'string' && typeof r.rawPhone === 'string') : [];
 }
 
 async function readLegacySupabaseVaultLeads(): Promise<VaultLeadRecord[]> {
-  if (!isSupabaseConfigured()) return [];
-  try {
-    const db = await getSupabaseAdmin();
+  if (!usesSharedDatabase()) return [];
+  const db = await getSupabaseAdmin();
+  const rows: Array<Record<string, unknown>> = [];
+  let offset = 0;
+  while (true) {
     const { data, error } = await db
       .from('vault_leads')
-      .select('id,client_name,raw_phone,email,community,property_price_aed,notes,assigned_to,created_at')
-      .order('created_at', { ascending: false })
-      .limit(300);
-    if (error || !Array.isArray(data)) return [];
-    return data
-      .filter((row) => row && row.raw_phone)
-      .map((row) => {
-        const legacyId = String(row.id);
-        const hashCode = `VLT-${crypto.createHash('sha256').update(legacyId).digest('hex').slice(0, 8).toUpperCase()}`;
-        const assigned = row.assigned_to ? String(row.assigned_to) : undefined;
-        const price = Number(row.property_price_aed || 0);
-        const band =
-          price >= 10_000_000
-            ? 'AED 10M+'
-            : price >= 5_000_000
-              ? 'AED 5M – 10M'
-              : price >= 2_000_000
-                ? 'AED 2M – 5M'
-                : price > 0
-                  ? 'Under AED 2M'
-                  : 'Confidential Band';
-        return {
-          id: hashCode,
-          vaultCode: hashCode,
-          clientName: String(row.client_name || 'Vault Client'),
-          rawPhone: normalizePhoneE164(String(row.raw_phone || '')) || String(row.raw_phone || ''),
-          rawEmail: row.email ? String(row.email) : undefined,
-          community: String(row.community || 'Dubai'),
-          propertyType: 'Residential',
-          borrowerProfile: 'Salaried' as const,
-          loanRangeLabel: band,
-          sourceChannel: 'Legacy Vault',
-          stage: 'New' as const,
-          advisorBrief: String(row.notes || ''),
-          sharedWithUserIds: assigned ? [assigned] : [],
-          assignedTo: assigned,
-          activityLog: [],
-          createdBy: 'USR-01',
-          createdByName: 'Owner',
-          createdAt: String(row.created_at || new Date().toISOString()),
-          updatedAt: String(row.created_at || new Date().toISOString()),
-          legacyDbId: legacyId,
-        };
-      });
-  } catch {
-    return [];
+      .select('id,client_name,raw_phone,community,property_price_aed,notes,assigned_to,created_at')
+      .order('id', { ascending: true })
+      .range(offset, offset + LEGACY_VAULT_PAGE_SIZE - 1);
+    if (error) {
+      throw new Error(`VAULT_SHIELD_UNAVAILABLE: ${error.message}`);
+    }
+    const page = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
+    rows.push(...page);
+    if (page.length < LEGACY_VAULT_PAGE_SIZE) break;
+    offset += LEGACY_VAULT_PAGE_SIZE;
   }
+
+  return rows
+    .filter((row) => row && row.raw_phone)
+    .map((row) => {
+      const legacyId = String(row.id);
+      const hashCode = `VLT-${crypto.createHash('sha256').update(legacyId).digest('hex').slice(0, 8).toUpperCase()}`;
+      const assigned = row.assigned_to ? String(row.assigned_to) : undefined;
+      const price = Number(row.property_price_aed || 0);
+      const band =
+        price >= 10_000_000
+          ? 'AED 10M+'
+          : price >= 5_000_000
+            ? 'AED 5M – 10M'
+            : price >= 2_000_000
+              ? 'AED 2M – 5M'
+              : price > 0
+                ? 'Under AED 2M'
+                : 'Confidential Band';
+      return {
+        id: hashCode,
+        vaultCode: hashCode,
+        clientName: String(row.client_name || 'Vault Client'),
+        rawPhone: normalizePhoneE164(String(row.raw_phone || '')) || String(row.raw_phone || ''),
+        community: String(row.community || 'Dubai'),
+        propertyType: 'Residential',
+        borrowerProfile: 'Salaried' as const,
+        loanRangeLabel: band,
+        sourceChannel: 'Legacy Vault',
+        stage: 'New' as const,
+        advisorBrief: String(row.notes || ''),
+        sharedWithUserIds: assigned ? [assigned] : [],
+        assignedTo: assigned,
+        activityLog: [],
+        createdBy: 'USR-01',
+        createdByName: 'Owner',
+        createdAt: String(row.created_at || new Date().toISOString()),
+        updatedAt: String(row.created_at || new Date().toISOString()),
+        legacyDbId: legacyId,
+      };
+    });
 }
 
 /** Loads ALL Vault Leads (server-side only; NEVER return directly to clients without `serializeVaultLeadForUser`). */
@@ -477,6 +486,8 @@ export async function listAllVaultLeadsServerOnly(): Promise<VaultLeadRecord[]> 
     seenIds.add(r.id);
     const tail = phoneMatchTail(r.rawPhone);
     if (tail) seenTails.add(tail);
+    const altTail = phoneMatchTail(r.altPhone);
+    if (altTail) seenTails.add(altTail);
     merged.push(r);
   }
   for (const lr of legacy) {
@@ -593,6 +604,8 @@ export interface CreateVaultLeadInput {
   assignedTo?: string;
 }
 
+const LEAD_VAULT_LOCK_KEY = 'inside_lead_vault';
+
 export async function createVaultLead(
   input: CreateVaultLeadInput,
   actor: Pick<SessionUser, 'id' | 'name' | 'role' | 'isOwner'>,
@@ -606,77 +619,82 @@ export async function createVaultLead(
   if (!rawPhone || rawPhone.replace(/\D+/g, '').length < 7) {
     throw new Error('A valid phone number (e.g. +971 50 123 4567) is required.');
   }
+  const normalizedAltPhone = input.altPhone ? normalizePhoneE164(input.altPhone) || undefined : undefined;
 
-  const list = await readAppSettingsVaultLeads();
-  const tail = phoneMatchTail(rawPhone);
-  const existing = list.find((r) => phoneMatchTail(r.rawPhone) === tail);
-  if (existing) {
-    throw new Error(`This number is already locked in the Lead Vault (${existing.vaultCode}).`);
-  }
+  return withSharedLock(LEAD_VAULT_LOCK_KEY, async () => {
+    invalidateVaultCache();
+    const [list, fullIndex] = await Promise.all([readAppSettingsVaultLeads(), buildVaultPhoneIndex()]);
+    const existing =
+      matchPhoneInVaultIndex(fullIndex, rawPhone) ??
+      (normalizedAltPhone ? matchPhoneInVaultIndex(fullIndex, normalizedAltPhone) : null);
+    if (existing) {
+      throw new Error(`This number is already locked in the Lead Vault (${existing.vaultCode}).`);
+    }
 
-  const now = new Date().toISOString();
-  const code = generateOpaqueVaultCode();
-  const shared = sanitizeStaffIds(input.sharedWithUserIds);
-  const assignedTo = input.assignedTo && sanitizeStaffIds([input.assignedTo])[0] ? input.assignedTo : shared[0];
-  if (assignedTo && !shared.includes(assignedTo)) shared.unshift(assignedTo);
+    const now = new Date().toISOString();
+    const code = generateOpaqueVaultCode();
+    const shared = sanitizeStaffIds(input.sharedWithUserIds);
+    const assignedTo = input.assignedTo && sanitizeStaffIds([input.assignedTo])[0] ? input.assignedTo : shared[0];
+    if (assignedTo && !shared.includes(assignedTo)) shared.unshift(assignedTo);
 
-  const stage: VaultLeadStage =
-    input.stage && (VAULT_STAGES as readonly string[]).includes(input.stage) ? input.stage : 'New';
-  const profile =
-    input.borrowerProfile === 'Self-Employed' || input.borrowerProfile === 'Non-Resident'
-      ? input.borrowerProfile
-      : 'Salaried';
+    const stage: VaultLeadStage =
+      input.stage && (VAULT_STAGES as readonly string[]).includes(input.stage) ? input.stage : 'New';
+    const profile =
+      input.borrowerProfile === 'Self-Employed' || input.borrowerProfile === 'Non-Resident'
+        ? input.borrowerProfile
+        : 'Salaried';
 
-  const record: VaultLeadRecord = {
-    id: code,
-    vaultCode: code,
-    clientName,
-    rawPhone,
-    altPhone: input.altPhone ? normalizePhoneE164(input.altPhone) || undefined : undefined,
-    rawEmail: clampString(input.rawEmail || '', 160) || undefined,
-    emiratesId: clampString(input.emiratesId || '', 60) || undefined,
-    employerOrCompany: clampString(input.employerOrCompany || '', 140) || undefined,
-    exactAddress: clampString(input.exactAddress || '', 240) || undefined,
-    monthlySalaryAed:
-      typeof input.monthlySalaryAed === 'number' && Number.isFinite(input.monthlySalaryAed) && input.monthlySalaryAed > 0
-        ? Math.round(input.monthlySalaryAed)
-        : undefined,
-    privateOwnerNotes: clampString(input.privateOwnerNotes || '', 1500) || undefined,
-    safeAlias: clampString(input.safeAlias || '', 60) || undefined,
-    community: clampString(input.community || 'Dubai', 80) || 'Dubai',
-    propertyType: clampString(input.propertyType || 'Residential', 60) || 'Residential',
-    borrowerProfile: profile,
-    loanRangeLabel: clampString(input.loanRangeLabel || 'Confidential Band', 60) || 'Confidential Band',
-    sourceChannel: clampString(input.sourceChannel || 'Owner Vault', 60) || 'Owner Vault',
-    stage,
-    advisorBrief: clampString(input.advisorBrief || '', 1200),
-    sharedWithUserIds: shared,
-    assignedTo: assignedTo || undefined,
-    sharedByUserId: shared.length > 0 ? actor.id : undefined,
-    sharedByName: shared.length > 0 ? actor.name : undefined,
-    sharedAt: shared.length > 0 ? now : undefined,
-    activityLog: [
-      {
-        id: `VA-${Date.now().toString(36)}`,
-        at: now,
-        actorId: actor.id,
-        actorName: actor.name,
-        action: shared.length > 0 ? 'SHARED' : 'CREATED',
-        note:
-          shared.length > 0
-            ? `Added to Confidential Lead Vault and shared (hard-masked) with ${shared.length} staff member(s).`
-            : 'Added to Confidential Lead Vault.',
-      },
-    ],
-    createdBy: actor.id,
-    createdByName: actor.name,
-    createdAt: now,
-    updatedAt: now,
-  };
+    const record: VaultLeadRecord = {
+      id: code,
+      vaultCode: code,
+      clientName,
+      rawPhone,
+      altPhone: normalizedAltPhone,
+      rawEmail: clampString(input.rawEmail || '', 160) || undefined,
+      emiratesId: clampString(input.emiratesId || '', 60) || undefined,
+      employerOrCompany: clampString(input.employerOrCompany || '', 140) || undefined,
+      exactAddress: clampString(input.exactAddress || '', 240) || undefined,
+      monthlySalaryAed:
+        typeof input.monthlySalaryAed === 'number' && Number.isFinite(input.monthlySalaryAed) && input.monthlySalaryAed > 0
+          ? Math.round(input.monthlySalaryAed)
+          : undefined,
+      privateOwnerNotes: clampString(input.privateOwnerNotes || '', 1500) || undefined,
+      safeAlias: clampString(input.safeAlias || '', 60) || undefined,
+      community: clampString(input.community || 'Dubai', 80) || 'Dubai',
+      propertyType: clampString(input.propertyType || 'Residential', 60) || 'Residential',
+      borrowerProfile: profile,
+      loanRangeLabel: clampString(input.loanRangeLabel || 'Confidential Band', 60) || 'Confidential Band',
+      sourceChannel: clampString(input.sourceChannel || 'Owner Vault', 60) || 'Owner Vault',
+      stage,
+      advisorBrief: clampString(input.advisorBrief || '', 1200),
+      sharedWithUserIds: shared,
+      assignedTo: assignedTo || undefined,
+      sharedByUserId: shared.length > 0 ? actor.id : undefined,
+      sharedByName: shared.length > 0 ? actor.name : undefined,
+      sharedAt: shared.length > 0 ? now : undefined,
+      activityLog: [
+        {
+          id: `VA-${Date.now().toString(36)}`,
+          at: now,
+          actorId: actor.id,
+          actorName: actor.name,
+          action: shared.length > 0 ? 'SHARED' : 'CREATED',
+          note:
+            shared.length > 0
+              ? `Added to Confidential Lead Vault and shared (hard-masked) with ${shared.length} staff member(s).`
+              : 'Added to Confidential Lead Vault.',
+        },
+      ],
+      createdBy: actor.id,
+      createdByName: actor.name,
+      createdAt: now,
+      updatedAt: now,
+    };
 
-  await writeSetting(LEAD_VAULT_STORE_KEY, [record, ...list].slice(0, MAX_VAULT_LEADS), actor.id);
-  invalidateVaultCache();
-  return record;
+    await writeSetting(LEAD_VAULT_STORE_KEY, [record, ...list].slice(0, MAX_VAULT_LEADS), actor.id);
+    invalidateVaultCache();
+    return record;
+  });
 }
 
 export async function bulkImportVaultLeads(
@@ -699,96 +717,99 @@ export async function bulkImportVaultLeads(
     .filter(Boolean)
     .slice(0, 200);
 
-  const list = await readAppSettingsVaultLeads();
-  const existingTails = new Set(list.map((r) => phoneMatchTail(r.rawPhone)).filter(Boolean));
-  const shared = sanitizeStaffIds(defaults.sharedWithUserIds);
-  const assignedTo = defaults.assignedTo && sanitizeStaffIds([defaults.assignedTo])[0] ? defaults.assignedTo : shared[0];
-  if (assignedTo && !shared.includes(assignedTo)) shared.unshift(assignedTo);
-
-  const now = new Date().toISOString();
-  const imported: VaultLeadRecord[] = [];
-  let skipped = 0;
-
-  for (const line of lines) {
-    // Supported formats: "Name | +97150... | email | Community | Loan Band" OR comma/tab separated
-    const parts = line.includes('|')
-      ? line.split('|').map((s) => s.trim())
-      : line.includes('\t')
-        ? line.split('\t').map((s) => s.trim())
-        : line.split(',').map((s) => s.trim());
-
-    let phoneCandidate = '';
-    let nameCandidate = '';
-    let emailCandidate = '';
-    let communityCandidate = '';
-    let bandCandidate = '';
-
-    for (const part of parts) {
-      if (!emailCandidate && /@/.test(part)) {
-        emailCandidate = part;
-      } else if (!phoneCandidate && part.replace(/\D+/g, '').length >= 8 && /^[+\d\s().-]+$/.test(part)) {
-        phoneCandidate = part;
-      } else if (!nameCandidate) {
-        nameCandidate = part;
-      } else if (!communityCandidate) {
-        communityCandidate = part;
-      } else if (!bandCandidate) {
-        bandCandidate = part;
-      }
-    }
-
-    const rawPhone = normalizePhoneE164(phoneCandidate);
-    const tail = phoneMatchTail(rawPhone);
-    if (!rawPhone || !tail || tail.length < 7 || existingTails.has(tail)) {
-      skipped += 1;
-      continue;
-    }
-    existingTails.add(tail);
-
-    const code = generateOpaqueVaultCode();
-    imported.push({
-      id: code,
-      vaultCode: code,
-      clientName: clampString(nameCandidate || `Vault Lead ${code.slice(-4)}`, 120),
-      rawPhone,
-      rawEmail: clampString(emailCandidate, 160) || undefined,
-      community: clampString(communityCandidate || defaults.community || 'Dubai', 80) || 'Dubai',
-      propertyType: 'Residential',
-      borrowerProfile: 'Salaried',
-      loanRangeLabel: clampString(bandCandidate || defaults.loanRangeLabel || 'Confidential Band', 60),
-      sourceChannel: clampString(defaults.sourceChannel || 'Owner Bulk Vault', 60),
-      stage: 'New',
-      advisorBrief: '',
-      sharedWithUserIds: [...shared],
-      assignedTo: assignedTo || undefined,
-      sharedByUserId: shared.length > 0 ? actor.id : undefined,
-      sharedByName: shared.length > 0 ? actor.name : undefined,
-      sharedAt: shared.length > 0 ? now : undefined,
-      activityLog: [
-        {
-          id: `VA-${Date.now().toString(36)}-${imported.length}`,
-          at: now,
-          actorId: actor.id,
-          actorName: actor.name,
-          action: shared.length > 0 ? 'SHARED' : 'CREATED',
-          note:
-            shared.length > 0
-              ? `Bulk imported into Lead Vault & shared (hard-masked) with ${shared.length} staff member(s).`
-              : 'Bulk imported into Confidential Lead Vault.',
-        },
-      ],
-      createdBy: actor.id,
-      createdByName: actor.name,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-
-  if (imported.length > 0) {
-    await writeSetting(LEAD_VAULT_STORE_KEY, [...imported, ...list].slice(0, MAX_VAULT_LEADS), actor.id);
+  return withSharedLock(LEAD_VAULT_LOCK_KEY, async () => {
     invalidateVaultCache();
-  }
-  return { imported, skipped };
+    const [list, fullIndex] = await Promise.all([readAppSettingsVaultLeads(), buildVaultPhoneIndex()]);
+    const existingTails = new Set<string>(fullIndex.byTail.keys());
+    const shared = sanitizeStaffIds(defaults.sharedWithUserIds);
+    const assignedTo = defaults.assignedTo && sanitizeStaffIds([defaults.assignedTo])[0] ? defaults.assignedTo : shared[0];
+    if (assignedTo && !shared.includes(assignedTo)) shared.unshift(assignedTo);
+
+    const now = new Date().toISOString();
+    const imported: VaultLeadRecord[] = [];
+    let skipped = 0;
+
+    for (const line of lines) {
+      // Supported formats: "Name | +97150... | email | Community | Loan Band" OR comma/tab separated
+      const parts = line.includes('|')
+        ? line.split('|').map((s) => s.trim())
+        : line.includes('\t')
+          ? line.split('\t').map((s) => s.trim())
+          : line.split(',').map((s) => s.trim());
+
+      let phoneCandidate = '';
+      let nameCandidate = '';
+      let emailCandidate = '';
+      let communityCandidate = '';
+      let bandCandidate = '';
+
+      for (const part of parts) {
+        if (!emailCandidate && /@/.test(part)) {
+          emailCandidate = part;
+        } else if (!phoneCandidate && part.replace(/\D+/g, '').length >= 8 && /^[+\d\s().-]+$/.test(part)) {
+          phoneCandidate = part;
+        } else if (!nameCandidate) {
+          nameCandidate = part;
+        } else if (!communityCandidate) {
+          communityCandidate = part;
+        } else if (!bandCandidate) {
+          bandCandidate = part;
+        }
+      }
+
+      const rawPhone = normalizePhoneE164(phoneCandidate);
+      const tail = phoneMatchTail(rawPhone);
+      if (!rawPhone || !tail || tail.length < 7 || existingTails.has(tail)) {
+        skipped += 1;
+        continue;
+      }
+      existingTails.add(tail);
+
+      const code = generateOpaqueVaultCode();
+      imported.push({
+        id: code,
+        vaultCode: code,
+        clientName: clampString(nameCandidate || `Vault Lead ${code.slice(-4)}`, 120),
+        rawPhone,
+        rawEmail: clampString(emailCandidate, 160) || undefined,
+        community: clampString(communityCandidate || defaults.community || 'Dubai', 80) || 'Dubai',
+        propertyType: 'Residential',
+        borrowerProfile: 'Salaried',
+        loanRangeLabel: clampString(bandCandidate || defaults.loanRangeLabel || 'Confidential Band', 60),
+        sourceChannel: clampString(defaults.sourceChannel || 'Owner Bulk Vault', 60),
+        stage: 'New',
+        advisorBrief: '',
+        sharedWithUserIds: [...shared],
+        assignedTo: assignedTo || undefined,
+        sharedByUserId: shared.length > 0 ? actor.id : undefined,
+        sharedByName: shared.length > 0 ? actor.name : undefined,
+        sharedAt: shared.length > 0 ? now : undefined,
+        activityLog: [
+          {
+            id: `VA-${Date.now().toString(36)}-${imported.length}`,
+            at: now,
+            actorId: actor.id,
+            actorName: actor.name,
+            action: shared.length > 0 ? 'SHARED' : 'CREATED',
+            note:
+              shared.length > 0
+                ? `Bulk imported into Lead Vault & shared (hard-masked) with ${shared.length} staff member(s).`
+                : 'Bulk imported into Confidential Lead Vault.',
+          },
+        ],
+        createdBy: actor.id,
+        createdByName: actor.name,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    if (imported.length > 0) {
+      await writeSetting(LEAD_VAULT_STORE_KEY, [...imported, ...list].slice(0, MAX_VAULT_LEADS), actor.id);
+      invalidateVaultCache();
+    }
+    return { imported, skipped };
+  });
 }
 
 export async function updateVaultLeadOwner(
@@ -800,116 +821,127 @@ export async function updateVaultLeadOwner(
     throw new Error('FORBIDDEN: Only Owners & Office Admin can edit or share Vault Leads.');
   }
   const cleanedId = idOrToken.trim().replace(/^vault:/i, '').toUpperCase();
-  const list = await readAppSettingsVaultLeads();
-  const idx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
-  if (idx < 0) {
-    // Check if it's a legacy DB record — promote it into app_settings store so Owner/Admin can manage sharing cleanly
-    const legacyMatch = await findVaultLeadByIdOrToken(cleanedId);
-    if (!legacyMatch) throw new Error('Vault Lead not found.');
-    list.unshift({ ...legacyMatch, legacyDbId: legacyMatch.legacyDbId });
-  }
-  const targetIdx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
-  const current = list[targetIdx];
-  if (!current) throw new Error('Vault Lead not found.');
 
-  const prevShared = new Set(current.sharedWithUserIds || []);
-  const nextShared =
-    patch.sharedWithUserIds !== undefined ? sanitizeStaffIds(patch.sharedWithUserIds) : [...(current.sharedWithUserIds || [])];
-  let nextAssigned = patch.assignedTo !== undefined ? sanitizeStaffIds([patch.assignedTo])[0] : current.assignedTo;
-  if (nextAssigned && !nextShared.includes(nextAssigned)) nextShared.unshift(nextAssigned);
-  if (nextAssigned && patch.sharedWithUserIds !== undefined && !sanitizeStaffIds(patch.sharedWithUserIds).includes(nextAssigned)) {
-    // If Owner explicitly removed assigned user from shared list, clear assignedTo or pick first remaining
-    nextAssigned = nextShared[0];
-  }
+  return withSharedLock(LEAD_VAULT_LOCK_KEY, async () => {
+    invalidateVaultCache();
+    const list = await readAppSettingsVaultLeads();
+    const idx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
+    if (idx < 0) {
+      // Check if it's a legacy DB record — promote it into app_settings store so Owner/Admin can manage sharing cleanly
+      const legacyMatch = await findVaultLeadByIdOrToken(cleanedId);
+      if (!legacyMatch) throw new Error('Vault Lead not found.');
+      list.unshift({ ...legacyMatch, legacyDbId: legacyMatch.legacyDbId });
+    }
+    const targetIdx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
+    const current = list[targetIdx];
+    if (!current) throw new Error('Vault Lead not found.');
 
-  const newlySharedUserIds = nextShared.filter((uid) => !prevShared.has(uid));
-  const revokedCount = Array.from(prevShared).filter((uid) => !nextShared.includes(uid)).length;
+    const prevShared = new Set(current.sharedWithUserIds || []);
+    const nextShared =
+      patch.sharedWithUserIds !== undefined ? sanitizeStaffIds(patch.sharedWithUserIds) : [...(current.sharedWithUserIds || [])];
 
-  const now = new Date().toISOString();
-  const nextActivity = [...(current.activityLog || [])];
-  if (newlySharedUserIds.length > 0) {
-    const names = newlySharedUserIds
-      .map((uid) => OFFICIAL_ROSTER.find((m) => m.id === uid)?.name || uid)
-      .join(', ');
-    nextActivity.unshift({
-      id: `VA-${Date.now().toString(36)}-sh`,
-      at: now,
-      actorId: actor.id,
-      actorName: actor.name,
-      action: 'SHARED',
-      note: `Shared (hard-masked) with ${names}.`,
-    });
-  }
-  if (revokedCount > 0) {
-    nextActivity.unshift({
-      id: `VA-${Date.now().toString(36)}-rv`,
-      at: now,
-      actorId: actor.id,
-      actorName: actor.name,
-      action: 'REVOKED',
-      note: `Revoked access for ${revokedCount} staff member(s).`,
-    });
-  }
-  if (patch.activityNote?.trim()) {
-    nextActivity.unshift({
-      id: `VA-${Date.now().toString(36)}-nt`,
-      at: now,
-      actorId: actor.id,
-      actorName: actor.name,
-      action: 'NOTE',
-      note: clampString(patch.activityNote, 600),
-    });
-  }
+    let nextAssigned: string | undefined;
+    if (patch.assignedTo !== undefined) {
+      nextAssigned = sanitizeStaffIds([patch.assignedTo])[0];
+      if (nextAssigned && !nextShared.includes(nextAssigned)) {
+        nextShared.unshift(nextAssigned);
+      }
+    } else if (patch.sharedWithUserIds !== undefined) {
+      // Do NOT re-insert the old assignedTo if it was removed from sharedWithUserIds.
+      nextAssigned = current.assignedTo && nextShared.includes(current.assignedTo) ? current.assignedTo : nextShared[0];
+    } else {
+      nextAssigned = current.assignedTo;
+    }
 
-  const nextPhone = patch.rawPhone !== undefined ? normalizePhoneE164(patch.rawPhone) || current.rawPhone : current.rawPhone;
-  const updated: VaultLeadRecord = {
-    ...current,
-    clientName: patch.clientName !== undefined ? clampString(patch.clientName, 120) || current.clientName : current.clientName,
-    rawPhone: nextPhone,
-    altPhone: patch.altPhone !== undefined ? normalizePhoneE164(patch.altPhone) || undefined : current.altPhone,
-    rawEmail: patch.rawEmail !== undefined ? clampString(patch.rawEmail, 160) || undefined : current.rawEmail,
-    emiratesId: patch.emiratesId !== undefined ? clampString(patch.emiratesId, 60) || undefined : current.emiratesId,
-    employerOrCompany:
-      patch.employerOrCompany !== undefined ? clampString(patch.employerOrCompany, 140) || undefined : current.employerOrCompany,
-    exactAddress: patch.exactAddress !== undefined ? clampString(patch.exactAddress, 240) || undefined : current.exactAddress,
-    monthlySalaryAed:
-      patch.monthlySalaryAed !== undefined
-        ? patch.monthlySalaryAed && Number.isFinite(patch.monthlySalaryAed)
-          ? Math.round(patch.monthlySalaryAed)
-          : undefined
-        : current.monthlySalaryAed,
-    privateOwnerNotes:
-      patch.privateOwnerNotes !== undefined ? clampString(patch.privateOwnerNotes, 1500) || undefined : current.privateOwnerNotes,
-    safeAlias: patch.safeAlias !== undefined ? clampString(patch.safeAlias, 60) || undefined : current.safeAlias,
-    community: patch.community !== undefined ? clampString(patch.community, 80) || current.community : current.community,
-    propertyType: patch.propertyType !== undefined ? clampString(patch.propertyType, 60) || current.propertyType : current.propertyType,
-    borrowerProfile:
-      patch.borrowerProfile === 'Salaried' ||
-      patch.borrowerProfile === 'Self-Employed' ||
-      patch.borrowerProfile === 'Non-Resident'
-        ? patch.borrowerProfile
-        : current.borrowerProfile,
-    loanRangeLabel:
-      patch.loanRangeLabel !== undefined ? clampString(patch.loanRangeLabel, 60) || current.loanRangeLabel : current.loanRangeLabel,
-    sourceChannel:
-      patch.sourceChannel !== undefined ? clampString(patch.sourceChannel, 60) || current.sourceChannel : current.sourceChannel,
-    stage:
-      patch.stage && (VAULT_STAGES as readonly string[]).includes(patch.stage) ? patch.stage : current.stage,
-    advisorBrief:
-      patch.advisorBrief !== undefined ? clampString(patch.advisorBrief, 1200) : current.advisorBrief,
-    sharedWithUserIds: nextShared,
-    assignedTo: nextAssigned || undefined,
-    sharedByUserId: newlySharedUserIds.length > 0 ? actor.id : current.sharedByUserId,
-    sharedByName: newlySharedUserIds.length > 0 ? actor.name : current.sharedByName,
-    sharedAt: newlySharedUserIds.length > 0 ? now : current.sharedAt,
-    activityLog: nextActivity.slice(0, MAX_ACTIVITY_ENTRIES),
-    updatedAt: now,
-  };
+    const newlySharedUserIds = nextShared.filter((uid) => !prevShared.has(uid));
+    const revokedCount = Array.from(prevShared).filter((uid) => !nextShared.includes(uid)).length;
 
-  list[targetIdx] = updated;
-  await writeSetting(LEAD_VAULT_STORE_KEY, list.slice(0, MAX_VAULT_LEADS), actor.id);
-  invalidateVaultCache();
-  return { record: updated, newlySharedUserIds };
+    const now = new Date().toISOString();
+    const nextActivity = [...(current.activityLog || [])];
+    if (newlySharedUserIds.length > 0) {
+      const names = newlySharedUserIds
+        .map((uid) => OFFICIAL_ROSTER.find((m) => m.id === uid)?.name || uid)
+        .join(', ');
+      nextActivity.unshift({
+        id: `VA-${Date.now().toString(36)}-sh`,
+        at: now,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'SHARED',
+        note: `Shared (hard-masked) with ${names}.`,
+      });
+    }
+    if (revokedCount > 0) {
+      nextActivity.unshift({
+        id: `VA-${Date.now().toString(36)}-rv`,
+        at: now,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'REVOKED',
+        note: `Revoked access for ${revokedCount} staff member(s).`,
+      });
+    }
+    if (patch.activityNote?.trim()) {
+      nextActivity.unshift({
+        id: `VA-${Date.now().toString(36)}-nt`,
+        at: now,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'NOTE',
+        note: clampString(patch.activityNote, 600),
+      });
+    }
+
+    const nextPhone = patch.rawPhone !== undefined ? normalizePhoneE164(patch.rawPhone) || current.rawPhone : current.rawPhone;
+    const updated: VaultLeadRecord = {
+      ...current,
+      clientName: patch.clientName !== undefined ? clampString(patch.clientName, 120) || current.clientName : current.clientName,
+      rawPhone: nextPhone,
+      altPhone: patch.altPhone !== undefined ? normalizePhoneE164(patch.altPhone) || undefined : current.altPhone,
+      rawEmail: patch.rawEmail !== undefined ? clampString(patch.rawEmail, 160) || undefined : current.rawEmail,
+      emiratesId: patch.emiratesId !== undefined ? clampString(patch.emiratesId, 60) || undefined : current.emiratesId,
+      employerOrCompany:
+        patch.employerOrCompany !== undefined ? clampString(patch.employerOrCompany, 140) || undefined : current.employerOrCompany,
+      exactAddress: patch.exactAddress !== undefined ? clampString(patch.exactAddress, 240) || undefined : current.exactAddress,
+      monthlySalaryAed:
+        patch.monthlySalaryAed !== undefined
+          ? patch.monthlySalaryAed && Number.isFinite(patch.monthlySalaryAed)
+            ? Math.round(patch.monthlySalaryAed)
+            : undefined
+          : current.monthlySalaryAed,
+      privateOwnerNotes:
+        patch.privateOwnerNotes !== undefined ? clampString(patch.privateOwnerNotes, 1500) || undefined : current.privateOwnerNotes,
+      safeAlias: patch.safeAlias !== undefined ? clampString(patch.safeAlias, 60) || undefined : current.safeAlias,
+      community: patch.community !== undefined ? clampString(patch.community, 80) || current.community : current.community,
+      propertyType: patch.propertyType !== undefined ? clampString(patch.propertyType, 60) || current.propertyType : current.propertyType,
+      borrowerProfile:
+        patch.borrowerProfile === 'Salaried' ||
+        patch.borrowerProfile === 'Self-Employed' ||
+        patch.borrowerProfile === 'Non-Resident'
+          ? patch.borrowerProfile
+          : current.borrowerProfile,
+      loanRangeLabel:
+        patch.loanRangeLabel !== undefined ? clampString(patch.loanRangeLabel, 60) || current.loanRangeLabel : current.loanRangeLabel,
+      sourceChannel:
+        patch.sourceChannel !== undefined ? clampString(patch.sourceChannel, 60) || current.sourceChannel : current.sourceChannel,
+      stage:
+        patch.stage && (VAULT_STAGES as readonly string[]).includes(patch.stage) ? patch.stage : current.stage,
+      advisorBrief:
+        patch.advisorBrief !== undefined ? clampString(patch.advisorBrief, 1200) : current.advisorBrief,
+      sharedWithUserIds: nextShared,
+      assignedTo: nextAssigned || undefined,
+      sharedByUserId: newlySharedUserIds.length > 0 ? actor.id : current.sharedByUserId,
+      sharedByName: newlySharedUserIds.length > 0 ? actor.name : current.sharedByName,
+      sharedAt: newlySharedUserIds.length > 0 ? now : current.sharedAt,
+      activityLog: nextActivity.slice(0, MAX_ACTIVITY_ENTRIES),
+      updatedAt: now,
+    };
+
+    list[targetIdx] = updated;
+    await writeSetting(LEAD_VAULT_STORE_KEY, list.slice(0, MAX_VAULT_LEADS), actor.id);
+    invalidateVaultCache();
+    return { record: updated, newlySharedUserIds };
+  });
 }
 
 /** Shared non-privileged staff may ONLY update lead stage or append a working activity note. */
@@ -919,57 +951,61 @@ export async function updateVaultLeadStaffProgress(
   actor: Pick<SessionUser, 'id' | 'name' | 'role' | 'isOwner'>,
 ): Promise<VaultLeadRecord> {
   const cleanedId = idOrToken.trim().replace(/^vault:/i, '').toUpperCase();
-  const list = await readAppSettingsVaultLeads();
-  let targetIdx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
-  if (targetIdx < 0) {
-    const legacyMatch = await findVaultLeadByIdOrToken(cleanedId);
-    if (!legacyMatch) throw new Error('Vault Lead not found.');
-    if (!canUserAccessVaultLead(legacyMatch, actor)) {
+
+  return withSharedLock(LEAD_VAULT_LOCK_KEY, async () => {
+    invalidateVaultCache();
+    const list = await readAppSettingsVaultLeads();
+    let targetIdx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
+    if (targetIdx < 0) {
+      const legacyMatch = await findVaultLeadByIdOrToken(cleanedId);
+      if (!legacyMatch) throw new Error('Vault Lead not found.');
+      if (!canUserAccessVaultLead(legacyMatch, actor)) {
+        throw new Error('FORBIDDEN: This Vault Lead has not been shared with you.');
+      }
+      list.unshift(legacyMatch);
+      targetIdx = 0;
+    }
+    const current = list[targetIdx];
+    if (!current || !canUserAccessVaultLead(current, actor)) {
       throw new Error('FORBIDDEN: This Vault Lead has not been shared with you.');
     }
-    list.unshift(legacyMatch);
-    targetIdx = 0;
-  }
-  const current = list[targetIdx];
-  if (!current || !canUserAccessVaultLead(current, actor)) {
-    throw new Error('FORBIDDEN: This Vault Lead has not been shared with you.');
-  }
 
-  const now = new Date().toISOString();
-  const nextStage: VaultLeadStage =
-    patch.stage && (VAULT_STAGES as readonly string[]).includes(patch.stage) ? patch.stage : current.stage;
-  const nextActivity = [...(current.activityLog || [])];
-  if (nextStage !== current.stage) {
-    nextActivity.unshift({
-      id: `VA-${Date.now().toString(36)}-st`,
-      at: now,
-      actorId: actor.id,
-      actorName: actor.name,
-      action: 'STAGE_UPDATED',
-      note: `Stage updated from ${current.stage} to ${nextStage}.`,
-    });
-  }
-  if (patch.activityNote?.trim()) {
-    nextActivity.unshift({
-      id: `VA-${Date.now().toString(36)}-nt`,
-      at: now,
-      actorId: actor.id,
-      actorName: actor.name,
-      action: 'NOTE',
-      note: clampString(patch.activityNote, 600),
-    });
-  }
+    const now = new Date().toISOString();
+    const nextStage: VaultLeadStage =
+      patch.stage && (VAULT_STAGES as readonly string[]).includes(patch.stage) ? patch.stage : current.stage;
+    const nextActivity = [...(current.activityLog || [])];
+    if (nextStage !== current.stage) {
+      nextActivity.unshift({
+        id: `VA-${Date.now().toString(36)}-st`,
+        at: now,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'STAGE_UPDATED',
+        note: `Stage updated from ${current.stage} to ${nextStage}.`,
+      });
+    }
+    if (patch.activityNote?.trim()) {
+      nextActivity.unshift({
+        id: `VA-${Date.now().toString(36)}-nt`,
+        at: now,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'NOTE',
+        note: clampString(patch.activityNote, 600),
+      });
+    }
 
-  const updated: VaultLeadRecord = {
-    ...current,
-    stage: nextStage,
-    activityLog: nextActivity.slice(0, MAX_ACTIVITY_ENTRIES),
-    updatedAt: now,
-  };
-  list[targetIdx] = updated;
-  await writeSetting(LEAD_VAULT_STORE_KEY, list.slice(0, MAX_VAULT_LEADS), actor.id);
-  invalidateVaultCache();
-  return updated;
+    const updated: VaultLeadRecord = {
+      ...current,
+      stage: nextStage,
+      activityLog: nextActivity.slice(0, MAX_ACTIVITY_ENTRIES),
+      updatedAt: now,
+    };
+    list[targetIdx] = updated;
+    await writeSetting(LEAD_VAULT_STORE_KEY, list.slice(0, MAX_VAULT_LEADS), actor.id);
+    invalidateVaultCache();
+    return updated;
+  });
 }
 
 export async function appendVaultLeadActivity(
@@ -977,26 +1013,28 @@ export async function appendVaultLeadActivity(
   entry: Omit<VaultLeadActivity, 'id' | 'at'>,
 ): Promise<void> {
   const cleanedId = idOrToken.trim().replace(/^vault:/i, '').toUpperCase();
-  const list = await readAppSettingsVaultLeads();
-  const idx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
-  if (idx < 0) return;
-  const now = new Date().toISOString();
-  const current = list[idx];
-  list[idx] = {
-    ...current,
-    activityLog: [
-      {
-        id: `VA-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
-        at: now,
-        ...entry,
-        note: clampString(entry.note, 500),
-      },
-      ...(current.activityLog || []),
-    ].slice(0, MAX_ACTIVITY_ENTRIES),
-    updatedAt: now,
-  };
-  await writeSetting(LEAD_VAULT_STORE_KEY, list.slice(0, MAX_VAULT_LEADS), entry.actorId);
-  invalidateVaultCache();
+  await withSharedLock(LEAD_VAULT_LOCK_KEY, async () => {
+    const list = await readAppSettingsVaultLeads();
+    const idx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
+    if (idx < 0) return;
+    const now = new Date().toISOString();
+    const current = list[idx];
+    list[idx] = {
+      ...current,
+      activityLog: [
+        {
+          id: `VA-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+          at: now,
+          ...entry,
+          note: clampString(entry.note, 500),
+        },
+        ...(current.activityLog || []),
+      ].slice(0, MAX_ACTIVITY_ENTRIES),
+      updatedAt: now,
+    };
+    await writeSetting(LEAD_VAULT_STORE_KEY, list.slice(0, MAX_VAULT_LEADS), entry.actorId);
+    invalidateVaultCache();
+  });
 }
 
 export async function deleteVaultLead(
@@ -1007,12 +1045,49 @@ export async function deleteVaultLead(
     throw new Error('FORBIDDEN: Only Owners & Office Admin can delete Vault Leads.');
   }
   const cleanedId = idOrToken.trim().replace(/^vault:/i, '').toUpperCase();
-  const list = await readAppSettingsVaultLeads();
-  const next = list.filter((r) => r.id.toUpperCase() !== cleanedId && r.vaultCode.toUpperCase() !== cleanedId);
-  if (next.length === list.length) return false;
-  await writeSetting(LEAD_VAULT_STORE_KEY, next, actor.id);
-  invalidateVaultCache();
-  return true;
+
+  return withSharedLock(LEAD_VAULT_LOCK_KEY, async () => {
+    invalidateVaultCache();
+    const list = await readAppSettingsVaultLeads();
+    const target = list.find((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
+    const next = list.filter((r) => r.id.toUpperCase() !== cleanedId && r.vaultCode.toUpperCase() !== cleanedId);
+    let deletedAny = next.length !== list.length;
+
+    if (usesSharedDatabase()) {
+      const legacyIds = new Set<string>();
+      const explicitLegacyId =
+        target?.legacyDbId || (target as (VaultLeadRecord & { legacyVaultId?: string }) | undefined)?.legacyVaultId;
+      if (explicitLegacyId) legacyIds.add(explicitLegacyId);
+
+      const legacyRows = await readLegacySupabaseVaultLeads();
+      const targetTail = target ? phoneMatchTail(target.rawPhone) : '';
+      for (const lr of legacyRows) {
+        if (!lr.legacyDbId) continue;
+        if (
+          lr.id.toUpperCase() === cleanedId ||
+          lr.vaultCode.toUpperCase() === cleanedId ||
+          lr.legacyDbId.toUpperCase() === cleanedId ||
+          (targetTail && phoneMatchTail(lr.rawPhone) === targetTail)
+        ) {
+          legacyIds.add(lr.legacyDbId);
+        }
+      }
+
+      if (legacyIds.size > 0) {
+        const db = await getSupabaseAdmin();
+        const { error } = await db.from('vault_leads').delete().in('id', Array.from(legacyIds));
+        if (error) throw new Error(`VAULT_DELETE_ERROR: ${error.message}`);
+        deletedAny = true;
+      }
+    }
+
+    if (!deletedAny) return false;
+    if (next.length !== list.length) {
+      await writeSetting(LEAD_VAULT_STORE_KEY, next, actor.id);
+    }
+    invalidateVaultCache();
+    return true;
+  });
 }
 
 /**

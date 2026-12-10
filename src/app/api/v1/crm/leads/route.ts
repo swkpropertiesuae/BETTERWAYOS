@@ -3,15 +3,17 @@ import { requireSession } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { maskPhoneForRole } from '@/lib/auth/masking';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { ingestDailyEnquiry, todayDubaiIso } from '@/lib/pipeline/service';
 import { ISO_DATE_RE } from '@/lib/security/guards';
 import {
-  canViewAllLeadStatuses,
   classifyLeadStatus,
   createUnifiedLead,
+  findUnifiedLeadByRef,
   listUnifiedLeadsForUser,
   updateUnifiedLead,
   type LeadLifecycleStatus,
+  type UnifiedLeadRecord,
 } from '@/lib/leads/store';
 import { getDemoUnifiedLeads, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 import {
@@ -24,10 +26,45 @@ import {
   redactVaultSecretsFromText,
   VAULT_HARD_MASK_EMAIL,
   VAULT_HARD_MASK_PHONE,
+  type VaultPhoneIndex,
 } from '@/lib/vault/lead-vault';
+import type { SessionUser } from '@/lib/domain/types';
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+function parseFiniteNonNeg(val: unknown): number {
+  const n = Number(val ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+function sanitizeUnifiedLeadResponse(
+  lead: UnifiedLeadRecord,
+  user: SessionUser,
+  canUnmaskDirect: boolean,
+  vaultIdx: VaultPhoneIndex,
+  vaultPrivileged: boolean,
+): Record<string, unknown> | null {
+  const rawPhone = lead.contact_phone;
+  const maskedPhone = maskPhoneForRole(rawPhone, user, false);
+  const base: Record<string, unknown> = {
+    ...lead,
+    status_highlight: classifyLeadStatus(lead.status),
+    contact_phone_masked: maskedPhone,
+    contact_phone: canUnmaskDirect ? rawPhone : maskedPhone,
+  };
+  if (vaultPrivileged) return base;
+  const vHit = matchPhoneInVaultIndex(vaultIdx, rawPhone);
+  if (!vHit) return base;
+  if (!canUserAccessVaultLead(vHit, user)) return null;
+  return {
+    ...base,
+    contact_name: buildHardMaskedVaultName(vHit),
+    contact_phone: VAULT_HARD_MASK_PHONE,
+    contact_phone_masked: VAULT_HARD_MASK_PHONE,
+    contact_email: VAULT_HARD_MASK_EMAIL,
+    notes: redactVaultSecretsFromText(lead.notes || '', vHit),
+    status_notice: redactVaultSecretsFromText(lead.status_notice || '', vHit),
+    vault_locked: true,
+    vault_id: vHit.id,
+  };
 }
 
 function extractEmbeddedPermanentRef(notes: unknown): string | null {
@@ -73,7 +110,7 @@ export async function GET(req: Request) {
   let dbLeads: Record<string, unknown>[] = [];
   let vaultLeads: Record<string, unknown>[] = [];
 
-  if (!isDemo && isSupabaseConfigured()) {
+  if (!isDemo && usesSharedDatabase()) {
     try {
       const db = await getSupabaseAdmin();
       let q = db.from('leads').select('*').eq('deleted_soft', false).order('created_at', { ascending: false }).limit(250);
@@ -107,10 +144,9 @@ export async function GET(req: Request) {
       ...l,
       status_highlight: classifyLeadStatus(l.status),
       contact_phone_masked: maskPhoneForRole(l.contact_phone, auth.user, false),
-      contact_phone:
-        auth.user.isOwner || canViewAllLeadStatuses(auth.user.role) || l.created_by_user_id === auth.user.id
-          ? l.contact_phone
-          : maskPhoneForRole(l.contact_phone, auth.user, false),
+      contact_phone: caps.canUnmaskPhoneDirect
+        ? l.contact_phone
+        : maskPhoneForRole(l.contact_phone, auth.user, false),
       _rawPhoneForVaultCheck: l.contact_phone,
     })),
     ...dbLeads
@@ -129,7 +165,7 @@ export async function GET(req: Request) {
         cancellation_reason: String(l.cancellation_reason || ''),
         follow_up_condition: String(l.follow_up_condition || ''),
         contact_phone_masked: maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
-        contact_phone: auth.user.isOwner
+        contact_phone: caps.canUnmaskPhoneDirect
           ? String(l.contact_phone || '')
           : maskPhoneForRole(String(l.contact_phone || ''), auth.user, false),
         _rawPhoneForVaultCheck: String(l.contact_phone || ''),
@@ -152,6 +188,7 @@ export async function GET(req: Request) {
         contact_phone_masked: VAULT_HARD_MASK_PHONE,
         contact_email: VAULT_HARD_MASK_EMAIL,
         notes: redactVaultSecretsFromText(String((clean as { notes?: unknown }).notes || ''), vHit),
+        status_notice: redactVaultSecretsFromText(String((clean as { status_notice?: unknown }).status_notice || ''), vHit),
         vault_locked: true,
         vault_id: vHit.id,
       };
@@ -227,8 +264,8 @@ export async function POST(req: Request) {
         sourceColdCallId: typeof body.sourceColdCallId === 'string' ? body.sourceColdCallId : undefined,
         referrerName: typeof body.referrerName === 'string' ? body.referrerName : '',
         community: typeof body.community === 'string' ? body.community : 'Dubai',
-        propertyPriceAed: Number(body.propertyPriceAed || 0),
-        monthlyIncomeAed: Number(body.monthlyIncomeAed || 0),
+        propertyPriceAed: parseFiniteNonNeg(body.propertyPriceAed),
+        monthlyIncomeAed: parseFiniteNonNeg(body.monthlyIncomeAed),
         borrowerProfile: typeof body.borrowerProfile === 'string' ? body.borrowerProfile : 'salaried',
         notes: typeof body.notes === 'string' ? body.notes : '',
         status: typeof body.status === 'string' ? (body.status as LeadLifecycleStatus) : 'In Process',
@@ -242,7 +279,7 @@ export async function POST(req: Request) {
     );
 
     // Mirror to Supabase legacy leads table carrying the exact same permanent BW-REF-... code (no duplicate BW-ENQ twin)
-    if (isSupabaseConfigured()) {
+    if (usesSharedDatabase()) {
       await ingestDailyEnquiry({
         preferredReferenceCode: lead.reference_code,
         contactName: lead.contact_name,
@@ -258,10 +295,20 @@ export async function POST(req: Request) {
       }).catch(() => null);
     }
 
-    const safeLead = {
+    const vaultIdx = await buildVaultPhoneIndex().catch(() => ({
+      byTail: new Map(),
+      byId: new Map(),
+      byLegacyId: new Map(),
+      all: [],
+    }));
+    const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+    const safeLead = sanitizeUnifiedLeadResponse(lead, auth.user, caps.canUnmaskPhoneDirect, vaultIdx, vaultPrivileged) ?? {
       ...lead,
       status_highlight: classifyLeadStatus(lead.status),
-      contact_phone_masked: maskPhoneForRole(lead.contact_phone, auth.user, false),
+      contact_phone: VAULT_HARD_MASK_PHONE,
+      contact_phone_masked: VAULT_HARD_MASK_PHONE,
+      contact_email: VAULT_HARD_MASK_EMAIL,
+      vault_locked: true,
     };
     return NextResponse.json({ ok: true, lead: safeLead }, { status: 201 });
   } catch (err: unknown) {
@@ -285,6 +332,37 @@ export async function PATCH(req: Request) {
     if (!idOrRef) {
       return NextResponse.json({ error: 'Lead id or referenceCode is required.' }, { status: 400 });
     }
+
+    const vaultPrivileged = isVaultPrivilegedUser(auth.user);
+    const vaultIdx = await buildVaultPhoneIndex().catch(() => ({
+      byTail: new Map(),
+      byId: new Map(),
+      byLegacyId: new Map(),
+      all: [],
+    }));
+
+    // Enforce Vault Shield BEFORE mutating: non-privileged roles cannot edit unshared Vault Leads
+    if (!vaultPrivileged) {
+      const existingLead = await findUnifiedLeadByRef(idOrRef);
+      if (existingLead) {
+        const vHit = matchPhoneInVaultIndex(vaultIdx, existingLead.contact_phone);
+        if (vHit && !canUserAccessVaultLead(vHit, auth.user)) {
+          return NextResponse.json(
+            { error: 'FORBIDDEN: Access to this confidential Vault Lead is restricted.' },
+            { status: 403 },
+          );
+        }
+      }
+    }
+
+    const requestedAssignedTo = typeof body.assignedTo === 'string' ? body.assignedTo.trim() : undefined;
+    if (caps.pipelineScope === 'OWN' && requestedAssignedTo && requestedAssignedTo !== auth.user.id) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Advisors cannot reassign leads to another staff member.' },
+        { status: 403 },
+      );
+    }
+
     const updated = await updateUnifiedLead(
       idOrRef,
       {
@@ -294,13 +372,13 @@ export async function PATCH(req: Request) {
         followUpCondition: typeof body.followUpCondition === 'string' ? body.followUpCondition : undefined,
         nextFollowUpDate: typeof body.nextFollowUpDate === 'string' ? body.nextFollowUpDate : undefined,
         notes: typeof body.notes === 'string' ? body.notes : undefined,
-        assignedTo: typeof body.assignedTo === 'string' ? body.assignedTo : undefined,
+        assignedTo: caps.pipelineScope === 'OWN' ? undefined : requestedAssignedTo,
         caseLoginRefId: typeof body.caseLoginRefId === 'string' ? body.caseLoginRefId : undefined,
       },
       auth.user,
     );
 
-    if (isSupabaseConfigured()) {
+    if (usesSharedDatabase()) {
       try {
         const db = await getSupabaseAdmin();
         const dbPatch: Record<string, unknown> = {
@@ -326,12 +404,17 @@ export async function PATCH(req: Request) {
       }
     }
 
+    const safeLead = sanitizeUnifiedLeadResponse(updated, auth.user, caps.canUnmaskPhoneDirect, vaultIdx, vaultPrivileged);
+    if (!safeLead) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Access to this confidential Vault Lead is restricted.' },
+        { status: 403 },
+      );
+    }
+
     return NextResponse.json({
       ok: true,
-      lead: {
-        ...updated,
-        status_highlight: classifyLeadStatus(updated.status),
-      },
+      lead: safeLead,
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Lead update failed';

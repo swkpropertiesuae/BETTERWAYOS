@@ -307,7 +307,7 @@ export function ProposalStudioTab() {
       a.href = url;
       a.download = `Betterway_Proposal_${clientLabel.replace(/[^A-Za-z0-9]+/g, '_')}${effectiveHide ? '_Blind' : ''}.xlsx`;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
     } finally {
       setExporting(false);
     }

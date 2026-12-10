@@ -4,7 +4,13 @@ import { hashPassword } from '@/lib/auth/password';
 import { passwordProblem } from '@/lib/auth/password-policy';
 import { passwordFingerprint } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
-import { clearResetRequest, consumeResetToken, readResetToken } from '@/lib/auth/password-reset-links';
+import {
+  clearResetRequest,
+  consumeResetToken,
+  hashResetToken,
+  isValidResetTokenFormat,
+  readResetToken,
+} from '@/lib/auth/password-reset-links';
 import { withSharedLock } from '@/lib/office/store';
 import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
 import { clearLoginFailuresShared } from '@/lib/security/login-lockout-shared';
@@ -65,9 +71,13 @@ export async function POST(req: Request) {
   }
   const token = typeof body.token === 'string' ? body.token : '';
   const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (!isValidResetTokenFormat(token)) {
+    return NextResponse.json({ error: DEAD_LINK }, { status: 410, headers: NO_STORE });
+  }
 
   try {
-    return await withSharedLock(`pw-reset-link:${token.slice(0, 16)}`, async () => {
+    const lockKey = `pw-reset-link:${hashResetToken(token).slice(0, 16)}`;
+    return await withSharedLock(lockKey, async () => {
       const found = await liveTarget(token);
       if (!found) return NextResponse.json({ error: DEAD_LINK }, { status: 410, headers: NO_STORE });
       const { stored, user } = found;

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { logAudit } from '@/lib/auth/approvals';
-import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
 import {
   buildDemoExpenseHubState,
@@ -266,9 +266,37 @@ export async function POST(req: Request) {
         );
       }
 
-      const enteredAmount = parseFiniteNumber(body.amountAed ?? existing.amountAed, { fallback: 0, min: 0, max: 5_000_000 });
-      if (enteredAmount <= 0) {
-        return NextResponse.json({ error: 'Amount (AED) must be greater than zero.' }, { status: 400 });
+      const hasNewAmount = body.amountAed !== undefined;
+      const vatMode: VatMode = VALID_VAT_MODES.has(String(body.vatMode ?? existing.vatMode) as VatMode)
+        ? (String(body.vatMode ?? existing.vatMode) as VatMode)
+        : existing.vatMode;
+      const vatModeChanged = body.vatMode !== undefined && vatMode !== existing.vatMode;
+
+      let netAed: number;
+      let vatAed: number;
+      let totalAed: number;
+
+      if (!hasNewAmount && !vatModeChanged) {
+        netAed = existing.netAmountAed;
+        vatAed = existing.vatAed;
+        totalAed = existing.amountAed;
+      } else {
+        const fallbackBase =
+          vatMode === 'INCLUSIVE_5_PCT'
+            ? existing.amountAed
+            : existing.netAmountAed || existing.amountAed;
+        const enteredAmount = parseFiniteNumber(hasNewAmount ? body.amountAed : fallbackBase, {
+          fallback: 0,
+          min: 0,
+          max: 5_000_000,
+        });
+        if (enteredAmount <= 0) {
+          return NextResponse.json({ error: 'Amount (AED) must be greater than zero.' }, { status: 400 });
+        }
+        const split = computeVatSplit(enteredAmount, vatMode);
+        netAed = split.netAed;
+        vatAed = split.vatAed;
+        totalAed = split.totalAed;
       }
       const description = body.description !== undefined ? clampString(body.description, 800) : existing.description;
       const proofRef = body.proofRef !== undefined ? clampString(body.proofRef, 120) : existing.proofRef;
@@ -277,11 +305,6 @@ export async function POST(req: Request) {
       if (!proofCheck.ok) {
         return NextResponse.json({ error: proofCheck.error }, { status: 400 });
       }
-
-      const vatMode: VatMode = VALID_VAT_MODES.has(String(body.vatMode ?? existing.vatMode) as VatMode)
-        ? (String(body.vatMode ?? existing.vatMode) as VatMode)
-        : existing.vatMode;
-      const { netAed, vatAed, totalAed } = computeVatSplit(enteredAmount, vatMode);
 
       const updated: StaffExpenseClaim = {
         ...existing,
@@ -343,69 +366,74 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Valid status (Submitted | Approved | Reimbursed | Rejected) is required.' }, { status: 400 });
       }
 
-      const existing = await readSetting<StaffExpenseClaim | null>(`${CLAIM_PREFIX}${id}`, null);
-      if (!existing) {
+      const settleFromPettyCash = Boolean(body.settleFromPettyCash);
+      const result = await withSharedLock('expenses_petty_cash', async () => {
+        const existing = await readSetting<StaffExpenseClaim | null>(`${CLAIM_PREFIX}${id}`, null);
+        if (!existing) return null;
+
+        let linkedPettyCashId = existing.linkedPettyCashId || '';
+
+        // Auto-sync a linked Petty Cash disbursement when Owner settles a claim directly from Petty Cash Float
+        if (nextStatus === 'Reimbursed' && settleFromPettyCash && !linkedPettyCashId) {
+          const pcId = `pc_${crypto.randomBytes(6).toString('hex')}`;
+          const pcEntry: PettyCashEntry = {
+            id: pcId,
+            voucherNo: makeShortCode('PCV'),
+            date: dubaiTodayIso(),
+            entryType: 'DISBURSEMENT',
+            category: 'Staff Claim Cash Settlement',
+            partyName: `${existing.submittedByName} (${existing.submittedByEmpCode || existing.submittedByRole})`,
+            description: `Petty cash reimbursement for ${existing.voucherNo} · ${existing.vendor}${existing.description ? ` — ${existing.description}` : ''}`.slice(0, 800),
+            proofRef: existing.proofRef || existing.voucherNo,
+            proofs: existing.proofs,
+            amountAed: round2(existing.amountAed),
+            recordedById: auth.user.id,
+            recordedByName: auth.user.name,
+            linkedClaimId: existing.id,
+            linkedCompanyExpenseId: '',
+            createdAt: now,
+            updatedAt: now,
+          };
+          await writeSetting(`${PETTY_PREFIX}${pcId}`, pcEntry, auth.user.id);
+          linkedPettyCashId = pcId;
+        } else if (linkedPettyCashId && (nextStatus !== 'Reimbursed' || !settleFromPettyCash)) {
+          await deleteSetting(`${PETTY_PREFIX}${linkedPettyCashId}`).catch(() => {});
+          linkedPettyCashId = '';
+        }
+
+        const updated: StaffExpenseClaim = {
+          ...existing,
+          status: nextStatus,
+          ownerNote: body.ownerNote !== undefined ? clampString(body.ownerNote, 400) : existing.ownerNote,
+          decidedById: auth.user.id,
+          decidedByName: auth.user.name,
+          decidedAt: now,
+          reimbursedChannel:
+            nextStatus === 'Reimbursed'
+              ? settleFromPettyCash
+                ? 'Petty Cash Float'
+                : clampString(body.reimbursedChannel || 'Corporate Bank Transfer / Payroll', 80)
+              : '',
+          linkedPettyCashId,
+          updatedAt: now,
+        };
+
+        await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
+        return { existing, updated, linkedPettyCashId };
+      });
+      if (!result) {
         return NextResponse.json({ error: 'Expense claim not found.' }, { status: 404 });
       }
 
-      const settleFromPettyCash = Boolean(body.settleFromPettyCash);
-      let linkedPettyCashId = existing.linkedPettyCashId || '';
-
-      // Auto-sync a linked Petty Cash disbursement when Owner settles a claim directly from Petty Cash Float
-      if (nextStatus === 'Reimbursed' && settleFromPettyCash && !linkedPettyCashId) {
-        const pcId = `pc_${crypto.randomBytes(6).toString('hex')}`;
-        const pcEntry: PettyCashEntry = {
-          id: pcId,
-          voucherNo: makeShortCode('PCV'),
-          date: dubaiTodayIso(),
-          entryType: 'DISBURSEMENT',
-          category: 'Staff Claim Cash Settlement',
-          partyName: `${existing.submittedByName} (${existing.submittedByEmpCode || existing.submittedByRole})`,
-          description: `Petty cash reimbursement for ${existing.voucherNo} · ${existing.vendor}${existing.description ? ` — ${existing.description}` : ''}`.slice(0, 800),
-          proofRef: existing.proofRef || existing.voucherNo,
-          proofs: existing.proofs,
-          amountAed: round2(existing.amountAed),
-          recordedById: auth.user.id,
-          recordedByName: auth.user.name,
-          linkedClaimId: existing.id,
-          linkedCompanyExpenseId: '',
-          createdAt: now,
-          updatedAt: now,
-        };
-        await writeSetting(`${PETTY_PREFIX}${pcId}`, pcEntry, auth.user.id);
-        linkedPettyCashId = pcId;
-      } else if (linkedPettyCashId && (nextStatus !== 'Reimbursed' || !settleFromPettyCash)) {
-        await deleteSetting(`${PETTY_PREFIX}${linkedPettyCashId}`).catch(() => {});
-        linkedPettyCashId = '';
-      }
-
-      const updated: StaffExpenseClaim = {
-        ...existing,
-        status: nextStatus,
-        ownerNote: body.ownerNote !== undefined ? clampString(body.ownerNote, 400) : existing.ownerNote,
-        decidedById: auth.user.id,
-        decidedByName: auth.user.name,
-        decidedAt: now,
-        reimbursedChannel:
-          nextStatus === 'Reimbursed'
-            ? settleFromPettyCash
-              ? 'Petty Cash Float'
-              : clampString(body.reimbursedChannel || 'Corporate Bank Transfer / Payroll', 80)
-            : '',
-        linkedPettyCashId,
-        updatedAt: now,
-      };
-
-      await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
       await logAudit(auth.user, 'staff_expense_claims', id, 'OWNER_CLAIM_DECIDED', {
-        voucherNo: existing.voucherNo,
+        voucherNo: result.existing.voucherNo,
         status: nextStatus,
         settleFromPettyCash,
-        linkedPettyCashId,
+        linkedPettyCashId: result.linkedPettyCashId,
       }).catch(() => {});
 
       const payload = await buildPayloadForUser(auth.user);
-      return NextResponse.json({ ok: true, claim: updated, data: payload });
+      return NextResponse.json({ ok: true, claim: result.updated, data: payload });
     }
 
     /* ------------------------------------------------------------ 4. Company Expense Sheet Add */
@@ -519,49 +547,54 @@ export async function POST(req: Request) {
       if (!VALID_COMPANY_STATUSES.has(status)) {
         return NextResponse.json({ error: 'Valid status (Paid | Pending Payment | Approved) is required.' }, { status: 400 });
       }
-      const existing = await readSetting<CompanyExpenseRecord | null>(`${COMPANY_PREFIX}${id}`, null);
-      if (!existing) {
-        return NextResponse.json({ error: 'Company expense record not found.' }, { status: 404 });
-      }
 
-      const nextChannel = body.paymentChannel ? clampString(body.paymentChannel, 80) : existing.paymentChannel;
-      let linkedPettyCashId = existing.linkedPettyCashId || '';
+      const updated = await withSharedLock('expenses_petty_cash', async () => {
+        const existing = await readSetting<CompanyExpenseRecord | null>(`${COMPANY_PREFIX}${id}`, null);
+        if (!existing) return null;
 
-      if (status === 'Paid' && nextChannel === 'Petty Cash Float' && !linkedPettyCashId) {
-        const pcId = `pc_${crypto.randomBytes(6).toString('hex')}`;
-        const pcEntry: PettyCashEntry = {
-          id: pcId,
-          voucherNo: makeShortCode('PCV'),
-          date: dubaiTodayIso(),
-          entryType: 'DISBURSEMENT',
-          category: existing.category,
-          partyName: existing.vendor,
-          description: `Company Expense ${existing.refNo}${existing.description ? ` — ${existing.description}` : ''}`.slice(0, 800),
-          proofRef: existing.proofRef || existing.invoiceNo || existing.refNo,
-          proofs: existing.proofs,
-          amountAed: round2(existing.amountAed),
-          recordedById: auth.user.id,
-          recordedByName: auth.user.name,
-          linkedClaimId: '',
-          linkedCompanyExpenseId: existing.id,
-          createdAt: now,
+        const nextChannel = body.paymentChannel ? clampString(body.paymentChannel, 80) : existing.paymentChannel;
+        let linkedPettyCashId = existing.linkedPettyCashId || '';
+
+        if (status === 'Paid' && nextChannel === 'Petty Cash Float' && !linkedPettyCashId) {
+          const pcId = `pc_${crypto.randomBytes(6).toString('hex')}`;
+          const pcEntry: PettyCashEntry = {
+            id: pcId,
+            voucherNo: makeShortCode('PCV'),
+            date: dubaiTodayIso(),
+            entryType: 'DISBURSEMENT',
+            category: existing.category,
+            partyName: existing.vendor,
+            description: `Company Expense ${existing.refNo}${existing.description ? ` — ${existing.description}` : ''}`.slice(0, 800),
+            proofRef: existing.proofRef || existing.invoiceNo || existing.refNo,
+            proofs: existing.proofs,
+            amountAed: round2(existing.amountAed),
+            recordedById: auth.user.id,
+            recordedByName: auth.user.name,
+            linkedClaimId: '',
+            linkedCompanyExpenseId: existing.id,
+            createdAt: now,
+            updatedAt: now,
+          };
+          await writeSetting(`${PETTY_PREFIX}${pcId}`, pcEntry, auth.user.id);
+          linkedPettyCashId = pcId;
+        } else if (linkedPettyCashId && (status !== 'Paid' || nextChannel !== 'Petty Cash Float')) {
+          await deleteSetting(`${PETTY_PREFIX}${linkedPettyCashId}`).catch(() => {});
+          linkedPettyCashId = '';
+        }
+
+        const nextRecord: CompanyExpenseRecord = {
+          ...existing,
+          status,
+          paymentChannel: nextChannel,
+          linkedPettyCashId,
           updatedAt: now,
         };
-        await writeSetting(`${PETTY_PREFIX}${pcId}`, pcEntry, auth.user.id);
-        linkedPettyCashId = pcId;
-      } else if (linkedPettyCashId && (status !== 'Paid' || nextChannel !== 'Petty Cash Float')) {
-        await deleteSetting(`${PETTY_PREFIX}${linkedPettyCashId}`).catch(() => {});
-        linkedPettyCashId = '';
+        await writeSetting(`${COMPANY_PREFIX}${id}`, nextRecord, auth.user.id);
+        return nextRecord;
+      });
+      if (!updated) {
+        return NextResponse.json({ error: 'Company expense record not found.' }, { status: 404 });
       }
-
-      const updated: CompanyExpenseRecord = {
-        ...existing,
-        status,
-        paymentChannel: nextChannel,
-        linkedPettyCashId,
-        updatedAt: now,
-      };
-      await writeSetting(`${COMPANY_PREFIX}${id}`, updated, auth.user.id);
       const payload = await buildPayloadForUser(auth.user);
       return NextResponse.json({ ok: true, expense: updated, data: payload });
     }
@@ -636,6 +669,9 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase expenses are read-only.' }, { status: 403 });
+  }
 
   const url = new URL(req.url);
   const kind = url.searchParams.get('kind');

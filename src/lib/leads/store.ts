@@ -4,10 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { SessionUser, UserRole } from '@/lib/domain/types';
+import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { clampString } from '@/lib/security/guards';
+
+function parseFiniteNonNeg(val: unknown): number {
+  const n = Number(val ?? 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 
 export type LeadLifecycleStatus =
   | 'New'
@@ -435,8 +441,8 @@ async function createUnifiedLeadUnlocked(
     source_cold_call_id: input.sourceColdCallId ? clampString(input.sourceColdCallId, 60) : undefined,
     referrer_name: clampString(input.referrerName ?? '', 100),
     community: clampString(input.community || 'Dubai', 100) || 'Dubai',
-    property_price_aed: Math.max(0, Number(input.propertyPriceAed || 0)),
-    monthly_income_aed: Math.max(0, Number(input.monthlyIncomeAed || 0)),
+    property_price_aed: parseFiniteNonNeg(input.propertyPriceAed),
+    monthly_income_aed: parseFiniteNonNeg(input.monthlyIncomeAed),
     borrower_profile: clampString(input.borrowerProfile || 'salaried', 40) || 'salaried',
     notes: clampString(input.notes ?? '', 1200),
     status,
@@ -488,7 +494,13 @@ async function updateUnifiedLeadUnlocked(
     throw new Error('Please provide a clear reason when marking a lead Cancelled or Lost.');
   }
 
-  const nextAssignedTo = patch.assignedTo ? clampString(patch.assignedTo, 40) : cur.assigned_to;
+  const actorCaps = getCapabilitiesForRole(actor.role);
+  const requestedAssigned = patch.assignedTo ? clampString(patch.assignedTo, 40) : '';
+  if (actorCaps.pipelineScope === 'OWN' && requestedAssigned && requestedAssigned !== cur.assigned_to) {
+    throw new Error('FORBIDDEN: Advisors cannot reassign leads to another staff member.');
+  }
+  const nextAssignedTo =
+    actorCaps.pipelineScope === 'OWN' ? cur.assigned_to : requestedAssigned || cur.assigned_to;
 
   const updated: UnifiedLeadRecord = {
     ...cur,
@@ -500,9 +512,9 @@ async function updateUnifiedLeadUnlocked(
     source_channel: patch.sourceChannel !== undefined ? clampString(patch.sourceChannel, 60) || cur.source_channel : cur.source_channel,
     community: patch.community !== undefined ? clampString(patch.community, 100) : cur.community,
     property_price_aed:
-      patch.propertyPriceAed !== undefined ? Math.max(0, Number(patch.propertyPriceAed || 0)) : cur.property_price_aed,
+      patch.propertyPriceAed !== undefined ? parseFiniteNonNeg(patch.propertyPriceAed) : cur.property_price_aed,
     monthly_income_aed:
-      patch.monthlyIncomeAed !== undefined ? Math.max(0, Number(patch.monthlyIncomeAed || 0)) : cur.monthly_income_aed,
+      patch.monthlyIncomeAed !== undefined ? parseFiniteNonNeg(patch.monthlyIncomeAed) : cur.monthly_income_aed,
     borrower_profile: patch.borrowerProfile !== undefined ? clampString(patch.borrowerProfile, 40) : cur.borrower_profile,
     notes: patch.notes !== undefined ? clampString(patch.notes, 1200) : cur.notes,
     status: nextStatus,

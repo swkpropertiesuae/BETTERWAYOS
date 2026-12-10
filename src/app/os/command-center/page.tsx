@@ -231,11 +231,22 @@ export default function CommandCenterPage() {
             <div className="py-10 text-center text-[var(--bw-muted)]">All Owner approval queues are clear right now.</div>
           ) : (
             <div className="space-y-2.5">
+              {(execData?.pendingMasterRequests ?? []).map((req: any) => (
+                <div key={`master-${req.id}`} className="p-3.5 rounded-xl border border-[var(--bw-line)] flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-extrabold uppercase">
+                      {req.action} · {req.registry_key}
+                    </div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">{req.reason || 'Master Log change proposal'}</div>
+                  </div>
+                  <StatusPill label="1-of-2 Master Log" tone="blue" />
+                </div>
+              ))}
               {(execData?.pendingApprovals ?? []).map((ap: any) => (
                 <div key={ap.id} className="p-3.5 rounded-xl border border-[var(--bw-line)] flex items-center justify-between gap-2">
                   <div>
                     <div className="font-extrabold">{ap.title}</div>
-                    <div className="text-[11px] text-[var(--bw-muted)]">{ap.description || ap.approval_type}</div>
+                    <div className="text-[11px] text-[var(--bw-muted)]">{ap.summary || ap.approval_kind}</div>
                   </div>
                   <StatusPill label={ap.approval_mode} tone={ap.approval_mode === '2_OF_2' ? 'red' : 'emerald'} />
                 </div>

@@ -79,13 +79,17 @@ export default function SalesAndServicesPage() {
 
   const registerReferral = async (e: React.FormEvent) => {
     e.preventDefault();
-    const r = await fetch('/api/v1/sales', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(refForm),
-    });
-    const out = await r.json().catch(() => ({}));
-    if (r.ok) {
+    try {
+      const r = await fetch('/api/v1/sales', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(refForm),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(out.error || 'Could not register RERA partner referral', 'err');
+        return;
+      }
       if (refFiles.length > 0) {
         await uploadFilesToScope(refFiles, 'partner-referral', String(out.lead?.id || `ref-${Date.now()}`)).catch(() => null);
       }
@@ -93,6 +97,8 @@ export default function SalesAndServicesPage() {
       setRefForm({ ...refForm, contactName: '', partnerAgency: '', partnerBrn: '' });
       setRefFiles([]);
       await reload();
+    } catch {
+      toast('Network error while registering RERA partner referral', 'err');
     }
   };
 
@@ -143,7 +149,7 @@ export default function SalesAndServicesPage() {
                   <select
                     value={trackerCaseIdx}
                     onChange={(e) => setTrackerCaseIdx(Number(e.target.value))}
-                    className="h-9 px-3 rounded-full bg-white/10 border border-white/15 text-xs text-white font-bold"
+                    className="h-9 px-3 rounded-full bg-[#0B2A22] border border-white/15 text-xs text-white font-bold"
                   >
                     {data.cases.slice(0, 20).map((c, idx) => (
                       <option key={c.id} value={idx} className="text-black">

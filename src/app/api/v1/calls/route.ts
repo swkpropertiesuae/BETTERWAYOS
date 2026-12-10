@@ -1,6 +1,12 @@
+import { resolveAuthorizedChannelRecipients } from '@/lib/chat/access-server';
 import { after, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { CHAT_CHANNEL_LABELS, canAccessChannel, chatRecipients, normalizeChannel } from '@/lib/chat/access';
+import {
+  CHAT_CHANNEL_LABELS,
+  canAccessChannel,
+  normalizeChannel,
+} from '@/lib/chat/access';
+import { canUserAccessCustomGroup, findCustomGroup } from '@/lib/chat/groups';
 import {
   effectiveStatus,
   adhocTitle,
@@ -16,7 +22,21 @@ import {
   type CallRecord,
 } from '@/lib/calls/logic';
 import { isLiveKitConfigured, livekitJoin, livekitParticipantCount } from '@/lib/calls/livekit';
-import { claimMember, createCall, createGroupCall, finishCall, freeUsers, getActiveCall, getCall, getChannelCall, iceServers, releaseMember, saveCall } from '@/lib/calls/store';
+import {
+  claimMember,
+  createCall,
+  createGroupCall,
+  finishCall,
+  finishCallUnlocked,
+  freeUsers,
+  getActiveCall,
+  getCall,
+  getChannelCall,
+  iceServers,
+  releaseMember,
+  saveCall,
+  withCallLock,
+} from '@/lib/calls/store';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { readSetting } from '@/lib/office/store';
 import { dispatchExpoPushToUsers } from '@/lib/notifications/push-dispatch';
@@ -101,14 +121,16 @@ export async function POST(req: Request) {
     const pickUsers = async (ids: unknown) => {
       const want = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter((x) => x && x !== me.id))].slice(0, GROUP_CALL_MAX);
       if (!want.length) return [];
-      const { data } = await db.from('users').select('id,name,active').in('id', want);
-      return ((data ?? []) as Array<{ id: string; name: string; active?: boolean }>).filter((u) => u.active !== false).map((u) => ({ id: u.id, name: u.name }));
+      const { data } = await db.from('users').select('id,name,role,active').in('id', want);
+      return ((data ?? []) as Array<{ id: string; name: string; role: string; active?: boolean }>)
+        .filter((u) => u.active !== false)
+        .map((u) => ({ id: u.id, name: u.name, role: u.role }));
     };
 
     if (body.action === 'start' && Array.isArray(body.userIds) && body.userIds.length > 1) {
       // Ad-hoc group call with people picked by hand.
       if (isBusyFor(await getActiveCall(me.id), me.id)) return NextResponse.json({ error: 'You are already in a call.' }, { status: 409 });
-      const invitees = await pickUsers(body.userIds);
+      const invitees = (await pickUsers(body.userIds)).map((u) => ({ id: u.id, name: u.name }));
       if (invitees.length < 2) return NextResponse.json({ error: 'Pick at least two people for a group call.' }, { status: 400 });
       if (invitees.length + 1 > GROUP_CALL_MAX) return NextResponse.json({ error: `A call can have up to ${GROUP_CALL_MAX} people.` }, { status: 400 });
       const video = body.video === true;
@@ -121,46 +143,98 @@ export async function POST(req: Request) {
 
     if (body.action === 'invite') {
       // Add people to a call in progress (turns a 1:1 call into a group call).
-      const call = await getCall(String(body.callId || ''));
-      if (!call || !isCallMember(call, me.id)) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
-      const people = await pickUsers(body.userIds);
-      if (!people.length) return NextResponse.json({ error: 'Choose someone to add.' }, { status: 400 });
-      const res = inviteToCall(call, me.id, people);
-      if ('error' in res) return NextResponse.json({ error: res.error }, { status: 409 });
-      await saveCall(res.call, me.id);
-      const free = await freeUsers(res.added, call.id);
-      await Promise.all(free.map((uid) => claimMember(res.call, uid)));
-      after(() => ring(res.call, free, `${me.name} · ${res.call.group!.title}`, res.call.video ? 'Incoming group video call' : 'Incoming group voice call'));
-      return NextResponse.json({ call: res.call, rung: free });
+      const callId = String(body.callId || '').trim();
+      if (!callId) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
+      const picked = await pickUsers(body.userIds);
+      if (!picked.length) return NextResponse.json({ error: 'Choose someone to add.' }, { status: 400 });
+
+      const inviteRes = await withCallLock(callId, async () => {
+        const call = await getCall(callId);
+        if (!call || !isCallMember(call, me.id)) {
+          return { error: NextResponse.json({ error: 'Call not found' }, { status: 404 }) } as const;
+        }
+        let allowedPeople = picked;
+        if (call.group?.channel && normalizeChannel(call.group.channel).startsWith('grp:')) {
+          const grp = await findCustomGroup(call.group.channel);
+          if (!grp) {
+            return { error: NextResponse.json({ error: 'Group not found.' }, { status: 403 }) } as const;
+          }
+          const allowedSet = new Set([grp.createdBy, ...grp.memberIds]);
+          allowedPeople = picked.filter((u) => u.role === 'OWNER' || allowedSet.has(u.id));
+          if (!allowedPeople.length) {
+            return { error: NextResponse.json({ error: 'Only members of this private group or Owners can be invited.' }, { status: 403 }) } as const;
+          }
+        }
+        const res = inviteToCall(
+          call,
+          me.id,
+          allowedPeople.map((u) => ({ id: u.id, name: u.name })),
+        );
+        if ('error' in res) {
+          return { error: NextResponse.json({ error: res.error }, { status: 409 }) } as const;
+        }
+        await saveCall(res.call, me.id);
+        const free = await freeUsers(res.added, call.id);
+        await Promise.all(free.map((uid) => claimMember(res.call, uid)));
+        return { call: res.call, free } as const;
+      });
+      if ('error' in inviteRes) return inviteRes.error;
+      after(() =>
+        ring(
+          inviteRes.call,
+          inviteRes.free,
+          `${me.name} · ${inviteRes.call.group!.title}`,
+          inviteRes.call.video ? 'Incoming group video call' : 'Incoming group voice call',
+        ),
+      );
+      return NextResponse.json({ call: inviteRes.call, rung: inviteRes.free });
     }
 
     if (body.action === 'start' && body.channel) {
-      // Desk group call: everyone who can read the desk is invited.
+      // Desk or private custom group call: strictly limited to authorized members of the channel.
       const channel = normalizeChannel(body.channel);
       const access = canAccessChannel(channel, auth.user);
-      if (!access.ok || channel.startsWith('dm:')) return NextResponse.json({ error: access.ok ? 'Use a voice or video call in a direct chat.' : access.reason }, { status: 403 });
+      if (!access.ok || channel.startsWith('dm:')) {
+        return NextResponse.json({ error: access.ok ? 'Use a voice or video call in a direct chat.' : access.reason }, { status: 403 });
+      }
+      let customGroupTitle: string | undefined;
+      if (channel.startsWith('grp:')) {
+        const grpAccess = await canUserAccessCustomGroup(channel, auth.user);
+        if (!grpAccess.ok) {
+          return NextResponse.json({ error: grpAccess.reason }, { status: 403 });
+        }
+        customGroupTitle = grpAccess.group.name;
+      }
 
       const running = await getChannelCall(channel);
       if (running) {
-        // Joining a call already going on this desk.
-        const res = nextGroupCall(running, 'accept', me.id);
-        if ('error' in res) return NextResponse.json({ error: res.error }, { status: 409 });
-        if (res.call !== running) {
-          await saveCall(res.call, me.id);
-          await claimMember(res.call, me.id);
+        // Joining a call already going on this desk/group (serialized under call lock).
+        const joinRes = await withCallLock(running.id, async () => {
+          const latest = await getCall(running.id);
+          if (!latest || isTerminal(effectiveStatus(latest))) return null;
+          const res = nextGroupCall(latest, 'accept', me.id);
+          if ('error' in res) return { error: NextResponse.json({ error: res.error }, { status: 409 }) } as const;
+          if (res.call !== latest) {
+            await saveCall(res.call, me.id);
+            await claimMember(res.call, me.id);
+          }
+          return { call: res.call } as const;
+        });
+        if (joinRes && 'error' in joinRes) return joinRes.error;
+        if (joinRes) {
+          const livekit = await livekitJoin(joinRes.call.roomId, auth.user);
+          return NextResponse.json({ call: joinRes.call, iceServers: await iceServers(), livekit, joined: true });
         }
-        const livekit = await livekitJoin(res.call.roomId, auth.user);
-        return NextResponse.json({ call: res.call, iceServers: await iceServers(), livekit, joined: true });
       }
       if (isBusyFor(await getActiveCall(me.id), me.id)) return NextResponse.json({ error: 'You are already in a call.' }, { status: 409 });
 
       const { data: users } = await db.from('users').select('id,name,role').eq('active', true);
       const list = (users ?? []) as Array<{ id: string; name: string; role: string }>;
-      const ids = new Set(chatRecipients(channel, me.id, list));
+      const ids = new Set(await resolveAuthorizedChannelRecipients(channel, me.id, list));
       const invitees = list.filter((u) => ids.has(u.id)).map((u) => ({ id: u.id, name: u.name }));
       if (!invitees.length) return NextResponse.json({ error: 'Nobody else is on this desk yet.' }, { status: 400 });
 
-      const title = CHAT_CHANNEL_LABELS[channel] ?? channel;
+      const title = customGroupTitle ?? CHAT_CHANNEL_LABELS[channel] ?? channel;
       const video = body.video === true;
       const { call, rung } = await createGroupCall(me, channel, title, invitees, video);
       after(() => ring(call, rung, `${me.name} · ${title}`, video ? 'Incoming group video call' : 'Incoming group voice call'));
@@ -186,35 +260,46 @@ export async function POST(req: Request) {
     }
 
     const action = body.action as CallAction;
-    if (!['accept', 'decline', 'cancel', 'end', 'timeout'].includes(action)) return NextResponse.json({ error: 'Unknown call action.' }, { status: 400 });
-    const call = await getCall(String(body.callId || ''));
-    if (!call) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
+    if (!['accept', 'decline', 'cancel', 'end', 'timeout'].includes(action)) {
+      return NextResponse.json({ error: 'Unknown call action.' }, { status: 400 });
+    }
+    const callId = String(body.callId || '').trim();
+    if (!callId) return NextResponse.json({ error: 'Call not found' }, { status: 404 });
 
-    if (call.group) {
-      const res = nextGroupCall(call, action, me.id);
-      if ('error' in res) return NextResponse.json({ error: res.error }, { status: action === 'accept' ? 409 : 403 });
-      const next = res.call;
-      if (isTerminal(next.status)) await finishCall(next, me.id);
-      else {
-        await saveCall(next, me.id);
-        if (action === 'accept') await claimMember(next, me.id);
-        else if (action !== 'timeout') await releaseMember(next, me.id); // declined or left: free for new calls
+    const transition = await withCallLock(callId, async () => {
+      const call = await getCall(callId);
+      if (!call) return { error: NextResponse.json({ error: 'Call not found' }, { status: 404 }) } as const;
+
+      if (call.group) {
+        const res = nextGroupCall(call, action, me.id);
+        if ('error' in res) {
+          return { error: NextResponse.json({ error: res.error }, { status: action === 'accept' ? 409 : 403 }) } as const;
+        }
+        const next = res.call;
+        if (isTerminal(next.status)) {
+          await finishCallUnlocked(next, me.id);
+        } else {
+          await saveCall(next, me.id);
+          if (action === 'accept') await claimMember(next, me.id);
+          else if (action !== 'timeout') await releaseMember(next, me.id); // declined or left: free for new calls
+        }
+        return { call: next } as const;
       }
-      const livekit = isTerminal(next.status) ? null : await livekitJoin(next.roomId, auth.user);
-      return NextResponse.json({ call: next, livekit });
-    }
 
-    const res = nextStatus(call, action, me.id);
-    if ('error' in res) return NextResponse.json({ error: res.error }, { status: 403 });
-    if (res.status === call.status) {
-      const livekit = isTerminal(call.status) ? null : await livekitJoin(call.roomId, auth.user);
-      return NextResponse.json({ call, livekit });
-    }
-    const next = { ...call, status: res.status, ...(res.status === 'accepted' ? { answeredAt: new Date().toISOString() } : {}) };
-    if (isTerminal(res.status)) await finishCall(next, me.id);
-    else await saveCall(next, me.id);
-    const livekit = isTerminal(res.status) ? null : await livekitJoin(next.roomId, auth.user);
-    return NextResponse.json({ call: next, livekit });
+      const res = nextStatus(call, action, me.id);
+      if ('error' in res) return { error: NextResponse.json({ error: res.error }, { status: 403 }) } as const;
+      if (res.status === call.status) {
+        return { call } as const;
+      }
+      const next = { ...call, status: res.status, ...(res.status === 'accepted' ? { answeredAt: new Date().toISOString() } : {}) };
+      if (isTerminal(res.status)) await finishCallUnlocked(next, me.id);
+      else await saveCall(next, me.id);
+      return { call: next } as const;
+    });
+
+    if ('error' in transition) return transition.error;
+    const livekit = isTerminal(transition.call.status) ? null : await livekitJoin(transition.call.roomId, auth.user);
+    return NextResponse.json({ call: transition.call, livekit });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Call failed' }, { status: 400 });
   }

@@ -211,7 +211,7 @@ export function StaffHrMasterClient() {
     iban: '',
   });
 
-  const pathname = usePathname() || '/os/staff-master';
+  const pathname = usePathname() || '/os/staff';
   const router = useRouter();
   const searchParams = useSearchParams();
 

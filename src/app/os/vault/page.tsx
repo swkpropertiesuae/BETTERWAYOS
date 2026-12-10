@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download, FileLock2, Upload } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { PageHeader, StatusPill } from '@/components/os/UiKit';
@@ -11,21 +11,35 @@ export default function ClientDocumentVaultPage() {
   const [cases, setCases] = useState<any[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
   const [docs, setDocs] = useState<any[]>([]);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async (cid?: string) => {
     if (!canAccessVault) return;
+    loadAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    loadAbortRef.current = ctrl;
     const q = cid ? `?caseId=${encodeURIComponent(cid)}` : '';
-    const r = await fetch(`/api/v1/vault/documents${q}`);
-    if (r.ok) {
-      const d = await r.json();
-      setCases(d.cases ?? []);
-      setSelectedCaseId(d.selectedCaseId || '');
-      setDocs(d.documents ?? []);
+    try {
+      const r = await fetch(`/api/v1/vault/documents${q}`, { signal: ctrl.signal });
+      if (r.ok && !ctrl.signal.aborted) {
+        const d = await r.json();
+        if (!ctrl.signal.aborted) {
+          setCases(d.cases ?? []);
+          setSelectedCaseId(d.selectedCaseId || '');
+          setDocs(d.documents ?? []);
+        }
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      toast('Could not load client document vault', 'err');
     }
-  }, [canAccessVault]);
+  }, [canAccessVault, toast]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadAbortRef.current?.abort();
+    };
   }, [load]);
 
   const handleFileUpload = async (docId: string, file: File) => {
@@ -35,7 +49,7 @@ export default function ClientDocumentVaultPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'upload_url', docId, fileName: file.name }),
       });
-      const out = await r.json();
+      const out = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(out.error || 'Could not generate signed upload URL', 'err');
         return;
@@ -58,28 +72,39 @@ export default function ClientDocumentVaultPage() {
   };
 
   const verifyDoc = async (docId: string) => {
-    const r = await fetch('/api/v1/vault/documents', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'verify', docId, status: 'Verified' }),
-    });
-    if (r.ok) {
+    try {
+      const r = await fetch('/api/v1/vault/documents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify', docId, status: 'Verified' }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(out.error || 'Could not verify document', 'err');
+        return;
+      }
       toast('Document stamped as Verified!');
       await load(selectedCaseId);
+    } catch {
+      toast('Network error while verifying document', 'err');
     }
   };
 
   const downloadDoc = async (docId: string) => {
-    const r = await fetch('/api/v1/vault/documents', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'download_url', docId }),
-    });
-    const out = await r.json();
-    if (r.ok && typeof out.signedUrl === 'string' && out.signedUrl.startsWith('https://')) {
-      window.open(out.signedUrl, '_blank', 'noopener,noreferrer');
-    } else {
-      toast(out.error || 'No file uploaded yet', 'err');
+    try {
+      const r = await fetch('/api/v1/vault/documents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'download_url', docId }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (r.ok && typeof out.signedUrl === 'string' && out.signedUrl.startsWith('https://')) {
+        window.open(out.signedUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        toast(out.error || 'No file uploaded yet', 'err');
+      }
+    } catch {
+      toast('Network error while opening document', 'err');
     }
   };
 

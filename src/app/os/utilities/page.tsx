@@ -1,7 +1,7 @@
 'use client';
 
 import { useUrlTab } from '@/lib/use-url-tab';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Calculator,
@@ -57,7 +57,7 @@ const LETTER_TEMPLATES = [
   {
     code: 'BW-LTR-01',
     title: 'Bank Credit Rate Exception & Pricing Request',
-    body: 'Dear Mortgage Pricing Desk,\n\nWe represent our client applying for a UAE residential mortgage facility of AED [Loan_Amount] ([LTV]% LTV). Given the borrower profile and clean AECB record, we kindly request a pricing exception to match your 2026 preferred fixed tier with reduced processing fee.\n\nWarm regards,\nBetterway Mortgages LLC — Al Nasr Plaza, Oud Metha, Dubai',
+    body: 'Dear Mortgage Pricing Desk,\n\nWe represent our client applying for a UAE residential mortgage facility of AED [Loan_Amount] ([LTV]% LTV). Given the borrower profile and clean AECB record, we kindly request a pricing exception to match your 2026 preferred fixed tier with reduced processing fee.\n\nWarm regards,\nBetterway Mortgages LLC — Oud Metha / Umm Hurair 2, Dubai',
   },
   {
     code: 'BW-LTR-02',
@@ -77,7 +77,8 @@ const LETTER_TEMPLATES = [
 ];
 
 export default function UtilitiesPage() {
-  const { toast, setCustomizerOpen, uiConfig, setUiConfig, canCustomise } = useOs();
+  const { user, toast, setCustomizerOpen, uiConfig, setUiConfig, canCustomise } = useOs();
+  const canMasterBackup = user?.role === 'OWNER' || user?.role === 'OFFICE_ADMIN';
   const [tab, setTab] = useUrlTab<UtilitySubTab>(UTILITY_SUB_TABS.map((t) => t.id), 'hub');
 
   // Daily Backup state
@@ -100,6 +101,7 @@ export default function UtilitiesPage() {
   const [searchQ, setSearchQ] = useState('');
   const [searchResults, setSearchResults] = useState<Array<Record<string, unknown>>>([]);
   const [excelFilter, setExcelFilter] = useState('');
+  const [showAllExcel, setShowAllExcel] = useState(false);
   const [selectedLetter, setSelectedLetter] = useState(LETTER_TEMPLATES[0]);
 
   // Live Mobile App Release (Android APK/AAB & iOS IPA)
@@ -122,21 +124,26 @@ export default function UtilitiesPage() {
   const [checkingMobile, setCheckingMobile] = useState(false);
   const [notifyingMobile, setNotifyingMobile] = useState(false);
 
-  const loadMobileRelease = async (forceRefresh = false) => {
-    setCheckingMobile(true);
-    try {
-      const r = await fetch(`/api/v1/public/mobile-release${forceRefresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
-      if (r.ok) {
-        const j = await r.json();
-        if (j?.release) setMobileRelease(j.release);
-        if (forceRefresh) toast(`Checked latest mobile build: v${j?.release?.version || '4.0.0'}`);
+  const loadMobileRelease = useCallback(
+    async (forceRefresh = false) => {
+      setCheckingMobile(true);
+      try {
+        const r = await fetch(`/api/v1/public/mobile-release${forceRefresh ? '?refresh=1' : ''}`, { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          if (j?.release) setMobileRelease(j.release);
+          if (forceRefresh) toast(`Checked latest mobile build: v${j?.release?.version || '4.0.0'}`);
+        } else if (forceRefresh) {
+          toast('Could not check latest mobile build', 'err');
+        }
+      } catch {
+        if (forceRefresh) toast('Network error checking mobile build', 'err');
+      } finally {
+        setCheckingMobile(false);
       }
-    } catch {
-      /* ignore */
-    } finally {
-      setCheckingMobile(false);
-    }
-  };
+    },
+    [toast],
+  );
 
   const broadcastMobileUpdate = async () => {
     if (!mobileRelease) return;
@@ -147,36 +154,38 @@ export default function UtilitiesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(mobileRelease),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(j.error || 'Could not notify staff', 'err');
         return;
       }
       toast(`Mobile update notice sent to ${j.notifiedUsers ?? 'all'} active staff accounts!`);
+    } catch {
+      toast('Network error while notifying staff', 'err');
     } finally {
       setNotifyingMobile(false);
     }
   };
 
-  const loadBackupStatus = async () => {
+  const loadBackupStatus = useCallback(async () => {
     try {
       const r = await fetch('/api/v1/utilities/daily-backup', { cache: 'no-store' });
       if (r.ok) setBackupInfo(await r.json());
     } catch {
       /* ignore */
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadBackupStatus();
     void loadMobileRelease(false);
-  }, []);
+  }, [loadBackupStatus, loadMobileRelease]);
 
   const triggerBackupNow = async () => {
     setRunningBackup(true);
     try {
       const r = await fetch('/api/v1/utilities/daily-backup', { method: 'POST' });
-      const out = await r.json();
+      const out = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(out.error || 'Backup failed', 'err');
         return;
@@ -184,36 +193,62 @@ export default function UtilitiesPage() {
       setLastRun(out);
       toast(`Full 15-Sheet Daily Backup saved (${out.totalRows} live rows)!`);
       await loadBackupStatus();
+    } catch {
+      toast('Network error running daily backup', 'err');
     } finally {
       setRunningBackup(false);
     }
   };
 
   async function runTranslate() {
-    const r = await fetch('/api/v1/utilities/word-studio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: 'translate', targetLang, text: sourceText }),
-    });
-    const j = await r.json();
-    if (r.ok) setTranslated(j.translated);
+    try {
+      const r = await fetch('/api/v1/utilities/word-studio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'translate', targetLang, text: sourceText }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(j.error || 'Translation failed', 'err');
+        return;
+      }
+      setTranslated(j.translated);
+    } catch {
+      toast('Network error while translating text', 'err');
+    }
   }
 
   async function runOcr() {
-    const r = await fetch('/api/v1/utilities/word-studio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: 'ocr', rawOcrText: rawOcr }),
-    });
-    const j = await r.json();
-    if (r.ok) setOcrResult(j.extracted);
+    try {
+      const r = await fetch('/api/v1/utilities/word-studio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'ocr', rawOcrText: rawOcr }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(j.error || 'OCR parse failed', 'err');
+        return;
+      }
+      setOcrResult(j.extracted);
+    } catch {
+      toast('Network error while running OCR parse', 'err');
+    }
   }
 
   async function runSearch(e: React.FormEvent) {
     e.preventDefault();
-    const r = await fetch(`/api/v1/utilities/search?q=${encodeURIComponent(searchQ)}`, { cache: 'no-store' });
-    const j = await r.json();
-    if (r.ok) setSearchResults(j.results ?? []);
+    try {
+      const r = await fetch(`/api/v1/utilities/search?q=${encodeURIComponent(searchQ)}`, { cache: 'no-store' });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(j.error || 'Search failed', 'err');
+        return;
+      }
+      setSearchResults(j.results ?? []);
+    } catch {
+      toast('Network error while searching OS', 'err');
+    }
   }
 
   const filteredExcel = EXCEL_SPECS.filter(
@@ -287,12 +322,16 @@ export default function UtilitiesPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2.5">
-                <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-primary text-xs">
-                  <Download size={14} /> Download 20-Sheet Master Excel (.xlsx)
-                </a>
-                <button type="button" disabled={runningBackup} onClick={() => void triggerBackupNow()} className="bw-btn bw-btn-gold text-xs">
-                  <RefreshCw size={14} /> {runningBackup ? 'Saving Backup…' : 'Run Daily Backup Now'}
-                </button>
+                {canMasterBackup && (
+                  <a href="/api/v1/utilities/master-backup-excel" className="bw-btn bw-btn-primary text-xs">
+                    <Download size={14} /> Download 20-Sheet Master Excel (.xlsx)
+                  </a>
+                )}
+                {canMasterBackup && (
+                  <button type="button" disabled={runningBackup} onClick={() => void triggerBackupNow()} className="bw-btn bw-btn-gold text-xs">
+                    <RefreshCw size={14} /> {runningBackup ? 'Saving Backup…' : 'Run Daily Backup Now'}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -463,10 +502,21 @@ export default function UtilitiesPage() {
           <div className="bw-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-extrabold">50-Spec Operational Excel Data Hub ({filteredExcel.length})</h2>
-              <input value={excelFilter} onChange={(e) => setExcelFilter(e.target.value)} placeholder="Filter 50 Excel specs..." className="rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-4 py-2 text-xs w-64" />
+              <div className="flex flex-wrap items-center gap-2">
+                <input value={excelFilter} onChange={(e) => setExcelFilter(e.target.value)} placeholder="Filter 50 Excel specs..." className="rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] px-4 py-2 text-xs w-64" />
+                {filteredExcel.length > 12 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllExcel((prev) => !prev)}
+                    className="rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-card)] px-3.5 py-2 text-xs font-bold text-[var(--bw-ink)] cursor-pointer hover:border-[var(--bw-primary)]"
+                  >
+                    {showAllExcel ? 'Show Top 12' : `Show All (${filteredExcel.length})`}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filteredExcel.slice(0, 12).map((sp) => (
+              {(showAllExcel ? filteredExcel : filteredExcel.slice(0, 12)).map((sp) => (
                 <div key={sp.num} className="rounded-2xl border border-[var(--bw-line)] p-4 flex flex-col justify-between gap-2.5">
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-1">
@@ -536,9 +586,9 @@ export default function UtilitiesPage() {
               </div>
               <h3 className="font-display text-lg font-extrabold">Oud Metha 20s Rotating Reception QR</h3>
               <p className="text-[var(--bw-muted)] leading-relaxed">
-                Al Nasr Plaza office QR rotates every 20 seconds with GPS geofence verification and posts instant check-in cards to Betterway Inside.
+                Office 603 reception QR rotates every 20 seconds with GPS geofence verification and posts instant check-in cards to Betterway Inside.
               </p>
-              <Link href="/os/employees" className="bw-btn bw-btn-obsidian text-xs no-underline">Open Live Oud Metha QR Desk →</Link>
+              <Link href="/os/employees?tab=qr_desk" className="bw-btn bw-btn-obsidian text-xs no-underline">Open Live Oud Metha QR Desk →</Link>
             </div>
           </div>
         </div>

@@ -1,5 +1,9 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+dotenv.config({ path: '.env.local' });
+dotenv.config();
+
 import { runProductionCleanReset } from '../src/lib/admin/production-clean';
+import { usesSharedDatabase } from '../src/lib/supabase/configured';
 
 async function main() {
   if (!process.argv.includes('--yes')) {
@@ -7,6 +11,11 @@ async function main() {
       'Refusing to wipe operational data without --yes flag.\nRun: npm run db:reset-clean -- --yes',
     );
     process.exit(1);
+  }
+  if (!usesSharedDatabase()) {
+    throw new Error(
+      'Missing Supabase database credentials (NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY or backend auth). Aborting reset.',
+    );
   }
   const report = await runProductionCleanReset();
   console.log('=== Betterway Mortgages OS · Commercial Production Clean Reset ===');

@@ -5,11 +5,12 @@ import {
   PRODUCTION_CLEAN_CONFIRM_PHRASE,
   runProductionCleanReset,
 } from '@/lib/admin/production-clean';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 export async function POST(req: Request) {
   const auth = await requireOwner();
   if ('error' in auth) return auth.error;
-  if (auth.user.isDemoAccount) {
+  if (isDemoSandboxUser(auth.user)) {
     return NextResponse.json(
       { error: 'FORBIDDEN: Demo Sandbox account cannot trigger a production database reset.' },
       { status: 403 },

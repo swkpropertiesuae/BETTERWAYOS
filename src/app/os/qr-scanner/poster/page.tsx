@@ -192,6 +192,7 @@ export default function PrintableFixedWallQrPosterPage() {
             <Link
               href="/app"
               target="_blank"
+              rel="noopener noreferrer"
               className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px] no-underline"
             >
               <Smartphone size={13} /> Preview /app Page <ExternalLink size={12} />

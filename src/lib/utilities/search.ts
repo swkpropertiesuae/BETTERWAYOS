@@ -9,6 +9,7 @@ import {
   canUserAccessVaultLead,
   isVaultPrivilegedUser,
   matchPhoneInVaultIndex,
+  redactVaultSecretsFromText,
 } from '@/lib/vault/lead-vault';
 
 export interface UnifiedSearchHit {
@@ -42,7 +43,7 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
   // 1. Standard Mortgage Cases (scoped)
   let caseQ = db
     .from('mortgage_cases')
-    .select('id,case_code,borrower_name,community,stage_code')
+    .select('id,case_code,borrower_name,borrower_phone,community,stage_code')
     .eq('deleted_soft', false)
     .or(`borrower_name.ilike.${pattern},case_code.ilike.${pattern},community.ilike.${pattern}`)
     .limit(8);
@@ -75,6 +76,13 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
 
   const seenCaseRefs = new Set<string>();
   for (const c of casesRes.data ?? []) {
+    const vHit = !vaultPrivileged
+      ? matchPhoneInVaultIndex(vaultIdx, String((c as { borrower_phone?: string }).borrower_phone || ''))
+      : null;
+    if (vHit) {
+      // Prevent name/phone oracle in global search: never expose real name of a Vault Lead to non-privileged users
+      continue;
+    }
     const code = String(c.case_code || '').trim().toUpperCase();
     if (code) seenCaseRefs.add(code);
     hits.push({ type: 'Case', title: `${c.case_code} · ${c.borrower_name}`, subtitle: `${c.community} · ${c.stage_code}`, href: '/os/pipeline' });
@@ -83,6 +91,11 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     let addedLogins = 0;
     for (const lg of caseLogins) {
       if (addedLogins >= 8) break;
+      const vHit = !vaultPrivileged
+        ? matchPhoneInVaultIndex(vaultIdx, lg.mainApplicant?.phone) ||
+          matchPhoneInVaultIndex(vaultIdx, lg.coBorrower?.phone)
+        : null;
+      if (vHit) continue;
       const code = String(lg.refId || '').trim().toUpperCase();
       if (code && seenCaseRefs.has(code)) continue;
       const banksLabel =
@@ -134,18 +147,19 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
     }
   }
 
-  // Shared Vault Leads safe search (matches ONLY vaultCode & community, NEVER real name/phone/email!)
+  // Shared Vault Leads safe search (matches ONLY vaultCode & redacted community, NEVER real name/phone/email!)
   for (const vl of vaultIdx.all) {
     if (!canUserAccessVaultLead(vl, user)) continue;
     const safeTitle = vaultPrivileged ? `${vl.vaultCode} · ${vl.clientName}` : buildHardMaskedVaultName(vl);
+    const safeCommunity = vaultPrivileged ? vl.community : redactVaultSecretsFromText(vl.community || 'UAE', vl);
     const hay = vaultPrivileged
       ? `${vl.vaultCode} ${vl.clientName} ${vl.community}`.toLowerCase()
-      : `${vl.vaultCode} ${vl.community} ${vl.propertyType}`.toLowerCase();
+      : `${vl.vaultCode} ${safeCommunity} ${vl.propertyType}`.toLowerCase();
     if (!hay.includes(qLower)) continue;
     hits.push({
       type: 'Lead Vault',
       title: safeTitle,
-      subtitle: `${vl.community} · ${vl.loanRangeLabel} · Hard-Masked`,
+      subtitle: `${safeCommunity} · ${vl.loanRangeLabel} · Hard-Masked`,
       href: `/inside?view=vault&vaultId=${encodeURIComponent(vl.id)}`,
     });
   }
@@ -165,10 +179,12 @@ export async function runUnifiedSearch(query: string, user: SessionUser): Promis
 
   // 4. Privacy Fast Track — STRICTLY OWNER ONLY! Never queried for non-Owners!
   if (user.role === 'OWNER') {
+    const safeUserId = String(user.id || '').replace(/[^A-Za-z0-9_-]/g, '');
     const { data: ft } = await db
       .from('privacy_fast_track_jobs')
       .select('id,job_code,client_name,urgency,private_to_owner_id')
       .or(`client_name.ilike.${pattern},job_code.ilike.${pattern}`)
+      .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${safeUserId}`)
       .limit(30);
     for (const j of ft ?? []) {
       if (j.private_to_owner_id && j.private_to_owner_id !== user.id) continue;

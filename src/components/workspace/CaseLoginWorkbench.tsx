@@ -1061,7 +1061,7 @@ export function CaseLoginWorkbench({
         attachmentsCsv: isSameCase ? prev.attachmentsCsv : '',
       };
     });
-  }, [selected?.id, selected?.updatedAt]);
+  }, [selected]);
 
   const applyLeadToForm = (leadId: string) => {
     const hit = availableLeads.find((l) => l.id === leadId);
@@ -1434,7 +1434,7 @@ export function CaseLoginWorkbench({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/portal" target="_blank" className="bw-btn bw-btn-outline text-xs">
+          <Link href="/portal" target="_blank" rel="noopener noreferrer" className="bw-btn bw-btn-outline text-xs">
             <KeyRound size={14} /> Client Portal
           </Link>
           <button

@@ -1,14 +1,14 @@
 /**
  * Betterway Mortgages LLC — Oud Metha Office Hikvision Door Fingerprint LAN Relay
- * Polls the Al Nasr Plaza Hikvision Access Control Terminal via standard ISAPI AcsEvent
+ * Polls the Office 603 (Umm Hurair 2 / Oud Metha) Hikvision Access Control Terminal via standard ISAPI AcsEvent
  * and forwards HMAC-SHA256 signed check-in events to Betterway OS (os.betterwaymortgages.ae).
  *
- * Run on any always-on Windows PC on the Oud Metha office LAN:
+ * Run on any always-on PC on the Oud Metha office LAN:
  *   node tools/hikvision-relay/index.mjs
  */
 import crypto from 'node:crypto';
 
-const HIK_HOST = process.env.HIKVISION_HOST || 'http://192.168.1.64';
+const HIK_HOST = process.env.HIKVISION_HOST || 'http://10.255.254.64';
 const HIK_USER = process.env.HIKVISION_USER || 'admin';
 const HIK_PASS = process.env.HIKVISION_PASS || '';
 const DEVICE_SERIAL = process.env.HIKVISION_SERIAL || 'DS-K1T342MFX-OUDMETHA';
@@ -16,8 +16,14 @@ const OS_WEBHOOK_URL = process.env.BW_OS_HIKVISION_URL || 'https://os.betterwaym
 const HMAC_SECRET = process.env.BW_HIKVISION_HMAC_SECRET || '';
 const POLL_MS = Number(process.env.HIKVISION_POLL_MS || 15_000);
 
+if (!HIK_PASS || !HMAC_SECRET) {
+  console.error('[Hikvision Relay] Missing required env vars: set HIKVISION_PASS and BW_HIKVISION_HMAC_SECRET before starting.');
+  process.exit(1);
+}
+
 const seenEventIds = new Set();
 let lastSyncIso = new Date(Date.now() - 5 * 60_000).toISOString();
+let isPolling = false;
 
 async function pushToBetterwayOs(events) {
   const raw = JSON.stringify({ events });
@@ -37,10 +43,8 @@ async function pushToBetterwayOs(events) {
 }
 
 async function pollHikvision() {
-  if (!HIK_PASS || !HMAC_SECRET) {
-    console.log('[Hikvision Relay] Set HIKVISION_PASS and BW_HIKVISION_HMAC_SECRET before starting.');
-    return;
-  }
+  if (isPolling) return;
+  isPolling = true;
   const nowIso = new Date().toISOString();
   const body = JSON.stringify({
     AcsEventCond: {
@@ -100,10 +104,14 @@ async function pollHikvision() {
       }
     }
   } catch (err) {
-    console.error('[Hikvision Relay] Poll error:', err.message);
+    console.error('[Hikvision Relay] Poll error:', err instanceof Error ? err.message : String(err));
+  } finally {
+    isPolling = false;
   }
 }
 
-console.log(`Betterway Oud Metha Hikvision Relay active -> ${OS_WEBHOOK_URL} (poll ${POLL_MS}ms)`);
-setInterval(pollHikvision, POLL_MS);
+console.log(`Betterway Oud Metha Hikvision Relay active (${HIK_HOST}) -> ${OS_WEBHOOK_URL} (poll ${POLL_MS}ms)`);
+setInterval(() => {
+  void pollHikvision();
+}, POLL_MS);
 void pollHikvision();

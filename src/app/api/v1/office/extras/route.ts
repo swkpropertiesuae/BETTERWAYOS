@@ -5,10 +5,19 @@ import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { getMasterRegistry } from '@/lib/domain/masters';
+import { listColdCallsForUser } from '@/lib/cold-calling/store';
 import { listUnifiedLeadsForUser } from '@/lib/leads/store';
 import { listCaseLoginsForUser } from '@/lib/case-logins/store';
+import {
+  canManageCompanyLedger,
+  canViewAllStaffClaims,
+  type CompanyExpenseRecord,
+  type PettyCashEntry,
+  type StaffExpenseClaim,
+} from '@/lib/office/expenses-petty-cash';
 import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
 import { PAGE_SCOPES, canUseScope, type FormLayouts } from '@/lib/office/types';
+import { TASK_SUPERVISOR_ROLES } from '@/lib/tasks/unified';
 
 /*
  * Values of Owner-added fields on forms whose records live in fixed tables (company records, CRM, pipeline, HR, accounts, board).
@@ -36,6 +45,81 @@ async function ownIds(scope: string, user: SessionUser): Promise<Set<string> | n
     if (error) throw new Error(error.message);
     return new Set((data ?? []).map((r: { id: unknown }) => String(r.id)));
   }
+
+  if (scope === 'master:master_vault_index') {
+    const cap = getCapabilitiesForRole(user.role);
+    if (cap.pipelineScope === 'ALL') return null;
+    if (cap.pipelineScope === 'NONE') return new Set();
+    const ids = new Set<string>();
+    const db = await getSupabaseAdmin();
+    const [uploadedRes, casesRes, leadsRes, logins] = await Promise.all([
+      db.from('master_vault_index').select('id').eq('uploaded_by', user.id).limit(1000),
+      db.from('mortgage_cases').select('id').eq('advisor_id', user.id).limit(1000),
+      db.from('leads').select('id').eq('assigned_to', user.id).limit(1000),
+      listCaseLoginsForUser(user).catch(() => []),
+    ]);
+    for (const r of uploadedRes.data ?? []) ids.add(String((r as { id: unknown }).id));
+    const ownedEntityIds = new Set<string>([
+      ...(casesRes.data ?? []).map((r: { id: unknown }) => String(r.id)),
+      ...(leadsRes.data ?? []).map((r: { id: unknown }) => String(r.id)),
+      ...logins.map((c) => c.id),
+    ]);
+    if (ownedEntityIds.size > 0) {
+      const { data: linked } = await db
+        .from('master_vault_index')
+        .select('id,entity_id')
+        .in('entity_id', Array.from(ownedEntityIds).slice(0, 500))
+        .limit(1000);
+      for (const r of linked ?? []) ids.add(String((r as { id: unknown }).id));
+    }
+    return ids;
+  }
+
+  if (scope === 'page:expenses_hub') {
+    if (canViewAllStaffClaims(user.role)) return null;
+    const ids = new Set<string>();
+    const claims = await listSettings<StaffExpenseClaim>('office:exp_claim:').catch(() => ({} as Record<string, StaffExpenseClaim>));
+    for (const [k, c] of Object.entries(claims)) {
+      if (c && c.submittedById === user.id) {
+        ids.add(c.id || k);
+      }
+    }
+    if (canManageCompanyLedger(user.role)) {
+      const [company, petty] = await Promise.all([
+        listSettings<CompanyExpenseRecord>('office:cmp_expense:').catch(() => ({} as Record<string, CompanyExpenseRecord>)),
+        listSettings<PettyCashEntry>('office:petty_cash:').catch(() => ({} as Record<string, PettyCashEntry>)),
+      ]);
+      for (const [k, c] of Object.entries(company)) ids.add(c?.id || k);
+      for (const [k, p] of Object.entries(petty)) ids.add(p?.id || k);
+    }
+    return ids;
+  }
+
+  if (scope === 'page:home_tasks') {
+    if (TASK_SUPERVISOR_ROLES.has(user.role)) return null;
+    const ids = new Set<string>();
+    try {
+      const db = await getSupabaseAdmin();
+      const [assignedRes, createdRes] = await Promise.all([
+        db.from('tasks').select('id').eq('assigned_to', user.id).limit(1000),
+        db.from('tasks').select('id').eq('created_by', user.id).limit(1000),
+      ]);
+      for (const r of assignedRes.data ?? []) ids.add(String((r as { id: unknown }).id));
+      for (const r of createdRes.data ?? []) ids.add(String((r as { id: unknown }).id));
+    } catch {
+      /* offline dev */
+    }
+    return ids;
+  }
+
+  if (scope === 'page:cold_calling' || scope === 'page:cold_followups') {
+    const cap = getCapabilitiesForRole(user.role);
+    if (cap.pipelineScope === 'ALL') return null;
+    if (cap.pipelineScope === 'NONE') return new Set();
+    const calls = await listColdCallsForUser(user).catch(() => []);
+    return new Set(calls.map((c) => c.id));
+  }
+
   const own = PAGE_SCOPES[scope]?.ownRows;
   if (!own || own.fullRoles.includes(user.role)) return null;
   const ids = new Set<string>();

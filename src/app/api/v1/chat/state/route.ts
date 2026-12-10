@@ -1,6 +1,11 @@
+import { resolveAuthorizedChannelRecipients } from '@/lib/chat/access-server';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
-import { canAccessChannel, chatRecipients, dmPeer } from '@/lib/chat/access';
+import {
+  canAccessChannel,
+  canonicalizeChannel,
+  dmPeer,
+} from '@/lib/chat/access';
 import { canUserAccessCustomGroup } from '@/lib/chat/groups';
 import { ackDelivered } from '@/lib/chat/receipts';
 import { markChannelRead, setChannelMuted, setTyping } from '@/lib/chat/state';
@@ -13,7 +18,8 @@ export async function POST(req: Request) {
   if ('error' in auth) return auth.error;
   try {
     const body = (await req.json()) as { channel?: string; read?: boolean; delivered?: boolean; muted?: boolean; typing?: boolean };
-    const channel = String(body.channel || '').trim();
+    const rawChannel = String(body.channel || '').trim();
+    const channel = canonicalizeChannel(rawChannel, '');
     const access = canAccessChannel(channel, auth.user);
     if (!access.ok) return NextResponse.json({ error: access.reason }, { status: 403 });
     if (channel.toLowerCase().startsWith('grp:')) {
@@ -28,8 +34,14 @@ export async function POST(req: Request) {
         const peer = dmPeer(channel, auth.user.id);
         const targets = peer
           ? [peer]
-          : chatRecipients(channel, auth.user.id, ((await db.from('users').select('id,role').eq('active', true)).data ?? []) as Array<{ id: string; role: string }>);
-        await broadcastLive(targets, 'typing', { channel });
+          : await resolveAuthorizedChannelRecipients(
+              channel,
+              auth.user.id,
+              ((await db.from('users').select('id,role').eq('active', true)).data ?? []) as Array<{ id: string; role: string }>,
+            );
+        if (targets.length > 0) {
+          await broadcastLive(targets, 'typing', { channel });
+        }
       } catch {
         /* best-effort typing broadcast */
       }
@@ -48,9 +60,12 @@ export async function POST(req: Request) {
         .maybeSingle();
       if (data?.created_at) {
         if (body.read) {
-          state = await markChannelRead(auth.user.id, channel, data.created_at);
-          const peer = dmPeer(channel, auth.user.id);
-          await broadcastLive(peer ? [peer, auth.user.id] : [auth.user.id], 'receipt', { channel }).catch(() => undefined);
+          const readRes = await markChannelRead(auth.user.id, channel, data.created_at);
+          state = readRes.state;
+          if (readRes.changed) {
+            const peer = dmPeer(channel, auth.user.id);
+            await broadcastLive(peer ? [peer, auth.user.id] : [auth.user.id], 'receipt', { channel }).catch(() => undefined);
+          }
         } else {
           await ackDelivered(auth.user.id, { [channel]: data.created_at }).catch(() => undefined);
         }

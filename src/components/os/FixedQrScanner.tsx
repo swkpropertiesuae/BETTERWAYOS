@@ -103,6 +103,18 @@ export function FixedQrScanner({
   const usbInputRef = useRef<HTMLInputElement | null>(null);
   const lastScanRef = useRef<{ token: string; ts: number }>({ token: '', ts: 0 });
   const busyRef = useRef(false);
+  const scanModeRef = useRef<'self_qr' | 'kiosk_badge_scan'>(scanMode);
+
+  useEffect(() => {
+    scanModeRef.current = scanMode;
+    if (cameraActive) {
+      setCameraHint(
+        scanMode === 'kiosk_badge_scan'
+          ? 'Reception Kiosk live — hold employee QR badge steady inside the gold frame.'
+          : 'Camera live — point at the 20-second Oud Metha Reception QR code.',
+      );
+    }
+  }, [scanMode, cameraActive]);
 
   const captureGeo = useCallback(async (): Promise<{ latitude?: number; longitude?: number }> => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -145,7 +157,7 @@ export function FixedQrScanner({
         const coords = await captureGeo();
         const isStaffBadge = clean.startsWith('BWSTAFF:');
         const effectiveAction =
-          standaloneKiosk || isStaffBadge || (scanMode === 'kiosk_badge_scan' && effectiveCanKiosk)
+          standaloneKiosk || isStaffBadge || (scanModeRef.current === 'kiosk_badge_scan' && effectiveCanKiosk)
             ? 'kiosk_badge_scan'
             : 'checkin';
 
@@ -202,8 +214,13 @@ export function FixedQrScanner({
         busyRef.current = false;
       }
     },
-    [captureGeo, effectiveCanKiosk, onKioskLocked, onVerified, scanMode, standaloneKiosk],
+    [captureGeo, effectiveCanKiosk, onKioskLocked, onVerified, standaloneKiosk],
   );
+
+  const submitScannedTokenRef = useRef(submitScannedToken);
+  useEffect(() => {
+    submitScannedTokenRef.current = submitScannedToken;
+  }, [submitScannedToken]);
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -244,7 +261,7 @@ export function FixedQrScanner({
         }
         setCameraActive(true);
         setCameraHint(
-          scanMode === 'kiosk_badge_scan'
+          scanModeRef.current === 'kiosk_badge_scan'
             ? 'Reception Kiosk live — hold employee QR badge steady inside the gold frame.'
             : 'Camera live — point at the 20-second Oud Metha Reception QR code.',
         );
@@ -291,7 +308,7 @@ export function FixedQrScanner({
             }
 
             if (decoded && (decoded.startsWith('BWQR-') || decoded.startsWith('BWSTAFF:'))) {
-              void submitScannedToken(decoded);
+              void submitScannedTokenRef.current(decoded);
             }
           }
           rafRef.current = requestAnimationFrame(tick);
@@ -302,7 +319,7 @@ export function FixedQrScanner({
         setCameraHint(`Camera permission needed (${msg}). You can still scan via USB QR reader below.`);
       }
     },
-    [facingMode, scanMode, stopCamera, submitScannedToken],
+    [facingMode, stopCamera],
   );
 
   useEffect(() => {

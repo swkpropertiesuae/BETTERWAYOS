@@ -974,7 +974,7 @@ describe('Betterway OS End-to-End Integrity & Concurrency Hardening Audit', () =
       id: 'brk-1',
       agency_name: 'Partner LLC',
       orn_number: '12345',
-      corporate_iban: 'AE070260001015000001111',
+      corporate_iban: 'AE070331234567890123456',
       corporate_bank_verified: true,
       bank_name: 'ENBD',
     });
@@ -984,7 +984,7 @@ describe('Betterway OS End-to-End Integrity & Concurrency Hardening Audit', () =
         body: JSON.stringify({
           kind: 'payout',
           brokerId: 'brk-1',
-          destinationIban: 'AE070260001015000001111',
+          destinationIban: 'AE070331234567890123456',
           amountAed: 12_500,
         }),
       }),
@@ -996,7 +996,7 @@ describe('Betterway OS End-to-End Integrity & Concurrency Hardening Audit', () =
         body: JSON.stringify({
           kind: 'payout',
           brokerId: 'brk-1',
-          destinationIban: 'AE070260001015000001111',
+          destinationIban: 'AE070331234567890123456',
           amountAed: 12_500,
         }),
       }),

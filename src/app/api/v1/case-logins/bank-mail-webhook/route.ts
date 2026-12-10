@@ -7,6 +7,7 @@ import {
   isOperationsTeamReviewer,
   sanitizeCaseLoginForStaff,
 } from '@/lib/case-logins/store';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 import { checkRateLimit, extractTrustedClientIp } from '@/lib/security/guards';
 
 const MAX_WEBHOOK_BYTES = 1_048_576; // 1 MB cap
@@ -60,6 +61,12 @@ export async function POST(req: Request) {
   const secretOk = hasValidWebhookSecret(req);
   if (!secretOk) {
     const user = await getCurrentSessionUser();
+    if (user && isDemoSandboxUser(user)) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Demo Sandbox cannot ingest inbound bank mail into live Case Logins.' },
+        { status: 403 },
+      );
+    }
     if (!user || !isOperationsTeamReviewer(user)) {
       return NextResponse.json(
         {
@@ -122,6 +129,24 @@ export async function POST(req: Request) {
     });
 
     const latestMessage = updated.bankMailThread?.[0] ?? null;
+
+    if (secretOk) {
+      // Minimal machine acknowledgement for external webhook callers — never return KYC, caseLogin, or portal previews
+      return NextResponse.json(
+        {
+          ok: true,
+          deduplicated,
+          caseLoginId: updated.id,
+          caseRefId: updated.refId,
+          analysis: latestMessage?.analysis
+            ? {
+                intent: latestMessage.analysis.intent,
+              }
+            : null,
+        },
+        { status: deduplicated ? 200 : 201 },
+      );
+    }
 
     return NextResponse.json(
       {

@@ -124,9 +124,22 @@ export async function POST(req: Request) {
       }
     }
 
+    // Enforce record ownership BEFORE Vault lookup so unowned records never act as a Vault existence oracle.
+    if (caps.pipelineScope === 'OWN' && assignedTo !== auth.user.id && secondaryOwnerId !== auth.user.id) {
+      return NextResponse.json({ error: 'PDPL_DENIED: You may only access phone numbers for your own assigned clients.' }, { status: 403 });
+    }
+
     // CROSS-TABLE VAULT SHIELD: Even if queried via `lead` or `case`, block unmasking if this phone is locked in the Lead Vault!
     if (!isVaultPrivilegedUser(auth.user)) {
-      const vaultMatch = await findVaultLeadByPhone(phone).catch(() => null);
+      let vaultMatch = null;
+      try {
+        vaultMatch = await findVaultLeadByPhone(phone);
+      } catch {
+        return NextResponse.json(
+          { error: 'VAULT_SHIELD_UNAVAILABLE: Unable to verify Confidential Lead Vault status. Unmask blocked.' },
+          { status: 503 },
+        );
+      }
       if (vaultMatch) {
         return NextResponse.json(
           {
@@ -136,10 +149,6 @@ export async function POST(req: Request) {
           { status: 403 },
         );
       }
-    }
-
-    if (caps.pipelineScope === 'OWN' && assignedTo !== auth.user.id && secondaryOwnerId !== auth.user.id) {
-      return NextResponse.json({ error: 'PDPL_DENIED: You may only access phone numbers for your own assigned clients.' }, { status: 403 });
     }
 
     await db.from('call_logs').insert({

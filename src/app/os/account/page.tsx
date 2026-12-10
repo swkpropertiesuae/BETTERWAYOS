@@ -273,7 +273,12 @@ export default function AccountPasswordPage() {
           <div className="flex flex-wrap gap-2 items-end">
             <div className="flex-1 min-w-[220px]">
               <label htmlFor="pw-target" className={labelCls}>Staff member</label>
-              <select id="pw-target" value={target} onChange={(e) => setTarget(e.target.value)} className={inputCls}>
+              <select
+                id="pw-target"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                className="w-full rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3 py-2 text-sm text-[var(--bw-ink)]"
+              >
                 <option value="">Choose…</option>
                 {staff.map((s) => (
                   <option key={s.id} value={s.id}>

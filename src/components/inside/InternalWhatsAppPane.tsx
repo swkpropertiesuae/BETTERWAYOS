@@ -138,6 +138,26 @@ export function InternalWhatsAppPane({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages.length, activeThread]);
 
+  // Stop active microphone stream and recording timer if pane unmounts mid-recording
+  useEffect(() => {
+    return () => {
+      if (recTimerRef.current) {
+        clearInterval(recTimerRef.current);
+        recTimerRef.current = null;
+      }
+      const rec = mediaRecorderRef.current;
+      if (rec) {
+        try {
+          rec.stream.getTracks().forEach((t) => t.stop());
+          if (rec.state !== 'inactive') rec.stop();
+        } catch {
+          /* ignore */
+        }
+        mediaRecorderRef.current = null;
+      }
+    };
+  }, []);
+
   // Clear typing flag on unmount or thread switch
   useEffect(() => {
     return () => {
@@ -258,7 +278,13 @@ export function InternalWhatsAppPane({
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const preferredTypes = [
+        'audio/mp4',
+        'audio/mp4;codecs=mp4a.40.2',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+      ];
       const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       audioChunksRef.current = [];

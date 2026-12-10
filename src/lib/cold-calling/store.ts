@@ -295,7 +295,7 @@ async function addColdCallRowUnlocked(
     (r) => r.status !== 'Cancelled' && normalizePhoneKey(r.phoneNumber) === phoneKey,
   );
   if (dup) {
-    throw new Error(`CONFLICT: Phone number ${phone} already exists in the Cold Calling Sheet (${dup.contactName}).`);
+    throw new Error('CONFLICT: This phone number already exists in the Cold Calling Sheet.');
   }
 
   const now = new Date().toISOString();

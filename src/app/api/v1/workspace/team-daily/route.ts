@@ -3,7 +3,8 @@ import { requireOwner } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
 import { getFieldVerifiers, type FieldVerifierEntry } from '@/lib/workspace/verifiers';
-import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
+import { hydrateTasksWithMeta, syncTaskStatusToMeta } from '@/lib/workspace/task-followups-server';
+import { withSharedLock } from '@/lib/office/store';
 import { dubaiDayFromIso } from '@/lib/tasks/unified';
 import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
 
@@ -113,6 +114,7 @@ export async function POST(req: Request) {
         .select('*')
         .single();
       if (error) throw new Error(error.message);
+      await syncTaskStatusToMeta(db, taskId, nextStatus, auth.user.id);
       await logAudit(auth.user, 'tasks', taskId, 'OWNER_TASK_TOGGLE', { status: nextStatus });
       return NextResponse.json({ ok: true, task: data });
     }
@@ -127,35 +129,38 @@ export async function POST(req: Request) {
         .maybeSingle();
       if (!targetUser) return NextResponse.json({ error: 'Staff member not found' }, { status: 404 });
 
-      const current = await getFieldVerifiers();
-      let next: FieldVerifierEntry[];
-      if (enable) {
-        if (current.some((v) => v.user_id === targetUser.id)) {
-          next = current;
+      const next = await withSharedLock('owner_field_verifiers', async () => {
+        const current = await getFieldVerifiers();
+        let updatedList: FieldVerifierEntry[];
+        if (enable) {
+          if (current.some((v) => v.user_id === targetUser.id)) {
+            updatedList = current;
+          } else {
+            updatedList = [
+              ...current,
+              {
+                user_id: targetUser.id,
+                name: targetUser.name,
+                email: targetUser.email,
+                designation: targetUser.designation,
+                assigned_by: auth.user.name,
+                assigned_at: new Date().toISOString(),
+              },
+            ];
+          }
         } else {
-          next = [
-            ...current,
-            {
-              user_id: targetUser.id,
-              name: targetUser.name,
-              email: targetUser.email,
-              designation: targetUser.designation,
-              assigned_by: auth.user.name,
-              assigned_at: new Date().toISOString(),
-            },
-          ];
+          updatedList = current.filter((v) => v.user_id !== targetUser.id);
         }
-      } else {
-        next = current.filter((v) => v.user_id !== targetUser.id);
-      }
 
-      const { error } = await db
-        .from('app_settings')
-        .upsert(
-          { key: 'owner:field_verifiers', value: { verifiers: next }, updated_by: auth.user.id, updated_at: new Date().toISOString() },
-          { onConflict: 'key' },
-        );
-      if (error) throw new Error(error.message);
+        const { error } = await db
+          .from('app_settings')
+          .upsert(
+            { key: 'owner:field_verifiers', value: { verifiers: updatedList }, updated_by: auth.user.id, updated_at: new Date().toISOString() },
+            { onConflict: 'key' },
+          );
+        if (error) throw new Error(error.message);
+        return updatedList;
+      });
 
       await db.from('notifications').insert({
         recipient_user_id: targetUser.id,

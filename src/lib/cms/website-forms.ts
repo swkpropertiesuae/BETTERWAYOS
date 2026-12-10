@@ -10,6 +10,8 @@ export interface WebsiteAttribution {
   utm_content?: string;
   gclid?: string;
   fbclid?: string;
+  fbp?: string;
+  fbc?: string;
   landingPage?: string;
   referrer?: string;
 }
@@ -109,10 +111,29 @@ export const DEFAULT_WEBSITE_SYNC_CONFIG: WebsiteSyncConfig = {
   lastHealth: null,
 };
 
+function asObj(val: unknown): Record<string, unknown> | null {
+  return val && typeof val === 'object' && !Array.isArray(val) ? (val as Record<string, unknown>) : null;
+}
+
+function pickCleanStr(maxLen: number, ...candidates: unknown[]): string {
+  for (const c of candidates) {
+    if (typeof c === 'string') {
+      const trimmed = c.trim().slice(0, maxLen);
+      if (trimmed) return trimmed;
+    }
+  }
+  return '';
+}
+
 export function sanitizeAttribution(raw: unknown): WebsiteAttribution | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const r = raw as Record<string, unknown>;
-  const keys: Array<keyof WebsiteAttribution> = [
+  const r = asObj(raw);
+  if (!r) return undefined;
+  const lastTouch = asObj(r.lastTouch);
+  const firstTouch = asObj(r.firstTouch);
+  const lastParams = asObj(lastTouch?.params);
+  const firstParams = asObj(firstTouch?.params);
+
+  const paramKeys: Array<'utm_source' | 'utm_medium' | 'utm_campaign' | 'utm_term' | 'utm_content' | 'gclid' | 'fbclid'> = [
     'utm_source',
     'utm_medium',
     'utm_campaign',
@@ -120,18 +141,34 @@ export function sanitizeAttribution(raw: unknown): WebsiteAttribution | undefine
     'utm_content',
     'gclid',
     'fbclid',
-    'landingPage',
-    'referrer',
   ];
+
   const out: WebsiteAttribution = {};
   let hasAny = false;
-  for (const k of keys) {
-    const val = typeof r[k] === 'string' ? r[k].trim().slice(0, 200) : '';
+  for (const k of paramKeys) {
+    const val = pickCleanStr(200, lastParams?.[k], firstParams?.[k], r[k]);
     if (val) {
       out[k] = val;
       hasAny = true;
     }
   }
+
+  for (const k of ['landingPage', 'referrer'] as const) {
+    const val = pickCleanStr(200, lastTouch?.[k], firstTouch?.[k], r[k]);
+    if (val) {
+      out[k] = val;
+      hasAny = true;
+    }
+  }
+
+  for (const k of ['fbp', 'fbc'] as const) {
+    const val = pickCleanStr(200, r[k], lastParams?.[k], firstParams?.[k]);
+    if (val) {
+      out[k] = val;
+      hasAny = true;
+    }
+  }
+
   return hasAny ? out : undefined;
 }
 

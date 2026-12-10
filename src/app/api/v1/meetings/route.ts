@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import {
   DEFAULT_MEETING_CONNECTORS,
   generateRoomCode,
@@ -19,6 +19,7 @@ const CONNECTOR_KEY = 'office:meeting_connectors';
 
 const roomKey = (id: string) => `${ROOM_PREFIX}${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
 const signalKey = (id: string) => `${SIGNAL_PREFIX}${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
+const roomLockName = (id: string) => `meeting_${id.replace(/[^\w-]/g, '').slice(0, 48)}_room`;
 
 function canViewMeetingRoom(room: MeetingRoom, userId: string, role: string): boolean {
   if (role === 'OWNER') return true;
@@ -183,24 +184,26 @@ export async function POST(req: Request) {
     if (action === 'end' || action === 'delete') {
       const roomId = String(body.roomId ?? '').trim();
       if (!roomId) return NextResponse.json({ error: 'roomId required' }, { status: 400 });
-      const existing = await readSetting<MeetingRoom | null>(roomKey(roomId), null);
-      if (!existing) return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
-      if (existing.hostId !== auth.user.id && auth.user.role !== 'OWNER') {
-        return NextResponse.json({ error: `FORBIDDEN: Only the meeting host or Owner can ${action} this meeting.` }, { status: 403 });
-      }
-      await deleteSetting(signalKey(roomId)).catch(() => undefined);
-      if (action === 'delete') {
-        await deleteSetting(roomKey(roomId));
-        return NextResponse.json({ ok: true });
-      }
-      const ended: MeetingRoom = {
-        ...existing,
-        status: 'ended',
-        activeParticipants: [],
-        updatedAt: new Date().toISOString(),
-      };
-      await writeSetting(roomKey(roomId), ended, auth.user.id);
-      return NextResponse.json({ ok: true, room: ended });
+      return await withSharedLock(roomLockName(roomId), async () => {
+        const existing = await readSetting<MeetingRoom | null>(roomKey(roomId), null);
+        if (!existing) return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+        if (existing.hostId !== auth.user.id && auth.user.role !== 'OWNER') {
+          return NextResponse.json({ error: `FORBIDDEN: Only the meeting host or Owner can ${action} this meeting.` }, { status: 403 });
+        }
+        await deleteSetting(signalKey(roomId)).catch(() => undefined);
+        if (action === 'delete') {
+          await deleteSetting(roomKey(roomId));
+          return NextResponse.json({ ok: true });
+        }
+        const ended: MeetingRoom = {
+          ...existing,
+          status: 'ended',
+          activeParticipants: [],
+          updatedAt: new Date().toISOString(),
+        };
+        await writeSetting(roomKey(roomId), ended, auth.user.id);
+        return NextResponse.json({ ok: true, room: ended });
+      });
     }
 
     return NextResponse.json({ error: 'Unknown meetings action.' }, { status: 400 });

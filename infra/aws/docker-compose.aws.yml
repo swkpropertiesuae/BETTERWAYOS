@@ -1,8 +1,8 @@
 # Production AWS EC2 / Lightsail stack behind Cloudflare Proxy (Full Strict SSL).
 # Usage:
 #   1. Place Cloudflare Origin Certificate & Private Key in ./certs/origin.crt and ./certs/origin.key
-#   2. Create ../../.env.production with Supabase & Betterway OS secrets
-#   3. Run: docker compose -f infra/aws/docker-compose.aws.yml up -d --build
+#   2. Create .env.production at the repo root with Supabase & Betterway OS secrets
+#   3. Run: docker compose --env-file .env.production -f infra/aws/docker-compose.aws.yml up -d --build
 
 services:
   betterway-os:
@@ -13,7 +13,7 @@ services:
         NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-https://os.betterwaymortgages.ae}
-        NEXT_PUBLIC_DEMO_MODE: "false"
+        NEXT_PUBLIC_DEMO_MODE: ${NEXT_PUBLIC_DEMO_MODE:-false}
     container_name: betterway-mortgages-os
     restart: unless-stopped
     expose:

@@ -62,13 +62,17 @@ const cls = (...c: Array<string | false | null | undefined>) => c.filter(Boolean
 /** Close a popover when clicking outside it. */
 function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
   const ref = useRef<T>(null);
+  const onOutsideRef = useRef(onOutside);
+  useEffect(() => {
+    onOutsideRef.current = onOutside;
+  }, [onOutside]);
   useEffect(() => {
     const h = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onOutside();
+      if (ref.current && !ref.current.contains(e.target as Node)) onOutsideRef.current();
     };
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
-  }, [onOutside]);
+  }, []);
   return ref;
 }
 
@@ -640,14 +644,31 @@ function WorkflowStepper({ label, items, activeTo }: { label: string; items: Nav
 function SearchPalette({ onClose }: { onClose: () => void }) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState<Array<{ type: string; title: string; subtitle: string; href: string }>>([]);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
   const run = async (v: string) => {
     setQ(v);
-    if (v.trim().length < 2) return setRes([]);
+    abortRef.current?.abort();
+    if (v.trim().length < 2) {
+      abortRef.current = null;
+      setRes([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
     try {
-      const r = await fetch(`/api/v1/utilities/search?q=${encodeURIComponent(v)}`);
-      if (r.ok) setRes((await r.json()).results ?? []);
-    } catch {
-      /* ignore */
+      const r = await fetch(`/api/v1/utilities/search?q=${encodeURIComponent(v)}`, { signal: ctrl.signal });
+      if (r.ok && !ctrl.signal.aborted) {
+        setRes((await r.json()).results ?? []);
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
     }
   };
   return (
@@ -778,12 +799,12 @@ export function OsShell({ children }: { children: React.ReactNode }) {
   };
 
   const tabs = [
-    { key: 'home', label: 'Home', to: START, icon: LayoutGrid, active: isHome, appKey: '' },
-    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome, appKey: isOwner ? 'shabib_corner' : 'dashboard' },
-    { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline'), appKey: 'pipeline' },
-    { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk'), appKey: 'mortgage_desk' },
-    { key: 'expenses', label: 'Expenses', to: '/os/expenses', icon: Receipt, active: pathname.startsWith('/os/expenses'), appKey: 'expenses' },
-  ].filter((t) => !t.appKey || (!hiddenNav.has(`app:${t.appKey}`) && !hiddenNav.has(t.to)));
+    { key: 'home', label: 'Home', to: START, icon: LayoutGrid, active: isHome, appKey: '', access: undefined },
+    { key: 'owner', label: isOwner ? 'Owner' : 'Dashboard', to: ownerHome, icon: isOwner ? Crown : Home, active: pathname === ownerHome, appKey: isOwner ? 'shabib_corner' : 'dashboard', access: undefined },
+    { key: 'deals', label: 'Deals', to: '/os/pipeline', icon: KanbanSquare, active: pathname.startsWith('/os/pipeline'), appKey: 'pipeline', access: 'pipeline' as const },
+    { key: 'desk', label: 'Desk', to: '/os/mortgage-desk', icon: Calculator, active: pathname.startsWith('/os/mortgage-desk'), appKey: 'mortgage_desk', access: 'pipeline' as const },
+    { key: 'expenses', label: 'Expenses', to: '/os/expenses', icon: Receipt, active: pathname.startsWith('/os/expenses'), appKey: 'expenses', access: undefined },
+  ].filter((t) => (!t.access || canSee(t.access, user)) && (!t.appKey || (!hiddenNav.has(`app:${t.appKey}`) && !hiddenNav.has(t.to))));
 
   return (
     <div className="swk-app h-[100dvh] overflow-hidden text-[var(--bw-ink)]">

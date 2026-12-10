@@ -82,15 +82,23 @@ function MortgageDeskInner() {
   const { data: liveDesk, reload } = useInstantApi<{ events: any[]; valuations: any[]; banks: any[]; cases: any[] }>('/api/v1/mortgage-desk');
   const desk = liveDesk ?? { events: [], valuations: [], banks: [], cases: [] };
 
-  // Valuation form
+  // Valuation form (bookedDate populated client-side to avoid SSR hydration mismatch)
   const [valForm, setValForm] = useState({
     caseId: '',
     bankKey: 'emirates-nbd',
     valuationCompany: 'CBRE / Cavendish Maxwell',
     accessContact: '',
-    bookedDate: new Date(Date.now() + 86_400_000 * 2).toISOString().slice(0, 16),
+    bookedDate: '',
     feeAed: 3150,
   });
+
+  useEffect(() => {
+    setValForm((p) =>
+      p.bookedDate
+        ? p
+        : { ...p, bookedDate: new Date(Date.now() + 86_400_000 * 2).toISOString().slice(0, 16) },
+    );
+  }, []);
 
   useEffect(() => {
     if (!valForm.caseId && desk.cases?.[0]?.id) {
@@ -116,6 +124,9 @@ function MortgageDeskInner() {
     companySharePct: 100,
     netProfitYear1Aed: 650_000,
     netProfitYear2Aed: 720_000,
+    avgMonthlyBankCreditsAed: 85_000,
+    creditsBelongToCompany: false,
+    lowDocRecognitionPct: 100,
     companyMonthlyEmisAed: 0,
     foreignIncomeHaircutPct: 15,
   });
@@ -163,25 +174,38 @@ function MortgageDeskInner() {
       toast('Select a mortgage case first', 'err');
       return;
     }
-    const r = await fetch('/api/v1/mortgage-desk', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind: 'valuation', ...valForm, bookedDate: new Date(valForm.bookedDate).toISOString() }),
-    });
-    const out = await r.json().catch(() => ({}));
-    if (r.ok) {
+    if (!valForm.bookedDate) {
+      toast('Select a valuation date and time first', 'err');
+      return;
+    }
+    try {
+      const r = await fetch('/api/v1/mortgage-desk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'valuation', ...valForm, bookedDate: new Date(valForm.bookedDate).toISOString() }),
+      });
+      const out = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(out.error || 'Could not book bank valuation', 'err');
+        return;
+      }
       if (valFiles.length > 0) {
         await uploadFilesToScope(valFiles, 'valuation', String(out.valuation?.id || valForm.caseId)).catch(() => null);
       }
       toast(`Bank Valuation booked & added to Schedule${valFiles.length > 0 ? ` (${valFiles.length} attachment)` : ''}!`);
       setValFiles([]);
       await reload();
+    } catch {
+      toast('Network error while booking bank valuation', 'err');
     }
   };
 
   const [currentRatePct, setCurrentRatePct] = useState(6.25);
   const [customStressAddPct, setCustomStressAddPct] = useState<number>(STRESS_ADD_PCT);
-  const [dailyMonth, setDailyMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [dailyMonth, setDailyMonth] = useState('2026-01');
+  useEffect(() => {
+    setDailyMonth(new Date().toISOString().slice(0, 7));
+  }, []);
   const [dailyTarget, setDailyTarget] = useState(0);
   const [dailyText, setDailyText] = useState('');
   const dailyValues = dailyText
@@ -215,6 +239,12 @@ function MortgageDeskInner() {
       calcIsSelfEmployed && calc.selfEmployedMethod === 'audited_net_profit' ? calc.netProfitYear1Aed : undefined,
     netProfitYear2Aed:
       calcIsSelfEmployed && calc.selfEmployedMethod === 'audited_net_profit' ? calc.netProfitYear2Aed : undefined,
+    avgMonthlyBankCreditsAed:
+      calcIsSelfEmployed && calc.selfEmployedMethod === 'bank_credits_low_doc' ? calc.avgMonthlyBankCreditsAed : undefined,
+    creditsBelongToCompany:
+      calcIsSelfEmployed && calc.selfEmployedMethod === 'bank_credits_low_doc' ? calc.creditsBelongToCompany : undefined,
+    lowDocRecognitionPct:
+      calcIsSelfEmployed && calc.selfEmployedMethod === 'bank_credits_low_doc' ? calc.lowDocRecognitionPct : undefined,
     foreignIncomeHaircutPct: calcIsNonResident ? calc.foreignIncomeHaircutPct : 0,
   });
   const buyout = calculateBuyoutSavings({
@@ -395,6 +425,66 @@ function MortgageDeskInner() {
                     <Field label="Year 2 Audited Profit (AED)"><input type="number" min={0} value={calc.netProfitYear2Aed} onChange={(e) => setCalc({ ...calc, netProfitYear2Aed: pos(e.target.value) })} className={inp} /></Field>
                     <Field label="Company Shareholding %"><input type="number" min={1} max={100} value={calc.companySharePct} onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })} className={inp} /></Field>
                     <Field label="Company Loan EMIs (AED/mo)"><input type="number" min={0} value={calc.companyMonthlyEmisAed} onChange={(e) => setCalc({ ...calc, companyMonthlyEmisAed: pos(e.target.value) })} className={inp} /></Field>
+                  </>
+                )}
+
+                {calcIsSelfEmployed && calc.selfEmployedMethod === 'bank_credits_low_doc' && (
+                  <>
+                    <Field label="Avg Monthly Bank Credits (AED)">
+                      <input
+                        type="number"
+                        min={0}
+                        value={calc.avgMonthlyBankCreditsAed}
+                        onChange={(e) => setCalc({ ...calc, avgMonthlyBankCreditsAed: pos(e.target.value) })}
+                        className={inp}
+                      />
+                    </Field>
+                    <Field label="Bank Statement Account Type">
+                      <select
+                        value={calc.creditsBelongToCompany ? 'company' : 'personal'}
+                        onChange={(e) => {
+                          const isCo = e.target.value === 'company';
+                          setCalc({
+                            ...calc,
+                            creditsBelongToCompany: isCo,
+                            lowDocRecognitionPct: isCo ? 30 : 100,
+                          });
+                        }}
+                        className={inp}
+                      >
+                        <option value="personal">Personal Account Credits (100%)</option>
+                        <option value="company">Company Account Credits (Share % × 30%)</option>
+                      </select>
+                    </Field>
+                    <Field label="Low-Doc Recognition %">
+                      <input
+                        type="number"
+                        min={5}
+                        max={100}
+                        value={calc.lowDocRecognitionPct}
+                        onChange={(e) => setCalc({ ...calc, lowDocRecognitionPct: Math.min(100, Math.max(5, pos(e.target.value))) })}
+                        className={inp}
+                      />
+                    </Field>
+                    <Field label="Company Shareholding %">
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={calc.companySharePct}
+                        onChange={(e) => setCalc({ ...calc, companySharePct: Math.min(100, Math.max(1, pos(e.target.value))) })}
+                        className={inp}
+                      />
+                    </Field>
+                    <Field label="Company Loan EMIs (AED/mo)">
+                      <input
+                        type="number"
+                        min={0}
+                        value={calc.companyMonthlyEmisAed}
+                        onChange={(e) => setCalc({ ...calc, companyMonthlyEmisAed: pos(e.target.value) })}
+                        className={inp}
+                      />
+                    </Field>
                   </>
                 )}
 

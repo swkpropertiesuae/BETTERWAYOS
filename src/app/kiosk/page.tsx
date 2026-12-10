@@ -78,7 +78,7 @@ export default function StandaloneTabletKioskPage() {
   const [pin, setPin] = useState('');
   const [submittingPin, setSubmittingPin] = useState(false);
   const [pinError, setPinError] = useState('');
-  const [clock, setClock] = useState(() => formatDubaiClock(new Date()));
+  const [clock, setClock] = useState<{ time: string; dateStr: string }>({ time: '--:--:--', dateStr: '' });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [welcomeBanner, setWelcomeBanner] = useState<QrScanSuccessResult | null>(null);
 
@@ -104,6 +104,7 @@ export default function StandaloneTabletKioskPage() {
   }, [loadKiosk]);
 
   useEffect(() => {
+    setClock(formatDubaiClock(new Date()));
     const id = setInterval(() => setClock(formatDubaiClock(new Date())), 1000);
     return () => clearInterval(id);
   }, []);

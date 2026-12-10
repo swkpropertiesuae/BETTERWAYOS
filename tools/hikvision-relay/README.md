@@ -10,7 +10,7 @@ Connects the office's Hikvision biometric door terminal to Betterway OS attendan
 2. On the terminal, turn on ISAPI HTTP/JSON (`Configuration → Network → Advanced Settings → Integration Protocol`).
 3. Set the variables and start the relay:
    ```powershell
-   $env:HIKVISION_HOST="http://192.168.1.64"
+   $env:HIKVISION_HOST="http://10.255.254.64"
    $env:HIKVISION_USER="admin"
    $env:HIKVISION_PASS="<device-password>"
    $env:BW_OS_HIKVISION_URL="https://os.betterwaymortgages.ae/api/v1/attendance/hikvision"

@@ -25,7 +25,7 @@ export async function GET() {
   const db = await getSupabaseAdmin();
   let casesQ = db
     .from('mortgage_cases')
-    .select('id,case_code,borrower_name,community,property_price_aed,requested_loan_aed,stage_code,partner_agency,is_swk_relay')
+    .select('id,case_code,borrower_name,borrower_phone,community,property_price_aed,requested_loan_aed,stage_code,partner_agency,is_swk_relay')
     .eq('deleted_soft', false);
   let refQ = db
     .from('leads')
@@ -49,6 +49,21 @@ export async function GET() {
     buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
   ]);
 
+  const safeCases = (cases ?? [])
+    .map((c) => {
+      const { borrower_phone: rawPhone, ...rest } = c as Record<string, unknown>;
+      if (isOwnerOrAdmin) return rest;
+      const vHit = matchPhoneInVaultIndex(vaultIdx, String(rawPhone || ''));
+      if (!vHit) return rest;
+      if (!canUserAccessVaultLead(vHit, auth.user)) return null;
+      return {
+        ...rest,
+        borrower_name: buildHardMaskedVaultName(vHit),
+        vault_locked: true,
+      };
+    })
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
   const safeReferrals = (referrals ?? [])
     .map((r) => {
       const { contact_phone: rawPhone, ...rest } = r as Record<string, unknown>;
@@ -63,7 +78,7 @@ export async function GET() {
     })
     .filter((r): r is NonNullable<typeof r> => Boolean(r));
 
-  return NextResponse.json({ brokers: brokers ?? [], cases: cases ?? [], referrals: safeReferrals });
+  return NextResponse.json({ brokers: brokers ?? [], cases: safeCases, referrals: safeReferrals });
 }
 
 export async function POST(req: Request) {

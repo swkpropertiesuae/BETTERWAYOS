@@ -44,7 +44,7 @@ import {
 import { InternalWhatsAppPane } from './InternalWhatsAppPane';
 import { ExternalLinesPane } from './ExternalLinesPane';
 import { CloudPbxPhoneDesk } from './CloudPbxPhoneDesk';
-import { bootCloudPbxWebRtc } from './CloudPbxWebRtcWidget';
+import { bootCloudPbxWebRtc, teardownCloudPbxWebRtc } from './CloudPbxWebRtcWidget';
 import { LeadVaultPanel } from './LeadVaultPanel';
 import { InsideIntegrationsPanel } from './InsideIntegrationsPanel';
 import {
@@ -153,6 +153,7 @@ export function InsideStandaloneApp() {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const prevUnreadRef = useRef(0);
+  const lastAckedIncomingIdRef = useRef<Record<string, string>>({});
   const activeThreadRef = useRef(activeThread);
   const activeExternalRef = useRef(activeExternalPhone);
   useEffect(() => {
@@ -348,20 +349,25 @@ export function InsideStandaloneApp() {
           activeCall?: { id: string; video: boolean; joined: string[] } | null;
         };
         if (activeThreadRef.current !== channel) return;
-        setMessages(data.messages ?? []);
+        const list = data.messages ?? [];
+        setMessages(list);
         setPeerReadAt(data.peerReadAt ?? null);
         setPeerDeliveredAt(data.peerDeliveredAt ?? null);
         setTypingUsers(Array.isArray(data.typing) ? data.typing : []);
         setActiveGroupCall(data.activeCall ?? null);
 
-        if (markRead && (data.messages?.length ?? 0) > 0) {
+        const latestIncoming = [...list].reverse().find((m) => m.sender_id !== user.id);
+        if (markRead && latestIncoming && lastAckedIncomingIdRef.current[channel] !== latestIncoming.id) {
+          lastAckedIncomingIdRef.current[channel] = latestIncoming.id;
           void fetch('/api/v1/chat/state', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ channel, read: true }),
           })
             .then(() => loadChatSummaryAndGroups())
-            .catch(() => undefined);
+            .catch(() => {
+              delete lastAckedIncomingIdRef.current[channel];
+            });
         }
       } catch {
         /* offline */
@@ -475,10 +481,14 @@ export function InsideStandaloneApp() {
   useEffect(() => {
     if (!user) return;
     const off = onLivePing((ping) => {
-      if (ping.event === 'chat' || ping.event === 'typing' || ping.event === 'receipt') {
+      if (ping.event === 'chat') {
         void loadChatSummaryAndGroups();
         if (!ping.channel || ping.channel === activeThreadRef.current) {
           void loadThreadMessages(activeThreadRef.current, document.visibilityState === 'visible');
+        }
+      } else if (ping.event === 'typing' || ping.event === 'receipt') {
+        if (!ping.channel || ping.channel === activeThreadRef.current) {
+          void loadThreadMessages(activeThreadRef.current, false);
         }
       }
       if (ping.event === 'call') {
@@ -755,6 +765,7 @@ export function InsideStandaloneApp() {
   };
 
   const handleLogout = async () => {
+    teardownCloudPbxWebRtc();
     await logout();
     router.push('/login?next=/inside');
   };
@@ -1704,67 +1715,70 @@ export function InsideStandaloneApp() {
       {/* === LIVE CLOUD PBX INCOMING CALL SCREEN-POP OVERLAY === */}
       {screenPopCalls.length > 0 && (
         <div className="fixed top-4 right-4 z-50 w-[340px] max-w-[calc(100vw-2rem)] space-y-2">
-          {screenPopCalls.slice(0, 2).map((call) => (
-            <div
-              key={call.pbxCallId}
-              className="rounded-2xl bg-[#070E1A] text-white border-2 border-[#D7B158] shadow-2xl p-4 space-y-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="size-10 rounded-xl bg-[#0E6954] text-white flex items-center justify-center shrink-0">
-                    {call.vaultLocked ? <Lock size={18} /> : <PhoneIncoming size={18} />}
+          {screenPopCalls.slice(0, 2).map((call) => {
+            const remoteNumber = call.direction === 'OUTBOUND' ? call.destinationNumber : call.callerNumber;
+            return (
+              <div
+                key={call.pbxCallId}
+                className="rounded-2xl bg-[#070E1A] text-white border-2 border-[#D7B158] shadow-2xl p-4 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="size-10 rounded-xl bg-[#0E6954] text-white flex items-center justify-center shrink-0">
+                      {call.vaultLocked ? <Lock size={18} /> : <PhoneIncoming size={18} />}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-[#D7B158] text-[#070E1A] text-[9px] font-black uppercase">
+                          {call.state === 'RINGING' ? 'Incoming PBX Call' : 'Live PBX Call'}
+                        </span>
+                        <span className="text-[10px] font-mono text-slate-300">Ext {call.extension}</span>
+                      </div>
+                      <div className="text-sm font-extrabold truncate mt-0.5">
+                        {call.matchedContactName || remoteNumber}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-300 truncate">
+                        {remoteNumber}
+                        {call.matchedCaseRef ? ` · ${call.matchedCaseRef}` : ''}
+                      </div>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="px-1.5 py-0.5 rounded bg-[#D7B158] text-[#070E1A] text-[9px] font-black uppercase">
-                        {call.state === 'RINGING' ? 'Incoming PBX Call' : 'Live PBX Call'}
-                      </span>
-                      <span className="text-[10px] font-mono text-slate-300">Ext {call.extension}</span>
-                    </div>
-                    <div className="text-sm font-extrabold truncate mt-0.5">
-                      {call.matchedContactName || call.callerNumber}
-                    </div>
-                    <div className="text-[11px] font-mono text-slate-300 truncate">
-                      {call.callerNumber}
-                      {call.matchedCaseRef ? ` · ${call.matchedCaseRef}` : ''}
-                    </div>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDismissedCallIds((prev) => ({ ...prev, [call.pbxCallId]: true }))
+                    }
+                    className="size-7 rounded-lg hover:bg-white/10 text-slate-400 flex items-center justify-center cursor-pointer"
+                  >
+                    <X size={14} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDismissedCallIds((prev) => ({ ...prev, [call.pbxCallId]: true }))
-                  }
-                  className="size-7 rounded-lg hover:bg-white/10 text-slate-400 flex items-center justify-center cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      call.vaultLocked && call.vaultId
+                        ? openExternalFromAnywhere(`vault:${call.vaultId}`, call.matchedContactName)
+                        : openExternalFromAnywhere(remoteNumber, call.matchedContactName)
+                    }
+                    className="flex-1 h-8 rounded-xl bg-[#0E6954] hover:bg-[#179373] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <MessageCircle size={12} /> Open Thread
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setView('phone');
+                      setMobileShowDetail(true);
+                    }}
+                    className="px-3 h-8 rounded-xl bg-white/10 hover:bg-white/15 text-[#D7B158] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Phone size={12} /> Phone Desk
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    call.vaultLocked && call.vaultId
-                      ? openExternalFromAnywhere(`vault:${call.vaultId}`, call.matchedContactName)
-                      : openExternalFromAnywhere(call.callerNumber, call.matchedContactName)
-                  }
-                  className="flex-1 h-8 rounded-xl bg-[#0E6954] hover:bg-[#179373] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <MessageCircle size={12} /> Open Thread
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setView('phone');
-                    setMobileShowDetail(true);
-                  }}
-                  className="px-3 h-8 rounded-xl bg-white/10 hover:bg-white/15 text-[#D7B158] text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Phone size={12} /> Phone Desk
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

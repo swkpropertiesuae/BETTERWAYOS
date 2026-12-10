@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
+import { maskPhoneForRole } from '@/lib/auth/masking';
 import {
   addColdCallRow,
   bulkAddColdCallRows,
@@ -9,8 +10,9 @@ import {
   isFollowUpColdCall,
   listColdCallsForUser,
   updateColdCallRow,
+  type ColdCallRecord,
 } from '@/lib/cold-calling/store';
-import { dubaiTodayIsoLead } from '@/lib/leads/store';
+import { dubaiTodayIsoLead, type UnifiedLeadRecord } from '@/lib/leads/store';
 import { getDemoColdCalls, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 import {
   buildHardMaskedVaultName,
@@ -19,8 +21,83 @@ import {
   isVaultPrivilegedUser,
   matchPhoneInVaultIndex,
   redactVaultSecretsFromText,
+  VAULT_HARD_MASK_EMAIL,
   VAULT_HARD_MASK_PHONE,
+  type VaultPhoneIndex,
 } from '@/lib/vault/lead-vault';
+import type { SessionUser } from '@/lib/domain/types';
+
+async function loadVaultIndexForUser(user: SessionUser): Promise<{ vaultPrivileged: boolean; vaultIdx: VaultPhoneIndex | null }> {
+  const vaultPrivileged = isVaultPrivilegedUser(user);
+  if (vaultPrivileged) return { vaultPrivileged: true, vaultIdx: null };
+  const vaultIdx = await buildVaultPhoneIndex().catch(() => ({
+    byTail: new Map(),
+    byId: new Map(),
+    byLegacyId: new Map(),
+    all: [],
+  }));
+  return { vaultPrivileged: false, vaultIdx };
+}
+
+function sanitizeColdCallRow(
+  r: ColdCallRecord,
+  user: SessionUser,
+  vaultPrivileged: boolean,
+  vaultIdx: VaultPhoneIndex | null,
+  maskNonVaultForRole: boolean,
+): ColdCallRecord | null {
+  if (!vaultPrivileged && vaultIdx) {
+    const vHit = matchPhoneInVaultIndex(vaultIdx, r.phoneNumber);
+    if (vHit) {
+      if (!canUserAccessVaultLead(vHit, user)) return null;
+      return {
+        ...r,
+        phoneNumber: VAULT_HARD_MASK_PHONE,
+        contactName: buildHardMaskedVaultName(vHit),
+        companyOrSource: 'Protected · Vault Locked',
+        remarks: redactVaultSecretsFromText(r.remarks, vHit),
+        followUpNotes: redactVaultSecretsFromText(r.followUpNotes, vHit),
+      };
+    }
+  }
+  if (maskNonVaultForRole) {
+    return {
+      ...r,
+      phoneNumber: maskPhoneForRole(r.phoneNumber, user, false),
+    };
+  }
+  return r;
+}
+
+function sanitizeConvertedLead(
+  lead: UnifiedLeadRecord,
+  user: SessionUser,
+  vaultPrivileged: boolean,
+  vaultIdx: VaultPhoneIndex | null,
+): UnifiedLeadRecord {
+  const maskedPhone = maskPhoneForRole(lead.contact_phone, user, false);
+  const vHit = !vaultPrivileged && vaultIdx ? matchPhoneInVaultIndex(vaultIdx, lead.contact_phone) : null;
+  if (vHit) {
+    return {
+      ...lead,
+      contact_name: buildHardMaskedVaultName(vHit),
+      contact_phone: VAULT_HARD_MASK_PHONE,
+      contact_email: VAULT_HARD_MASK_EMAIL,
+      notes: redactVaultSecretsFromText(lead.notes || '', vHit),
+      status_notice: redactVaultSecretsFromText(lead.status_notice || '', vHit),
+    };
+  }
+  const caps = getCapabilitiesForRole(user.role);
+  if (!caps.canUnmaskPhoneDirect) {
+    const scrubbedNotice = (lead.status_notice || '').replace(lead.contact_phone, maskedPhone);
+    return {
+      ...lead,
+      contact_phone: maskedPhone,
+      status_notice: scrubbedNotice,
+    };
+  }
+  return lead;
+}
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -34,28 +111,11 @@ export async function GET(req: Request) {
   const rawRows = isDemoSandboxUser(auth.user)
     ? getDemoColdCalls()
     : await listColdCallsForUser(auth.user);
-  const vaultPrivileged = isVaultPrivilegedUser(auth.user);
-  const vaultIdx = vaultPrivileged
-    ? null
-    : await buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] }));
+  const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
 
-  const rows = vaultPrivileged || !vaultIdx
-    ? rawRows
-    : rawRows
-        .map((r) => {
-          const vHit = matchPhoneInVaultIndex(vaultIdx, r.phoneNumber);
-          if (!vHit) return r;
-          if (!canUserAccessVaultLead(vHit, auth.user)) return null;
-          return {
-            ...r,
-            phoneNumber: VAULT_HARD_MASK_PHONE,
-            contactName: buildHardMaskedVaultName(vHit),
-            companyOrSource: 'Protected · Vault Locked',
-            remarks: redactVaultSecretsFromText(r.remarks, vHit),
-            followUpNotes: redactVaultSecretsFromText(r.followUpNotes, vHit),
-          };
-        })
-        .filter((r): r is NonNullable<typeof r> => Boolean(r));
+  const rows = rawRows
+    .map((r) => sanitizeColdCallRow(r, auth.user, vaultPrivileged, vaultIdx, false))
+    .filter((r): r is ColdCallRecord => Boolean(r));
 
   const today = dubaiTodayIsoLead();
   const followUps = rows.filter(isFollowUpColdCall);
@@ -98,7 +158,11 @@ export async function POST(req: Request) {
         String(body.listName ?? 'Cold Calling Batch'),
         auth.user,
       );
-      return NextResponse.json({ ok: true, createdCount: created.length, rows: created }, { status: 201 });
+      const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
+      const safeRows = created
+        .map((r) => sanitizeColdCallRow(r, auth.user, vaultPrivileged, vaultIdx, true))
+        .filter((r): r is ColdCallRecord => Boolean(r));
+      return NextResponse.json({ ok: true, createdCount: created.length, rows: safeRows }, { status: 201 });
     }
 
     if (action === 'convert_to_lead') {
@@ -110,21 +174,33 @@ export async function POST(req: Request) {
           contactName: typeof body.contactName === 'string' ? body.contactName : undefined,
           contactEmail: typeof body.contactEmail === 'string' ? body.contactEmail : undefined,
           community: typeof body.community === 'string' ? body.community : undefined,
-          propertyPriceAed: Number(body.propertyPriceAed || 0) || undefined,
-          monthlyIncomeAed: Number(body.monthlyIncomeAed || 0) || undefined,
+          propertyPriceAed: Number.isFinite(Number(body.propertyPriceAed)) && Number(body.propertyPriceAed) > 0 ? Number(body.propertyPriceAed) : undefined,
+          monthlyIncomeAed: Number.isFinite(Number(body.monthlyIncomeAed)) && Number(body.monthlyIncomeAed) > 0 ? Number(body.monthlyIncomeAed) : undefined,
           borrowerProfile: typeof body.borrowerProfile === 'string' ? body.borrowerProfile : undefined,
           notes: typeof body.notes === 'string' ? body.notes : undefined,
         },
         auth.user,
       );
-      return NextResponse.json({ ok: true, ...res }, { status: 201 });
+      const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
+      const safeColdCall =
+        sanitizeColdCallRow(res.coldCall, auth.user, vaultPrivileged, vaultIdx, true) ?? {
+          ...res.coldCall,
+          phoneNumber: VAULT_HARD_MASK_PHONE,
+        };
+      const safeLead = sanitizeConvertedLead(res.lead, auth.user, vaultPrivileged, vaultIdx);
+      return NextResponse.json({ ok: true, coldCall: safeColdCall, lead: safeLead }, { status: 201 });
     }
 
     if (action === 'update') {
       const id = String(body.id ?? '');
       if (!id) return NextResponse.json({ error: 'Cold call id is required.' }, { status: 400 });
       const row = await updateColdCallRow(id, body as Parameters<typeof updateColdCallRow>[1], auth.user);
-      return NextResponse.json({ ok: true, row });
+      const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
+      const safeRow = sanitizeColdCallRow(row, auth.user, vaultPrivileged, vaultIdx, true);
+      if (!safeRow) {
+        return NextResponse.json({ error: 'FORBIDDEN: Access to this confidential record is restricted.' }, { status: 403 });
+      }
+      return NextResponse.json({ ok: true, row: safeRow });
     }
 
     const row = await addColdCallRow(
@@ -142,7 +218,12 @@ export async function POST(req: Request) {
       },
       auth.user,
     );
-    return NextResponse.json({ ok: true, row }, { status: 201 });
+    const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
+    const safeRow = sanitizeColdCallRow(row, auth.user, vaultPrivileged, vaultIdx, true) ?? {
+      ...row,
+      phoneNumber: VAULT_HARD_MASK_PHONE,
+    };
+    return NextResponse.json({ ok: true, row: safeRow }, { status: 201 });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Cold calling operation failed';
     return NextResponse.json(
@@ -167,7 +248,12 @@ export async function PATCH(req: Request) {
     const id = String(body.id ?? '');
     if (!id) return NextResponse.json({ error: 'Cold call id is required.' }, { status: 400 });
     const row = await updateColdCallRow(id, body as Parameters<typeof updateColdCallRow>[1], auth.user);
-    return NextResponse.json({ ok: true, row });
+    const { vaultPrivileged, vaultIdx } = await loadVaultIndexForUser(auth.user);
+    const safeRow = sanitizeColdCallRow(row, auth.user, vaultPrivileged, vaultIdx, true);
+    if (!safeRow) {
+      return NextResponse.json({ error: 'FORBIDDEN: Access to this confidential record is restricted.' }, { status: 403 });
+    }
+    return NextResponse.json({ ok: true, row: safeRow });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Update failed';
     return NextResponse.json(

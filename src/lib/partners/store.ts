@@ -149,9 +149,19 @@ export async function signInPartner(emailRaw: unknown, passwordRaw: unknown): Pr
   if (!verifyPassword(password, partner.passwordHash)) throw new Error('UNAUTHORIZED: Wrong email or password.');
   if (partner.status === 'pending') throw new Error('PENDING_APPROVAL: Your account is waiting for approval. We will email you once it is active.');
   if (partner.status !== 'approved') throw new Error('FORBIDDEN: This partner account is not active. Please contact us.');
-  const updated = { ...partner, lastLoginAt: new Date().toISOString() };
-  await savePartner(updated, `partner:${partner.code}`);
-  return updated;
+  return withSharedLock('partners', async () => {
+    const fresh = await getPartner(partner.id);
+    if (!fresh) throw new Error('UNAUTHORIZED: Wrong email or password.');
+    if (fresh.status === 'pending') {
+      throw new Error('PENDING_APPROVAL: Your account is waiting for approval. We will email you once it is active.');
+    }
+    if (fresh.status !== 'approved') {
+      throw new Error('FORBIDDEN: This partner account is not active. Please contact us.');
+    }
+    const updated = { ...fresh, lastLoginAt: new Date().toISOString() };
+    await savePartner(updated, `partner:${fresh.code}`);
+    return updated;
+  });
 }
 
 export function canManagePartners(user: SessionUser): boolean {
@@ -194,11 +204,15 @@ async function recordPartnerPayoutUnlocked(
   input: { payoutId?: string; caseRefId?: string; amountAed?: unknown; status?: PayoutStatus; note?: string },
 ): Promise<PartnerAccount> {
   if (!canManagePayouts(actor)) throw new Error('FORBIDDEN: Only owners and the office admin can record payouts.');
+  const requestedStatus: PayoutStatus = input.status === 'approved' || input.status === 'paid' ? input.status : 'pending';
+  if ((requestedStatus === 'approved' || requestedStatus === 'paid') && actor.role !== 'OWNER') {
+    throw new Error('FORBIDDEN: Only Owners can approve or mark partner payouts as paid.');
+  }
   return withSharedLock(`partner_${partnerId.replace(/[^\w-]/g, '').slice(0, 48)}`, async () => {
     const p = await getPartner(partnerId);
     if (!p) throw new Error('NOT_FOUND: Partner not found.');
     const now = new Date().toISOString();
-    const status: PayoutStatus = input.status === 'approved' || input.status === 'paid' ? input.status : 'pending';
+    const status: PayoutStatus = requestedStatus;
     let payouts = [...(p.payouts ?? [])];
     if (input.payoutId) {
       const idx = payouts.findIndex((x) => x.id === input.payoutId);

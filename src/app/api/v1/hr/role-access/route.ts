@@ -12,6 +12,12 @@ import {
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN' && auth.user.role !== 'HR_MANAGER') {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Role & Access Checklist is restricted to Owners, Office Admin, and HR Manager.' },
+      { status: 403 },
+    );
+  }
   try {
     const data = await getRoleAccessChecklistState(auth.user);
     return NextResponse.json(data);

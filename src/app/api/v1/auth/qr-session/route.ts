@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { attachSessionCookie, getCurrentSessionUser, signSessionForSessionUser } from '@/lib/auth/session';
 import { toSessionUser } from '@/lib/domain/staff';
 import { logAudit } from '@/lib/auth/approvals';
-import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { recordScreenTimeEvent } from '@/lib/attendance/screen-time';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { checkRateLimit, extractTrustedClientIp, timingSafeStringEqual } from '@/lib/security/guards';
@@ -29,8 +29,25 @@ interface QrChallengeRecord {
 const KEY_PREFIX = 'auth:qr_challenge:';
 const TTL_SECONDS = 120;
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
+const CHALLENGE_ID_RE = /^qr_[a-zA-Z0-9_-]{8,50}$/;
 
 const keyFor = (id: string) => `${KEY_PREFIX}${id.replace(/[^\w-]/g, '').slice(0, 64)}`;
+
+async function pruneExpiredQrChallenges(): Promise<void> {
+  try {
+    const all = await listSettings<QrChallengeRecord>(KEY_PREFIX, 100);
+    const nowMs = Date.now();
+    const expiredKeys = Object.entries(all)
+      .filter(([, rec]) => !rec || !rec.expiresAt || new Date(rec.expiresAt).getTime() <= nowMs || rec.consumed)
+      .map(([suffix]) => `${KEY_PREFIX}${suffix}`)
+      .slice(0, 30);
+    if (expiredKeys.length > 0) {
+      await Promise.allSettled(expiredKeys.map((k) => deleteSetting(k)));
+    }
+  } catch {
+    /* opportunistic cleanup */
+  }
+}
 
 function getOrigin(req: Request): string {
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
@@ -61,7 +78,7 @@ export async function GET(req: Request) {
   }
 
   const challengeId = new URL(req.url).searchParams.get('challengeId')?.trim() || '';
-  if (!challengeId || !/^qr_[a-zA-Z0-9_-]{8,50}$/.test(challengeId)) {
+  if (!challengeId || !CHALLENGE_ID_RE.test(challengeId)) {
     return NextResponse.json({ error: 'Invalid challengeId' }, { status: 400, headers: NO_STORE });
   }
 
@@ -183,6 +200,7 @@ export async function POST(req: Request) {
         expiresAt,
       };
       await writeSetting(keyFor(challengeId), rec, 'SYSTEM-QR');
+      await pruneExpiredQrChallenges();
 
       return NextResponse.json({
         ok: true,
@@ -204,30 +222,35 @@ export async function POST(req: Request) {
       const challengeId = String(body.challengeId || '').trim();
       const secretCode = String(body.secretCode || '').trim();
       const step: 'scanned' | 'confirmed' = body.step === 'scanned' ? 'scanned' : 'confirmed';
-
-      const rec = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
-      if (!rec) return NextResponse.json({ error: 'QR session not found or expired.' }, { status: 404 });
-      if (new Date(rec.expiresAt).getTime() <= Date.now()) {
-        return NextResponse.json({ error: 'QR code expired. Refresh and scan again.' }, { status: 410 });
-      }
-      if (!secretCode || !timingSafeStringEqual(secretCode, rec.secretCode)) {
-        return NextResponse.json({ error: 'Invalid QR verification code.' }, { status: 403 });
+      if (!challengeId || !CHALLENGE_ID_RE.test(challengeId)) {
+        return NextResponse.json({ error: 'Invalid challengeId.' }, { status: 400 });
       }
 
-      const updated: QrChallengeRecord = {
-        ...rec,
-        status: step,
-        approvedUserId: user.id,
-        approvedUserName: user.name,
-        approvedUserEmail: user.email,
-      };
-      await writeSetting(keyFor(challengeId), updated, user.id);
+      return withSharedLock(`qr_consume_${challengeId}`, async () => {
+        const rec = await readSetting<QrChallengeRecord | null>(keyFor(challengeId), null);
+        if (!rec) return NextResponse.json({ error: 'QR session not found or expired.' }, { status: 404 });
+        if (rec.consumed || new Date(rec.expiresAt).getTime() <= Date.now()) {
+          return NextResponse.json({ error: 'QR code expired. Refresh and scan again.' }, { status: 410 });
+        }
+        if (!secretCode || !timingSafeStringEqual(secretCode, rec.secretCode)) {
+          return NextResponse.json({ error: 'Invalid QR verification code.' }, { status: 403 });
+        }
 
-      return NextResponse.json({
-        ok: true,
-        status: updated.status,
-        purpose: updated.purpose,
-        approvedBy: user.name,
+        const updated: QrChallengeRecord = {
+          ...rec,
+          status: step,
+          approvedUserId: user.id,
+          approvedUserName: user.name,
+          approvedUserEmail: user.email,
+        };
+        await writeSetting(keyFor(challengeId), updated, user.id);
+
+        return NextResponse.json({
+          ok: true,
+          status: updated.status,
+          purpose: updated.purpose,
+          approvedBy: user.name,
+        });
       });
     }
 

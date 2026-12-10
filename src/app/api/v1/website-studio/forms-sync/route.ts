@@ -112,7 +112,10 @@ export async function POST(req: Request) {
       }
       const updated = await updateWebsiteFormStatus(id, status, auth.user.id);
       if (!updated) return NextResponse.json({ error: 'Form submission not found.' }, { status: 404 });
-      return NextResponse.json({ ok: true, submission: updated });
+      const safeSubmission = auth.user.isOwner
+        ? updated
+        : { ...updated, contactPhone: maskPhoneForRole(updated.contactPhone, auth.user, false) };
+      return NextResponse.json({ ok: true, submission: safeSubmission });
     }
 
     if (action === 'reply_chat') {
@@ -130,7 +133,13 @@ export async function POST(req: Request) {
         sender: 'advisor',
         updatedBy: auth.user.id,
       });
-      return NextResponse.json({ ok: true, session });
+      const safeSession = auth.user.isOwner
+        ? session
+        : {
+            ...session,
+            visitorPhone: session.visitorPhone ? maskPhoneForRole(session.visitorPhone, auth.user, false) : session.visitorPhone,
+          };
+      return NextResponse.json({ ok: true, session: safeSession });
     }
 
     if (action === 'ingest_manual_test') {
@@ -180,7 +189,10 @@ export async function POST(req: Request) {
         auth.user.id,
       );
 
-      return NextResponse.json({ ok: true, leadId: lead.id, submission }, { status: 201 });
+      const safeSubmission = auth.user.isOwner
+        ? submission
+        : { ...submission, contactPhone: maskPhoneForRole(submission.contactPhone, auth.user, false) };
+      return NextResponse.json({ ok: true, leadId: lead.id, submission: safeSubmission }, { status: 201 });
     }
 
     return NextResponse.json({ error: 'Unknown action.' }, { status: 400 });

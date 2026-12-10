@@ -26,15 +26,21 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
   const [extra, setExtra] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
-    const r = await fetch(`/api/v1/masters/${encodeURIComponent(registry)}`);
-    if (r.ok) {
-      const d = await r.json();
-      setDef(d.registry);
-      setRows(d.rows ?? []);
+    try {
+      const r = await fetch(`/api/v1/masters/${encodeURIComponent(registry)}`);
+      if (r.ok) {
+        const d = await r.json();
+        setDef(d.registry);
+        setRows(d.rows ?? []);
+      } else {
+        toast('Could not load registry records', 'err');
+      }
+      const x = await fetch(`/api/v1/office/extras?scope=${encodeURIComponent(`master:${registry}`)}`).catch(() => null);
+      if (x?.ok) setExtras(((await x.json()) as { values?: Record<string, Record<string, string>> }).values ?? {});
+    } catch {
+      toast('Network error loading registry records', 'err');
     }
-    const x = await fetch(`/api/v1/office/extras?scope=${encodeURIComponent(`master:${registry}`)}`).catch(() => null);
-    if (x?.ok) setExtras(((await x.json()) as { values?: Record<string, Record<string, string>> }).values ?? {});
-  }, [registry]);
+  }, [registry, toast]);
 
   useEffect(() => {
     void load();
@@ -66,6 +72,17 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
     e.preventDefault();
     setSaving(true);
     try {
+      const cleanPayload: Record<string, string | number | boolean> = {};
+      for (const [k, v] of Object.entries(form)) {
+        const fieldDef = def?.fields.find((f) => f.key === k);
+        if (fieldDef?.type === 'number') {
+          if (v === '' || v === null || v === undefined) continue;
+          const n = Number(v);
+          if (Number.isFinite(n)) cleanPayload[k] = n;
+        } else {
+          cleanPayload[k] = v;
+        }
+      }
       const url = editId
         ? `/api/v1/masters/${encodeURIComponent(registry)}/${encodeURIComponent(editId)}`
         : `/api/v1/masters/${encodeURIComponent(registry)}`;
@@ -73,9 +90,9 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payload: form, reason }),
+        body: JSON.stringify({ payload: cleanPayload, reason }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast(data.error || 'Action blocked', 'err');
         return;
@@ -95,6 +112,8 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
       }
       setModalOpen(false);
       await load();
+    } catch {
+      toast('Network error saving Master Log record', 'err');
     } finally {
       setSaving(false);
     }
@@ -291,7 +310,10 @@ export default function MasterRegistryDetailPage({ params }: { params: Promise<{
                         required={f.required && !blockedField}
                         value={String(form[f.key] ?? '')}
                         onChange={(e) =>
-                          setForm({ ...form, [f.key]: f.type === 'number' ? Number(e.target.value) : e.target.value })
+                          setForm({
+                            ...form,
+                            [f.key]: f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value,
+                          })
                         }
                         className="w-full h-9 px-3 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-bg)] text-xs disabled:opacity-50"
                       />

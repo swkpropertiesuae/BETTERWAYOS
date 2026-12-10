@@ -55,10 +55,10 @@ export default function BetterwayInsideDownloadPage() {
   });
   const autoTriggeredRef = useRef(false);
 
-  const triggerDownload = () => {
+  const triggerDownload = (versionOverride?: string) => {
     const link = document.createElement('a');
     link.href = INSIDE_APK_ENDPOINT;
-    link.setAttribute('download', `Betterway-Inside-v${meta.version}.apk`);
+    link.setAttribute('download', `Betterway-Inside-v${versionOverride || meta.version}.apk`);
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
@@ -119,7 +119,7 @@ export default function BetterwayInsideDownloadPage() {
             if (!active || autoTriggeredRef.current) return;
             autoTriggeredRef.current = true;
             setStage('downloading');
-            triggerDownload();
+            triggerDownload(nextMeta.version);
             doneTimer = setTimeout(() => {
               if (active) setStage('started');
             }, 1800);
@@ -342,7 +342,7 @@ export default function BetterwayInsideDownloadPage() {
                 {device === 'ios' && meta.hasAndroidApk && (
                   <button
                     type="button"
-                    onClick={triggerDownload}
+                    onClick={() => triggerDownload()}
                     className="h-11 px-4 rounded-xl bg-white/10 border border-white/15 text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Download size={13} /> Download Android .apk

@@ -4,10 +4,17 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { buildMasterBackupWorkbook } from '@/lib/backup/master-workbook';
 import { logAudit } from '@/lib/auth/approvals';
 import { sanitizeHeaderFileName } from '@/lib/security/guards';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Demo Showcase cannot export production master backups.' },
+      { status: 403 },
+    );
+  }
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
     return NextResponse.json(
       { error: 'FORBIDDEN: Company-wide master Excel backups are restricted to Owners & Office Admin.' },

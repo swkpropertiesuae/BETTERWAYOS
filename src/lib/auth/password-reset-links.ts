@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { deleteSetting, listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { passwordFingerprint } from '@/lib/auth/session';
 import { canResetPasswordFor, PASSWORD_RESET_ROLES } from '@/lib/auth/password-policy';
 import { dispatchExpoPushToUsers } from '@/lib/notifications/push-dispatch';
@@ -34,7 +34,11 @@ interface StoredToken {
 }
 
 export const hashResetToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
-const TOKEN_RE = /^[A-Za-z0-9_-]{40,64}$/;
+export const TOKEN_RE = /^[A-Za-z0-9_-]{40,64}$/;
+
+export function isValidResetTokenFormat(token: unknown): token is string {
+  return typeof token === 'string' && TOKEN_RE.test(token);
+}
 
 /** Records a "forgot password" request and alerts the staff who may reset this person's password. */
 export async function recordResetRequest(user: { id: string; name: string; email: string; role: string }): Promise<void> {
@@ -92,28 +96,30 @@ export async function issueResetToken(
   target: { id: string; email: string; password_hash: string | null },
   issuedBy: string,
 ): Promise<{ token: string; expiresAt: string }> {
-  const userKey = `${USER_TOKEN_PREFIX}${target.id}`;
-  const previous = await readSetting<{ tokenHash: string } | null>(userKey, null);
-  if (previous?.tokenHash) await deleteSetting(`${TOKEN_PREFIX}${previous.tokenHash}`);
+  return withSharedLock(`pw_reset_user_${target.id}`, async () => {
+    const userKey = `${USER_TOKEN_PREFIX}${target.id}`;
+    const previous = await readSetting<{ tokenHash: string } | null>(userKey, null);
+    if (previous?.tokenHash) await deleteSetting(`${TOKEN_PREFIX}${previous.tokenHash}`);
 
-  const token = crypto.randomBytes(32).toString('base64url');
-  const tokenHash = hashResetToken(token);
-  const expiresAt = new Date(Date.now() + RESET_LINK_TTL_MS).toISOString();
-  const stored: StoredToken = {
-    userId: target.id,
-    email: target.email,
-    expiresAt,
-    pv: passwordFingerprint(target.password_hash),
-    issuedBy,
-  };
-  await writeSetting(`${TOKEN_PREFIX}${tokenHash}`, stored, issuedBy);
-  await writeSetting(userKey, { tokenHash }, issuedBy);
-  return { token, expiresAt };
+    const token = crypto.randomBytes(32).toString('base64url');
+    const tokenHash = hashResetToken(token);
+    const expiresAt = new Date(Date.now() + RESET_LINK_TTL_MS).toISOString();
+    const stored: StoredToken = {
+      userId: target.id,
+      email: target.email,
+      expiresAt,
+      pv: passwordFingerprint(target.password_hash),
+      issuedBy,
+    };
+    await writeSetting(`${TOKEN_PREFIX}${tokenHash}`, stored, issuedBy);
+    await writeSetting(userKey, { tokenHash }, issuedBy);
+    return { token, expiresAt };
+  });
 }
 
 /** The live token record for a link, or null when it is unknown, expired or already used. */
 export async function readResetToken(token: string): Promise<(StoredToken & { tokenHash: string }) | null> {
-  if (typeof token !== 'string' || !TOKEN_RE.test(token)) return null;
+  if (!isValidResetTokenFormat(token)) return null;
   const tokenHash = hashResetToken(token);
   const stored = await readSetting<StoredToken | null>(`${TOKEN_PREFIX}${tokenHash}`, null);
   if (!stored || Date.parse(stored.expiresAt) <= Date.now()) return null;

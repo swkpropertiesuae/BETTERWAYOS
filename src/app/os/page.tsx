@@ -190,7 +190,8 @@ export default function OsApplicationsLauncherPage() {
 
   // Merge built-in 19 modules (with Owner overrides) + Owner-created Custom Modules
   const apps = useMemo<DisplayApp[]>(() => {
-    const builtIns: DisplayApp[] = launcherApps(user, uiConfig.hiddenNav).map((a) => {
+    const showHiddenModules = Boolean(canCustomise && editModules) || user?.role === 'OWNER';
+    const builtIns: DisplayApp[] = launcherApps(user, uiConfig.hiddenNav, showHiddenModules).map((a) => {
       const ov = modStore.overrides[a.key];
       const isHidden = Boolean(ov?.hidden) || uiConfig.hiddenNav.includes(`app:${a.key}`);
       return {
@@ -241,7 +242,7 @@ export default function OsApplicationsLauncherPage() {
     };
     const normalizeKey = (k: string) => LEGACY_TO_CANONICAL[k] ?? k;
 
-    const combined = [...builtIns, ...customs].filter((a) => canCustomise || !a.isHidden);
+    const combined = [...builtIns, ...customs].filter((a) => showHiddenModules || !a.isHidden);
     const pinnedSet = new Set((uiConfig.pinnedAppKeys ?? []).map(normalizeKey));
     const customOrder = (modStore.order.length > 0 ? modStore.order : (uiConfig.appOrder ?? [])).map(normalizeKey);
     const orderIdx = new Map<string, number>();
@@ -257,7 +258,7 @@ export default function OsApplicationsLauncherPage() {
       const bo = orderIdx.get(b.key) ?? 999;
       return ao - bo;
     });
-  }, [user, canCustomise, uiConfig.hiddenNav, uiConfig.pinnedAppKeys, uiConfig.appOrder, modStore]);
+  }, [user, canCustomise, editModules, uiConfig.hiddenNav, uiConfig.pinnedAppKeys, uiConfig.appOrder, modStore]);
 
   const pinnedSet = useMemo(() => new Set(uiConfig.pinnedAppKeys ?? []), [uiConfig.pinnedAppKeys]);
 

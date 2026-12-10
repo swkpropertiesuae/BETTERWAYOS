@@ -32,27 +32,26 @@ async function main() {
   }
   const cloudUploaded = Boolean(cloudStoragePath);
 
-  try {
-    await db.from('audit_events').insert({
-      actor_id: null,
-      actor_name: 'Automated 00:00 Dubai GST Daily Backup Script',
-      actor_role: 'SYSTEM_CRON',
-      action: 'DAILY_BACKUP_COMPLETED',
-      entity_table: 'master_backup_excel',
-      entity_id: result.filename,
-      details: {
-        actor: 'Automated 00:00 Dubai GST Daily Backup Script',
-        generatedAtDubai: result.generatedAtDubai,
-        sheetCount: result.sheetCount,
-        totalRows: result.totalRows,
-        sha256: result.sha256,
-        localSavedPath: `backups/daily/${result.filename}`,
-        cloudStoragePath,
-        counts: result.counts,
-      },
-    });
-  } catch {
-    /* ignore if audit table schema differs */
+  const { error: auditErr } = await db.from('audit_events').insert({
+    actor_id: 'SYSTEM_CRON',
+    actor_name: 'Automated 00:00 Dubai GST Daily Backup Script',
+    actor_role: 'SYSTEM_CRON',
+    action: 'DAILY_BACKUP_COMPLETED',
+    entity_table: 'master_backup_excel',
+    entity_id: result.filename,
+    details: {
+      actor: 'Automated 00:00 Dubai GST Daily Backup Script',
+      generatedAtDubai: result.generatedAtDubai,
+      sheetCount: result.sheetCount,
+      totalRows: result.totalRows,
+      sha256: result.sha256,
+      localSavedPath: `backups/daily/${result.filename}`,
+      cloudStoragePath,
+      counts: result.counts,
+    },
+  });
+  if (auditErr) {
+    console.error('[daily-backup] audit_events insert failed:', auditErr.message);
   }
 
   console.log(

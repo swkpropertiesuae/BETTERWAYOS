@@ -16,6 +16,25 @@ export function normalizeChannel(raw: string): string {
   return String(raw || '').trim().toLowerCase();
 }
 
+/**
+ * Canonicalizes channel identifiers while preserving exact user-id casing inside `dm:A:B` threads
+ * (with participants sorted deterministically) and lowercasing standard & `grp:*` channels.
+ */
+export function canonicalizeChannel(raw: string, fallback = 'general'): string {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return fallback;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('dm:')) {
+    const parts = trimmed.split(':');
+    if (parts.length === 3 && parts[1].trim() && parts[2].trim()) {
+      const [a, b] = [parts[1].trim(), parts[2].trim()].sort();
+      return `dm:${a}:${b}`;
+    }
+    return lower;
+  }
+  return lower;
+}
+
 export function canAccessChannel(
   channel: string,
   user: Pick<SessionUser, 'id' | 'isOwner'>,

@@ -461,8 +461,12 @@ export function hiddenFor(user: NavUser, hiddenNav: readonly string[] = []): Set
   return new Set(user?.role === 'OWNER' ? [] : hiddenNav);
 }
 
-export function launcherApps(user: NavUser, hiddenNav: readonly string[] = []): LauncherApp[] {
-  const hidden = hiddenFor(user, hiddenNav);
+export function launcherApps(
+  user: NavUser,
+  hiddenNav: readonly string[] = [],
+  includeHidden = false,
+): LauncherApp[] {
+  const hidden = includeHidden ? new Set<string>() : hiddenFor(user, hiddenNav);
   const out: LauncherApp[] = [];
   for (const s of NAV) {
     if (hidden.has(`app:${s.key}`)) continue;

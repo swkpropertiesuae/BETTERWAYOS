@@ -4,13 +4,17 @@ import { readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import {
   ADMIN_ROLES,
   NOTE_COLORS,
+  type CustomModulesStore,
   type DeptStickyOverride,
   type PinnedStickyBoardItem,
   type StickyBoardState,
 } from '@/lib/office/types';
 
+type StickyItem = PinnedStickyBoardItem & { ownerOnly?: boolean };
+
 const STICKY_BOARD_KEY = 'office:sticky_board_pinned';
 const STICKY_BOARD_STATE_KEY = 'office:sticky_board_state';
+const OWNER_ONLY_PAGES = ['/os/executive', '/os/place', '/os/corner'];
 const VALID_COLORS = new Set<string>(NOTE_COLORS);
 const VALID_FONTS = new Set(['normal', 'serif', 'mono', 'handwritten']);
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
@@ -21,9 +25,49 @@ function safeHex(v: unknown): string | undefined {
   return HEX_RE.test(s) ? s : undefined;
 }
 
-async function readFullBoardState(): Promise<StickyBoardState> {
+async function readOwnerOnlyCustomSlugs(): Promise<Set<string>> {
+  const store = await readSetting<CustomModulesStore | null>('office:custom_modules_v1', null);
+  const slugs = new Set<string>();
+  for (const m of store?.modules ?? []) {
+    if (m.ownerOnly && m.slug) slugs.add(String(m.slug).toLowerCase());
+  }
+  return slugs;
+}
+
+function isOwnerOnlyPagePath(sourcePage: string | undefined, ownerSlugs: Set<string>): boolean {
+  const base = String(sourcePage || '').split('?')[0] ?? '';
+  if (OWNER_ONLY_PAGES.some((p) => base === p || base.startsWith(`${p}/`))) return true;
+  if (base.startsWith('/os/custom/')) {
+    const slug = base.slice('/os/custom/'.length).split('/')[0]?.toLowerCase();
+    if (slug && ownerSlugs.has(slug)) return true;
+  }
+  return false;
+}
+
+function isOwnerOnlyItem(item: StickyItem, ownerSlugs: Set<string>): boolean {
+  return Boolean(item.ownerOnly) || isOwnerOnlyPagePath(item.sourcePage, ownerSlugs);
+}
+
+function filterStateForRole(
+  state: StickyBoardState & { items: StickyItem[] },
+  isOwner: boolean,
+  ownerSlugs: Set<string>,
+): StickyBoardState {
+  if (isOwner) return state;
+  const visibleItems = state.items.filter((item) => !isOwnerOnlyItem(item, ownerSlugs));
+  const hiddenIds = new Set(
+    state.items.filter((item) => isOwnerOnlyItem(item, ownerSlugs)).map((item) => item.id),
+  );
+  return {
+    ...state,
+    items: visibleItems,
+    slotOrder: state.slotOrder.filter((id) => !hiddenIds.has(id)),
+  };
+}
+
+async function readFullBoardState(): Promise<StickyBoardState & { items: StickyItem[] }> {
   const [itemsRaw, stateRaw] = await Promise.all([
-    readSetting<PinnedStickyBoardItem[]>(STICKY_BOARD_KEY, []),
+    readSetting<StickyItem[]>(STICKY_BOARD_KEY, []),
     readSetting<Partial<StickyBoardState> | null>(STICKY_BOARD_STATE_KEY, null),
   ]);
   const items = Array.isArray(itemsRaw) ? itemsRaw : [];
@@ -60,8 +104,10 @@ async function readFullBoardState(): Promise<StickyBoardState> {
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  const state = await readFullBoardState();
-  return NextResponse.json({ items: state.items, state });
+  const isOwner = auth.user.role === 'OWNER';
+  const [state, ownerSlugs] = await Promise.all([readFullBoardState(), isOwner ? Promise.resolve(new Set<string>()) : readOwnerOnlyCustomSlugs()]);
+  const safeState = filterStateForRole(state, isOwner, ownerSlugs);
+  return NextResponse.json({ items: safeState.items, state: safeState });
 }
 
 export async function POST(req: Request) {
@@ -70,6 +116,7 @@ export async function POST(req: Request) {
   if (!ADMIN_ROLES.has(auth.user.role)) {
     return NextResponse.json({ error: 'Only Owners and Office Admin can customise the Home sticky board.' }, { status: 403 });
   }
+  const isOwner = auth.user.role === 'OWNER';
 
   try {
     const body = (await req.json()) as {
@@ -83,7 +130,7 @@ export async function POST(req: Request) {
         | 'toggle_dept'
         | 'update_dept'
         | 'reset_dept';
-      item?: Partial<PinnedStickyBoardItem>;
+      item?: Partial<StickyItem>;
       id?: string;
       orderIds?: string[];
       slotOrder?: string[];
@@ -93,7 +140,7 @@ export async function POST(req: Request) {
     };
 
     return await withSharedLock('sticky_board', async () => {
-      const state = await readFullBoardState();
+      const [state, ownerSlugs] = await Promise.all([readFullBoardState(), readOwnerOnlyCustomSlugs()]);
       let list = [...state.items];
       let slotOrder = [...state.slotOrder];
       let hiddenDepts = [...state.hiddenDepts];
@@ -102,6 +149,11 @@ export async function POST(req: Request) {
 
       const saveStateOnly = () =>
         writeSetting(STICKY_BOARD_STATE_KEY, { slotOrder, hiddenDepts, deptOverrides }, auth.user.id);
+
+      const respond = (extra?: Record<string, unknown>) => {
+        const safeState = filterStateForRole({ items: list, slotOrder, hiddenDepts, deptOverrides }, isOwner, ownerSlugs);
+        return NextResponse.json({ ok: true, ...(extra ?? {}), items: safeState.items, state: safeState });
+      };
 
       if (body.action === 'update_dept' && body.deptKey) {
         const dk = String(body.deptKey).slice(0, 40);
@@ -136,28 +188,32 @@ export async function POST(req: Request) {
             : undefined,
         };
         await saveStateOnly();
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       if (body.action === 'reset_dept' && body.deptKey) {
         delete deptOverrides[String(body.deptKey).slice(0, 40)];
         await saveStateOnly();
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       if (body.action === 'remove' && body.id) {
+        const target = list.find((x) => x.id === body.id);
+        if (target && !isOwner && isOwnerOnlyItem(target, ownerSlugs)) {
+          return NextResponse.json({ error: 'OWNER_ONLY: Executive sticky notes cannot be removed by non-Owners.' }, { status: 403 });
+        }
         list = list.filter((x) => x.id !== body.id);
         slotOrder = slotOrder.filter((x) => x !== body.id);
         await Promise.all([writeSetting(STICKY_BOARD_KEY, list, auth.user.id), saveStateOnly()]);
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       if (body.action === 'reorder' && Array.isArray(body.orderIds)) {
         const byId = new Map(list.map((x) => [x.id, x]));
-        const next: PinnedStickyBoardItem[] = [];
+        const next: StickyItem[] = [];
         for (const id of body.orderIds) {
           const hit = byId.get(id);
-          if (hit) {
+          if (hit && (isOwner || !isOwnerOnlyItem(hit, ownerSlugs))) {
             next.push(hit);
             byId.delete(id);
           }
@@ -165,33 +221,38 @@ export async function POST(req: Request) {
         for (const rem of byId.values()) next.push(rem);
         list = next;
         await writeSetting(STICKY_BOARD_KEY, list, auth.user.id);
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       if (body.action === 'reorder_slots' && Array.isArray(body.slotOrder)) {
         const validIds = new Set([...DEFAULT_DEPT_SLOTS, ...list.map((i) => i.id)]);
+        const ownerOnlyIds = new Set(list.filter((i) => isOwnerOnlyItem(i, ownerSlugs)).map((i) => i.id));
         const clean = Array.from(
-          new Set(body.slotOrder.filter((x): x is string => typeof x === 'string' && validIds.has(x))),
+          new Set(
+            body.slotOrder.filter(
+              (x): x is string => typeof x === 'string' && validIds.has(x) && (isOwner || !ownerOnlyIds.has(x)),
+            ),
+          ),
         ).slice(0, 120);
         for (const id of validIds) {
           if (!clean.includes(id)) clean.push(id);
         }
         slotOrder = clean;
         await saveStateOnly();
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       if (body.action === 'toggle_dept' && body.deptKey) {
         const dk = String(body.deptKey).slice(0, 40);
         hiddenDepts = hiddenDepts.includes(dk) ? hiddenDepts.filter((x) => x !== dk) : [...hiddenDepts, dk];
         await saveStateOnly();
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       if (body.action === 'restore_depts') {
         hiddenDepts = [];
         await saveStateOnly();
-        return NextResponse.json({ ok: true, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+        return respond();
       }
 
       const incoming = body.item;
@@ -200,9 +261,19 @@ export async function POST(req: Request) {
       }
       const id = String(incoming.id || `pin_note_${Date.now().toString(36)}`).replace(/[^\w-]/g, '').slice(0, 80);
       const existing = list.find((x) => x.id === id);
-      const rec: PinnedStickyBoardItem = {
+      const nextSourcePage = String(incoming.sourcePage || existing?.sourcePage || '/os').slice(0, 120);
+      const itemIsOwnerOnly =
+        Boolean(existing && isOwnerOnlyItem(existing, ownerSlugs)) ||
+        isOwnerOnlyPagePath(nextSourcePage, ownerSlugs) ||
+        Boolean(incoming.ownerOnly);
+
+      if (!isOwner && itemIsOwnerOnly) {
+        return NextResponse.json({ error: 'OWNER_ONLY: Executive sticky notes cannot be created or edited by non-Owners.' }, { status: 403 });
+      }
+
+      const rec: StickyItem = {
         id,
-        sourcePage: String(incoming.sourcePage || existing?.sourcePage || '/os').slice(0, 120),
+        sourcePage: nextSourcePage,
         sourceSectionId: incoming.sourceSectionId ?? existing?.sourceSectionId,
         sourceBlockId: incoming.sourceBlockId ?? existing?.sourceBlockId,
         sourceOfficeNoteId: incoming.sourceOfficeNoteId ?? existing?.sourceOfficeNoteId,
@@ -222,6 +293,7 @@ export async function POST(req: Request) {
         tags: Array.isArray(incoming.tags)
           ? incoming.tags.map((t) => String(t).trim().slice(0, 32)).filter(Boolean).slice(0, 10)
           : existing?.tags,
+        ...(itemIsOwnerOnly ? { ownerOnly: true } : {}),
         createdAt: existing?.createdAt || now,
         updatedAt: now,
       };
@@ -245,9 +317,44 @@ export async function POST(req: Request) {
       }
 
       await Promise.all([writeSetting(STICKY_BOARD_KEY, list.slice(0, 100), auth.user.id), saveStateOnly()]);
-      return NextResponse.json({ ok: true, item: rec, items: list, state: { items: list, slotOrder, hiddenDepts, deptOverrides } });
+      return respond({ item: rec });
     });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Sticky board error' }, { status: 400 });
   }
+}
+
+export async function DELETE(req: Request) {
+  const auth = await requireSession();
+  if ('error' in auth) return auth.error;
+  if (!ADMIN_ROLES.has(auth.user.role)) {
+    return NextResponse.json({ error: 'Only Owners and Office Admin can delete Home sticky notes.' }, { status: 403 });
+  }
+  const id = new URL(req.url).searchParams.get('id')?.trim();
+  if (!id) return NextResponse.json({ error: 'Missing sticky note id.' }, { status: 400 });
+  const isOwner = auth.user.role === 'OWNER';
+
+  return withSharedLock('sticky_board', async () => {
+    const [state, ownerSlugs] = await Promise.all([readFullBoardState(), readOwnerOnlyCustomSlugs()]);
+    const target = state.items.find((x) => x.id === id);
+    if (target && !isOwner && isOwnerOnlyItem(target, ownerSlugs)) {
+      return NextResponse.json({ error: 'OWNER_ONLY: Executive sticky notes cannot be removed by non-Owners.' }, { status: 403 });
+    }
+    const list = state.items.filter((x) => x.id !== id);
+    const slotOrder = state.slotOrder.filter((x) => x !== id);
+    await Promise.all([
+      writeSetting(STICKY_BOARD_KEY, list, auth.user.id),
+      writeSetting(
+        STICKY_BOARD_STATE_KEY,
+        { slotOrder, hiddenDepts: state.hiddenDepts, deptOverrides: state.deptOverrides },
+        auth.user.id,
+      ),
+    ]);
+    const safeState = filterStateForRole(
+      { items: list, slotOrder, hiddenDepts: state.hiddenDepts, deptOverrides: state.deptOverrides },
+      isOwner,
+      ownerSlugs,
+    );
+    return NextResponse.json({ ok: true, items: safeState.items, state: safeState });
+  });
 }

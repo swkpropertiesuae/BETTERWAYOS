@@ -480,7 +480,7 @@ export default function BetterwaySipCallsPage() {
                           <select
                             value={transferTarget}
                             onChange={(e) => setTransferTarget(e.target.value)}
-                            className="flex-1 h-9 px-2.5 rounded-xl bg-white/10 border border-white/15 text-xs text-white"
+                            className="flex-1 h-9 px-2.5 rounded-xl bg-[#0B2A22] border border-white/15 text-xs text-white"
                           >
                             {BETTERWAY_EXTENSIONS.map((ext) => (
                               <option key={ext.ext} value={`Ext ${ext.ext} (${ext.name})`} className="text-black">
@@ -507,7 +507,7 @@ export default function BetterwaySipCallsPage() {
                           <select
                             value={activeCall.outcome}
                             onChange={(e) => updateActiveSipMeta({ outcome: e.target.value as SipCallOutcome })}
-                            className="h-9 px-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white"
+                            className="h-9 px-2 rounded-xl bg-[#0B2A22] border border-white/15 text-xs text-white"
                           >
                             {OUTCOMES.map((o) => (
                               <option key={o} value={o} className="text-black">

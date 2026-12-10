@@ -8,6 +8,17 @@ import { MORTGAGE_DEAL_CATEGORIES, MORTGAGE_FIELD_MEETING_TYPES, MORTGAGE_MET_RO
 import { clampString, ISO_DATE_RE, parseFiniteNumber, sanitizeSafeImageDataUrl } from '@/lib/security/guards';
 
 import { maskPhoneForRole } from '@/lib/auth/masking';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
+
+function maskFieldReportPhones(r: Record<string, unknown>, user: Parameters<typeof maskPhoneForRole>[1]): Record<string, unknown> {
+  if (user.isOwner || r.submitted_by_user_id === user.id) return r;
+  return {
+    ...r,
+    met_person_phone: r.met_person_phone ? maskPhoneForRole(String(r.met_person_phone), user, false) : r.met_person_phone,
+    owner_or_agent_phone: r.owner_or_agent_phone ? maskPhoneForRole(String(r.owner_or_agent_phone), user, false) : r.owner_or_agent_phone,
+    third_party_phone: r.third_party_phone ? maskPhoneForRole(String(r.third_party_phone), user, false) : r.third_party_phone,
+  };
+}
 
 export async function GET(req: Request) {
   const auth = await requireSession();
@@ -38,15 +49,7 @@ export async function GET(req: Request) {
   ]);
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  const safeReports = (reports ?? []).map((r: Record<string, unknown>) => {
-    if (auth.user.isOwner || r.submitted_by_user_id === auth.user.id) return r;
-    return {
-      ...r,
-      met_person_phone: r.met_person_phone ? maskPhoneForRole(String(r.met_person_phone), auth.user, false) : r.met_person_phone,
-      owner_or_agent_phone: r.owner_or_agent_phone ? maskPhoneForRole(String(r.owner_or_agent_phone), auth.user, false) : r.owner_or_agent_phone,
-      third_party_phone: r.third_party_phone ? maskPhoneForRole(String(r.third_party_phone), auth.user, false) : r.third_party_phone,
-    };
-  });
+  const safeReports = (reports ?? []).map((r: Record<string, unknown>) => maskFieldReportPhones(r, auth.user));
 
   return NextResponse.json({
     isVerifier,
@@ -59,6 +62,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is read-only.' }, { status: 403 });
+  }
 
   try {
     const body = await req.json();
@@ -123,7 +129,7 @@ export async function POST(req: Request) {
         reportNo: updated.report_no,
         status,
       });
-      return NextResponse.json({ ok: true, report: updated });
+      return NextResponse.json({ ok: true, report: maskFieldReportPhones(updated as Record<string, unknown>, auth.user) });
     }
 
     // 2. Staff Own-Task Toggle (scoped strictly to auth.user.id)

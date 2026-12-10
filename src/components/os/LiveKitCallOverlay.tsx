@@ -338,26 +338,36 @@ export function LiveKitCallOverlay({
     return () => window.removeEventListener(LIVEKIT_CALL_EVENT, handler);
   }, [user, onToast]);
 
-  // Listen for live call pings + fallback poll when idle or in call
+  const activeCallId = call?.id ?? null;
+  const activeCallStatus = call?.status ?? null;
+  const hasActiveCall = Boolean(activeCallId);
+
+  // Listen for live call pings + initial check once per user session
   useEffect(() => {
     if (!user) return;
     void pollCall(null);
     const off = onLivePing((p) => {
       if (p.event === 'call') void pollCall(typeof p.callId === 'string' ? p.callId : null);
     });
-    const interval = setInterval(() => void pollCall(), call ? 3_000 : 12_000);
     return () => {
       off();
-      clearInterval(interval);
     };
-  }, [user, call, pollCall]);
+  }, [user, pollCall]);
 
-  // Timer tick while call is visible
+  // Fallback poll interval without re-triggering on every call object identity change
   useEffect(() => {
-    if (!call) return;
+    if (!user) return;
+    const interval = setInterval(() => void pollCall(), hasActiveCall ? 3_000 : 12_000);
+    return () => clearInterval(interval);
+  }, [user, hasActiveCall, pollCall]);
+
+  // Timer tick while call is active
+  useEffect(() => {
+    if (!activeCallId || isTerminal(activeCallStatus ?? undefined)) return;
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(id);
-  }, [call]);
+  }, [activeCallId, activeCallStatus]);
 
   // Auto-join LiveKit room once user is in the call and we have a token
   const isCaller = Boolean(call && user && call.callerId === user.id);

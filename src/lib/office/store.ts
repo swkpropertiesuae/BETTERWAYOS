@@ -346,42 +346,47 @@ export async function upsertRecord(c: OfficeCollection, u: SessionUser, incoming
   if (!incoming || typeof incoming !== 'object' || !incoming.id) throw new Error('BAD_REQUEST: record with an id is required');
   if (!ID_RE.test(String(incoming.id))) throw new Error('BAD_REQUEST: invalid record id');
   if (JSON.stringify(incoming).length > 200_000) throw new Error('BAD_REQUEST: record is too large');
-  await migrateLegacy(c, u.id);
-  const existing = await readRecord(c, String(incoming.id));
-  if (!canWrite(c, u, existing, incoming)) throw new Error('FORBIDDEN: you cannot change this record');
+  return withSharedLock(`office_${c}`, async () => {
+    await migrateLegacy(c, u.id);
+    const existing = await readRecord(c, String(incoming.id));
+    if (!canWrite(c, u, existing, incoming)) throw new Error('FORBIDDEN: you cannot change this record');
 
-  if (c === 'invoices') {
-    const inv = incoming as unknown as Invoice;
-    const invNo = String(inv.number ?? '').trim();
-    if (!invNo && (inv.status === 'Issued' || inv.status === 'Paid')) {
-      throw new Error('BAD_REQUEST: Invoice number is required.');
-    }
-    if (invNo) {
-      const allInvoices = await readCollection<Invoice & AnyRecord>('invoices');
-      const dup = allInvoices.find(
-        (other) => other.id !== String(incoming.id) && String(other.number ?? '').trim().toUpperCase() === invNo.toUpperCase(),
-      );
-      if (dup) {
-        throw new Error(`CONFLICT: Invoice number ${invNo} is already assigned to another invoice.`);
+    if (c === 'invoices') {
+      const inv = incoming as unknown as Invoice;
+      const invNo = String(inv.number ?? '').trim();
+      if (!invNo && (inv.status === 'Issued' || inv.status === 'Paid')) {
+        throw new Error('BAD_REQUEST: Invoice number is required.');
+      }
+      if (invNo) {
+        const allInvoices = await readCollection<Invoice & AnyRecord>('invoices');
+        const dup = allInvoices.find(
+          (other) => other.id !== String(incoming.id) && String(other.number ?? '').trim().toUpperCase() === invNo.toUpperCase(),
+        );
+        if (dup) {
+          throw new Error(`CONFLICT: Invoice number ${invNo} is already assigned to another invoice.`);
+        }
+      }
+      if (existing && (existing as unknown as Invoice).status === 'Paid') {
+        const prevInv = existing as unknown as Invoice;
+        if (inv.status !== 'Paid') {
+          throw new Error('CONFLICT: Paid FTA tax invoices cannot be downgraded from Paid status. Issue a Credit Note instead.');
+        }
+        const prevTotals = invoiceTotals(Array.isArray(prevInv.lines) ? prevInv.lines : []);
+        const nextTotals = invoiceTotals(Array.isArray(inv.lines) ? inv.lines : []);
+        if (
+          Math.abs(prevTotals.total - nextTotals.total) > 0.009 ||
+          Math.abs(prevTotals.vat - nextTotals.vat) > 0.009 ||
+          String(prevInv.number ?? '').trim() !== invNo
+        ) {
+          throw new Error('CONFLICT: Paid FTA tax invoices cannot have their number, taxable total, or VAT altered. Issue a Credit Note instead.');
+        }
       }
     }
-    if (existing && (existing as unknown as Invoice).status === 'Paid') {
-      const prevInv = existing as unknown as Invoice;
-      const prevTotals = invoiceTotals(Array.isArray(prevInv.lines) ? prevInv.lines : []);
-      const nextTotals = invoiceTotals(Array.isArray(inv.lines) ? inv.lines : []);
-      if (
-        Math.abs(prevTotals.total - nextTotals.total) > 0.009 ||
-        Math.abs(prevTotals.vat - nextTotals.vat) > 0.009 ||
-        String(prevInv.number ?? '').trim() !== invNo
-      ) {
-        throw new Error('CONFLICT: Paid FTA tax invoices cannot have their number, taxable total, or VAT altered. Issue a Credit Note instead.');
-      }
-    }
-  }
 
-  const rec = stamp(c, u, incoming, existing);
-  await writeSetting(recKey(c, rec.id), rec, u.id);
-  return rec;
+    const rec = stamp(c, u, incoming, existing);
+    await writeSetting(recKey(c, rec.id), rec, u.id);
+    return rec;
+  });
 }
 
 const ATTACHMENT_SINGULAR_SCOPE: Record<OfficeCollection, string> = {
@@ -393,35 +398,40 @@ const ATTACHMENT_SINGULAR_SCOPE: Record<OfficeCollection, string> = {
 
 export async function deleteRecord(c: OfficeCollection, u: SessionUser, id: string): Promise<void> {
   if (!ID_RE.test(id)) throw new Error('BAD_REQUEST: invalid record id');
-  await migrateLegacy(c, u.id);
-  const existing = await readRecord(c, id);
-  if (!existing) return;
-  if (!canWrite(c, u, existing)) throw new Error('FORBIDDEN: you cannot delete this record');
-  await deleteSetting(recKey(c, id));
-
-  // Best-effort cleanup of scoped attachments and Home sticky-board pins referencing the deleted record
-  const attKey = `bw_attachments:${ATTACHMENT_SINGULAR_SCOPE[c]}:${id}`;
-  await deleteSetting(attKey).catch(() => undefined);
-  if (c === 'notes') {
-    try {
-      const pinned = await readSetting<PinnedStickyBoardItem[]>('office:sticky_board_pinned', []);
-      if (Array.isArray(pinned) && pinned.some((p) => p.sourceOfficeNoteId === id)) {
-        const removedIds = new Set(pinned.filter((p) => p.sourceOfficeNoteId === id).map((p) => p.id));
-        const nextPinned = pinned.filter((p) => p.sourceOfficeNoteId !== id);
-        await writeSetting('office:sticky_board_pinned', nextPinned, u.id);
-        const st = await readSetting<Partial<StickyBoardState> | null>('office:sticky_board_state', null);
-        if (st && Array.isArray(st.slotOrder)) {
-          await writeSetting(
-            'office:sticky_board_state',
-            { ...st, slotOrder: st.slotOrder.filter((s) => !removedIds.has(s)) },
-            u.id,
-          );
-        }
-      }
-    } catch {
-      /* ignore */
+  await withSharedLock(`office_${c}`, async () => {
+    await migrateLegacy(c, u.id);
+    const existing = await readRecord(c, id);
+    if (!existing) return;
+    if (!canWrite(c, u, existing)) throw new Error('FORBIDDEN: you cannot delete this record');
+    if (c === 'invoices' && (existing as unknown as Invoice).status === 'Paid') {
+      throw new Error('CONFLICT: Paid FTA tax invoices cannot be deleted. Issue a Credit Note instead.');
     }
-  }
+    await deleteSetting(recKey(c, id));
+
+    // Best-effort cleanup of scoped attachments and Home sticky-board pins referencing the deleted record
+    const attKey = `bw_attachments:${ATTACHMENT_SINGULAR_SCOPE[c]}:${id}`;
+    await deleteSetting(attKey).catch(() => undefined);
+    if (c === 'notes') {
+      try {
+        const pinned = await readSetting<PinnedStickyBoardItem[]>('office:sticky_board_pinned', []);
+        if (Array.isArray(pinned) && pinned.some((p) => p.sourceOfficeNoteId === id)) {
+          const removedIds = new Set(pinned.filter((p) => p.sourceOfficeNoteId === id).map((p) => p.id));
+          const nextPinned = pinned.filter((p) => p.sourceOfficeNoteId !== id);
+          await writeSetting('office:sticky_board_pinned', nextPinned, u.id);
+          const st = await readSetting<Partial<StickyBoardState> | null>('office:sticky_board_state', null);
+          if (st && Array.isArray(st.slotOrder)) {
+            await writeSetting(
+              'office:sticky_board_state',
+              { ...st, slotOrder: st.slotOrder.filter((s) => !removedIds.has(s)) },
+              u.id,
+            );
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  });
 }
 
 /** Narrow actions a reader may take on a record they do not own. */
@@ -433,28 +443,30 @@ export async function actOnRecord(
   payload: { response?: string; day?: string },
 ): Promise<AnyRecord> {
   if (!ID_RE.test(id)) throw new Error('BAD_REQUEST: invalid record id');
-  await migrateLegacy(c, u.id);
-  const row = await readRecord(c, id);
-  if (!row) throw new Error('NOT_FOUND: record not found');
-  if (!canRead(c, u, row)) throw new Error('FORBIDDEN: not yours');
-  const now = new Date().toISOString();
-  let next: AnyRecord;
+  return withSharedLock(`office_${c}`, async () => {
+    await migrateLegacy(c, u.id);
+    const row = await readRecord(c, id);
+    if (!row) throw new Error('NOT_FOUND: record not found');
+    if (!canRead(c, u, row)) throw new Error('FORBIDDEN: not yours');
+    const now = new Date().toISOString();
+    let next: AnyRecord;
 
-  if (c === 'warnings' && action === 'acknowledge') {
-    if ((row as unknown as WarningRecord).employeeId !== u.id) throw new Error('FORBIDDEN: only the employee can acknowledge');
-    next = { ...row, acknowledged: true, acknowledgedAt: now, employeeResponse: clip(payload.response, 4000), updatedAt: now };
-  } else if (c === 'notes' && action === 'dismiss') {
-    const tag = payload.day && /^\d{4}-\d{2}-\d{2}$/.test(payload.day) ? `${u.id}@${payload.day}` : u.id;
-    const list = Array.isArray(row.dismissedBy) ? (row.dismissedBy as string[]) : [];
-    next = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500), updatedAt: now };
-  } else if (c === 'notes' && action === 'done') {
-    if (row.createdBy !== u.id && row.audience !== u.id && !isAdmin(u)) throw new Error('FORBIDDEN: not yours');
-    next = { ...row, done: !row.done, updatedAt: now };
-  } else {
-    throw new Error('BAD_REQUEST: unknown action');
-  }
-  await writeSetting(recKey(c, id), next, u.id);
-  return next;
+    if (c === 'warnings' && action === 'acknowledge') {
+      if ((row as unknown as WarningRecord).employeeId !== u.id) throw new Error('FORBIDDEN: only the employee can acknowledge');
+      next = { ...row, acknowledged: true, acknowledgedAt: now, employeeResponse: clip(payload.response, 4000), updatedAt: now };
+    } else if (c === 'notes' && action === 'dismiss') {
+      const tag = payload.day && /^\d{4}-\d{2}-\d{2}$/.test(payload.day) ? `${u.id}@${payload.day}` : u.id;
+      const list = Array.isArray(row.dismissedBy) ? (row.dismissedBy as string[]) : [];
+      next = { ...row, dismissedBy: [...new Set([...list, tag])].slice(-500), updatedAt: now };
+    } else if (c === 'notes' && action === 'done') {
+      if (row.createdBy !== u.id && row.audience !== u.id && !isAdmin(u)) throw new Error('FORBIDDEN: not yours');
+      next = { ...row, done: !row.done, updatedAt: now };
+    } else {
+      throw new Error('BAD_REQUEST: unknown action');
+    }
+    await writeSetting(recKey(c, id), next, u.id);
+    return next;
+  });
 }
 
 export function errorStatus(msg: string): number {
@@ -462,6 +474,7 @@ export function errorStatus(msg: string): number {
   if (msg.startsWith('NOT_FOUND')) return 404;
   if (msg.startsWith('CONFLICT')) return 409;
   if (msg.startsWith('BAD_REQUEST')) return 400;
+  if (msg.startsWith('BUSY')) return 503;
   return 500;
 }
 
@@ -491,6 +504,9 @@ async function acquireLease(name: string, owner: string): Promise<boolean> {
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (let attempt = 0; ; attempt++) {
     const now = Date.now();
+    if (now > deadline) {
+      throw new Error('BUSY: This record is being saved by someone else. Try again in a moment.');
+    }
     const { error } = await db
       .from('app_settings')
       .insert({ key, value: { owner, exp: now + LOCK_LEASE_MS }, updated_by: 'lock', updated_at: new Date(now).toISOString() });
@@ -499,8 +515,17 @@ async function acquireLease(name: string, owner: string): Promise<boolean> {
     const { data } = await db.from('app_settings').select('value,updated_at').eq('key', key).maybeSingle();
     const exp = Number((data?.value as { exp?: number } | undefined)?.exp ?? 0);
     if (data && exp < now) {
-      // Stale lease: remove exactly the row we saw, then race for it again.
-      await db.from('app_settings').delete().eq('key', key).eq('updated_at', data.updated_at);
+      // Stale lease: remove exactly the row we saw, then race for it again with bounded backoff.
+      const { error: delErr } = await db
+        .from('app_settings')
+        .delete()
+        .eq('key', key)
+        .eq('updated_at', data.updated_at);
+      if (delErr) {
+        await sleep(Math.min(400, 40 + attempt * 30) + Math.floor(Math.random() * 40));
+      } else {
+        await sleep(15 + Math.floor(Math.random() * 25));
+      }
       continue;
     }
     if (Date.now() > deadline) throw new Error('BUSY: This record is being saved by someone else. Try again in a moment.');

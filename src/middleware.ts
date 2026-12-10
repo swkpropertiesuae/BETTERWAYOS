@@ -168,7 +168,9 @@ function getForwardedProto(req: NextRequest): 'http' | 'https' {
 function resolvePublicOrigin(req: NextRequest): string {
   const configuredOrigins = getConfiguredOrigins();
   const proto = getForwardedProto(req);
-  const fwdHost = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || '';
+  const trustForwardedHost =
+    process.env.BW_TRUST_CLOUDFLARE === 'true' || process.env.BW_TRUST_PROXY === 'true';
+  const fwdHost = trustForwardedHost ? req.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || '' : '';
   const hostHeader = req.headers.get('host')?.split(',')[0]?.trim() || '';
 
   const candidateHost =
@@ -225,7 +227,10 @@ function isAllowedCsrfOrigin(req: NextRequest): boolean {
 }
 
 function isInsideSubdomainHost(req: NextRequest): boolean {
-  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '').split(',')[0]?.trim().toLowerCase() || '';
+  const trustForwardedHost =
+    process.env.BW_TRUST_CLOUDFLARE === 'true' || process.env.BW_TRUST_PROXY === 'true';
+  const rawHost = (trustForwardedHost ? req.headers.get('x-forwarded-host') : null) || req.headers.get('host') || '';
+  const host = rawHost.split(',')[0]?.trim().toLowerCase() || '';
   return host.startsWith('inside.');
 }
 
@@ -259,7 +264,11 @@ export async function middleware(req: NextRequest) {
   }
 
   if (isPublicPath(pathname)) {
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (pathname.startsWith('/api/v1/portal/') || pathname.startsWith('/api/v1/partner-portal/')) {
+      res.headers.set('Cache-Control', 'private, no-store');
+    }
+    return res;
   }
 
   const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.get('authorization')?.trim() || '')?.[1];

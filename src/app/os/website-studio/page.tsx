@@ -107,8 +107,9 @@ export default function WebsiteStudioPage() {
     'Buying in Dubai? Compare 24 UAE banks upfront with Betterway Mortgages LLC before you sign Form F.',
   );
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { preserveDrafts?: boolean }) => {
     if (!canAccessStudio) return;
+    const preserve = Boolean(opts?.preserveDrafts);
     const [studioRes, formsRes] = await Promise.all([
       fetch('/api/v1/website-studio', { cache: 'no-store' }),
       fetch('/api/v1/website-studio/forms-sync', { cache: 'no-store' }),
@@ -116,20 +117,24 @@ export default function WebsiteStudioPage() {
     if (studioRes.ok) {
       const j = (await studioRes.json()) as StudioPayload;
       setData(j);
-      const top = j.banners?.[0];
-      if (top) {
-        setBnrBadge(String(top.badge || 'LIVE UPDATE'));
-        setBnrMessage(String(top.message || ''));
-        setBnrCtaLabel(String(top.cta_label || 'Compare Rates'));
-        setBnrCtaHref(String(top.cta_href || '/hot-offers'));
+      if (!preserve) {
+        const top = j.banners?.[0];
+        if (top) {
+          setBnrBadge(String(top.badge || 'LIVE UPDATE'));
+          setBnrMessage(String(top.message || ''));
+          setBnrCtaLabel(String(top.cta_label || 'Compare Rates'));
+          setBnrCtaHref(String(top.cta_href || '/hot-offers'));
+        }
       }
     }
     if (formsRes.ok) {
       const f = (await formsRes.json()) as FormsSyncPayload;
       setSyncData(f);
-      setSiteUrlDraft(f.config.websiteUrl);
-      setAutoSyncDraft(f.config.autoSyncEnabled);
-      setIntervalDraft(f.config.syncIntervalSec);
+      if (!preserve) {
+        setSiteUrlDraft(f.config.websiteUrl);
+        setAutoSyncDraft(f.config.autoSyncEnabled);
+        setIntervalDraft(f.config.syncIntervalSec);
+      }
     }
   }, [canAccessStudio]);
 
@@ -137,7 +142,7 @@ export default function WebsiteStudioPage() {
     void load();
   }, [load]);
 
-  // Regular background sync poller while Website Studio is open
+  // Regular background sync poller while Website Studio is open (never clobbers unsaved drafts)
   useEffect(() => {
     if (!canAccessStudio || !syncData?.config.autoSyncEnabled) return;
     const ms = Math.max(30_000, (syncData.config.syncIntervalSec || 300) * 1000);
@@ -147,11 +152,25 @@ export default function WebsiteStudioPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'sync' }),
       })
-        .then(() => load())
+        .then(() => load({ preserveDrafts: true }))
         .catch(() => undefined);
     }, ms);
     return () => clearInterval(id);
   }, [canAccessStudio, syncData?.config.autoSyncEnabled, syncData?.config.syncIntervalSec, load]);
+
+  function resetOfferDraft() {
+    setOffId('');
+    setOffSlug('dubai-priority-fixed');
+    setOffTab('Priority Fixed');
+    setOffBadge('3.89% 3Y Fixed');
+    setOffHeadline('Compare 24 UAE Banks with Written FOL Transparency');
+    setOffSummary('Zero broker fee advisory across conventional & Islamic lenders.');
+    setOffHighlights(
+      'Up to 80% Expat / 85% UAE National LTV\nFull 4% DLD & Trustee closing cost breakdown\n24-hour pre-approval document readiness',
+    );
+    setOffCtaHref('/get-started?goal=new-mortgage');
+    setOffCtaLabel('Check Eligibility');
+  }
 
   async function publish(payload: Record<string, unknown>, successMsg: string) {
     setBusy(true);
@@ -172,7 +191,7 @@ export default function WebsiteStudioPage() {
             : ' Saved live in Public CMS feed (/api/v1/public/cms).'
         }`,
       );
-      await load();
+      await load({ preserveDrafts: true });
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Error');
     } finally {
@@ -194,7 +213,7 @@ export default function WebsiteStudioPage() {
       if (!r.ok) throw new Error(j.error || 'Sync failed');
       setNotice(successMsg);
       toast(successMsg);
-      await load();
+      await load({ preserveDrafts: payload.action !== 'save_config' });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Sync failed';
       setError(msg);
@@ -257,7 +276,7 @@ export default function WebsiteStudioPage() {
     const dubaiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
     a.download = `betterway-website-forms-${dubaiToday}.csv`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
 
   const visibleForms = (syncData?.forms ?? []).filter((f) => formFilter === 'ALL' || f.status === formFilter);
@@ -682,7 +701,18 @@ export default function WebsiteStudioPage() {
             }}
             className="rounded-2xl bg-[var(--bw-card)] border border-[var(--bw-line)] p-5 space-y-3"
           >
-            <h2 className="text-sm font-extrabold">Publish / Edit Live Hot Offer</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold">Publish / Edit Live Hot Offer</h2>
+              {offId && (
+                <button
+                  type="button"
+                  onClick={resetOfferDraft}
+                  className="rounded-lg border border-[var(--bw-line)] bg-[var(--bw-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--bw-ink)] cursor-pointer hover:border-[var(--bw-primary)]"
+                >
+                  + New Offer
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <input value={offTab} onChange={(e) => setOffTab(e.target.value)} placeholder="Tab Label" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />
               <input value={offBadge} onChange={(e) => setOffBadge(e.target.value)} placeholder="Badge / Rate" className="rounded-xl border border-[var(--bw-line)] bg-transparent px-3 py-2 text-xs" required />

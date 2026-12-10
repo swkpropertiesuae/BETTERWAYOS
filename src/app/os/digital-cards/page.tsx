@@ -132,7 +132,7 @@ export default function DigitalCardsAndStaffAssetsPage() {
         accent="Staff Asset Kits"
         subtitle="Non-generic, restrained private-banking NFC business cards, tap-to-open public digital profiles, RFC-6350 vCards, HTML email signatures, Zoom/Teams backgrounds, and LinkedIn banners for all 9 real Betterway Owners & Staff."
         actions={
-          <Link href={`/card/${staff.slug}`} target="_blank" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
+          <Link href={`/card/${staff.slug}`} target="_blank" rel="noopener noreferrer" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
             <ExternalLink size={13} className="text-[var(--bw-gold-soft)]" /> Open Live NFC Card
           </Link>
         }
@@ -309,6 +309,7 @@ export default function DigitalCardsAndStaffAssetsPage() {
               <Link
                 href={`/card/${staff.slug}`}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="bw-btn bw-btn-gold py-2 text-center no-underline"
               >
                 <Share2 size={13} /> Preview Live Card

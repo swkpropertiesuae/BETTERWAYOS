@@ -21,18 +21,27 @@ async function update(userId: string, fn: (s: ChatReadState) => ChatReadState): 
   });
 }
 
-/** Moves the user's read marker forward (never backwards) for a channel. */
-export function markChannelRead(userId: string, channel: string, at: string): Promise<ChatReadState> {
-  return update(userId, (s) => {
-    const cur = s.read[channel];
-    if (cur && cur >= at) return s;
+/** Moves the user's read marker forward (never backwards) for a channel, reporting whether it actually advanced. */
+export async function markChannelRead(
+  userId: string,
+  channel: string,
+  at: string,
+): Promise<{ state: ChatReadState; changed: boolean }> {
+  return withSharedLock(KEY(userId), async () => {
+    const curState = await getChatState(userId);
+    const cur = curState.read[channel];
+    if (cur && cur >= at) {
+      return { state: curState, changed: false };
+    }
     // Keep the map bounded: drop the oldest markers beyond 200 channels.
-    const read = { ...s.read, [channel]: at };
+    const read = { ...curState.read, [channel]: at };
     const keys = Object.keys(read);
     if (keys.length > 200) {
       keys.sort((a, b) => read[a].localeCompare(read[b])).slice(0, keys.length - 200).forEach((k) => delete read[k]);
     }
-    return { ...s, read };
+    const next = { ...curState, read };
+    await writeSetting(KEY(userId), next, userId);
+    return { state: next, changed: true };
   });
 }
 

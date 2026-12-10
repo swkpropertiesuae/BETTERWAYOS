@@ -112,46 +112,57 @@ export default function PipelinePage() {
     await load();
   };
 
-  const advance = async (c: any, nextStage: StageCode) => {
-    const note = evidence.trim() || `Advanced to ${nextStage} with verified documentation`;
-    const r = await fetch(`/api/v1/pipeline/cases/${c.id}/advance`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nextStage, evidenceNote: note }),
-    });
-    const d = await r.json();
-    if (!r.ok) {
-      toast(d.error || 'Advance failed', 'err');
-      return;
-    }
-    if (evidenceFiles.length > 0) {
-      await uploadFilesToScope(evidenceFiles, 'pipeline-stage', `${c.id}-${nextStage}`).catch(() => null);
-    }
-    toast(`${c.case_code} moved to ${nextStage}${evidenceFiles.length > 0 ? ` (${evidenceFiles.length} proof file attached)` : ''}!`);
-    setEvidence('');
-    setEvidenceFiles([]);
-    setSelected(null);
-    await load();
-  };
-
-  const submitBank = async (c: any) => {
-    const r = await fetch(`/api/v1/pipeline/cases/${c.id}/submissions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ bankKey: subBank, loanAmountAed: Number(c.requested_loan_aed || 0) }),
-    });
-    if (r.ok) {
-      toast('Parallel bank submission logged!');
-      await load();
-    }
-  };
-
   const isDealSeparatePage = Boolean(dealPageMode && selected);
   const closeDealView = () => {
     setSelected(null);
     if (dealPageMode) {
       setDealPageMode(false);
       router.replace(pathname);
+    }
+  };
+
+  const advance = async (c: any, nextStage: StageCode) => {
+    const note = evidence.trim() || `Advanced to ${nextStage} with verified documentation`;
+    try {
+      const r = await fetch(`/api/v1/pipeline/cases/${c.id}/advance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nextStage, evidenceNote: note }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(d.error || 'Advance failed', 'err');
+        return;
+      }
+      if (evidenceFiles.length > 0) {
+        await uploadFilesToScope(evidenceFiles, 'pipeline-stage', `${c.id}-${nextStage}`).catch(() => null);
+      }
+      toast(`${c.case_code} moved to ${nextStage}${evidenceFiles.length > 0 ? ` (${evidenceFiles.length} proof file attached)` : ''}!`);
+      setEvidence('');
+      setEvidenceFiles([]);
+      closeDealView();
+      await load();
+    } catch {
+      toast('Network error while advancing case', 'err');
+    }
+  };
+
+  const submitBank = async (c: any) => {
+    try {
+      const r = await fetch(`/api/v1/pipeline/cases/${c.id}/submissions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bankKey: subBank, loanAmountAed: Number(c.requested_loan_aed || 0) }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        toast(d.error || 'Failed to log bank submission', 'err');
+        return;
+      }
+      toast('Parallel bank submission logged!');
+      await load();
+    } catch {
+      toast('Network error while logging bank submission', 'err');
     }
   };
 

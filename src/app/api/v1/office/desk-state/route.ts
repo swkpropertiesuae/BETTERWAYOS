@@ -112,25 +112,39 @@ export async function POST(req: Request) {
       }
 
       const rawItem = body.item;
-      if (!rawItem || typeof rawItem !== 'object') {
+      if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
         throw new Error('BAD_REQUEST: item payload is required');
       }
+      if (JSON.stringify(rawItem).length > 64_000) {
+        throw new Error('BAD_REQUEST: item payload exceeds 64 KB limit');
+      }
       const itemId = String(rawItem.id || `${scope}-${Date.now()}`).slice(0, 100);
+      const current = await readSetting<Array<Record<string, unknown>>>(SETTING_KEY(scope), []);
+      const idx = current.findIndex((x) => String(x.id) === itemId);
+      const existing = idx >= 0 ? current[idx] : null;
+      if (existing) {
+        const existingOwner = String(existing.createdByUserId || existing.staffId || '');
+        if (!seesAllEntries(scope, auth.user) && (!existingOwner || existingOwner !== auth.user.id)) {
+          throw new Error('FORBIDDEN: You can only update your own entry');
+        }
+      }
+
+      // Always stamp author fields server-side from existing record or authenticated user (never trust client input).
       const stamped: Record<string, unknown> = {
         ...rawItem,
         id: itemId,
-        createdByUserId: String(rawItem.createdByUserId || auth.user.id),
-        createdByName: String(rawItem.createdByName || auth.user.name),
+        createdByUserId: existing
+          ? String(existing.createdByUserId || existing.staffId || auth.user.id)
+          : auth.user.id,
+        createdByName: existing ? String(existing.createdByName || auth.user.name) : auth.user.name,
         updatedAt: new Date().toISOString(),
       };
-      const current = await readSetting<Array<Record<string, unknown>>>(SETTING_KEY(scope), []);
-      const idx = current.findIndex((x) => String(x.id) === itemId);
+      if (existing && existing.staffId !== undefined && !seesAllEntries(scope, auth.user)) {
+        stamped.staffId = existing.staffId;
+      }
+
       let next: Array<Record<string, unknown>>;
       if (idx >= 0) {
-        const existingOwner = String(current[idx]?.createdByUserId || current[idx]?.staffId || '');
-        if (!seesAllEntries(scope, auth.user) && existingOwner && existingOwner !== auth.user.id) {
-          throw new Error('FORBIDDEN: You can only update your own entry');
-        }
         next = current.map((x, i) => (i === idx ? { ...x, ...stamped } : x));
       } else {
         next = [stamped, ...current].slice(0, 500);

@@ -1,13 +1,21 @@
+import { resolveAuthorizedChannelRecipients } from '@/lib/chat/access-server';
 import { after, NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { canAccessChannel, dmPeer, totalUnread, unreadByChannel } from '@/lib/chat/access';
+import {
+  canAccessChannel,
+  canonicalizeChannel,
+  dmPeer,
+  totalUnread,
+  unreadByChannel,
+} from '@/lib/chat/access';
 import { canUserAccessCustomGroup, listCustomGroupsForUser } from '@/lib/chat/groups';
 import { notifyNewChatMessage } from '@/lib/chat/notify';
 import { ackDelivered } from '@/lib/chat/receipts';
 import { getChannelCall } from '@/lib/calls/store';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { getChatState, getTyping, markChannelRead, setTyping } from '@/lib/chat/state';
+import { withSharedLock } from '@/lib/office/store';
 import { clampString, sanitizeSafeMapsUrl } from '@/lib/security/guards';
 import { normalizeAttachmentUrl } from '@/lib/workspace/attachments-types';
 import { listScopeAttachments } from '@/lib/workspace/task-followups-server';
@@ -126,7 +134,7 @@ export async function GET(req: Request) {
     ]);
     const allowedGroupIds = new Set(userGroups.map((g) => g.id.toLowerCase()));
     const visibleRows = (data ?? []).filter((row) => {
-      const ch = String(row.channel || 'general');
+      const ch = canonicalizeChannel(String(row.channel || 'general'));
       if (!canAccessChannel(ch, auth.user).ok) return false;
       if (ch.toLowerCase().startsWith('grp:') && !allowedGroupIds.has(ch.toLowerCase())) return false;
       return true;
@@ -170,7 +178,7 @@ export async function GET(req: Request) {
     );
   }
 
-  const channel = (url.searchParams.get('channel') || 'attendance-checkin').trim();
+  const channel = canonicalizeChannel(url.searchParams.get('channel') || 'attendance-checkin', 'attendance-checkin');
   const access = canAccessChannel(channel, auth.user);
   if (!access.ok) {
     return NextResponse.json({ error: access.reason }, { status: 403 });
@@ -223,7 +231,7 @@ export async function POST(req: Request) {
       messageKind?: string;
       metadata?: Record<string, unknown>;
     };
-    const channel = (body.channel || 'general').trim();
+    const channel = canonicalizeChannel(body.channel || 'general', 'general');
     const access = canAccessChannel(channel, auth.user);
     if (!access.ok) {
       return NextResponse.json({ error: access.reason }, { status: 403 });
@@ -337,75 +345,85 @@ export async function PATCH(req: Request) {
     }
 
     const db = await getSupabaseAdmin();
-    const { data: existing, error: fetchErr } = await db
-      .from('chat_messages')
-      .select('id,channel,metadata')
-      .eq('id', messageId)
-      .single();
+    const lockId = messageId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 
-    if (fetchErr || !existing) {
-      return NextResponse.json({ error: 'Message not found' }, { status: 404 });
-    }
+    const outcome = await withSharedLock(`chat_react_${lockId}`, async () => {
+      const { data: existing, error: fetchErr } = await db
+        .from('chat_messages')
+        .select('id,channel,metadata')
+        .eq('id', messageId)
+        .single();
 
-    // Critical IDOR fix: verify channel access before mutating or returning reaction state
-    const existingChannel = String(existing.channel || '');
-    const access = canAccessChannel(existingChannel, auth.user);
-    if (!access.ok) {
-      return NextResponse.json({ error: access.reason }, { status: 403 });
-    }
-    if (existingChannel.toLowerCase().startsWith('grp:')) {
-      const grpAccess = await canUserAccessCustomGroup(existingChannel, auth.user);
-      if (!grpAccess.ok) {
-        return NextResponse.json({ error: grpAccess.reason }, { status: 403 });
+      if (fetchErr || !existing) {
+        return { error: NextResponse.json({ error: 'Message not found' }, { status: 404 }) } as const;
       }
-    }
 
-    const meta = (existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {}) as Record<
-      string,
-      unknown
-    >;
-    const reactions: Record<string, string[]> = Object.create(null);
-    const rawReactions = meta.reactions && typeof meta.reactions === 'object' ? (meta.reactions as Record<string, unknown>) : {};
-    for (const [k, v] of Object.entries(rawReactions)) {
-      if (FORBIDDEN_EMOJI_KEYS.has(k) || !Array.isArray(v)) continue;
-      reactions[k] = v.filter((u): u is string => typeof u === 'string').slice(0, 100);
-    }
+      // Critical IDOR fix: verify channel access before mutating or returning reaction state
+      const existingChannel = canonicalizeChannel(String(existing.channel || ''), '');
+      const access = canAccessChannel(existingChannel, auth.user);
+      if (!access.ok) {
+        return { error: NextResponse.json({ error: access.reason }, { status: 403 }) } as const;
+      }
+      if (existingChannel.toLowerCase().startsWith('grp:')) {
+        const grpAccess = await canUserAccessCustomGroup(existingChannel, auth.user);
+        if (!grpAccess.ok) {
+          return { error: NextResponse.json({ error: grpAccess.reason }, { status: 403 }) } as const;
+        }
+      }
 
-    if (!Object.prototype.hasOwnProperty.call(reactions, emoji) && Object.keys(reactions).length >= 30) {
-      return NextResponse.json({ error: 'Maximum unique reaction limit reached on this message.' }, { status: 400 });
-    }
+      const meta = (existing.metadata && typeof existing.metadata === 'object' ? existing.metadata : {}) as Record<
+        string,
+        unknown
+      >;
+      const reactions: Record<string, string[]> = Object.create(null);
+      const rawReactions = meta.reactions && typeof meta.reactions === 'object' ? (meta.reactions as Record<string, unknown>) : {};
+      for (const [k, v] of Object.entries(rawReactions)) {
+        if (FORBIDDEN_EMOJI_KEYS.has(k) || !Array.isArray(v)) continue;
+        reactions[k] = v.filter((u): u is string => typeof u === 'string').slice(0, 100);
+      }
 
-    const currentUsers = reactions[emoji] ? [...reactions[emoji]] : [];
-    const idx = currentUsers.indexOf(auth.user.id);
-    if (idx >= 0) {
-      currentUsers.splice(idx, 1);
-    } else {
-      currentUsers.push(auth.user.id);
-    }
-    if (currentUsers.length === 0) {
-      delete reactions[emoji];
-    } else {
-      reactions[emoji] = currentUsers;
-    }
+      if (!Object.prototype.hasOwnProperty.call(reactions, emoji) && Object.keys(reactions).length >= 30) {
+        return { error: NextResponse.json({ error: 'Maximum unique reaction limit reached on this message.' }, { status: 400 }) } as const;
+      }
 
-    const nextReactions = { ...reactions };
-    const nextMeta = { ...meta, reactions: nextReactions };
-    const { error: updErr } = await db
-      .from('chat_messages')
-      .update({ metadata: nextMeta })
-      .eq('id', messageId);
+      const currentUsers = reactions[emoji] ? [...reactions[emoji]] : [];
+      const idx = currentUsers.indexOf(auth.user.id);
+      if (idx >= 0) {
+        currentUsers.splice(idx, 1);
+      } else {
+        currentUsers.push(auth.user.id);
+      }
+      if (currentUsers.length === 0) {
+        delete reactions[emoji];
+      } else {
+        reactions[emoji] = currentUsers;
+      }
 
-    if (updErr) throw new Error(updErr.message);
-    const channelName = String(existing.channel || '');
+      const nextReactions = { ...reactions };
+      const nextMeta = { ...meta, reactions: nextReactions };
+      const { error: updErr } = await db
+        .from('chat_messages')
+        .update({ metadata: nextMeta })
+        .eq('id', messageId);
+
+      if (updErr) throw new Error(updErr.message);
+      return { ok: true, id: existing.id, channelName: String(existing.channel || ''), reactions: nextReactions } as const;
+    });
+
+    if ('error' in outcome) return outcome.error;
+
     try {
       const { data: users } = await db.from('users').select('id,role').eq('active', true);
-      const { chatRecipients } = await import('@/lib/chat/access');
-      const recipients = chatRecipients(channelName, auth.user.id, (users ?? []) as Array<{ id: string; role: string }>);
-      await broadcastLive([...recipients, auth.user.id], 'chat', { channel: channelName });
+      const recipients = await resolveAuthorizedChannelRecipients(
+        outcome.channelName,
+        auth.user.id,
+        (users ?? []) as Array<{ id: string; role: string }>,
+      );
+      await broadcastLive([...recipients, auth.user.id], 'chat', { channel: outcome.channelName });
     } catch {
       /* best-effort live refresh */
     }
-    return NextResponse.json({ ok: true, id: existing.id, reactions: nextReactions });
+    return NextResponse.json({ ok: true, id: outcome.id, reactions: outcome.reactions });
   } catch (err: unknown) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Reaction failed' }, { status: 400 });
   }

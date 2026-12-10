@@ -122,9 +122,15 @@ function sanitizeSubPage(raw: unknown): CustomSubPage | null {
   };
 }
 
-function collectPinnedStickiesFromLayout(page: string, added: AddedSection[]): PinnedStickyBoardItem[] {
+type PinnedStickyItemWithOwner = PinnedStickyBoardItem & { ownerOnly?: boolean };
+
+function collectPinnedStickiesFromLayout(
+  page: string,
+  added: AddedSection[],
+  ownerOnly: boolean,
+): PinnedStickyItemWithOwner[] {
   const now = new Date().toISOString();
-  const found: PinnedStickyBoardItem[] = [];
+  const found: PinnedStickyItemWithOwner[] = [];
 
   for (const sec of added) {
     if (sec.position === 'sticky-board' || sec.pinnedToStickyBoard) {
@@ -135,6 +141,7 @@ function collectPinnedStickiesFromLayout(page: string, added: AddedSection[]): P
         title: sec.title || 'Sticky Note',
         body: sec.body || '',
         color: sec.stickyColor ?? 'yellow',
+        ...(ownerOnly ? { ownerOnly: true } : {}),
         createdAt: sec.createdAt || now,
         updatedAt: now,
       });
@@ -157,6 +164,7 @@ function collectPinnedStickiesFromLayout(page: string, added: AddedSection[]): P
             fontSizePx: blk.stickyNote.fontSizePx,
             checklist: blk.stickyNote.checklist,
             tags: blk.stickyNote.tags,
+            ...(ownerOnly ? { ownerOnly: true } : {}),
             createdAt: blk.createdAt || now,
             updatedAt: now,
           });
@@ -325,10 +333,11 @@ export async function PUT(req: Request) {
   });
 
   // Sync any sticky notes from this page that were pinned to the Home 3-sticky-note board (preserve office-note pins)
+  const pageIsOwnerOnly = await isOwnerOnlyPage(page);
   await withSharedLock('sticky_board', async () => {
-    const existingBoard = await readSetting<PinnedStickyBoardItem[]>(STICKY_BOARD_KEY, []);
+    const existingBoard = await readSetting<PinnedStickyItemWithOwner[]>(STICKY_BOARD_KEY, []);
     const preserved = existingBoard.filter((item) => item.sourcePage !== page || Boolean(item.sourceOfficeNoteId));
-    const fromThisPage = collectPinnedStickiesFromLayout(page, added);
+    const fromThisPage = collectPinnedStickiesFromLayout(page, added, pageIsOwnerOnly);
     await writeSetting(STICKY_BOARD_KEY, [...preserved, ...fromThisPage].slice(0, 100), auth.user.id);
   });
 

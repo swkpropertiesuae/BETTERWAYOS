@@ -315,14 +315,15 @@ export function buildBrandedDocumentHtml(rawPayload: ExportDocumentPayload): str
     ? `<div style="margin:18px 0;padding:18px 20px;border:1px solid #dce9e4;border-radius:10px;background:rgba(255,255,255,0.74);white-space:pre-wrap;font-size:12.5px;line-height:1.72;color:#12221d;">${escHtml(payload.bodyText)}</div>`
     : '';
 
+  const SAFE_SIGNATURE_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
   const safeSignatureSrc =
-    b.signatureDataUrl && b.signatureDataUrl.startsWith('data:image/png;base64,') ? b.signatureDataUrl : '';
+    b.signatureDataUrl && SAFE_SIGNATURE_DATA_URL_RE.test(b.signatureDataUrl) ? b.signatureDataUrl : '';
 
   const signatoryHtml =
     b.signatoryName || safeSignatureSrc
       ? `<div style="margin-top:22px;padding-top:14px;border-top:1px solid #dce9e4;display:flex;justify-content:space-between;align-items:flex-end;gap:20px;page-break-inside:avoid;">
           <div>
-            ${safeSignatureSrc ? `<img src="${safeSignatureSrc}" alt="Signature" style="max-height:56px;max-width:210px;display:block;margin-bottom:6px;" />` : '<div style="height:34px;border-bottom:1px solid #9db3ab;width:180px;margin-bottom:6px;"></div>'}
+            ${safeSignatureSrc ? `<img src="${escHtml(safeSignatureSrc)}" alt="Signature" style="max-height:56px;max-width:210px;display:block;margin-bottom:6px;" />` : '<div style="height:34px;border-bottom:1px solid #9db3ab;width:180px;margin-bottom:6px;"></div>'}
             <div style="font-size:12.5px;font-weight:800;color:#0f3d30;">${escHtml(b.signatoryName || companyName)}</div>
             ${b.signatoryTitle ? `<div style="font-size:10.5px;color:#4c615a;">${escHtml(b.signatoryTitle)}</div>` : ''}
           </div>

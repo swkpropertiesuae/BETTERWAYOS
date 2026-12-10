@@ -585,6 +585,7 @@ export function DocumentPreviewStudio({ onToast }: { onToast?: (msg: string, kin
           <div className="relative bg-[#e4efeb] dark:bg-[#0d1714] min-h-0 flex-1 overflow-hidden">
             <iframe
               title="Live Corporate Letterhead Document Preview"
+              sandbox=""
               srcDoc={previewHtml}
               className="h-full w-full border-0"
             />

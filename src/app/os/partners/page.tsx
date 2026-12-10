@@ -27,13 +27,20 @@ export default function PartnersPage() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await fetch('/api/v1/partners', { cache: 'no-store' });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok) {
-      setPartners(d.partners ?? []);
-      setCanPay(Boolean(d.canManagePayouts));
-    } else toast(d.error || 'Could not load partners', 'err');
-    setLoading(false);
+    try {
+      const r = await fetch('/api/v1/partners', { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) {
+        setPartners(d.partners ?? []);
+        setCanPay(Boolean(d.canManagePayouts));
+      } else {
+        toast(d.error || 'Could not load partners', 'err');
+      }
+    } catch {
+      toast('Network error while loading partners', 'err');
+    } finally {
+      setLoading(false);
+    }
   }, [toast]);
 
   useEffect(() => {
@@ -46,35 +53,54 @@ export default function PartnersPage() {
   const replace = (p: PartnerPublic) => setPartners((list) => list.map((x) => (x.id === p.id ? p : x)));
 
   const decide = async (id: string, action: 'approve' | 'reject' | 'suspend' | 'reactivate') => {
-    const note = action === 'reject' || action === 'suspend' ? window.prompt('Reason (kept on file):') ?? undefined : undefined;
+    let note: string | undefined;
+    if (action === 'reject' || action === 'suspend') {
+      const prompted = window.prompt('Reason (kept on file):');
+      if (prompted === null) return;
+      note = prompted.trim() || undefined;
+    }
     setBusy(id);
-    const r = await fetch(`/api/v1/partners/${encodeURIComponent(id)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, note }),
-    });
-    const d = await r.json().catch(() => ({}));
-    setBusy(null);
-    if (r.ok) {
-      replace(d.partner);
-      toast(action === 'approve' ? 'Partner approved. They can sign in now.' : 'Partner updated.', 'ok');
-    } else toast(d.error || 'Update failed', 'err');
+    try {
+      const r = await fetch(`/api/v1/partners/${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, note }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) {
+        replace(d.partner);
+        toast(action === 'approve' ? 'Partner approved. They can sign in now.' : 'Partner updated.', 'ok');
+      } else {
+        toast(d.error || 'Update failed', 'err');
+      }
+    } catch {
+      toast('Network error while updating partner', 'err');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const payout = async (id: string, body: { payoutId?: string; caseRefId?: string; amountAed?: number; status?: PayoutStatus }) => {
     setBusy(id);
-    const r = await fetch(`/api/v1/partners/${encodeURIComponent(id)}/payouts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const d = await r.json().catch(() => ({}));
-    setBusy(null);
-    if (r.ok) {
-      replace(d.partner);
-      setPayDraft((m) => ({ ...m, [id]: { caseRefId: '', amountAed: '' } }));
-      toast('Payout saved.', 'ok');
-    } else toast(d.error || 'Payout failed', 'err');
+    try {
+      const r = await fetch(`/api/v1/partners/${encodeURIComponent(id)}/payouts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) {
+        replace(d.partner);
+        setPayDraft((m) => ({ ...m, [id]: { caseRefId: '', amountAed: '' } }));
+        toast('Payout saved.', 'ok');
+      } else {
+        toast(d.error || 'Payout failed', 'err');
+      }
+    } catch {
+      toast('Network error while saving payout', 'err');
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (

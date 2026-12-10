@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   CalendarClock,
   Check,
@@ -99,6 +99,7 @@ function RemoteVideoTile({
 
 export default function MeetingsPage() {
   const { user, toast } = useOs();
+  const router = useRouter();
   const sp = useSearchParams();
   const initialRoomId = sp?.get('room') || '';
 
@@ -146,6 +147,7 @@ export default function MeetingsPage() {
   const screenStreamRef = useRef<MediaStream | null>(null);
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const activeRoomIdRef = useRef<string | null>(null);
+  const autoJoinedRef = useRef<string | null>(null);
 
   const loadRooms = useCallback(async () => {
     const res = await fetch('/api/v1/meetings', { cache: 'no-store' });
@@ -238,32 +240,38 @@ export default function MeetingsPage() {
     [getIceConfig, sendSignal],
   );
 
-  const cleanupCall = useCallback(async () => {
-    const rid = activeRoomIdRef.current;
-    activeRoomIdRef.current = null;
-    pcsRef.current.forEach((pc) => pc.close());
-    pcsRef.current.clear();
-    localStreamRef.current?.getTracks().forEach((t) => t.stop());
-    localStreamRef.current = null;
-    screenStreamRef.current?.getTracks().forEach((t) => t.stop());
-    screenStreamRef.current = null;
-    setRemoteStreams({});
-    setScreenSharing(false);
-    setActiveRoom(null);
-    setElapsedSec(0);
-    if (rid) {
-      await fetch(`/api/v1/meetings/${encodeURIComponent(rid)}/signal`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'leave', peerId }),
-      }).catch(() => undefined);
-      void loadRooms();
-    }
-  }, [peerId, loadRooms]);
+  const cleanupCall = useCallback(
+    async (clearQuery = true) => {
+      const rid = activeRoomIdRef.current;
+      activeRoomIdRef.current = null;
+      pcsRef.current.forEach((pc) => pc.close());
+      pcsRef.current.clear();
+      localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
+      screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+      screenStreamRef.current = null;
+      setRemoteStreams({});
+      setScreenSharing(false);
+      setActiveRoom(null);
+      setElapsedSec(0);
+      if (clearQuery && typeof window !== 'undefined' && window.location.search.includes('room=')) {
+        router.replace('/os/meetings', { scroll: false });
+      }
+      if (rid) {
+        await fetch(`/api/v1/meetings/${encodeURIComponent(rid)}/signal`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'leave', peerId }),
+        }).catch(() => undefined);
+        void loadRooms();
+      }
+    },
+    [peerId, loadRooms, router],
+  );
 
   useEffect(() => {
     return () => {
-      void cleanupCall();
+      void cleanupCall(false);
     };
   }, [cleanupCall]);
 
@@ -273,7 +281,7 @@ export default function MeetingsPage() {
         if (room.externalUrl) window.open(room.externalUrl, '_blank', 'noopener,noreferrer');
         return;
       }
-      await cleanupCall();
+      await cleanupCall(false);
       setMediaNotice('');
       setAudioMuted(false);
       setVideoOff(false);
@@ -314,33 +322,36 @@ export default function MeetingsPage() {
     [cleanupCall, peerId],
   );
 
-  // Auto-join room from ?room=<id> notification link
+  const activeRoomId = activeRoom?.id ?? null;
+
+  // Auto-join room from ?room=<id> notification link (once per room id so leaving never loops)
   useEffect(() => {
-    if (!initialRoomId || activeRoom || rooms.length === 0) return;
+    if (!initialRoomId || activeRoomId || rooms.length === 0 || autoJoinedRef.current === initialRoomId) return;
     const target = rooms.find((r) => r.id === initialRoomId);
     if (target && target.provider === 'inhouse') {
+      autoJoinedRef.current = initialRoomId;
       void joinInhouseRoom(target);
     }
-  }, [initialRoomId, rooms, activeRoom, joinInhouseRoom]);
+  }, [initialRoomId, rooms, activeRoomId, joinInhouseRoom]);
 
-  // Attach local stream to video element when mounted
+  // Attach local stream to video element when mounted (never clobber active screen share)
   useEffect(() => {
-    if (activeRoom && localVideoRef.current && localStreamRef.current) {
+    if (activeRoomId && !screenSharing && localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current;
     }
-  }, [activeRoom, videoOff]);
+  }, [activeRoomId, videoOff, screenSharing]);
 
   // Call timer
   useEffect(() => {
-    if (!activeRoom) return;
+    if (!activeRoomId) return;
     const iv = setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => clearInterval(iv);
-  }, [activeRoom]);
+  }, [activeRoomId]);
 
   // WebRTC Signaling & Presence Poll Loop (every 2.5s while in a call)
   useEffect(() => {
-    if (!activeRoom) return;
-    const roomId = activeRoom.id;
+    if (!activeRoomId) return;
+    const roomId = activeRoomId;
     let alive = true;
 
     const tick = async () => {
@@ -407,7 +418,7 @@ export default function MeetingsPage() {
       alive = false;
       clearInterval(iv);
     };
-  }, [activeRoom?.id, peerId, audioMuted, videoOff, screenSharing, handRaised, ensurePeerConnection, sendSignal]);
+  }, [activeRoomId, peerId, audioMuted, videoOff, screenSharing, handRaised, ensurePeerConnection, sendSignal]);
 
   const toggleMic = () => {
     const next = !audioMuted;
@@ -454,7 +465,15 @@ export default function MeetingsPage() {
         if (sender && screenTrack) void sender.replaceTrack(screenTrack);
       });
       screenTrack.onended = () => {
+        screenStreamRef.current = null;
         setScreenSharing(false);
+        const camTrack = localStreamRef.current?.getVideoTracks()[0];
+        if (camTrack) {
+          pcsRef.current.forEach((pc) => {
+            const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+            if (sender) void sender.replaceTrack(camTrack);
+          });
+        }
         if (localVideoRef.current && localStreamRef.current) {
           localVideoRef.current.srcObject = localStreamRef.current;
         }
@@ -468,6 +487,7 @@ export default function MeetingsPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      const invitedCount = selectedStaffIds.length;
       const res = await fetch('/api/v1/meetings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -482,7 +502,7 @@ export default function MeetingsPage() {
           invitedUserIds: selectedStaffIds,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not create meeting');
       const created = data.room as MeetingRoom;
       setNewTitle('');
@@ -491,7 +511,7 @@ export default function MeetingsPage() {
       setNewScheduledFor('');
       setSelectedStaffIds([]);
       await loadRooms();
-      toast(`Meeting "${created.title}" created${selectedStaffIds.length ? ` & ${selectedStaffIds.length} invited` : ''}`);
+      toast(`Meeting "${created.title}" created${invitedCount ? ` & ${invitedCount} invited` : ''}`);
       if (created.provider === 'inhouse' && !created.scheduledFor) {
         await joinInhouseRoom(created);
       } else if (created.externalUrl && !created.scheduledFor) {
@@ -1224,13 +1244,19 @@ export default function MeetingsPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        await fetch('/api/v1/meetings', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ action: 'delete', roomId: r.id }),
-                        });
-                        await loadRooms();
-                        toast('Meeting removed');
+                        try {
+                          const res = await fetch('/api/v1/meetings', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'delete', roomId: r.id }),
+                          });
+                          const data = await res.json().catch(() => ({}));
+                          if (!res.ok) throw new Error(data.error || 'Could not remove meeting');
+                          await loadRooms();
+                          toast('Meeting removed');
+                        } catch (err: unknown) {
+                          toast(err instanceof Error ? err.message : 'Could not remove meeting', 'err');
+                        }
                       }}
                       className="grid size-8 place-items-center rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] text-[var(--bw-danger)] cursor-pointer"
                       aria-label="Delete meeting"

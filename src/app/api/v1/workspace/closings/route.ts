@@ -117,7 +117,7 @@ export async function POST(req: Request) {
           amount_aed: amountAed,
           cheque_date: body.chequeDate || null,
           status: chequeStatus,
-          cleared_date: chequeStatus === 'Cleared' || chequeStatus === 'Paid' ? body.clearedDate || null : body.clearedDate || null,
+          cleared_date: chequeStatus === 'Cleared' ? body.clearedDate || null : null,
           notes: clampString(body.notes, 1000),
         })
         .select('*')

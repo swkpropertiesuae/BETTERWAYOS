@@ -52,61 +52,77 @@ export async function GET(req: Request) {
     });
   }
 
-  const fetchAllPages = async <T extends Record<string, unknown>>(
-    table: 'invoices' | 'expenses',
-    orderCol: string,
-  ): Promise<T[]> => {
-    const out: T[] = [];
-    for (let offset = 0; offset < 25_000; offset += 1000) {
-      const { data } = await db
-        .from(table)
-        .select('*')
-        .order(orderCol, { ascending: false })
-        .order('id', { ascending: true })
-        .range(offset, offset + 999);
-      if (!data || data.length === 0) break;
-      out.push(...(data as T[]));
-      if (data.length < 1000) break;
-    }
-    return out;
-  };
+  try {
+    const fetchAllPages = async <T extends Record<string, unknown>>(
+      table: 'invoices' | 'expenses',
+      orderCol: string,
+    ): Promise<T[]> => {
+      const out: T[] = [];
+      for (let offset = 0; offset < 25_000; offset += 1000) {
+        const { data, error } = await db
+          .from(table)
+          .select('*')
+          .order(orderCol, { ascending: false })
+          .order('id', { ascending: true })
+          .range(offset, offset + 999);
+        if (error) throw new Error(`${table} query failed: ${error.message}`);
+        if (!data || data.length === 0) break;
+        out.push(...(data as T[]));
+        if (data.length < 1000) break;
+      }
+      return out;
+    };
 
-  const [invoices, expenses, payRes, glRes, coaRes, brokersRes] = await Promise.all([
-    fetchAllPages<Record<string, unknown>>('invoices', 'created_at'),
-    fetchAllPages<Record<string, unknown>>('expenses', 'expense_date'),
-    db.from('payout_requests').select('*').order('created_at', { ascending: false }).limit(100),
-    db.from('journal_entries').select('*').order('created_at', { ascending: false }).limit(100),
-    db.from('chart_of_accounts').select('code,name,account_type').order('code', { ascending: true }),
-    db.from('rera_brokers').select('*'),
-  ]);
+    const [invoices, expenses, payRes, glRes, coaRes, brokersRes] = await Promise.all([
+      fetchAllPages<Record<string, unknown>>('invoices', 'created_at'),
+      fetchAllPages<Record<string, unknown>>('expenses', 'expense_date'),
+      db.from('payout_requests').select('*').order('created_at', { ascending: false }).limit(100),
+      db.from('journal_entries').select('*').order('created_at', { ascending: false }).limit(100),
+      db.from('chart_of_accounts').select('code,name,account_type').order('code', { ascending: true }),
+      db.from('rera_brokers').select('*'),
+    ]);
+    if (payRes.error) throw new Error(`payout_requests query failed: ${payRes.error.message}`);
+    if (glRes.error) throw new Error(`journal_entries query failed: ${glRes.error.message}`);
+    if (coaRes.error) throw new Error(`chart_of_accounts query failed: ${coaRes.error.message}`);
+    if (brokersRes.error) throw new Error(`rera_brokers query failed: ${brokersRes.error.message}`);
 
-  const NON_TAXABLE = new Set(['cancelled', 'canceled', 'void', 'draft', 'proforma', 'proforma invoice']);
-  const activeInvoices = invoices.filter(
-    (i) =>
-      !NON_TAXABLE.has(String(i.status || '').trim().toLowerCase()) &&
-      !String(i.invoice_type || '').toLowerCase().includes('proforma'),
-  );
-  const revenue = activeInvoices.reduce((s, i) => s + Number(i.subtotal_aed || 0), 0);
-  const outputVat = activeInvoices.reduce((s, i) => s + Number(i.vat_amount_aed || 0), 0);
-  const totalExp = expenses.reduce((s, e) => s + Number(e.amount_aed || 0), 0);
-  const inputVat = expenses.reduce((s, e) => s + Number(e.vat_aed || 0), 0);
+    const NON_TAXABLE = new Set(['cancelled', 'canceled', 'void', 'draft', 'proforma', 'proforma invoice']);
+    const activeInvoices = invoices.filter(
+      (i) =>
+        !NON_TAXABLE.has(String(i.status || '').trim().toLowerCase()) &&
+        !String(i.invoice_type || '').toLowerCase().includes('proforma'),
+    );
+    const invoiceSign = (i: Record<string, unknown>): number => {
+      const t = String(i.invoice_type || '').trim().toLowerCase();
+      return t === 'credit note' || t === 'credit_note' || t.includes('credit note') ? -1 : 1;
+    };
+    const revenue = activeInvoices.reduce((s, i) => s + invoiceSign(i) * Math.abs(Number(i.subtotal_aed || 0)), 0);
+    const outputVat = activeInvoices.reduce((s, i) => s + invoiceSign(i) * Math.abs(Number(i.vat_amount_aed || 0)), 0);
+    const totalExp = expenses.reduce((s, e) => s + Number(e.amount_aed || 0), 0);
+    const inputVat = expenses.reduce((s, e) => s + Number(e.vat_aed || 0), 0);
 
-  return NextResponse.json({
-    summary: {
-      revenueAed: revenue,
-      expensesAed: totalExp,
-      netProfitAed: revenue - totalExp,
-      outputVatAed: outputVat,
-      inputVatAed: inputVat,
-      netVatPayableAed: outputVat - inputVat,
-    },
-    invoices: invoices.slice(0, 100),
-    expenses: expenses.slice(0, 100),
-    payouts: payRes.data ?? [],
-    journalEntries: glRes.data ?? [],
-    coa: coaRes.data ?? [],
-    brokers: brokersRes.data ?? [],
-  });
+    return NextResponse.json({
+      summary: {
+        revenueAed: revenue,
+        expensesAed: totalExp,
+        netProfitAed: revenue - totalExp,
+        outputVatAed: outputVat,
+        inputVatAed: inputVat,
+        netVatPayableAed: outputVat - inputVat,
+      },
+      invoices: invoices.slice(0, 100),
+      expenses: expenses.slice(0, 100),
+      payouts: payRes.data ?? [],
+      journalEntries: glRes.data ?? [],
+      coa: coaRes.data ?? [],
+      brokers: brokersRes.data ?? [],
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Unable to load accounting summary' },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(req: Request) {
@@ -132,11 +148,12 @@ export async function POST(req: Request) {
           { status: 400 },
         );
       }
-      const { data: broker } = await db
+      const { data: broker, error: brokerErr } = await db
         .from('rera_brokers')
         .select('id,agency_name,orn_number,corporate_iban,corporate_bank_verified,bank_name')
         .eq('id', body.brokerId)
         .maybeSingle();
+      if (brokerErr) throw new Error(brokerErr.message);
       if (!broker) {
         return NextResponse.json({ error: 'CORPORATE_ACCOUNT_GUARD: Registered RERA Partner Brokerage not found.' }, { status: 400 });
       }
@@ -156,16 +173,18 @@ export async function POST(req: Request) {
         channelNote: String(body.channelNote || ''),
         ornVerified: Boolean(broker.orn_number && String(broker.orn_number).trim().length >= 3),
         bankLetterVerified: Boolean(broker.corporate_bank_verified),
+        strictIbanChecksum: true,
       });
 
       const sinceIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data: dupPayouts } = await db
+      const { data: dupPayouts, error: dupPayErr } = await db
         .from('payout_requests')
         .select('id,payout_code,status,amount_aed,created_at')
         .eq('broker_id', broker.id)
         .in('status', ['PENDING_DUAL_APPROVAL', 'OWNER_1_APPROVED'])
         .gte('created_at', sinceIso)
         .limit(20);
+      if (dupPayErr) throw new Error(dupPayErr.message);
       const existingOpen = (dupPayouts ?? []).find((p) => Math.abs(Number(p.amount_aed || 0) - amountAed) < 0.01);
       if (existingOpen) {
         return NextResponse.json(
@@ -207,7 +226,8 @@ export async function POST(req: Request) {
         amountAed,
         requestedBy: auth.user.id,
       });
-      await db.from('payout_requests').update({ approval_id: approval.id }).eq('id', payout.id);
+      const { error: linkErr } = await db.from('payout_requests').update({ approval_id: approval.id }).eq('id', payout.id);
+      if (linkErr) throw new Error(`Failed to link payout approval: ${linkErr.message}`);
       await logAudit(auth.user, 'payout_requests', payout.id, 'PAYOUT_REQUESTED', { code, amountAed, brokerId: broker.id });
       return NextResponse.json({ ok: true, payout, approval }, { status: 201 });
     }
@@ -220,13 +240,14 @@ export async function POST(req: Request) {
       const vendorName = clampString(body.vendorName, 160);
       const description = clampString(body.description, 500);
       const dupExpSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-      const { data: dupExps } = await db
+      const { data: dupExps, error: dupExpErr } = await db
         .from('expenses')
         .select('id,vendor_name,amount_aed,description,created_at')
         .eq('created_by', auth.user.id)
         .eq('vendor_name', vendorName)
         .gte('created_at', dupExpSince)
         .limit(5);
+      if (dupExpErr) throw new Error(dupExpErr.message);
       const existingExp = (dupExps ?? []).find(
         (e) => Math.abs(Number(e.amount_aed || 0) - amt) < 0.01 && String(e.description || '') === description,
       );
@@ -265,7 +286,7 @@ export async function POST(req: Request) {
     const invoiceType = clampString(body.invoiceType || 'BANK_DSA', 40);
 
     const dupInvSince = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-    const { data: dupInvs } = await db
+    const { data: dupInvs, error: dupInvErr } = await db
       .from('invoices')
       .select('id,invoice_no,subtotal_aed')
       .eq('created_by', auth.user.id)
@@ -273,6 +294,7 @@ export async function POST(req: Request) {
       .eq('invoice_type', invoiceType)
       .gte('created_at', dupInvSince)
       .limit(5);
+    if (dupInvErr) throw new Error(dupInvErr.message);
     const existingInv = (dupInvs ?? []).find((i) => Math.abs(Number(i.subtotal_aed || 0) - subtotal) < 0.01);
     if (existingInv) {
       return NextResponse.json(
@@ -285,7 +307,8 @@ export async function POST(req: Request) {
     const total = Number((subtotal + vatAmount).toFixed(2));
     const invoiceNo = `BW-INV-${dubaiYear}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
-    const { data: ibanSetting } = await db.from('app_settings').select('value').eq('key', 'corporate_ibans').maybeSingle();
+    const { data: ibanSetting, error: ibanErr } = await db.from('app_settings').select('value').eq('key', 'corporate_ibans').maybeSingle();
+    if (ibanErr) throw new Error(ibanErr.message);
     const whitelistedIbans = (
       ((ibanSetting?.value as { whitelisted?: string[] } | undefined)?.whitelisted ?? ['AE460260001015889900101'])
         .map((s) => String(s).replace(/\s+/g, '').toUpperCase())
@@ -305,6 +328,7 @@ export async function POST(req: Request) {
       channelNote: 'Betterway Corporate Bank Account',
       ornVerified: true,
       bankLetterVerified: true,
+      strictIbanChecksum: true,
     });
 
     const { data: inv, error } = await db
@@ -326,7 +350,7 @@ export async function POST(req: Request) {
       .single();
     if (error || !inv) throw new Error(error?.message || 'Invoice create failed');
 
-    await db.from('journal_entries').insert({
+    const { error: jeErr } = await db.from('journal_entries').insert({
       entry_no: `JE-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
       description: `Invoice ${invoiceNo} — ${clampString(body.counterpartyName, 120)}`,
       debit_account_code: '1100',
@@ -337,6 +361,7 @@ export async function POST(req: Request) {
       corporate_account_ref: requestedIban,
       created_by: auth.user.id,
     });
+    if (jeErr) throw new Error(`Journal entry insert failed: ${jeErr.message}`);
 
     await logAudit(auth.user, 'invoices', inv.id, 'INVOICE_ISSUED', { invoiceNo, totalAed: total });
     return NextResponse.json({ ok: true, invoice: inv }, { status: 201 });

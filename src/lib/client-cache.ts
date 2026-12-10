@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveRefresh } from '@/lib/live/client';
 
 const memCache = new Map<string, { ts: number; data: unknown }>();
@@ -12,6 +12,7 @@ export function markClientHydrated(): void {
 }
 
 const SENSITIVE_CACHE_PREFIXES = [
+  '/api/v1/auth/me',
   '/api/v1/executive',
   '/api/v1/crm',
   '/api/v1/accounts',
@@ -110,27 +111,46 @@ export function readMemCachedJson<T>(key: string, maxAgeMs = 120_000): T | null 
 export function useInstantApi<T>(url: string | null) {
   const [data, setData] = useState<T | null>(() => (clientHydrated && url ? readMemCachedJson<T>(url) : null));
   const [refreshing, setRefreshing] = useState(false);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const reload = useCallback(async () => {
     if (!url) return;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setRefreshing(true);
     try {
-      const r = await fetch(url, { cache: 'no-store' });
+      const r = await fetch(url, { cache: 'no-store', signal: controller.signal });
+      if (controller.signal.aborted) return;
       if (r.ok) {
         const json = (await r.json()) as T;
+        if (controller.signal.aborted) return;
         writeCachedJson(url, json);
         setData(json);
       }
+    } catch {
+      /* ignore aborted requests and transient offline errors */
     } finally {
-      setRefreshing(false);
+      if (!controller.signal.aborted) {
+        setRefreshing(false);
+      }
     }
   }, [url]);
 
   useEffect(() => {
-    if (!url) return;
+    if (!url) {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+      setData(null);
+      setRefreshing(false);
+      return;
+    }
     const cached = readCachedJson<T>(url);
     if (cached) setData(cached);
     void reload();
+    return () => {
+      controllerRef.current?.abort();
+    };
   }, [url, reload]);
 
   useLiveRefresh(reload);

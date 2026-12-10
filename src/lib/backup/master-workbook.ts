@@ -13,6 +13,15 @@ import { listSettings, readCollection } from '@/lib/office/store';
 import { listStaffHrRecords } from '@/lib/hr/staff-master-store';
 import type { CompanyExpenseRecord, PettyCashEntry, StaffExpenseClaim } from '@/lib/office/expenses-petty-cash';
 import {
+  buildHardMaskedVaultName,
+  buildVaultPhoneIndex,
+  canUserAccessVaultLead,
+  isVaultPrivilegedUser,
+  matchPhoneInVaultIndex,
+  VAULT_HARD_MASK_EMAIL,
+  VAULT_HARD_MASK_PHONE,
+} from '@/lib/vault/lead-vault';
+import {
   appendExcelCorporateFooter,
   applyExcelCorporateHeader,
   styleExcelCorporateTableHeader,
@@ -37,32 +46,29 @@ function addSafeRow(ws: ExcelJS.Worksheet, cells: unknown[]) {
 }
 
 async function runPaginatedQuery(buildQuery: () => unknown, limit = 10_000): Promise<any[]> {
-  try {
-    const pageSize = Math.min(1000, Math.max(1, limit));
-    const out: any[] = [];
-    for (let offset = 0; offset < limit; offset += pageSize) {
-      const q = buildQuery() as {
-        range?: (from: number, to: number) => Promise<{ data: any[] | null; error: { message: string } | null }>;
-        limit?: (n: number) => Promise<{ data: any[] | null; error: { message: string } | null }>;
-      };
-      if (typeof q?.range === 'function') {
-        const to = Math.min(limit - 1, offset + pageSize - 1);
-        const { data, error } = await q.range(offset, to);
-        if (error || !Array.isArray(data)) break;
-        out.push(...data);
-        if (data.length < to - offset + 1) break;
-      } else if (typeof q?.limit === 'function') {
-        const { data, error } = await q.limit(limit);
-        if (error || !Array.isArray(data)) return [];
-        return data;
-      } else {
-        break;
-      }
+  const pageSize = Math.min(1000, Math.max(1, limit));
+  const out: any[] = [];
+  for (let offset = 0; offset < limit; offset += pageSize) {
+    const q = buildQuery() as {
+      range?: (from: number, to: number) => Promise<{ data: any[] | null; error: { message: string } | null }>;
+      limit?: (n: number) => Promise<{ data: any[] | null; error: { message: string } | null }>;
+    };
+    if (typeof q?.range === 'function') {
+      const to = Math.min(limit - 1, offset + pageSize - 1);
+      const { data, error } = await q.range(offset, to);
+      if (error) throw new Error(`Backup query failed: ${error.message}`);
+      if (!Array.isArray(data)) break;
+      out.push(...data);
+      if (data.length < to - offset + 1) break;
+    } else if (typeof q?.limit === 'function') {
+      const { data, error } = await q.limit(limit);
+      if (error) throw new Error(`Backup query failed: ${error.message}`);
+      return Array.isArray(data) ? data : [];
+    } else {
+      break;
     }
-    return out;
-  } catch {
-    return [];
   }
+  return out;
 }
 
 async function safeSelect(db: SupabaseClient, table: string, selectCols = '*', limit = 10_000): Promise<any[]> {
@@ -131,18 +137,18 @@ export async function buildMasterBackupWorkbook(
   const selectLeads = async () => {
     if (!canReadPipeline) return [];
     return runPaginatedQuery(() => {
-      let q = db.from('leads').select('*').eq('deleted_soft', false);
+      let q = db.from('leads').select('*').eq('deleted_soft', false) as any;
       if (ownPipelineOnly && viewer) q = q.eq('assigned_to', viewer.id);
-      return q;
+      return typeof q.order === 'function' ? q.order('id', { ascending: true }) : q;
     }, 10_000);
   };
 
   const selectCases = async () => {
     if (!canReadPipeline) return [];
     return runPaginatedQuery(() => {
-      let q = db.from('mortgage_cases').select('*').eq('deleted_soft', false);
+      let q = db.from('mortgage_cases').select('*').eq('deleted_soft', false) as any;
       if (ownPipelineOnly && viewer) q = q.eq('advisor_id', viewer.id);
-      return q;
+      return typeof q.order === 'function' ? q.order('id', { ascending: true }) : q;
     }, 10_000);
   };
 
@@ -176,6 +182,7 @@ export async function buildMasterBackupWorkbook(
     officeCommissions,
     officeWarnings,
     hrStaffResult,
+    vaultIdx,
   ] = await Promise.all([
     safeSelect(db, 'users', 'id,emp_code,name,email,role,designation,department,active', 2000),
     selectLeads(),
@@ -206,8 +213,12 @@ export async function buildMasterBackupWorkbook(
     isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('commissions').catch(() => []) : Promise.resolve([]),
     isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('warnings').catch(() => []) : Promise.resolve([]),
     canReadHrMaster ? listStaffHrRecords(effectiveViewer).catch(() => null) : Promise.resolve(null),
+    isOwner
+      ? Promise.resolve(null)
+      : buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
   ]);
 
+  const vaultPrivileged = isOwner || isVaultPrivilegedUser(viewer);
   const expClaims = Object.values(claimsMap);
   const cmpExpenses = Object.values(companyExpensesMap);
   const pettyCashEntries = Object.values(pettyCashMap);
@@ -270,15 +281,22 @@ export async function buildMasterBackupWorkbook(
   const ws03 = wb.addWorksheet('03_Daily_Leads_CRM');
   hdr(ws03, ['Ref Code', 'Client Name', 'Phone', 'Email', 'Source', 'Community', 'Property Value AED', 'Status', 'Received Date'], 'Daily Leads CRM');
   for (const l of leads) {
-    const phone = viewer ? maskPhoneForRole(l.contact_phone, viewer, false) : l.contact_phone;
-    addSafeRow(ws03, [l.reference_code, l.contact_name, phone, l.contact_email || '', l.source_channel, l.community || '', l.property_price_aed || 0, l.status, l.received_date_dubai || '']);
+    const vHit = !isOwner && vaultIdx ? matchPhoneInVaultIndex(vaultIdx, l.contact_phone) : null;
+    if (vHit && !vaultPrivileged && !canUserAccessVaultLead(vHit, viewer)) continue;
+    const name = vHit ? buildHardMaskedVaultName(vHit) : l.contact_name;
+    const phone = vHit ? VAULT_HARD_MASK_PHONE : (viewer ? maskPhoneForRole(l.contact_phone, viewer, false) : l.contact_phone);
+    const email = vHit ? VAULT_HARD_MASK_EMAIL : (l.contact_email || '');
+    addSafeRow(ws03, [l.reference_code, name, phone, email, l.source_channel, l.community || '', l.property_price_aed || 0, l.status, l.received_date_dubai || '']);
   }
 
   // 04 12-Step Mortgage Cases
   const ws04 = wb.addWorksheet('04_12Step_Mortgage_Cases');
   hdr(ws04, ['Case Code', 'Borrower', 'Type', 'Stage', 'Community', 'Property AED', 'Requested Loan AED', 'LTV %', 'DBR %', 'Next Action'], '12-Step Mortgage Cases');
   for (const c of cases) {
-    addSafeRow(ws04, [c.case_code, c.borrower_name, c.mortgage_type, c.stage_code, c.community, c.property_price_aed || 0, c.requested_loan_aed || 0, c.ltv_pct || 0, c.dbr_pct || 0, c.next_action || '']);
+    const vHit = !isOwner && vaultIdx ? matchPhoneInVaultIndex(vaultIdx, c.borrower_phone) : null;
+    if (vHit && !vaultPrivileged && !canUserAccessVaultLead(vHit, viewer)) continue;
+    const borrower = vHit ? buildHardMaskedVaultName(vHit) : c.borrower_name;
+    addSafeRow(ws04, [c.case_code, borrower, c.mortgage_type, c.stage_code, c.community, c.property_price_aed || 0, c.requested_loan_aed || 0, c.ltv_pct || 0, c.dbr_pct || 0, c.next_action || '']);
   }
 
   // 05 Bank Submissions
@@ -375,12 +393,15 @@ export async function buildMasterBackupWorkbook(
   );
   for (const lg of caseLogins) {
     const rawPhone = lg.mainApplicant?.phone || '';
-    const phone = viewer ? maskPhoneForRole(rawPhone, viewer, false) : rawPhone;
+    const vHit = !isOwner && vaultIdx ? matchPhoneInVaultIndex(vaultIdx, rawPhone) : null;
+    if (vHit && !vaultPrivileged && !canUserAccessVaultLead(vHit, viewer)) continue;
+    const phone = vHit ? VAULT_HARD_MASK_PHONE : (viewer ? maskPhoneForRole(rawPhone, viewer, false) : rawPhone);
+    const applicantName = vHit ? buildHardMaskedVaultName(vHit) : (lg.mainApplicant?.fullName || '');
     const banksSummary = (lg.bankLogins ?? []).map((b) => `${b.bankName} (${b.status})`).join(' | ');
     const preferredBanks = (lg.propertyDetails?.preferredBanks ?? []).join(', ');
     addSafeRow(ws16, [
       lg.refId,
-      lg.mainApplicant?.fullName || '',
+      applicantName,
       phone,
       preferredBanks,
       banksSummary,
@@ -399,11 +420,14 @@ export async function buildMasterBackupWorkbook(
     'Unified CRM & Cold Calls',
   );
   for (const ul of unifiedLeads) {
-    const phone = viewer ? maskPhoneForRole(ul.contact_phone, viewer, false) : ul.contact_phone;
+    const vHit = !isOwner && vaultIdx ? matchPhoneInVaultIndex(vaultIdx, ul.contact_phone) : null;
+    if (vHit && !vaultPrivileged && !canUserAccessVaultLead(vHit, viewer)) continue;
+    const phone = vHit ? VAULT_HARD_MASK_PHONE : (viewer ? maskPhoneForRole(ul.contact_phone, viewer, false) : ul.contact_phone);
+    const name = vHit ? buildHardMaskedVaultName(vHit) : ul.contact_name;
     addSafeRow(ws17, [
       'Unified Lead',
       ul.reference_code,
-      ul.contact_name,
+      name,
       phone,
       ul.source_channel,
       ul.status,
@@ -413,11 +437,14 @@ export async function buildMasterBackupWorkbook(
     ]);
   }
   for (const cc of coldCalls) {
-    const phone = viewer ? maskPhoneForRole(cc.phoneNumber, viewer, false) : cc.phoneNumber;
+    const vHit = !isOwner && vaultIdx ? matchPhoneInVaultIndex(vaultIdx, cc.phoneNumber) : null;
+    if (vHit && !vaultPrivileged && !canUserAccessVaultLead(vHit, viewer)) continue;
+    const phone = vHit ? VAULT_HARD_MASK_PHONE : (viewer ? maskPhoneForRole(cc.phoneNumber, viewer, false) : cc.phoneNumber);
+    const name = vHit ? buildHardMaskedVaultName(vHit) : cc.contactName;
     addSafeRow(ws17, [
       'Cold Call',
       cc.generatedLeadRef || cc.id,
-      cc.contactName,
+      name,
       phone,
       cc.listName || cc.companyOrSource,
       cc.status,

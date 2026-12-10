@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { hydrateTasksWithMeta } from '@/lib/workspace/task-followups-server';
+import { hydrateTasksWithMeta, patchTaskContactMeta } from '@/lib/workspace/task-followups-server';
 import { assertCaseAccess } from '@/lib/pipeline/service';
 import { clampString, ISO_DATE_RE } from '@/lib/security/guards';
 import {
@@ -50,6 +50,8 @@ export async function POST(req: Request) {
       dueDate?: string;
       assignedTo?: string;
       caseId?: string;
+      contactName?: string;
+      contactPhone?: string;
     };
     const title = clampString(body.title, 200);
     if (!title) return NextResponse.json({ error: 'Task title is required' }, { status: 400 });
@@ -94,6 +96,12 @@ export async function POST(req: Request) {
         .single();
       if (inserted.error) throw new Error(inserted.error.message);
       data = inserted.data;
+    }
+
+    const contactName = body.contactName !== undefined ? clampString(body.contactName, 120) : undefined;
+    const contactPhone = body.contactPhone !== undefined ? clampString(body.contactPhone, 40) : undefined;
+    if (data?.id && (contactName || contactPhone)) {
+      await patchTaskContactMeta(db, String(data.id), { contactName, contactPhone }, auth.user.id);
     }
 
     const [{ data: usersData }, hydrated] = await Promise.all([

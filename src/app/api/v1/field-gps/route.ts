@@ -5,6 +5,13 @@ import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { endFieldVisit, pingFieldWaypoint, startFieldVisit, triggerFieldSos } from '@/lib/attendance/field-gps';
 import { assertCaseAccess } from '@/lib/pipeline/service';
 
+function parseStrictCoord(raw: unknown): number {
+  if (raw === null || raw === undefined) return Number.NaN;
+  if (typeof raw === 'string' && raw.trim() === '') return Number.NaN;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : Number.NaN;
+}
+
 export async function GET() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -30,7 +37,14 @@ export async function POST(req: Request) {
         .maybeSingle();
       if (!existing) return NextResponse.json({ error: 'Field visit not found' }, { status: 404 });
       const caps = getCapabilitiesForRole(auth.user.role);
-      if (!caps.canViewFieldGpsAll && existing.user_id !== auth.user.id) {
+      if (body.action === 'sos') {
+        if (existing.user_id !== auth.user.id) {
+          return NextResponse.json(
+            { error: 'FORBIDDEN: Only the staff member on the field visit can trigger SOS.' },
+            { status: 403 },
+          );
+        }
+      } else if (!caps.canViewFieldGpsAll && existing.user_id !== auth.user.id) {
         return NextResponse.json({ error: 'FORBIDDEN: You can only update your own field visits.' }, { status: 403 });
       }
       if (existing.status === 'COMPLETED') {
@@ -38,7 +52,9 @@ export async function POST(req: Request) {
       }
     }
     if (body.action === 'waypoint') {
-      const visit = await pingFieldWaypoint(body.visitId, Number(body.lat), Number(body.lng), body.note);
+      const lat = parseStrictCoord(body.lat);
+      const lng = parseStrictCoord(body.lng);
+      const visit = await pingFieldWaypoint(body.visitId, lat, lng, body.note);
       return NextResponse.json({ ok: true, visit });
     }
     if (body.action === 'end') {
@@ -52,13 +68,15 @@ export async function POST(req: Request) {
     if (body.caseId) {
       await assertCaseAccess(String(body.caseId), auth.user);
     }
+    const lat = body.lat === undefined ? 25.2397 : parseStrictCoord(body.lat);
+    const lng = body.lng === undefined ? 55.3119 : parseStrictCoord(body.lng);
     const visit = await startFieldVisit(
       {
         purpose: body.purpose || 'Bank / Valuation Field Visit',
         destinationLabel: body.destinationLabel || 'Dubai Field Destination',
         caseId: body.caseId,
-        lat: Number(body.lat ?? 25.2397),
-        lng: Number(body.lng ?? 55.3119),
+        lat,
+        lng,
         accuracyM: Number(body.accuracyM ?? 15),
       },
       auth.user,

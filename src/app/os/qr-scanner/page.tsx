@@ -207,7 +207,7 @@ export default function QrScannerPage() {
                   <Link href="/os/qr-scanner/poster" className="bw-btn bw-btn-gold text-xs py-2 min-h-[36px] no-underline">
                     <Printer size={13} /> Printable Fixed Wall QR
                   </Link>
-                  <Link href="/kiosk" target="_blank" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
+                  <Link href="/kiosk" target="_blank" rel="noopener noreferrer" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
                     <ExternalLink size={13} className="text-[var(--bw-gold-soft)]" /> Standalone Tablet Kiosk
                   </Link>
                 </>
@@ -406,6 +406,7 @@ export default function QrScannerPage() {
                 <Link
                   href="/kiosk"
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="bw-btn bw-btn-obsidian text-[11px] py-1.5 px-2.5 min-h-[32px] no-underline"
                 >
                   <ExternalLink size={12} className="text-[var(--bw-gold-soft)]" /> Open

@@ -137,7 +137,7 @@ export function HomeStickyBoard({ layout = 'sidebox' }: { layout?: 'sidebox' | '
   );
 
   const today = dubaiToday();
-  const allTasks = board?.tasks ?? [];
+  const allTasks = useMemo(() => board?.tasks ?? [], [board?.tasks]);
 
   const taskStats = useMemo(() => {
     const open = allTasks.filter((t) => t.status !== 'Done');

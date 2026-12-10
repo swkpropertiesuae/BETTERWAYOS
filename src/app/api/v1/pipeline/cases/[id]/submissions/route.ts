@@ -5,6 +5,7 @@ import { UAE_BANKS } from '@/lib/domain/banks';
 import { assertCaseAccess } from '@/lib/pipeline/service';
 import { logAudit } from '@/lib/auth/approvals';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
 const VALID_SUBMISSION_STATUSES = new Set([
   'Shortlisted',
@@ -19,6 +20,9 @@ const VALID_SUBMISSION_STATUSES = new Set([
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is read-only.' }, { status: 403 });
+  }
   const { id } = await ctx.params;
   try {
     await assertCaseAccess(id, auth.user);
@@ -94,6 +98,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json({ error: 'Demo Showcase is read-only.' }, { status: 403 });
+  }
   const { id } = await ctx.params;
   try {
     await assertCaseAccess(id, auth.user);

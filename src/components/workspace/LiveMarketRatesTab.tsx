@@ -1203,16 +1203,18 @@ export function LiveMarketRatesTab() {
                       <div>{eb.name}</div>
                       <div className="text-[10.5px] font-normal text-[var(--bw-muted)]">Conventional · International</div>
                     </td>
-                    <td className="py-2.5 px-3 text-end font-mono-num font-bold text-[var(--bw-primary)]">3.90% (2Y)</td>
+                    <td className="py-2.5 px-3 text-end font-mono-num font-bold text-[var(--bw-primary)]">{eb.stlRate}</td>
                     <td className="py-2.5 px-3 text-end font-mono-num font-bold">
                       {liveVar != null ? `${liveVar.toFixed(2)}%` : '—'}
-                      <div className="text-[10px] font-normal text-[var(--bw-muted)]">{eb.followOnMarginPct}% + 3M</div>
+                      <div className="text-[10px] font-normal text-[var(--bw-muted)]">
+                        {eb.followOnMarginPct}% + {eb.followOnEiborMonths}M
+                      </div>
                     </td>
-                    <td className="py-2.5 px-3 text-end font-mono-num">4.10% (3Y)</td>
-                    <td className="py-2.5 px-3 text-end font-mono-num">4.29% (5Y)</td>
+                    <td className="py-2.5 px-3 text-end font-mono-num">{eb.nstlRate}</td>
+                    <td className="py-2.5 px-3 text-end font-mono-num">{eb.seRate}</td>
                     <td className="py-2.5 px-3 text-end font-mono-num">{eb.nrRate}</td>
-                    <td className="py-2.5 px-3 text-end font-mono-num">AED 3,150</td>
-                    <td className="py-2.5 px-3 text-end font-mono-num">Bank Policy</td>
+                    <td className="py-2.5 px-3 text-end font-mono-num">{eb.valuationText}</td>
+                    <td className="py-2.5 px-3 text-end font-mono-num">{eb.lifeInsuranceText || 'Bank Policy'}</td>
                     <td className="py-2.5 px-3 text-center text-[10.5px] text-[var(--bw-muted)]">Premier</td>
                   </tr>
                 );

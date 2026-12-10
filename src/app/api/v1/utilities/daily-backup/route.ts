@@ -5,12 +5,14 @@ import { requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { buildMasterBackupWorkbook } from '@/lib/backup/master-workbook';
 import { timingSafeStringEqual } from '@/lib/security/guards';
+import { isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
 
-async function runDailyBackupJob(actorId: string | null, actorRole: string, actorLabel: string) {
+async function runDailyBackupJob(actorId: string, actorRole: string, actorLabel: string) {
   const db = await getSupabaseAdmin();
   const result = await buildMasterBackupWorkbook(db, null, { systemCron: true });
 
   let localSavedPath: string | null = null;
+  let localError: string | null = null;
   try {
     const dir = path.join(process.cwd(), 'backups', 'daily');
     fs.mkdirSync(dir, { recursive: true });
@@ -19,43 +21,53 @@ async function runDailyBackupJob(actorId: string | null, actorRole: string, acto
     fs.writeFileSync(xlsxPath, result.buffer);
     fs.writeFileSync(jsonPath, JSON.stringify(result.snapshotJson, null, 2), 'utf8');
     localSavedPath = `backups/daily/${result.filename}`;
-  } catch {
-    // Read-only serverless filesystem on AWS — cloud storage & audit log still succeed
+  } catch (err) {
+    localError = err instanceof Error ? err.message : 'Local disk write failed';
   }
 
   let cloudStoragePath: string | null = null;
+  let cloudError: string | null = null;
   try {
     await db.storage.createBucket('daily-backups', { public: false }).catch(() => {});
     const { error } = await db.storage.from('daily-backups').upload(result.filename, result.buffer, {
       contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       upsert: true,
     });
-    if (!error) cloudStoragePath = `supabase://daily-backups/${result.filename}`;
-  } catch {
-    /* optional cloud bucket */
+    if (!error) {
+      cloudStoragePath = `supabase://daily-backups/${result.filename}`;
+    } else {
+      cloudError = error.message;
+    }
+  } catch (err) {
+    cloudError = err instanceof Error ? err.message : 'Cloud storage upload failed';
   }
 
-  try {
-    await db.from('audit_events').insert({
-      actor_id: actorId,
-      actor_name: actorLabel,
-      actor_role: actorRole,
-      action: 'DAILY_BACKUP_COMPLETED',
-      entity_table: 'master_backup_excel',
-      entity_id: result.filename,
-      details: {
-        actor: actorLabel,
-        generatedAtDubai: result.generatedAtDubai,
-        sheetCount: result.sheetCount,
-        totalRows: result.totalRows,
-        sha256: result.sha256,
-        localSavedPath,
-        cloudStoragePath,
-        counts: result.counts,
-      },
-    });
-  } catch {
-    /* ignore if audit table schema differs */
+  if (!localSavedPath && !cloudStoragePath) {
+    throw new Error(
+      `DAILY_BACKUP_STORAGE_FAILED: Could not persist backup workbook to local disk (${localError || 'failed'}) or cloud storage (${cloudError || 'failed'}).`,
+    );
+  }
+
+  const { error: auditErr } = await db.from('audit_events').insert({
+    actor_id: actorId || 'SYSTEM_CRON',
+    actor_name: actorLabel,
+    actor_role: actorRole,
+    action: 'DAILY_BACKUP_COMPLETED',
+    entity_table: 'master_backup_excel',
+    entity_id: result.filename,
+    details: {
+      actor: actorLabel,
+      generatedAtDubai: result.generatedAtDubai,
+      sheetCount: result.sheetCount,
+      totalRows: result.totalRows,
+      sha256: result.sha256,
+      localSavedPath,
+      cloudStoragePath,
+      counts: result.counts,
+    },
+  });
+  if (auditErr) {
+    console.error('[daily-backup] audit_events insert failed:', auditErr.message);
   }
 
   return {
@@ -77,12 +89,25 @@ export async function GET(req: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   const bearer = req.headers.get('authorization')?.trim() || '';
   if (cronSecret && bearer && timingSafeStringEqual(bearer, `Bearer ${cronSecret}`)) {
-    const out = await runDailyBackupJob(null, 'SYSTEM_CRON', 'Automated 00:00 Dubai GST Daily Backup');
-    return NextResponse.json(out);
+    try {
+      const out = await runDailyBackupJob('SYSTEM_CRON', 'SYSTEM_CRON', 'Automated 00:00 Dubai GST Daily Backup');
+      return NextResponse.json(out);
+    } catch (err: unknown) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : 'Daily backup job failed' },
+        { status: 500 },
+      );
+    }
   }
 
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Demo Showcase cannot access company-wide daily backups.' },
+      { status: 403 },
+    );
+  }
   if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
     return NextResponse.json(
       { error: 'FORBIDDEN: Daily backup history is restricted to Owners & Office Admin.' },
@@ -147,9 +172,22 @@ export async function GET(req: Request) {
 export async function POST() {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
-  if (auth.user.role !== 'OWNER' && auth.user.role !== 'OFFICE_ADMIN') {
-    return NextResponse.json({ error: 'Only Owners & Office Admin can trigger company-wide backups.' }, { status: 403 });
+  if (isDemoSandboxUser(auth.user)) {
+    return NextResponse.json(
+      { error: 'FORBIDDEN: Demo Showcase cannot trigger company-wide daily backups.' },
+      { status: 403 },
+    );
   }
-  const out = await runDailyBackupJob(auth.user.id, auth.user.role, auth.user.name);
-  return NextResponse.json(out);
+  if (auth.user.role !== 'OWNER') {
+    return NextResponse.json({ error: 'OWNER_ONLY: Only Owners can trigger full company-wide backups.' }, { status: 403 });
+  }
+  try {
+    const out = await runDailyBackupJob(auth.user.id, auth.user.role, auth.user.name);
+    return NextResponse.json(out);
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Daily backup failed' },
+      { status: 500 },
+    );
+  }
 }

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { SessionUser } from '@/lib/domain/types';
-import { listSettings, readSetting, writeSetting } from '@/lib/office/store';
+import { listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import { dubaiToday } from '@/lib/office/types';
 
 export type ScreenTimeEventKind = 'checkin' | 'unlock' | 'lock' | 'heartbeat' | 'signout';
@@ -74,75 +74,90 @@ export async function recordScreenTimeEvent(
   const today = dubaiToday(now);
   const key = keyFor(today, user.id);
 
-  const existing = await readSetting<DailyScreenTimeRecord | null>(key, null);
-  const delta =
-    input.kind === 'heartbeat'
-      ? Math.min(300, Math.max(0, Math.round(Number(input.deltaSec ?? 60))))
-      : 0;
-  const pageKey = (input.page || '/os').split('?')[0].slice(0, 80);
+  return withSharedLock(`screen_time_${today}_${user.id}`, async () => {
+    const existing = await readSetting<DailyScreenTimeRecord | null>(key, null);
+    const rawDelta = Number(input.deltaSec ?? 60);
+    const requestedDelta =
+      input.kind === 'heartbeat' && Number.isFinite(rawDelta)
+        ? Math.min(300, Math.max(0, Math.round(rawDelta)))
+        : 0;
 
-  const base: DailyScreenTimeRecord = existing ?? {
-    userId: user.id,
-    userName: user.name,
-    designation: user.designation || '',
-    department: user.department || '',
-    dateDubai: today,
-    checkInAt: iso,
-    lastSeenAt: iso,
-    activeSeconds: 0,
-    unlockCount: 0,
-    lockCount: 0,
-    qrScanCount: 0,
-    currentlyLocked: false,
-    pageSeconds: {},
-    events: [],
-  };
+    let delta = requestedDelta;
+    if (input.kind === 'heartbeat' && existing?.lastSeenAt) {
+      const prevMs = Date.parse(existing.lastSeenAt);
+      if (Number.isFinite(prevMs)) {
+        const serverElapsedSec = Math.max(0, Math.ceil((now.getTime() - prevMs) / 1000) + 5);
+        delta = Math.min(requestedDelta, serverElapsedSec);
+      }
+    }
 
-  const ev: ScreenTimeEvent = {
-    id: `st_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
-    kind: input.kind,
-    method: input.method ?? 'auto',
-    at: iso,
-    dubaiTime: dubaiClockLabel(now),
-    page: pageKey,
-    deviceLabel: input.deviceLabel?.slice(0, 80),
-    deltaSec: delta || undefined,
-  };
+    const pageKey = (input.page || '/os').split('?')[0].slice(0, 80);
 
-  const pageSeconds = { ...(base.pageSeconds ?? {}) };
-  if (delta > 0) {
-    pageSeconds[pageKey] = (pageSeconds[pageKey] ?? 0) + delta;
-  }
+    const base: DailyScreenTimeRecord = existing ?? {
+      userId: user.id,
+      userName: user.name,
+      designation: user.designation || '',
+      department: user.department || '',
+      dateDubai: today,
+      checkInAt: iso,
+      lastSeenAt: iso,
+      activeSeconds: 0,
+      unlockCount: 0,
+      lockCount: 0,
+      qrScanCount: 0,
+      currentlyLocked: false,
+      pageSeconds: {},
+      events: [],
+    };
 
-  // Keep heartbeat events compact so the timeline stays focused on checkin/unlock/lock transitions
-  const events =
-    input.kind === 'heartbeat'
-      ? base.events
-      : [...(base.events ?? []).slice(-119), ev];
+    const ev: ScreenTimeEvent = {
+      id: `st_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+      kind: input.kind,
+      method: input.method ?? 'auto',
+      at: iso,
+      dubaiTime: dubaiClockLabel(now),
+      page: pageKey,
+      deviceLabel: input.deviceLabel?.slice(0, 80),
+      deltaSec: delta || undefined,
+    };
 
-  const next: DailyScreenTimeRecord = {
-    ...base,
-    userName: user.name,
-    designation: user.designation || base.designation,
-    department: user.department || base.department,
-    checkInAt: base.checkInAt || iso,
-    lastSeenAt: iso,
-    activeSeconds: base.activeSeconds + delta,
-    unlockCount: base.unlockCount + (input.kind === 'unlock' || input.kind === 'checkin' ? 1 : 0),
-    lockCount: base.lockCount + (input.kind === 'lock' || input.kind === 'signout' ? 1 : 0),
-    qrScanCount: base.qrScanCount + (input.method === 'qr' ? 1 : 0),
-    currentlyLocked:
-      input.kind === 'lock' || input.kind === 'signout'
-        ? true
-        : input.kind === 'unlock' || input.kind === 'checkin' || input.kind === 'heartbeat'
-          ? false
-          : base.currentlyLocked,
-    pageSeconds,
-    events,
-  };
+    const pageSeconds = { ...(base.pageSeconds ?? {}) };
+    if (delta > 0) {
+      const prevPageSec = Number.isFinite(pageSeconds[pageKey]) ? pageSeconds[pageKey] : 0;
+      pageSeconds[pageKey] = prevPageSec + delta;
+    }
 
-  await writeSetting(key, next, user.id);
-  return next;
+    // Keep heartbeat events compact so the timeline stays focused on checkin/unlock/lock transitions
+    const events =
+      input.kind === 'heartbeat'
+        ? base.events
+        : [...(base.events ?? []).slice(-119), ev];
+
+    const prevActiveSec = Number.isFinite(base.activeSeconds) ? base.activeSeconds : 0;
+    const next: DailyScreenTimeRecord = {
+      ...base,
+      userName: user.name,
+      designation: user.designation || base.designation,
+      department: user.department || base.department,
+      checkInAt: base.checkInAt || iso,
+      lastSeenAt: iso,
+      activeSeconds: prevActiveSec + delta,
+      unlockCount: base.unlockCount + (input.kind === 'unlock' || input.kind === 'checkin' ? 1 : 0),
+      lockCount: base.lockCount + (input.kind === 'lock' || input.kind === 'signout' ? 1 : 0),
+      qrScanCount: base.qrScanCount + (input.method === 'qr' ? 1 : 0),
+      currentlyLocked:
+        input.kind === 'lock' || input.kind === 'signout'
+          ? true
+          : input.kind === 'unlock' || input.kind === 'checkin' || input.kind === 'heartbeat'
+            ? false
+            : base.currentlyLocked,
+      pageSeconds,
+      events,
+    };
+
+    await writeSetting(key, next, user.id);
+    return next;
+  });
 }
 
 export async function getUserScreenTimeToday(userId: string, dateDubai = dubaiToday()): Promise<DailyScreenTimeRecord | null> {

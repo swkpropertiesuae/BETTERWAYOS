@@ -5,7 +5,9 @@ import { requireSession } from '@/lib/auth/session';
 import { getCapabilitiesForRole } from '@/lib/auth/rbac';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { logAudit } from '@/lib/auth/approvals';
+import { canUserAccessCustomGroup } from '@/lib/chat/groups';
 import type { SessionUser } from '@/lib/domain/types';
+import { TASK_SUPERVISOR_ROLES } from '@/lib/tasks/unified';
 import type { AttachmentItem } from '@/lib/workspace/attachments-types';
 import { canRead, readRecord } from '@/lib/office/store';
 import {
@@ -35,6 +37,7 @@ const CLIENT_VAULT_LEGACY_MIMES = new Set([
 ]);
 
 const OWNER_FAST_TRACK_SCOPE_PREFIXES = ['bulk', 'fast-track', 'executive', 'owner', 'closing', 'commission', 'catalog'];
+const WARNING_UPLOAD_ROLES = new Set(['OWNER', 'OFFICE_ADMIN', 'HR_MANAGER']);
 
 const EXT_TO_MIME: Record<string, string> = {
   pdf: 'application/pdf',
@@ -279,13 +282,9 @@ async function assertScopeAccess(
     return { ok: true };
   }
 
-  // Task scope — verify task membership (uses unified supervisor rule)
+  // Task scope — verify task membership (strictly aligned with TASK_SUPERVISOR_ROLES)
   if (s === 'task') {
-    const isSupervisor =
-      user.role === 'OFFICE_ADMIN' ||
-      user.role === 'TEAM_MANAGER' ||
-      user.role === 'OPERATIONS_MANAGER' ||
-      user.role === 'HR_MANAGER';
+    const isSupervisor = TASK_SUPERVISOR_ROLES.has(user.role);
     if (!isSupervisor) {
       const { data: task } = await db.from('tasks').select('assigned_to,created_by').eq('id', entityId).maybeSingle();
       if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
@@ -300,6 +299,15 @@ async function assertScopeAccess(
     const lower = entityId.toLowerCase();
     if (lower.startsWith('owners-private')) {
       return { error: NextResponse.json({ error: 'OWNER_ONLY: Private owners chat attachment.' }, { status: 403 }) };
+    }
+    if (lower.startsWith('grp_')) {
+      const withoutTs = lower.replace(/-\d{10,16}$/, '');
+      const grpChannel = `grp:${withoutTs.slice(4)}`;
+      const grpAccess = await canUserAccessCustomGroup(grpChannel, { id: user.id, isOwner: user.isOwner });
+      if (!grpAccess.ok) {
+        return { error: NextResponse.json({ error: grpAccess.reason }, { status: 403 }) };
+      }
+      return { ok: true };
     }
     if (lower.startsWith('dm_')) {
       const withoutTs = lower.replace(/-\d{10,16}$/, '');
@@ -355,6 +363,97 @@ function isSafeStoragePathForScope(storagePath: string, scope: string, entityId:
   return pathInBucket.startsWith(expectedPrefix);
 }
 
+function buildAttachmentBinaryResponse(
+  req: Request,
+  buf: Buffer,
+  securityHeaders: Record<string, string>,
+  isInlineMedia: boolean,
+): NextResponse {
+  const total = buf.byteLength;
+  if (!isInlineMedia) {
+    return new NextResponse(new Uint8Array(buf), {
+      status: 200,
+      headers: { ...securityHeaders, 'Content-Length': String(total) },
+    });
+  }
+
+  const rangeHeader = req.headers.get('range');
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+    if (!match || total === 0) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: {
+          ...securityHeaders,
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes */${total}`,
+        },
+      });
+    }
+    const [, startStr, endStr] = match;
+    let start: number;
+    let end: number;
+    if (!startStr && !endStr) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: {
+          ...securityHeaders,
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes */${total}`,
+        },
+      });
+    } else if (!startStr) {
+      const suffix = Number(endStr);
+      if (!Number.isFinite(suffix) || suffix <= 0) {
+        return new NextResponse(null, {
+          status: 416,
+          headers: {
+            ...securityHeaders,
+            'Accept-Ranges': 'bytes',
+            'Content-Range': `bytes */${total}`,
+          },
+        });
+      }
+      start = Math.max(0, total - suffix);
+      end = total - 1;
+    } else {
+      start = Number(startStr);
+      end = endStr ? Math.min(total - 1, Number(endStr)) : total - 1;
+    }
+
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= total || start > end) {
+      return new NextResponse(null, {
+        status: 416,
+        headers: {
+          ...securityHeaders,
+          'Accept-Ranges': 'bytes',
+          'Content-Range': `bytes */${total}`,
+        },
+      });
+    }
+
+    const chunk = buf.subarray(start, end + 1);
+    return new NextResponse(new Uint8Array(chunk), {
+      status: 206,
+      headers: {
+        ...securityHeaders,
+        'Accept-Ranges': 'bytes',
+        'Content-Range': `bytes ${start}-${end}/${total}`,
+        'Content-Length': String(chunk.byteLength),
+      },
+    });
+  }
+
+  return new NextResponse(new Uint8Array(buf), {
+    status: 200,
+    headers: {
+      ...securityHeaders,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': String(total),
+    },
+  });
+}
+
 export async function GET(req: Request) {
   const auth = await requireSession();
   if ('error' in auth) return auth.error;
@@ -392,6 +491,7 @@ export async function GET(req: Request) {
     const allowInline = !download && SAFE_INLINE_MIMES.has(resolvedMime);
     const disposition = allowInline ? 'inline' : 'attachment';
     const responseMime = allowInline ? resolvedMime : 'application/octet-stream';
+    const isInlineMedia = allowInline && (responseMime.startsWith('audio/') || responseMime.startsWith('video/'));
     const securityHeaders = {
       'Content-Type': responseMime,
       'Content-Disposition': `${disposition}; filename="${safeName}"`,
@@ -411,8 +511,8 @@ export async function GET(req: Request) {
       const bucketName = bucketPart === 'privacy-fast-track' ? 'privacy-fast-track' : 'client-vault';
       const { data: blob, error: dlErr } = await db.storage.from(bucketName).download(pathInBucket);
       if (!dlErr && blob) {
-        const buf = await blob.arrayBuffer();
-        return new NextResponse(buf, { status: 200, headers: securityHeaders });
+        const buf = Buffer.from(await blob.arrayBuffer());
+        return buildAttachmentBinaryResponse(req, buf, securityHeaders, isInlineMedia);
       }
     }
 
@@ -420,7 +520,7 @@ export async function GET(req: Request) {
       const match = /^data:([^;]+);base64,([A-Za-z0-9+/=\s]+)$/.exec(target.dataUrl);
       if (match && ALLOWED_UPLOAD_MIMES.has(match[1].toLowerCase())) {
         const buf = Buffer.from(match[2], 'base64');
-        return new NextResponse(buf, { status: 200, headers: securityHeaders });
+        return buildAttachmentBinaryResponse(req, buf, securityHeaders, isInlineMedia);
       }
     }
 
@@ -440,6 +540,13 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const scope = sanitizeSegment(String(formData.get('scope') || 'general'), 'general');
     const entityId = sanitizeSegment(String(formData.get('entityId') || 'default'), 'default');
+
+    if (scope.toLowerCase() === 'office-warning' && !WARNING_UPLOAD_ROLES.has(auth.user.role)) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Only Owners, Office Admin, or HR Manager can upload warning attachments.' },
+        { status: 403 },
+      );
+    }
 
     const db = await getSupabaseAdmin();
     const access = await assertScopeAccess(db, auth.user, scope, entityId);

@@ -1,7 +1,14 @@
+import { resolveAuthorizedChannelRecipients } from '@/lib/chat/access-server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { broadcastLive } from '@/lib/live/broadcast';
 import { dispatchExpoPushToUsers } from '@/lib/notifications/push-dispatch';
-import { chatRecipients, normalizeChannel, pushTitleAndBody, totalUnread, unreadByChannel } from './access';
+import {
+  normalizeChannel,
+  pushTitleAndBody,
+  totalUnread,
+  unreadByChannel,
+} from './access';
+import { listCustomGroups } from './groups';
 import { getChatState } from './state';
 
 interface NewChatMessage {
@@ -49,7 +56,8 @@ export async function notifyNewChatMessage(msg: NewChatMessage): Promise<void> {
       try {
         const db = await getSupabaseAdmin();
         const { data: users } = await db.from('users').select('id,role').eq('active', true);
-        const recipients = chatRecipients(msg.channel, msg.sender_id, (users ?? []) as Array<{ id: string; role: string }>);
+        const activeUsers = (users ?? []) as Array<{ id: string; role: string }>;
+        const recipients = await resolveAuthorizedChannelRecipients(msg.channel, msg.sender_id, activeUsers);
         // Instant refresh for everyone with the app open (muted or not), including the sender's other devices.
         const livePingPromise = broadcastLive([...recipients, msg.sender_id], 'chat', {
           channel: msg.channel,
@@ -61,16 +69,18 @@ export async function notifyNewChatMessage(msg: NewChatMessage): Promise<void> {
           return;
         }
 
-        const [{ data: recent }] = await Promise.all([
+        const [{ data: recent }, allGroups] = await Promise.all([
           db
             .from('chat_messages')
             .select('channel,sender_id,created_at')
             .order('created_at', { ascending: false })
             .limit(500),
+          listCustomGroups().catch(() => []),
           livePingPromise,
         ]);
         const rows = (recent ?? []) as Array<{ channel: string; sender_id: string; created_at: string }>;
-        const roleOf = new Map((users ?? []).map((u: { id: string; role: string }) => [u.id, u.role]));
+        const roleOf = new Map(activeUsers.map((u) => [u.id, u.role]));
+        const groupMap = new Map(allGroups.map((g) => [g.id.toLowerCase(), g]));
 
         const targets: string[] = [];
         const badgeByUser: Record<string, number> = {};
@@ -79,8 +89,15 @@ export async function notifyNewChatMessage(msg: NewChatMessage): Promise<void> {
             const state = await getChatState(uid);
             if (state.muted.includes(msg.channel)) return;
             targets.push(uid);
+            const isOwner = roleOf.get(uid) === 'OWNER';
+            const visibleForUid = rows.filter((row) => {
+              const ch = normalizeChannel(row.channel || 'general');
+              if (!ch.startsWith('grp:')) return true;
+              const grp = groupMap.get(ch);
+              return Boolean(grp && (isOwner || grp.createdBy === uid || grp.memberIds.includes(uid)));
+            });
             badgeByUser[uid] = totalUnread(
-              unreadByChannel(rows, { id: uid, isOwner: roleOf.get(uid) === 'OWNER' }, state),
+              unreadByChannel(visibleForUid, { id: uid, isOwner }, state),
               state.muted,
             );
           }),
@@ -89,7 +106,9 @@ export async function notifyNewChatMessage(msg: NewChatMessage): Promise<void> {
 
         const hasFiles = Array.isArray(msg.metadata?.attachments) && msg.metadata!.attachments!.length > 0;
         const text = msg.body === 'Shared attachment(s)' && hasFiles ? '📎 Attachment' : msg.body;
-        const { title, body } = pushTitleAndBody(msg.channel, msg.sender_name, text);
+        const grpInfo = groupMap.get(normalizeChannel(msg.channel));
+        const { title: baseTitle, body } = pushTitleAndBody(msg.channel, msg.sender_name, text);
+        const title = grpInfo?.name || baseTitle;
         const urgent = msg.message_kind === 'ALERT' || msg.message_kind === 'SOS';
         const webHref = insideWebHref(msg.channel, msg.sender_id);
         const trimmedBody = body.length > 220 ? `${body.slice(0, 217)}…` : body;

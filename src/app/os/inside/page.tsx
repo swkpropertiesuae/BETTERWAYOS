@@ -238,39 +238,37 @@ function BetterwayInsideInner() {
   }, [user?.id]);
 
   const togglePinThread = (id: string) => {
-    setPinnedThreads((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev];
-      if (user?.id) {
-        try {
-          window.localStorage.setItem(`bw_inside_pins_v1:${user.id}`, JSON.stringify(next));
-        } catch {
-          /* ignore */
-        }
+    const next = pinnedThreads.includes(id)
+      ? pinnedThreads.filter((x) => x !== id)
+      : [id, ...pinnedThreads];
+    setPinnedThreads(next);
+    if (user?.id) {
+      try {
+        window.localStorage.setItem(`bw_inside_pins_v1:${user.id}`, JSON.stringify(next));
+      } catch {
+        /* ignore */
       }
-      return next;
-    });
+    }
   };
 
   const toggleMuteThread = (id: string) => {
-    setMutedThreads((prev) => {
-      const muted = !prev.includes(id);
-      const next = muted ? [...prev, id] : prev.filter((x) => x !== id);
-      if (user?.id) {
-        try {
-          window.localStorage.setItem(`bw_inside_mutes_v1:${user.id}`, JSON.stringify(next));
-        } catch {
-          /* ignore */
-        }
+    const muted = !mutedThreads.includes(id);
+    const next = muted ? [...mutedThreads, id] : mutedThreads.filter((x) => x !== id);
+    setMutedThreads(next);
+    if (user?.id) {
+      try {
+        window.localStorage.setItem(`bw_inside_mutes_v1:${user.id}`, JSON.stringify(next));
+      } catch {
+        /* ignore */
       }
-      void fetch('/api/v1/chat/state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel: id, muted }),
-      })
-        .then(() => emitInsideSummaryRefresh())
-        .catch(() => {});
-      return next;
-    });
+    }
+    void fetch('/api/v1/chat/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channel: id, muted }),
+    })
+      .then(() => emitInsideSummaryRefresh())
+      .catch(() => {});
   };
 
   const loadThread = useCallback(async (ch: string, signal?: AbortSignal) => {
@@ -364,8 +362,8 @@ function BetterwayInsideInner() {
     text: string;
     messageKind?: 'TEXT' | 'ALERT';
     metadata?: Record<string, unknown>;
-  }) => {
-    if (!payload.text.trim()) return;
+  }): Promise<boolean> => {
+    if (!payload.text.trim()) return false;
     setSending(true);
     try {
       const meta = {
@@ -385,13 +383,17 @@ function BetterwayInsideInner() {
       if (!r.ok) {
         const err = await r.json().catch(() => ({}));
         toast(err.error || 'Could not send message', 'err');
-        return;
+        return false;
       }
       setBody('');
       setReplyTo(null);
       setShowEmojiBar(false);
       await loadThread(activeThread);
       emitInsideSummaryRefresh();
+      return true;
+    } catch {
+      toast('Network error while sending message', 'err');
+      return false;
     } finally {
       setSending(false);
     }
@@ -411,37 +413,39 @@ function BetterwayInsideInner() {
     }
     const textToSend =
       body.trim() || `Shared ${uploaded.length} attachment${uploaded.length > 1 ? 's' : ''}: ${uploaded.map((u) => u.name).join(', ')}`;
-    await postMessage({
+    const sent = await postMessage({
       text: textToSend,
       metadata: uploaded.length > 0 ? { attachments: uploaded } : undefined,
     });
-    setChatFiles([]);
+    if (sent) setChatFiles([]);
   };
 
   const handleShareLocation = () => {
-    const sendPin = (lat: number, lng: number, label: string) => {
+    const sendPin = async (lat: number, lng: number, label: string) => {
       const mapsLink = `https://maps.google.com/?q=${lat},${lng}`;
-      void postMessage({
+      const sent = await postMessage({
         text: `Shared live location: ${label} (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
         metadata: { cardType: 'LOCATION', lat, lng, mapsLink },
       });
-      toast('Live location pin posted to Betterway Inside');
+      if (sent) {
+        toast('Live location pin posted to Betterway Inside');
+      }
     };
 
     if (typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (pos) => sendPin(pos.coords.latitude, pos.coords.longitude, 'Live Dubai Field GPS'),
-        () => sendPin(25.2367, 55.3112, 'Betterway HQ · Al Nasr Plaza, Oud Metha'),
+        (pos) => void sendPin(pos.coords.latitude, pos.coords.longitude, 'Live Dubai Field GPS'),
+        () => void sendPin(25.2367, 55.3112, 'Betterway HQ · Oud Metha / Umm Hurair 2'),
         { timeout: 4000 },
       );
     } else {
-      sendPin(25.2367, 55.3112, 'Betterway HQ · Al Nasr Plaza, Oud Metha');
+      void sendPin(25.2367, 55.3112, 'Betterway HQ · Oud Metha / Umm Hurair 2');
     }
   };
 
   const handleShareCaseCard = async (e: React.FormEvent) => {
     e.preventDefault();
-    await postMessage({
+    const sent = await postMessage({
       text: `${caseDraft.caseCode} · ${caseDraft.bankName} · ${caseDraft.loanAmount} — ${caseDraft.note}`,
       metadata: {
         cardType: 'CASE_CARD',
@@ -450,8 +454,10 @@ function BetterwayInsideInner() {
         loanAmount: caseDraft.loanAmount,
       },
     });
-    setShowCaseComposer(false);
-    toast(`Posted Mortgage Case Card ${caseDraft.caseCode}`);
+    if (sent) {
+      setShowCaseComposer(false);
+      toast(`Posted Mortgage Case Card ${caseDraft.caseCode}`);
+    }
   };
 
   const toggleReaction = async (messageId: string, emoji: string) => {
