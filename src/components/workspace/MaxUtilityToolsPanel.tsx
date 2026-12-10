@@ -629,7 +629,7 @@ export function UaeFinancialAndOpsTools({ onToast }: { onToast: (msg: string, ki
                 <a
                   href={waLink}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener noreferrer"
                   className="bw-btn bw-btn-primary !min-h-8 !text-xs no-underline"
                 >
                   <MessageCircle size={13} /> Open WhatsApp Chat

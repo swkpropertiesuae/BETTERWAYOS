@@ -12,8 +12,8 @@
 4. **Transport & Browser Hardening:** `next.config.ts` enforces HSTS, strict Content-Security-Policy, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `poweredByHeader: false`. File attachment downloads enforce allowlisted extensions, `Content-Disposition: attachment`, and `CSP: default-src 'none'; sandbox`.
 5. **UAE PDPL Privacy & PII Shield:** Client phone numbers are masked server-side by role (`src/lib/auth/masking.ts`) with audited unmasking (`/api/v1/crm/unmask`). External AI reasoning passes through `scrubPiiForLlm()` (stripping Emirates IDs, IBANs, phone numbers, card numbers, emails, and passports).
 6. **Webhook & Cron Authentication:** `/api/v1/intake/leads`, `/api/v1/intake/applications`, `/api/v1/partner-portal/register`, `/api/v1/intake/whatsapp` and `/api/v1/attendance/hikvision` enforce timing-safe HMAC verification and fail closed in production when secrets are unset. Visitor IPs relayed by the website are trusted only with a valid five-minute signature. `/api/v1/utilities/daily-backup` requires a cryptographically verified `CRON_SECRET` Bearer token.
-7. **Reception Attendance Anti-Spoofing:** 20-second rotating HMAC QR tokens reject replayed and future buckets, paired with trusted-proxy IP extraction, strict IPv4 CIDR validation, and GPS geofence checks.
-8. **Client and partner portals:** clients see only their own case through `sanitizeCaseLoginForClient` (no staff notes, storage paths or rates); partner agents see only referral first names, stages and commission status. Client files are checked (size, extension, MIME type, file signature), stored in the private `client-vault` bucket and opened by staff through short-lived signed links. Portal references end in six random characters from a 31-letter alphabet (older four-digit references stay valid); sign-in locks a reference after 5 failures and an address after 15 failures in 15 minutes. See [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md).
+7. **Reception Attendance Anti-Spoofing:** 20-second rotating HMAC QR tokens reject replayed and future buckets, paired with trusted-proxy IP extraction, strict IPv4 CIDR validation, and GPS geofence checks. For strict Wi-Fi check-in enforcement, pin the office's static public IPv4/CIDR in Company Settings so client-asserted LAN details cannot stand in for the office network.
+8. **Client and partner portals:** clients see only their own case through `sanitizeCaseLoginForClient` (no staff notes, storage paths or rates); partner agents see only referral first names, stages and commission status. Client files are checked (size, extension allowlist, MIME type, file signature), stored in the private `client-vault` bucket and opened by staff through short-lived signed links (`download: true`), with orphan object cleanup on persistence failure. Portal references end in six random characters from a 31-letter alphabet (older four-digit references stay valid); sign-in locks a reference after 5 failures and an address after 15 failures in 15 minutes. See [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md).
 9. **Append-Only Audit Trail:** Migration `008_security_hardening.sql` installs `BEFORE UPDATE` and `BEFORE DELETE` triggers on `public.audit_events` to guarantee immutability.
 
 ## Production Deployment Checklist
@@ -21,7 +21,7 @@
 - Set `SUPABASE_SERVICE_ROLE_KEY` so client document storage works.
 - Configure `BW_WEBSITE_URL` and `NEXT_PUBLIC_APP_URL` to exact production HTTPS origins.
 - Set unique staff passwords in Supabase and ensure `BW_ENABLE_DEMO_SWITCHER` is unset in production.
-- Apply all SQL migrations (`001` through `010`) to Supabase Postgres.
+- Apply all SQL migrations (`001` through `013`) to Supabase Postgres.
 - Configure GitHub Actions signing secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) before publishing mobile releases.
 
 ## Reporting a problem

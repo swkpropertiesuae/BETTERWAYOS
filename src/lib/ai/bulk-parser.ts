@@ -20,6 +20,45 @@ export function normalizePhone(raw: string): string {
   return String(raw || '').trim();
 }
 
+function splitBulkLeadFields(line: string): string[] {
+  // Use RFC-4180 quote-aware CSV parsing when the line contains quotes or commas without pipes/tabs/semicolons.
+  if (line.includes('"') || (line.includes(',') && !/[\t|;]/.test(line))) {
+    const out: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          cur += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        const trimmed = cur.trim();
+        if (trimmed) out.push(trimmed);
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    const last = cur.trim();
+    if (last) out.push(last);
+    return out;
+  }
+  return line
+    .split(/[,\t|;]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
 export function parseBulkLeadText(rawText: string, existingPhones: string[] = []): {
   items: ParsedBulkLead[];
   duplicatesSkipped: number;
@@ -45,10 +84,7 @@ export function parseBulkLeadText(rawText: string, existingPhones: string[] = []
     // Skip obvious CSV headers
     if (/^(name|client|borrower|contact)\b/i.test(line) && /phone|mobile/i.test(line)) continue;
 
-    const parts = line
-      .split(/[,\t|;]+/)
-      .map((p) => p.trim())
-      .filter(Boolean);
+    const parts = splitBulkLeadFields(line);
 
     const emailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     const numParts = parts.filter((p) => /^(?:AED\s*)?[\d,.]+(?:[mMkK])?$/i.test(p));

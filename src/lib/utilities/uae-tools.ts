@@ -160,8 +160,9 @@ function intToEnglish(num: number): string {
 /** Formats AED amount into formal English Manager's Cheque / Invoice words & Arabic summary. */
 export function aedAmountToWords(amount: number): { english: string; arabicSummary: string } {
   const safe = Number.isFinite(amount) && amount >= 0 ? Math.min(amount, 999_999_999_999.99) : 0;
-  const dirhams = Math.floor(safe);
-  const fils = Math.round((safe - dirhams) * 100);
+  const totalFils = Math.round(safe * 100);
+  const dirhams = Math.floor(totalFils / 100);
+  const fils = totalFils % 100;
   const dWords = `${intToEnglish(dirhams)} UAE ${dirhams === 1 ? 'Dirham' : 'Dirhams'}`;
   const fWords = fils > 0 ? ` and ${intToEnglish(fils)} ${fils === 1 ? 'Fils' : 'Fils'}` : '';
   const english = `${dWords}${fWords} Only`;
@@ -177,14 +178,19 @@ export interface UaeMilestoneDate {
   dayName: string;
 }
 
-/** Adds UAE working days (Mon–Fri, skipping Saturday & Sunday federal weekend). */
+/** Adds UAE working days (Mon–Fri, skipping Saturday & Sunday federal weekend) using pure UTC calendar math. */
 export function addUaeBusinessDays(startIso: string, days: number): Date {
-  const d = new Date(`${startIso}T09:00:00+04:00`);
-  if (Number.isNaN(d.getTime())) return new Date();
+  const m = String(startIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const baseMs = m
+    ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 5, 0, 0) // 09:00 GST (UTC+4)
+    : Date.parse(`${startIso}T09:00:00+04:00`);
+  if (!Number.isFinite(baseMs)) return new Date();
+  const d = new Date(baseMs);
+  const targetDays = Number.isFinite(days) ? Math.min(3650, Math.max(0, Math.floor(days))) : 0;
   let added = 0;
-  while (added < days) {
-    d.setDate(d.getDate() + 1);
-    const dow = d.getDay();
+  while (added < targetDays) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const dow = d.getUTCDay();
     if (dow !== 0 && dow !== 6) added++;
   }
   return d;
@@ -231,6 +237,7 @@ export const AED_FX_RATES: Record<string, { name: string; perAed: number }> = {
 };
 
 export function convertCurrency(amount: number, from: string, to: string): number {
+  if (!Number.isFinite(amount)) return 0;
   const f = AED_FX_RATES[from]?.perAed ?? 1;
   const t = AED_FX_RATES[to]?.perAed ?? 1;
   const inAed = amount / f;
@@ -254,15 +261,45 @@ export function generateSecureClientPassword(length = 12): string {
   return Array.from(arr, (n) => chars[n % chars.length]).join('');
 }
 
+function parseCsvRow(line: string): string[] {
+  const cols: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      cols.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cols.push(cur.trim());
+  return cols;
+}
+
 export function parseCsvToJson(csvText: string): Array<Record<string, string>> {
-  const lines = csvText
+  const lines = String(csvText || '')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return [];
-  const headers = lines[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+  const headers = parseCsvRow(lines[0]);
   return lines.slice(1).map((line) => {
-    const vals = line.split(',').map((v) => v.trim().replace(/^"|"$/g, ''));
+    const vals = parseCsvRow(line);
     const row: Record<string, string> = {};
     headers.forEach((h, i) => {
       row[h || `col_${i + 1}`] = vals[i] ?? '';

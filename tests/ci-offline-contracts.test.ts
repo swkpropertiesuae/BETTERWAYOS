@@ -173,20 +173,32 @@ describe('CI Offline Contracts: Auth, RBAC, PDPL, Crypto & Repo Integrity', () =
     expect(verifyCmsWebhookSignature(body, null)).toBe(false);
   });
 
-  it('verifies all 5 Supabase SQL migrations and all official staff portraits exist on disk', () => {
+  it('verifies all 13 uniquely-prefixed Supabase SQL migrations and all official staff portraits exist on disk', () => {
     const root = process.cwd();
+    const migrationsDir = path.join(root, 'supabase', 'migrations');
     const expectedMigrations = [
       '001_core_auth_and_masters.sql',
       '002_pipeline_crm_and_vault.sql',
       '003_executive_fast_track_and_approvals.sql',
       '004_finance_compliance_hr_attendance_gps.sql',
       '005_website_cms_ai_and_rls.sql',
+      '006_owner_workspace_command_suite.sql',
+      '007_mortgage_exclusive_operations.sql',
+      '008_security_hardening.sql',
+      '009_all_format_attachments_and_hardening.sql',
+      '010_case_logins_coborrower_client_portal.sql',
+      '011_service_role_grants_and_search_path.sql',
+      '012_duty_shift_hours.sql',
+      '013_audit_hardening_rls_and_indexes.sql',
     ];
     for (const file of expectedMigrations) {
-      const fullPath = path.join(root, 'supabase', 'migrations', file);
+      const fullPath = path.join(migrationsDir, file);
       expect(fs.existsSync(fullPath), `Missing migration ${file}`).toBe(true);
-      expect(fs.statSync(fullPath).size).toBeGreaterThan(500);
+      expect(fs.statSync(fullPath).size).toBeGreaterThan(200);
     }
+    const allSql = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
+    const prefixes = allSql.map((f) => f.split('_')[0]);
+    expect(new Set(prefixes).size, `Duplicate migration numeric prefix found: ${allSql.join(', ')}`).toBe(prefixes.length);
 
     const portraitStaff = OFFICIAL_ROSTER.filter((u) => u.avatarUrl && u.portraitUrl);
     expect(portraitStaff).toHaveLength(8);

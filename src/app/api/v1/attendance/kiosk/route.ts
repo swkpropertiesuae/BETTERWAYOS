@@ -24,6 +24,7 @@ import {
 } from '@/lib/security/login-lockout-shared';
 import { clampString, extractTrustedClientIp } from '@/lib/security/guards';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 
 export const dynamic = 'force-dynamic';
@@ -64,7 +65,7 @@ async function loadPublicBranchInfo() {
     shift_end_gst: OFFICIAL_OFFICE_WIFI.shiftEndGst,
     grace_minutes: OFFICIAL_OFFICE_WIFI.graceMinutes,
   };
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (!usesSharedDatabase()) {
     return fallback;
   }
   try {
@@ -87,7 +88,7 @@ async function loadPublicBranchInfo() {
 }
 
 async function loadKioskTodayEvents(today: string) {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (!usesSharedDatabase()) {
     return [];
   }
   try {

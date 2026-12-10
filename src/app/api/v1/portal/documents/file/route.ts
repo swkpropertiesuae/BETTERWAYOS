@@ -5,6 +5,7 @@ import {
   MAX_CLIENT_FILE_BYTES,
   clientFileStoragePath,
   isDocumentStorageConfigured,
+  removeClientFile,
   storeClientFile,
   validateClientFile,
 } from '@/lib/case-logins/client-files';
@@ -43,6 +44,7 @@ export async function POST(req: Request) {
   const problem = validateClientFile(fileName, file.type, bytes);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
+  let storedPath: string | null = null;
   try {
     // Check the slot belongs to this client before storing anything.
     const path = clientFileStoragePath(session.caseLoginId, docId, fileName);
@@ -52,6 +54,7 @@ export async function POST(req: Request) {
     if (slot.status === 'verified') return NextResponse.json({ error: 'This document is already verified.' }, { status: 409 });
 
     await storeClientFile(path, bytes, file.type);
+    storedPath = path;
     const application = await uploadDocumentFromClientPortal(session, {
       docId,
       fileName,
@@ -61,6 +64,9 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ ok: true, application });
   } catch (err) {
+    if (storedPath) {
+      await removeClientFile(storedPath);
+    }
     const msg = err instanceof Error ? err.message : 'Upload failed';
     const status = caseLoginErrorStatus(msg);
     return NextResponse.json({ error: status === 500 ? 'Upload failed. Please try again.' : msg.replace(/^[A-Z_]+:\s*/, '') }, { status: status === 500 ? 502 : status });

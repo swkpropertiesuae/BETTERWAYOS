@@ -24,7 +24,9 @@ import { checkRateLimit, clampString, extractTrustedClientIp, timingSafeStringEq
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const release = await getLatestMobileRelease(url.searchParams.get('refresh') === '1');
+    const release = await getLatestMobileRelease(
+      url.searchParams.get('refresh') === '1' && Boolean(await getCurrentSessionUser()),
+    );
     return NextResponse.json({
       ok: true,
       release,

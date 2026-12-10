@@ -823,7 +823,7 @@ export default function EmployeesPage() {
               <tr className="bg-[var(--bw-panel)] text-white text-[10px] uppercase">
                 <th className="py-2.5 px-3 text-start">Employee</th>
                 {visaC.show('eid') && <th className="py-2.5 px-3 text-start">Emirates ID</th>}
-                {visaC.show('visa') && <th className="py-2.5 px-3 text-start">Residence Visa No.</th>}
+                {visaC.show('visa') && <th className="py-2.5 px-3 text-start">Residence Visa / MOHRE Card</th>}
                 {visaC.show('validity') && <th className="py-2.5 px-3 text-start">Validity</th>}
                 <th className="py-2.5 px-3 text-start">Status</th>
                 <ExtraTh c={visaC} className="py-2.5 px-3 text-start" />
@@ -845,7 +845,15 @@ export default function EmployeesPage() {
                       <span className="text-[var(--bw-muted)] font-normal">({staffMatch?.emp_code || 'Staff'})</span>
                     </td>
                     {visaC.show('eid') && <td className="py-2.5 px-3 font-mono-num">{comp.emirates_id_no ? String(comp.emirates_id_no) : 'On File'}</td>}
-                    {visaC.show('visa') && <td className="py-2.5 px-3 font-mono-num">{comp.mohre_labour_card ? String(comp.mohre_labour_card) : 'On File'}</td>}
+                    {visaC.show('visa') && (
+                      <td className="py-2.5 px-3 font-mono-num">
+                        {comp.visa_number
+                          ? String(comp.visa_number)
+                          : comp.mohre_labour_card
+                            ? String(comp.mohre_labour_card)
+                            : 'On File'}
+                      </td>
+                    )}
                     {visaC.show('validity') && <td className="py-2.5 px-3 font-mono-num">EID: {eidExp} · Visa: {visaExp}</td>}
                     <td className="py-2.5 px-3">
                       <StatusPill label={expSoon ? 'Renew <60d' : 'Active'} tone={expSoon ? 'gold' : 'emerald'} />
@@ -883,7 +891,7 @@ export default function EmployeesPage() {
           </div>
           <div className="grid sm:grid-cols-3 gap-3">
             <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">Pay Period</div><div className="font-mono-num text-lg font-extrabold" suppressHydrationWarning>{activeWpsMonth || '—'}</div></div>
-            <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">Active Payroll Seats</div><div className="font-mono-num text-lg font-extrabold">{hr?.staff.length ?? 9} Staff</div></div>
+            <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">Active Payroll Seats</div><div className="font-mono-num text-lg font-extrabold">{hr?.staff.length ?? 0} Staff</div></div>
             <div className="p-4 rounded-xl bg-[var(--bw-soft)] border border-[var(--bw-line)]"><div className="text-[10px] uppercase text-[var(--bw-muted)] font-bold">WPS Compliance</div><div className="font-mono-num text-lg font-extrabold text-[var(--bw-primary)]">MOHRE Ready</div></div>
           </div>
         </div>

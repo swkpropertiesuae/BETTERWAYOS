@@ -58,12 +58,28 @@ function apnsAuth(): string | null {
 }
 
 function sendApns(token: string, payload: object): Promise<number> {
-  const auth = apnsAuth();
+  let auth: string | null = null;
+  try {
+    auth = apnsAuth();
+  } catch {
+    return Promise.resolve(0);
+  }
   const topic = `${process.env.APNS_BUNDLE_ID || 'com.betterwaymortgages.os'}.voip`;
   if (!auth) return Promise.resolve(0);
   const host = process.env.APNS_SANDBOX === '1' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
-  return new Promise((resolve) => {
+  return new Promise((resolveRaw) => {
+    let settled = false;
     const client = http2.connect(host);
+    const resolve = (n: number) => {
+      if (settled) return;
+      settled = true;
+      try {
+        client.close();
+      } catch {
+        /* already closed */
+      }
+      resolveRaw(n);
+    };
     client.on('error', () => resolve(0));
     const req = client.request({
       ':method': 'POST',
@@ -84,7 +100,10 @@ function sendApns(token: string, payload: object): Promise<number> {
       client.close();
       resolve(0);
     });
-    req.setTimeout(8_000, () => req.close());
+    req.setTimeout(8_000, () => {
+      req.close();
+      resolve(0);
+    });
     req.resume();
     req.end(JSON.stringify(payload));
   });

@@ -6,9 +6,9 @@ import {
   markCorporateNotificationsReadForUser,
 } from '@/lib/case-logins/store';
 import { getDemoNotifications, isDemoSandboxUser } from '@/lib/demo/demo-sandbox';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 
-const isSupabaseConfigured = () =>
-  Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+const isSupabaseConfigured = usesSharedDatabase;
 
 export async function GET() {
   const auth = await requireSession();

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { attachSessionCookie, signSessionToken } from '@/lib/auth/session';
 import { OFFICIAL_ROSTER, toSessionUser } from '@/lib/domain/staff';
 import { logAudit } from '@/lib/auth/approvals';
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
     const email = String(body.email || '').trim().toLowerCase().slice(0, 160);
     if (!email) return NextResponse.json({ error: 'Email is required.' }, { status: 400 });
 
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) {
+    if (!usesSharedDatabase()) {
       const seed = OFFICIAL_ROSTER.find((s) => s.email.toLowerCase() === email);
       if (!seed) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
       const sessionUser = toSessionUser({

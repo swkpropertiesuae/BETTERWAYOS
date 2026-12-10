@@ -65,6 +65,11 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/*.apk --clobber
+            # Prune stale APK assets from earlier versions so the download portal never serves an old build.
+            KEEP="$(basename out/*.apk)"
+            gh release view "$TAG" --json assets --jq '.assets[].name' | grep -i '\.apk$' | grep -vxF "$KEEP" | while read -r OLD; do
+              gh release delete-asset "$TAG" "$OLD" --yes || true
+            done
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --target "${GITHUB_SHA}"
           else
             gh release create "$TAG" out/*.apk --title "$TITLE" --notes "$NOTES" --target "${GITHUB_SHA}" --latest=false

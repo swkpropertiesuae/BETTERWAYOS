@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireSession } from '@/lib/auth/session';
 import { BETTERWAY_WEBSITE_CORP_DATA, OFFICIAL_ROSTER } from '@/lib/domain/staff';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { logAudit } from '@/lib/auth/approvals';
 
 /**
@@ -22,7 +23,7 @@ export async function POST() {
   let updatedUsers = 0;
   let updatedWebsiteSync = 0;
 
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (usesSharedDatabase()) {
     try {
       const db = await getSupabaseAdmin();
       for (const s of OFFICIAL_ROSTER) {

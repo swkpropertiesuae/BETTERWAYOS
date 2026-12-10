@@ -171,10 +171,10 @@ export default function PipelinePage() {
       {!isDealSeparatePage && (
       <>
       <PageHeader
-        eyebrow="Corporate Mortgage Pipeline · Team Manager → Operations Manager (Elton) → Bank Login via Mail → Owner Intelligence"
+        eyebrow="Corporate Mortgage Pipeline · Team Manager → Operations Manager → Bank Login via Mail → Owner Intelligence"
         title="12-Step Mortgage"
         accent="Pipeline"
-        subtitle="Team Manager opens Case Logins & alerts Operations Manager (Elton); Ops verifies the Information Sheet, emails Bank Logins under the exact same Case Ref #, and manages all Bank Reverts inside the platform."
+        subtitle="Team Manager opens Case Logins & alerts Operations Manager; Ops verifies the Information Sheet, emails Bank Logins under the exact same Case Ref #, and manages all Bank Reverts inside the platform."
         actions={
           <>
             <FormCustomiser form="page:pipeline_cases" builtIns={PIPELINE_BUILTINS} />

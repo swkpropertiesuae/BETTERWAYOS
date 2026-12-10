@@ -70,6 +70,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Install & generate native Android project
         working-directory: mobile
         env:
@@ -94,7 +95,7 @@ jobs:
             echo "::warning::ANDROID_KEYSTORE_BASE64 not set: release is signed with the debug key (sideload preview only, not Play Store)."
           fi
           # Expo's generated gradle.properties caps the heap at 2 GB; bundleRelease ran out of it ("Java heap space").
-          ./gradlew assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
+          ./gradlew assembleRelease bundleRelease --no-daemon -Porg.gradle.java.installations.auto-download=false -Dorg.gradle.java.installations.auto-download=false -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.apk"
           cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/out/Betterway-Mortgages-Android-v${APP_VERSION}.aab"

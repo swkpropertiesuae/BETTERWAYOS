@@ -635,7 +635,7 @@ export default function MeetingsPage() {
             <a
               href={connectors.googleMeetDefaultUrl || 'https://meet.google.com/new'}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="bw-btn bw-btn-outline no-underline"
             >
               <Globe size={14} /> Google Meet <ExternalLink size={12} />
@@ -643,7 +643,7 @@ export default function MeetingsPage() {
             <a
               href={connectors.zoomPersonalRoomUrl || 'https://zoom.us/start/videomeeting'}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="bw-btn bw-btn-outline no-underline"
             >
               <Video size={14} /> Zoom <ExternalLink size={12} />
@@ -1141,7 +1141,7 @@ export default function MeetingsPage() {
             <a
               href={gmeetDraft || 'https://meet.google.com/new'}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="w-full bw-btn bw-btn-outline no-underline"
             >
               <ExternalLink size={13} /> Open Instant Google Meet
@@ -1180,7 +1180,7 @@ export default function MeetingsPage() {
             <a
               href={zoomUrlDraft || 'https://zoom.us/start/videomeeting'}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="w-full bw-btn bw-btn-outline no-underline"
             >
               <ExternalLink size={13} /> Launch Zoom Meeting

@@ -1905,7 +1905,7 @@ async function updateCaseLoginByStaffUnlocked(
     const ccEmails = Array.from(
       new Set(
         [
-          ...(patch.bankLoginViaMail.ccEmails ?? []),
+          ...(patch.bankLoginViaMail.ccEmails ?? []).slice(0, 10),
           CORPORATE_PIPELINE_DESKS.teamManagerEmail,
           ...CORPORATE_PIPELINE_DESKS.owners.map((o) => o.email),
         ]
@@ -2118,7 +2118,7 @@ async function updateCaseLoginByStaffUnlocked(
     const ccEmails = Array.from(
       new Set(
         [
-          ...(patch.replyBankMail.ccEmails ?? []),
+          ...(patch.replyBankMail.ccEmails ?? []).slice(0, 10),
           CORPORATE_PIPELINE_DESKS.teamManagerEmail,
           ...CORPORATE_PIPELINE_DESKS.owners.map((o) => o.email),
         ]

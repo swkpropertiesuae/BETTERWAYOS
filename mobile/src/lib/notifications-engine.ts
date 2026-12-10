@@ -45,7 +45,7 @@ export const NOTIFICATION_CHANNELS: readonly {
   {
     id: 'case-handoffs',
     name: 'Case Logins & Bank Progress',
-    description: 'Team Manager handoffs, Elton bank submissions, valuations, FOLs',
+    description: 'Team Manager handoffs, Operations bank submissions, valuations, FOLs',
     importance: AndroidImportance.HIGH,
     lightColor: '#0E6954',
     vibrationPattern: [0, 160],
@@ -90,7 +90,7 @@ const seenNotificationIds = new Set<string>();
 const seenChatMessageByChannel = new Map<string, string>();
 let initialSyncDone = false;
 
-/** Maps web OS hrefs (/os/coordinator, /os/approvals, /os/inside?tab=..., etc.) to native Expo Router paths. */
+/** Maps web OS hrefs (/os/coordinator, /os/approvals, /inside?group=..., /os/inside?tab=..., etc.) to native Expo Router paths. */
 export function mapWebHrefToNativeRoute(href: string | undefined | null, currentUserId?: string): string {
   const clean = String(href || '').trim();
   if (!clean) return '/notifications';
@@ -104,10 +104,20 @@ export function mapWebHrefToNativeRoute(href: string | undefined | null, current
   }
   if (clean.startsWith('/check-in') || clean.startsWith('/os/qr-scanner')) return '/check-in';
   if (clean.startsWith('/day-close') || clean.startsWith('/os/attendance')) return '/day-close';
-  if (clean.startsWith('/os/inside') || clean.startsWith('/os/messages') || clean.startsWith('/inbox')) {
+  if (
+    clean.startsWith('/inside') ||
+    clean.startsWith('/os/inside') ||
+    clean.startsWith('/os/messages') ||
+    clean.startsWith('/inbox')
+  ) {
     const queryIdx = clean.indexOf('?');
     if (queryIdx >= 0) {
       const params = new URLSearchParams(clean.slice(queryIdx + 1));
+      const group = params.get('group');
+      if (group) {
+        const grpId = group.startsWith('grp:') ? group : `grp:${group}`;
+        return `/thread/${encodeURIComponent(grpId)}`;
+      }
       const tab = params.get('tab');
       if (tab) return `/thread/${encodeURIComponent(tab)}`;
       const dm = params.get('dm');

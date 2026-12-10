@@ -79,8 +79,12 @@ beforeAll(() => {
   process.env.BW_TEST_SHARED_LOCK = 'true';
 });
 afterAll(() => {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = savedEnv.url;
-  process.env.BW_TEST_SHARED_LOCK = savedEnv.lock;
+  const restore = (k: string, v: string | undefined) => {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  };
+  restore('NEXT_PUBLIC_SUPABASE_URL', savedEnv.url);
+  restore('BW_TEST_SHARED_LOCK', savedEnv.lock);
 });
 
 describe('shared data across server instances', () => {

@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- the CSV export link downloads a file, it is not a page */
 
 import { loadHeaderLinePrefs } from '@/lib/workspace/exporters';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -289,14 +289,19 @@ export function StaffHrMasterClient() {
     [data, selectedId],
   );
 
+  const lastSyncedSelectedKeyRef = useRef<string>('');
   useEffect(() => {
     if (!selected) {
+      lastSyncedSelectedKeyRef.current = '';
       setDraft(null);
       return;
     }
+    const key = `${selected.id}:${selected.updatedAt ?? ''}`;
+    if (key === lastSyncedSelectedKeyRef.current) return;
+    lastSyncedSelectedKeyRef.current = key;
     setDraft(selected);
     setAccessDraft({ ...selected.effectivePermissions });
-  }, [selected?.id, selected?.updatedAt]);
+  }, [selected]);
 
   const departments = useMemo(() => {
     const set = new Set((data?.staff ?? []).map((s) => s.department).filter(Boolean));

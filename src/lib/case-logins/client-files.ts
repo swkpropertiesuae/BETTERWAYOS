@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { isAllowedUploadFileName } from '@/lib/security/guards';
 
 /** Private Supabase Storage bucket that already holds case documents. */
@@ -17,18 +18,26 @@ const ALLOWED_MIME = new Set([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
 
+const ALLOWED_CLIENT_FILE_EXT = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'doc', 'docx', 'xls', 'xlsx']);
+
 export function isDocumentStorageConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  try {
+    return usesSharedDatabase();
+  } catch {
+    return false;
+  }
 }
 
 /** Checks size, name and type, and the file's first bytes for PDF and images, so a renamed executable is refused. */
 export function validateClientFile(name: string, type: string, bytes: Uint8Array): string | null {
   if (bytes.byteLength === 0) return 'The file is empty.';
   if (bytes.byteLength > MAX_CLIENT_FILE_BYTES) return 'Files must be 10 MB or smaller.';
-  if (!isAllowedUploadFileName(name)) return 'Upload a PDF, JPG, PNG, WEBP, Word or Excel file.';
+  const ext = name.toLowerCase().split('.').pop() ?? '';
+  if (!isAllowedUploadFileName(name) || !ALLOWED_CLIENT_FILE_EXT.has(ext)) {
+    return 'Upload a PDF, JPG, PNG, WEBP, Word or Excel file.';
+  }
   if (type && !ALLOWED_MIME.has(type)) return 'Upload a PDF, JPG, PNG, WEBP, Word or Excel file.';
   const head = Array.from(bytes.slice(0, 4));
-  const ext = name.toLowerCase().split('.').pop() ?? '';
   const isPdf = head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46;
   const isJpg = head[0] === 0xff && head[1] === 0xd8;
   const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;

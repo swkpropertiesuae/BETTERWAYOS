@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebPermissionRequest;
     private volatile boolean vaultSecureActive = false;
     private boolean firstPaintDone = false;
+    private boolean mainFrameFailed = false;
     private String startUrl;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -255,10 +256,18 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                super.onPageStarted(view, url, favicon);
+                mainFrameFailed = false;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
-                offlineOverlay.setVisibility(View.GONE);
+                if (!mainFrameFailed) {
+                    offlineOverlay.setVisibility(View.GONE);
+                }
                 if (!firstPaintDone) {
                     firstPaintDone = true;
                     splashOverlay.animate().alpha(0f).setDuration(220).withEndAction(new Runnable() {
@@ -274,6 +283,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
+                    mainFrameFailed = true;
                     splashOverlay.setVisibility(View.GONE);
                     offlineDetailText.setText("Check your Wi-Fi or mobile network and tap Reconnect.");
                     offlineOverlay.setVisibility(View.VISIBLE);
@@ -295,10 +305,17 @@ public class MainActivity extends Activity {
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
 
                 String[] acceptTypes = fileChooserParams != null ? fileChooserParams.getAcceptTypes() : null;
-                if (acceptTypes != null && acceptTypes.length == 1 && acceptTypes[0] != null && !acceptTypes[0].trim().isEmpty()) {
-                    intent.setType(acceptTypes[0].trim());
-                } else if (acceptTypes != null && acceptTypes.length > 1) {
-                    intent.putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes);
+                if (acceptTypes != null) {
+                    List<String> mimes = new ArrayList<>();
+                    for (String t : acceptTypes) {
+                        // Only real MIME types are valid; extensions like ".pdf" would match nothing.
+                        if (t != null && t.trim().contains("/")) mimes.add(t.trim());
+                    }
+                    if (mimes.size() == 1) {
+                        intent.setType(mimes.get(0));
+                    } else if (mimes.size() > 1) {
+                        intent.putExtra(Intent.EXTRA_MIME_TYPES, mimes.toArray(new String[0]));
+                    }
                 }
 
                 try {
@@ -335,6 +352,10 @@ public class MainActivity extends Activity {
                     String filename = URLUtil.guessFileName(url, contentDisposition, mimetype);
                     DownloadManager.Request req = new DownloadManager.Request(uri);
                     req.setMimeType(mimetype);
+                    String dlHost = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
+                    if (!"https".equalsIgnoreCase(uri.getScheme()) || !TRUSTED_HOSTS.contains(dlHost)) {
+                        return; // never attach session cookies to untrusted origins
+                    }
                     String cookies = CookieManager.getInstance().getCookie(url);
                     if (cookies != null && !cookies.isEmpty()) {
                         req.addRequestHeader("Cookie", cookies);
@@ -343,7 +364,7 @@ public class MainActivity extends Activity {
                     req.setTitle(filename);
                     req.setDescription("Downloading from Betterway Inside");
                     req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                    req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+                    req.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, filename);
                     DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                     if (dm != null) {
                         dm.enqueue(req);
@@ -621,7 +642,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (webView != null) {
+            webView.stopLoading();
+            android.view.ViewParent parent = webView.getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) parent).removeView(webView);
+            }
             webView.destroy();
+            webView = null;
+        }
+        if (filePathCallback != null) {
+            filePathCallback.onReceiveValue(null);
+            filePathCallback = null;
         }
         super.onDestroy();
     }
@@ -643,7 +674,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public int getBuildNumber() {
-            return APP_BUILD_NUMBER;
+            try {
+                return (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+            } catch (Exception e) {
+                return APP_BUILD_NUMBER;
+            }
         }
 
         @JavascriptInterface

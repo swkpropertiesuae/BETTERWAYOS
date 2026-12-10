@@ -232,7 +232,24 @@ async function main() {
   const usePgDirect = !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() && Boolean(process.env.DATABASE_URL?.trim());
   const pgAdapter = usePgDirect ? await createDirectPgSeedAdapter(process.env.DATABASE_URL!.trim()) : null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const db: any = pgAdapter ?? (await getSupabaseAdmin());
+  const rawDb: any = pgAdapter ?? (await getSupabaseAdmin());
+  // Fail loudly: every upsert error aborts the seed instead of being silently ignored.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db: any = Object.create(rawDb);
+  Object.assign(db, {
+    from: (table: string) => {
+      const builder = rawDb.from(table);
+      const upsert = builder.upsert?.bind(builder);
+      if (upsert) {
+        builder.upsert = async (...args: unknown[]) => {
+          const res = await upsert(...args);
+          if (res?.error) throw new Error(`seed ${table}: ${res.error.message}`);
+          return res;
+        };
+      }
+      return builder;
+    },
+  });
   if (usePgDirect) console.log('Seeding directly over Postgres DATABASE_URL...');
   // Never fall back to a shared, publicly known password. If BW_DEFAULT_STAFF_PASSWORD is not set,
   // each new account gets its own random password, printed once to the operator's terminal.
@@ -305,9 +322,9 @@ async function main() {
       hikvision_device_serial: 'DS-K1T342MFX-OUDMETHA',
       hikvision_local_ip: '10.255.254.64',
       hikvision_reader_mode: 'SINGLE_ENTRY_READER',
-      shift_start_gst: '09:00',
-      shift_end_gst: '19:00',
-      grace_minutes: 15,
+      shift_start_gst: '09:25',
+      shift_end_gst: '18:30',
+      grace_minutes: 5,
       status: 'Active',
     },
     { onConflict: 'id' },

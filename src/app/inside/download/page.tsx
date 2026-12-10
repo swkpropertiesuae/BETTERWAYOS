@@ -47,18 +47,19 @@ export default function BetterwayInsideDownloadPage() {
   const [device, setDevice] = useState<DeviceKind>('desktop');
   const [stage, setStage] = useState<DownloadStage>('preparing');
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [meta, setMeta] = useState<InsideBuildMeta>({
-    version: '1.0.0',
-    buildNumber: 1,
+  const [meta, setMeta] = useState<InsideBuildMeta & { loaded?: boolean }>({
+    version: '',
+    buildNumber: 0,
     hasAndroidApk: false,
     sizeLabel: null,
+    loaded: false,
   });
   const autoTriggeredRef = useRef(false);
 
   const triggerDownload = (versionOverride?: string) => {
     const link = document.createElement('a');
     link.href = INSIDE_APK_ENDPOINT;
-    link.setAttribute('download', `Betterway-Inside-v${versionOverride || meta.version}.apk`);
+    link.setAttribute('download', `Betterway-Inside-v${versionOverride || meta.version || 'latest'}.apk`);
     link.style.display = 'none';
     document.body.appendChild(link);
     link.click();
@@ -102,11 +103,12 @@ export default function BetterwayInsideDownloadPage() {
         if (!active) return;
 
         const rel = json?.release;
-        const nextMeta: InsideBuildMeta = {
+        const nextMeta: InsideBuildMeta & { loaded: boolean } = {
           version: rel?.version || '1.0.0',
           buildNumber: typeof rel?.buildNumber === 'number' ? rel.buildNumber : 1,
           hasAndroidApk: Boolean(rel?.hasAndroidApk),
           sizeLabel: formatApkSize(rel?.androidSizeBytes),
+          loaded: true,
         };
         setMeta(nextMeta);
 
@@ -190,7 +192,7 @@ export default function BetterwayInsideDownloadPage() {
                 </h1>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-300">
                   <span className="rounded-md bg-[#0E6954]/50 border border-[#179373]/50 px-2 py-0.5 font-semibold text-white">
-                    v{meta.version} · Build {meta.buildNumber}
+                    {meta.loaded ? `v${meta.version} · Build ${meta.buildNumber}` : 'Checking latest release…'}
                   </span>
                   {meta.sizeLabel ? <span>Android APK · {meta.sizeLabel}</span> : <span>Android APK &amp; iPhone Safari</span>}
                 </div>

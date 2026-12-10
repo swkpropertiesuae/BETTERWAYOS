@@ -293,7 +293,7 @@ export default function WebsiteStudioPage() {
             <a
               href="https://github.com/swkpropertiesuae/BETTERWAYMORTGAGES"
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3.5 py-2 text-xs font-bold hover:border-[var(--bw-primary-hover)] no-underline text-[var(--bw-ink)]"
             >
               <ExternalLink size={13} /> BETTERWAYMORTGAGES Repo
@@ -301,7 +301,7 @@ export default function WebsiteStudioPage() {
             <a
               href="/api/v1/public/cms"
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] px-3.5 py-2 text-xs font-bold hover:border-[var(--bw-primary-hover)] no-underline text-[var(--bw-ink)]"
             >
               <Globe size={13} /> Inspect Live CMS JSON

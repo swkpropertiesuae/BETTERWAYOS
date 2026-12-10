@@ -34,10 +34,9 @@ import {
   redactVaultSecretsFromText,
   VAULT_HARD_MASK_PHONE,
 } from '@/lib/vault/lead-vault';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 
-function isSupabaseConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
+const isSupabaseConfigured = usesSharedDatabase;
 
 function buildRecentDubaiDates(days = 14): Array<{ date: string; dayLabel: string; isToday: boolean }> {
   const out: Array<{ date: string; dayLabel: string; isToday: boolean }> = [];

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireOwner, requireSession } from '@/lib/auth/session';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { logAudit } from '@/lib/auth/approvals';
 import { clampString, extractTrustedClientIp, parseFiniteNumber } from '@/lib/security/guards';
 import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
@@ -53,7 +54,7 @@ export async function GET(req: Request) {
   const detectedClientIp = extractTrustedClientIp(req);
   let branch: Record<string, unknown> | null = null;
   let settingsRows: Array<{ key: string; value: unknown }> = [];
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (usesSharedDatabase()) {
     try {
       const db = await getSupabaseAdmin();
       const [branchRes, settingsRes] = await Promise.all([

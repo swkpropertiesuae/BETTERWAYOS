@@ -220,6 +220,7 @@ export async function dispatchExpoPushToUsers(
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(batch),
+        signal: AbortSignal.timeout(8_000),
       });
       if (res.ok) sent += batch.length;
       else skipped += batch.length;

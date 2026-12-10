@@ -88,7 +88,11 @@ async function flush() {
   flushScheduled = false;
   const areas = [...pending];
   pending = new Set();
-  await broadcastDataChanged(areas);
+  try {
+    await broadcastDataChanged(areas);
+  } finally {
+    flushScheduled = false;
+  }
 }
 
 function schedule() {

@@ -13,3 +13,8 @@ infra
 *.pem
 *.key
 *.crt
+inside-android
+print-kits
+.github
+tsconfig.tsbuildinfo
+tools

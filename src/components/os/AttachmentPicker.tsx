@@ -51,7 +51,7 @@ export function AttachmentChips({
             <a
               href={href}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               download={att.dataUrl ? att.name : undefined}
               className="truncate max-w-[170px] hover:text-[var(--bw-primary)] hover:underline inline-flex items-center gap-1"
               title={`Open ${att.name} (${formatFileSize(att.sizeBytes)})`}

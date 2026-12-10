@@ -95,7 +95,7 @@ export default async function PublicStaffNfcCardPage({
             <a
               href={waHref}
               target="_blank"
-              rel="noreferrer"
+              rel="noreferrer noopener noreferrer"
               className="py-2.5 rounded-xl border border-white/12 bg-white/5 hover:bg-white/10 text-[#F5F3EE] no-underline"
             >
               WhatsApp
@@ -129,7 +129,7 @@ export default async function PublicStaffNfcCardPage({
               <a
                 href={staff.linkedin}
                 target="_blank"
-                rel="noreferrer"
+                rel="noreferrer noopener noreferrer"
                 className="text-[#C7A96B] no-underline hover:underline text-right"
               >
                 View Executive Profile →
@@ -152,7 +152,7 @@ export default async function PublicStaffNfcCardPage({
           <a
             href={BETTERWAY_WEBSITE_CORP_DATA.websiteUrl}
             target="_blank"
-            rel="noreferrer"
+            rel="noreferrer noopener noreferrer"
             className="text-[#C7A96B] no-underline"
           >
             betterwaymortgages.ae

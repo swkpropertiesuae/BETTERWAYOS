@@ -71,7 +71,12 @@ export default function Thread() {
     pollMs: live ? 8_000 : 2_500,
   });
   useLive((e) => {
-    if ((!e.channel || e.channel === channel) && e.event !== 'call') reload();
+    if (
+      (e.event === 'chat' || e.event === 'receipt' || e.event === 'typing') &&
+      (!e.channel || e.channel === channel)
+    ) {
+      reload();
+    }
   });
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Outgoing[]>([]);

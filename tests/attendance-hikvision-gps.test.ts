@@ -76,7 +76,8 @@ describe('Task 9: Hikvision Door Fingerprint + 20s QR + Geofence + Auto Team Gro
     const punch2 = await processHikvisionDoorEvent({
       employeeNoString: 'BW-006',
       deviceSerial: 'DS-K1T342MFX-OUDMETHA',
-      eventTime: new Date().toISOString(),
+      // Must fall outside the 60s duplicate-punch window to be treated as a distinct re-entry.
+      eventTime: new Date(Date.now() + 120_000).toISOString(),
       verifyMode: 'fingerprint',
     });
     expect(punch2.event.event_kind).toBe('DOOR_REENTRY');

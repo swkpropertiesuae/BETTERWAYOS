@@ -27,7 +27,7 @@ export function VoiceNote({ attachment, color, accent, fallbackSeconds }: { atta
       return;
     }
     if (!loaded.current) {
-      const url = attachment.downloadUrl || '';
+      const url = (attachment.downloadUrl || '').replace(/&download=1/, '');
       const token = getAuthToken();
       player.replace(
         /^https?:\/\//.test(url)

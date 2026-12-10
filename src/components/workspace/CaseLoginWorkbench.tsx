@@ -2038,7 +2038,7 @@ export function CaseLoginWorkbench({
               </label>
               <div className="rounded-xl border border-[var(--bw-line)] bg-[var(--bw-card)] p-3 text-[11.5px] text-[var(--bw-body)] leading-relaxed">
                 <strong className="text-[var(--bw-ink)]">When you click “Create case”:</strong> the case gets its Ref #, the information sheet is generated, the client portal
-                login is created for <strong>{mainApplicant.fullName || 'the client'}</strong>, and <strong>Elton (Ops)</strong> is alerted.
+                login is created for <strong>{mainApplicant.fullName || 'the client'}</strong>, and <strong>Operations</strong> is alerted.
               </div>
             </div>
           )}
@@ -3021,7 +3021,7 @@ export function CaseLoginWorkbench({
                               bankName: b,
                               bankEmail: resolveDefaultBankEmail(b),
                               bankRmName: `${b} Mortgage Desk`,
-                              subject: `[${selected.refId}] Bank Login Application — ${b} — ${selected.mainApplicant.fullName}`,
+                              subject: `[${selected.refId}] Bank Login Application — ${b} — ${selected.mainApplicant?.fullName || 'Client'}`,
                             }));
                           }}
                           className={inp}
@@ -3487,7 +3487,7 @@ export function CaseLoginWorkbench({
                                   bankLoginId: bl.id,
                                   bankName: bl.bankName,
                                   toEmail: bl.bankEmail || resolveDefaultBankEmail(bl.bankName),
-                                  subject: `Re: [${selected.refId}] Bank Login Application — ${bl.bankName} — ${selected.mainApplicant.fullName}`,
+                                  subject: `Re: [${selected.refId}] Bank Login Application — ${bl.bankName} — ${selected.mainApplicant?.fullName || 'Client'}`,
                                 }));
                               }
                             }}
@@ -3607,7 +3607,7 @@ export function CaseLoginWorkbench({
                                   bankName: bl.bankName,
                                   fromName: bl.bankRmName || `${bl.bankName} Mortgage Credit Underwriting`,
                                   fromEmail: bl.bankEmail || resolveDefaultBankEmail(bl.bankName),
-                                  subject: `Re: [${selected.refId}] Bank Login Application — ${bl.bankName} — ${selected.mainApplicant.fullName}`,
+                                  subject: `Re: [${selected.refId}] Bank Login Application — ${bl.bankName} — ${selected.mainApplicant?.fullName || 'Client'}`,
                                 }));
                               }
                             }}

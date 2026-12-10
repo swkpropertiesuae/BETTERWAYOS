@@ -5,6 +5,7 @@ import { generateRotatingQrToken, generateStaffBadgeQrToken, ipMatchesCidrList }
 import { generateFixedWallQrToken, loadAttendanceKioskConfig } from '@/lib/attendance/kiosk';
 import { OFFICIAL_OFFICE_WIFI, normalizeOfficeBranchWifi } from '@/lib/attendance/office-network';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { usesSharedDatabase } from '@/lib/supabase/configured';
 import { todayDubaiIso } from '@/lib/pipeline/service';
 import { extractTrustedClientIp } from '@/lib/security/guards';
 
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
   let events: Array<Record<string, unknown>> = [];
   let dailyReports: Array<Record<string, unknown>> = [];
 
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+  if (usesSharedDatabase()) {
     try {
       const db = await getSupabaseAdmin();
       let eventsQ = db

@@ -78,12 +78,14 @@ export async function getLatestInsideRelease(forceRefresh = false): Promise<Insi
     };
 
     const rawAssets = Array.isArray(json.assets) ? json.assets : [];
-    const found = rawAssets.find(
-      (a) =>
-        typeof a.name === 'string' &&
-        typeof a.browser_download_url === 'string' &&
-        a.name.toLowerCase().endsWith('.apk'),
-    );
+    const found = rawAssets
+      .filter(
+        (a) =>
+          typeof a.name === 'string' &&
+          typeof a.browser_download_url === 'string' &&
+          a.name.toLowerCase().endsWith('.apk'),
+      )
+      .sort((x, y) => Date.parse(y.updated_at || '') - Date.parse(x.updated_at || '') || 0)[0];
 
     const androidApk: InsideApkAsset | null =
       found && found.name && found.browser_download_url

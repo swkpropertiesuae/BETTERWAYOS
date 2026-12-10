@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getCurrentSessionUser } from '@/lib/auth/session';
 import { getLatestInsideRelease } from '@/lib/inside/release';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const refresh = url.searchParams.get('refresh') === '1';
+  // Forced refresh hits GitHub; only honour it for authenticated staff.
+  const refresh = url.searchParams.get('refresh') === '1' && Boolean(await getCurrentSessionUser());
   const release = await getLatestInsideRelease(refresh);
 
   return NextResponse.json(

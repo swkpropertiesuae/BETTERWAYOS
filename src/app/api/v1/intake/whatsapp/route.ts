@@ -54,7 +54,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const clientIp = extractTrustedClientIp(req);
-    const rate = checkRateLimit(`intake-wa:${clientIp}`, 60, 60_000);
+    const rate = checkRateLimit(`intake-wa:${clientIp}`, 600, 60_000);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: 'Rate limit exceeded.' },
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Missing WhatsApp webhook HMAC signature' }, { status: 401 });
       }
       const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawText).digest('hex')}`;
-      if (!timingSafeStringEqual(sigHeader, expected)) {
+      if (!timingSafeStringEqual(sigHeader.trim().toLowerCase(), expected)) {
         return NextResponse.json({ error: 'Invalid WhatsApp HMAC signature' }, { status: 401 });
       }
     }

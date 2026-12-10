@@ -3022,7 +3022,7 @@ export function HomeExpensePettyCashHub({
                   href={inspectingProof.proof.dataUrl || inspectingProof.proof.url}
                   download={inspectingProof.proof.name}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noreferrer noopener noreferrer"
                   className="bw-btn bw-btn-primary text-[12px] no-underline"
                 >
                   <Download size={13} /> Download Proof

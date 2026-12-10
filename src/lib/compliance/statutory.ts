@@ -51,6 +51,9 @@ export function generatePintAeXml(inv: {
   vatAmountAed: number;
   totalAed: number;
 }): string {
+  const safeVat = Number.isFinite(inv.vatAmountAed) ? inv.vatAmountAed : 0;
+  const safeSub = Number.isFinite(inv.subtotalAed) ? inv.subtotalAed : 0;
+  const safeTot = Number.isFinite(inv.totalAed) ? inv.totalAed : 0;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
          xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
@@ -68,11 +71,11 @@ export function generatePintAeXml(inv: {
   <cac:AccountingCustomerParty><cac:Party>
     <cac:PartyLegalEntity><cbc:RegistrationName>${xmlEsc(inv.buyerName)}</cbc:RegistrationName></cac:PartyLegalEntity>
   </cac:Party></cac:AccountingCustomerParty>
-  <cac:TaxTotal><cbc:TaxAmount currencyID="AED">${inv.vatAmountAed.toFixed(2)}</cbc:TaxAmount></cac:TaxTotal>
+  <cac:TaxTotal><cbc:TaxAmount currencyID="AED">${safeVat.toFixed(2)}</cbc:TaxAmount></cac:TaxTotal>
   <cac:LegalMonetaryTotal>
-    <cbc:TaxExclusiveAmount currencyID="AED">${inv.subtotalAed.toFixed(2)}</cbc:TaxExclusiveAmount>
-    <cbc:TaxInclusiveAmount currencyID="AED">${inv.totalAed.toFixed(2)}</cbc:TaxInclusiveAmount>
-    <cbc:PayableAmount currencyID="AED">${inv.totalAed.toFixed(2)}</cbc:PayableAmount>
+    <cbc:TaxExclusiveAmount currencyID="AED">${safeSub.toFixed(2)}</cbc:TaxExclusiveAmount>
+    <cbc:TaxInclusiveAmount currencyID="AED">${safeTot.toFixed(2)}</cbc:TaxInclusiveAmount>
+    <cbc:PayableAmount currencyID="AED">${safeTot.toFixed(2)}</cbc:PayableAmount>
   </cac:LegalMonetaryTotal>
 </Invoice>`;
 }
@@ -91,27 +94,43 @@ export function generateGoAmlXml(rep: { reportId: string; subjectName: string; r
 </report>`;
 }
 
+function sanitizeSifField(raw: unknown, maxLen = 40): string {
+  return String(raw ?? '')
+    .replace(/[\r\n,\t]+/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
 export function generateMohreWpsSif(
   molEmployerId: string,
   periodYm: string,
   employees: Array<{ molId: string; routingCode: string; iban: string; fixedAed: number; variableAed: number }>,
 ): string {
-  const [y, m] = periodYm.split('-');
-  const yearNum = Number(y) || new Date().getFullYear();
-  const monthNum = Math.min(12, Math.max(1, Number(m) || 1));
+  const [y, m] = String(periodYm || '').split('-');
+  const yearNum = Number.isFinite(Number(y)) && Number(y) >= 2000 && Number(y) <= 2100 ? Number(y) : new Date().getUTCFullYear();
+  const monthNum = Math.min(12, Math.max(1, Number.isFinite(Number(m)) && Number(m) >= 1 ? Math.floor(Number(m)) : 1));
   const paddedMonth = String(monthNum).padStart(2, '0');
-  const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+  const daysInMonth = new Date(Date.UTC(yearNum, monthNum, 0)).getUTCDate();
   const start = `${yearNum}-${paddedMonth}-01`;
   const end = `${yearNum}-${paddedMonth}-${String(daysInMonth).padStart(2, '0')}`;
+  const safeEmployerId = sanitizeSifField(molEmployerId, 24);
   const edrLines = employees.map((e) => {
-    const fixed = Math.round((Number(e.fixedAed) || 0) * 100) / 100;
-    const variable = Math.round((Number(e.variableAed) || 0) * 100) / 100;
-    return `EDR,${e.molId},${e.routingCode},${e.iban},${start},${end},${daysInMonth},${fixed.toFixed(2)},${variable.toFixed(2)},0`;
+    const rawFixed = Number(e.fixedAed);
+    const rawVariable = Number(e.variableAed);
+    const fixed = Number.isFinite(rawFixed) && rawFixed > 0 ? Math.round(rawFixed * 100) / 100 : 0;
+    const variable = Number.isFinite(rawVariable) && rawVariable > 0 ? Math.round(rawVariable * 100) / 100 : 0;
+    const molId = sanitizeSifField(e.molId, 24);
+    const routingCode = sanitizeSifField(e.routingCode, 20);
+    const iban = sanitizeSifField(e.iban, 34).replace(/\s+/g, '').toUpperCase();
+    return `EDR,${molId},${routingCode},${iban},${start},${end},${daysInMonth},${fixed.toFixed(2)},${variable.toFixed(2)},0`;
   });
-  const totalFils = employees.reduce(
-    (s, e) => s + Math.round((Number(e.fixedAed) || 0) * 100) + Math.round((Number(e.variableAed) || 0) * 100),
-    0,
-  );
+  const totalFils = employees.reduce((s, e) => {
+    const rawFixed = Number(e.fixedAed);
+    const rawVariable = Number(e.variableAed);
+    const f = Number.isFinite(rawFixed) && rawFixed > 0 ? Math.round(rawFixed * 100) : 0;
+    const v = Number.isFinite(rawVariable) && rawVariable > 0 ? Math.round(rawVariable * 100) : 0;
+    return s + f + v;
+  }, 0);
   const now = new Date();
   const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(now);
   const timeParts = new Intl.DateTimeFormat('en-GB', {
@@ -121,12 +140,12 @@ export function generateMohreWpsSif(
     hourCycle: 'h23',
   }).formatToParts(now);
   const dubaiHhMm = `${timeParts.find((p) => p.type === 'hour')?.value ?? '12'}${timeParts.find((p) => p.type === 'minute')?.value ?? '00'}`;
-  const scr = `SCR,${molEmployerId},026100101,${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,Betterway Mortgages LLC`;
+  const scr = `SCR,${safeEmployerId},026100101,${dubaiDate},${dubaiHhMm},${paddedMonth}${yearNum},${employees.length},${(totalFils / 100).toFixed(2)},AED,Betterway Mortgages LLC`;
   return [...edrLines, scr].join('\n');
 }
 
 export function calculateUaeEosbGratuity(basicSalaryAed: number, yearsOfService: number): number {
-  if (basicSalaryAed <= 0 || yearsOfService < 1) return 0;
+  if (!Number.isFinite(basicSalaryAed) || !Number.isFinite(yearsOfService) || basicSalaryAed <= 0 || yearsOfService < 1) return 0;
   const dailyWage = basicSalaryAed / 30;
   const first5 = Math.min(yearsOfService, 5) * 21 * dailyWage;
   const after5 = Math.max(0, yearsOfService - 5) * 30 * dailyWage;
