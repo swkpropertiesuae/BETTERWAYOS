@@ -8,12 +8,16 @@ import {
   CheckCircle2,
   CheckSquare,
   ClipboardCheck,
+  FileBadge2,
   FileText,
+  HandCoins,
   Lightbulb,
   ListChecks,
+  MessageSquare,
   Printer,
   Search,
   ShieldCheck,
+  Video,
 } from '@/components/ui/icons';
 import { PageHeader, StatusPill, fmtAed } from '@/components/os/UiKit';
 import { SubFeatureTabs, type SubFeatureItem } from '@/components/os/SubFeatureTabs';
@@ -26,23 +30,43 @@ import {
   MORTGAGE_FORMULAS,
   STAFF_ROLE_CHECKLISTS,
 } from '@/lib/academy/betterway-academy-data';
+import {
+  FreeCertifiedCoursesPanel,
+  ObjectionAndDealLabsPanel,
+  SalesVideoClassPanel,
+  SharedCommissionLabPanel,
+} from '@/components/os/academy/SalesAcademySuite';
 
-type AcademyTab = 'academy' | 'encyclopedia' | 'jargons' | 'formulas' | 'checklists' | 'workbook';
+type AcademyTab =
+  | 'sales-class'
+  | 'objection-lab'
+  | 'commission-lab'
+  | 'free-certs'
+  | 'academy'
+  | 'encyclopedia'
+  | 'jargons'
+  | 'formulas'
+  | 'checklists'
+  | 'workbook';
 
 const ACADEMY_TABS: ReadonlyArray<SubFeatureItem<AcademyTab>> = [
-  { id: 'academy', num: '01', label: 'Self-Learning Academy', icon: Award },
-  { id: 'encyclopedia', num: '02', label: 'Encyclopedia', icon: BookOpen },
-  { id: 'jargons', num: '03', label: 'Jargons (68)', icon: Lightbulb },
-  { id: 'formulas', num: '04', label: 'Formulas & Sandbox', icon: Calculator },
-  { id: 'checklists', num: '05', label: 'Staff Checklists', icon: ListChecks },
-  { id: 'workbook', num: '06', label: 'Master Workbook', icon: FileText },
+  { id: 'sales-class', num: '01', label: 'Sales Video Class (6 HD)', icon: Video },
+  { id: 'objection-lab', num: '02', label: 'Objection & Deal Labs', icon: MessageSquare },
+  { id: 'commission-lab', num: '03', label: 'Shared Commission Lab', icon: HandCoins },
+  { id: 'free-certs', num: '04', label: 'Free Certified Courses (18)', icon: FileBadge2 },
+  { id: 'academy', num: '05', label: 'Core Modules (8)', icon: Award },
+  { id: 'encyclopedia', num: '06', label: 'Encyclopedia', icon: BookOpen },
+  { id: 'jargons', num: '07', label: 'Jargons (68)', icon: Lightbulb },
+  { id: 'formulas', num: '08', label: 'Formulas & Sandbox', icon: Calculator },
+  { id: 'checklists', num: '09', label: 'Staff Checklists', icon: ListChecks },
+  { id: 'workbook', num: '10', label: 'Master Workbook', icon: FileText },
 ];
 
 const PROGRESS_KEY = 'bw_academy_completed_v1';
 const CHECKLIST_KEY = 'bw_role_checklist_ticks_v1';
 
 export default function AcademyPage() {
-  const [tab, setTab] = useUrlTab<AcademyTab>(ACADEMY_TABS.map((t) => t.id), 'academy');
+  const [tab, setTab] = useUrlTab<AcademyTab>(ACADEMY_TABS.map((t) => t.id), 'sales-class');
   const [activeModId, setActiveModId] = useState(ACADEMY_MODULES[0].id);
   const [completedMods, setCompletedMods] = useState<string[]>([]);
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
@@ -153,27 +177,39 @@ export default function AcademyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Simple Plain-English Self-Learning · UAE Mortgage Encyclopedia · Formulas · Checklists · Workbook"
-        title="Betterway Academy &"
+        eyebrow="Full Digital Video Sales Class · Interactive Labs · Shared Commission · 18 Free Certified Courses · UAE Encyclopedia"
+        title="Betterway Sales Academy &"
         accent="Knowledge Vault"
-        subtitle="Everything a Day-1 fresher or Senior Advisor needs to master UAE mortgages — written in crystal-clear simple language with interactive quizzes, formulas, role checklists, and printable corporate workbooks."
+        subtitle="Complete in-depth UAE mortgage sales training inside Betterway OS — 6 HD course videos, 12-scenario objection simulator, 5 CBUAE deal labs, all-staff shared-commission calculator, 18 verified free external certifications, 8 core modules, 68 jargons, and printable corporate workbooks."
         actions={
           <div className="flex items-center gap-2">
-            <StatusPill label={`Academy Progress: ${progressPct}% (${completedMods.length}/${ACADEMY_MODULES.length})`} tone="emerald" />
+            <StatusPill label={`Core Modules: ${progressPct}% (${completedMods.length}/${ACADEMY_MODULES.length})`} tone="emerald" />
             <button
               type="button"
               onClick={() => window.print()}
               className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px] no-print"
             >
-              <Printer size={13} /> Print Guide / Workbook
+              <Printer size={13} /> Print Guide / Certificate
             </button>
           </div>
         }
       />
 
-      <SubFeatureTabs sectionTitle="Academy & Knowledge" items={ACADEMY_TABS} activeId={tab} onSelect={setTab} visible />
+      <SubFeatureTabs sectionTitle="Sales Academy & Knowledge Vault" items={ACADEMY_TABS} activeId={tab} onSelect={setTab} visible />
 
-      {/* 01 SELF-LEARNING ACADEMY */}
+      {/* 01 SALES VIDEO CLASS (6 HD LESSONS + CAPSTONE EXAM) */}
+      {tab === 'sales-class' && <SalesVideoClassPanel />}
+
+      {/* 02 OBJECTION SIMULATOR (12) + INTERACTIVE DEAL LABS (5) */}
+      {tab === 'objection-lab' && <ObjectionAndDealLabsPanel />}
+
+      {/* 03 ALL-STAFF SHARED COMMISSION LAB */}
+      {tab === 'commission-lab' && <SharedCommissionLabPanel />}
+
+      {/* 04 18 VERIFIED FREE CERTIFIED COURSES */}
+      {tab === 'free-certs' && <FreeCertifiedCoursesPanel />}
+
+      {/* 05 SELF-LEARNING CORE MODULES (8) */}
       {tab === 'academy' && (
         <div className="grid lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-4 space-y-2.5">

@@ -5,6 +5,11 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Sales Academy & Video Class (`/os/academy`).** Upgraded the internal academy with 6 HD 720p training videos and
+  lesson assessments (`public/academy/videos/`), a 12-scenario A.C.E. objection simulator, 5 interactive CBUAE deal
+  labs, an all-staff shared-commission earnings lab, a curated directory of 18 free external certified courses with
+  role-based 30-60-90 certification roadmaps, and a 12-question Capstone Exam issuing printable completion credentials.
+  Existing academy encyclopedia, jargon, formula, role-checklist, and corporate workbook tabs remain intact.
 - **Rates sync no longer fails silently.** The weekday rates job (`scheduled-jobs.yml`) used to skip the sync and still
   show success when the `CRON_SECRET` repository secret was missing. It now fails with a message saying to add it.
 - **Forgot password.** The staff sign-in page has a "Forgot password?" link (`/forgot-password`,
