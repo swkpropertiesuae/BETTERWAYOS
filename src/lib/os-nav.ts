@@ -360,7 +360,7 @@ export const NAV: NavSection[] = [
     label: 'Tools',
     items: [
       { label: 'All utility tools', to: '/os/utilities', icon: Wrench, desc: 'PDF merge/split, IBAN/EID tools, AED words, QR, OCR & translator' },
-      { label: 'Self-Learning Academy & Workbook', to: '/os/academy', icon: BookOpen, desc: 'Plain-English UAE mortgage academy, encyclopedia, 68 jargons, formulas, checklists & workbook' },
+      { label: 'Sales Academy & Video Class', to: '/os/academy', icon: BookOpen, desc: '6 HD sales videos, 12 objection sims, 5 CBUAE deal labs, shared commission lab, 18 free certs, 8 modules, 68 jargons & workbook' },
       { label: '16 Niche Demo Scenarios', to: '/os/demo-scenarios', icon: Target, desc: 'Complete UAE mortgage Wins, Rescues, Bank Reverts & Loss case studies' },
       { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: '40+ official mortgage, ops, HR & compliance templates on editable letterhead' },
       { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
