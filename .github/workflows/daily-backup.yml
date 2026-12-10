@@ -35,8 +35,12 @@ jobs:
         run: npm ci
 
       - name: Generate 17-Sheet Master Excel & JSON Daily Backup
-        if: env.NEXT_PUBLIC_SUPABASE_URL != ''
-        run: npx tsx scripts/daily-backup.ts
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Backup secrets are missing; refusing to report a green run without a backup."
+            exit 1
+          fi
+          npx tsx scripts/daily-backup.ts
 
       - name: Archive Daily Excel Backup (14-Day Retention — Minimized PII Window)
         if: hashFiles('backups/daily/*.xlsx') != ''

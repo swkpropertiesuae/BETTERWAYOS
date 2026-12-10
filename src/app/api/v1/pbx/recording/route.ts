@@ -76,22 +76,31 @@ export async function GET(req: Request) {
     }
 
     if (stream) {
-      const upstreamRes = await fetch(upstreamLink, { cache: 'no-store' });
-      if (!upstreamRes.ok || !upstreamRes.body) {
+      const range = req.headers.get('range');
+      const upstreamRes = await fetch(upstreamLink, {
+        cache: 'no-store',
+        headers: range ? { Range: range } : undefined,
+      });
+      if ((!upstreamRes.ok && upstreamRes.status !== 206) || !upstreamRes.body) {
         return NextResponse.json(
           { ok: false, error: 'Unable to stream call recording audio.' },
           { status: 502 },
         );
       }
-      const contentType = upstreamRes.headers.get('content-type') || 'audio/mpeg';
+      const upstreamType = (upstreamRes.headers.get('content-type') || '').toLowerCase();
+      const contentType = upstreamType.startsWith('audio/') ? upstreamType : 'audio/mpeg';
       const contentLength = upstreamRes.headers.get('content-length');
       const headers: Record<string, string> = {
         'Content-Type': contentType,
         'Content-Disposition': 'inline; filename="betterway-call-recording.mp3"',
         'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Accept-Ranges': 'bytes',
       };
       if (contentLength) headers['Content-Length'] = contentLength;
-      return new NextResponse(upstreamRes.body, { status: 200, headers });
+      const contentRange = upstreamRes.headers.get('content-range');
+      if (contentRange) headers['Content-Range'] = contentRange;
+      return new NextResponse(upstreamRes.body, { status: upstreamRes.status === 206 ? 206 : 200, headers });
     }
 
     // Always return a same-origin proxied URL so neither upstream hostnames nor phone digits in filenames ever reach the client.

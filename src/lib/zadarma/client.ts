@@ -38,7 +38,7 @@ export function buildZadarmaQueryString(params: Record<string, string | number |
   const encodeRfc1738 = (str: string) =>
     encodeURIComponent(str)
       .replace(/%20/g, '+')
-      .replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
+      .replace(/[!'()*~]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 
   return entries.map(([k, v]) => `${encodeRfc1738(k)}=${encodeRfc1738(String(v))}`).join('&');
 }
