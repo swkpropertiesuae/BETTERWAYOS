@@ -184,7 +184,7 @@ export function FixedQrScanner({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        const j = await r.json();
+        const j = await r.json().catch(() => ({}));
         if (standaloneKiosk && r.status === 401) {
           onKioskLocked?.();
           throw new Error(j.error || 'Reception tablet session locked. Re-enter Kiosk PIN.');

@@ -75,7 +75,7 @@ export default function CompliancePage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ subjectName, checkType }),
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (!r.ok) return setError(j.error || 'Screening failed');
     if (kycFiles.length > 0 && j.check?.id) {
       await uploadFilesToScope(kycFiles, 'compliance-kyc', String(j.check.id)).catch(() => null);
@@ -95,7 +95,7 @@ export default function CompliancePage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ kind: 'sanctions_import', source: 'UAE EOCN / UN Consolidated', rawNames: rawWatchlist }),
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (!r.ok) return setError(j.error || 'Import failed');
     if (amlFiles.length > 0) {
       await uploadFilesToScope(amlFiles, 'compliance-aml', `watchlist-${Date.now()}`).catch(() => null);
@@ -121,7 +121,7 @@ export default function CompliancePage() {
         reason: delReason,
       }),
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (!r.ok) return setError(j.error || 'Delete purge request failed');
     if (delFiles.length > 0) {
       await uploadFilesToScope(delFiles, 'compliance-delete', delId || `del-${Date.now()}`).catch(() => null);

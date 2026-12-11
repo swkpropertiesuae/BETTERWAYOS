@@ -129,7 +129,7 @@ export default function SettingsPage() {
           ...(lkSecret.trim() ? { apiSecret: lkSecret.trim() } : {}),
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Could not save LiveKit credentials');
       setLkStatus(j);
       setLkUrl(j.url || lkUrl);
@@ -177,7 +177,7 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'clear' }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Could not clear LiveKit settings');
       setLkStatus(j);
       setLkUrl(j.url || '');
@@ -246,7 +246,7 @@ export default function SettingsPage() {
           },
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Settings save failed');
       setNotice(`Office Wi-Fi (${wifiSsid}) & GPS Geofence QR security settings saved cleanly.`);
       await load();
@@ -263,7 +263,7 @@ export default function SettingsPage() {
     setNotice('');
     try {
       const r = await fetch('/api/v1/staff/sync-website', { method: 'POST' });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Staff sync failed');
       const count = j.updatedUsers ?? j.rosterCount ?? 0;
       setNotice(`Synced ${count} real staff profiles & studio portraits from BetterwayMortgages.com (passwords untouched).`);
@@ -284,7 +284,7 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ confirm: cleanConfirm.trim() }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Clean reset failed');
       setCleanConfirm('');
       setNotice(

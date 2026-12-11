@@ -314,7 +314,7 @@ export function LeadVaultPanel({
         method: 'DELETE',
       });
       if (!res.ok) {
-        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        const d = (await res.json()) as { error?: string };
         onToast(d.error || 'Could not delete Vault Lead', 'err');
         return;
       }
@@ -335,7 +335,7 @@ export function LeadVaultPanel({
         body: JSON.stringify({ id: lead.id, stage: nextStage }),
       });
       if (!res.ok) {
-        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        const d = (await res.json()) as { error?: string };
         onToast(d.error || 'Stage update failed', 'err');
         return;
       }
@@ -357,7 +357,7 @@ export function LeadVaultPanel({
         body: JSON.stringify({ id: activeLead.id, activityNote: noteDraft.trim() }),
       });
       if (!res.ok) {
-        const d = (await res.json().catch(() => ({}))) as { error?: string };
+        const d = (await res.json()) as { error?: string };
         onToast(d.error || 'Could not log remark', 'err');
         return;
       }

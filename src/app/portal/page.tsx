@@ -378,7 +378,7 @@ export default function ClientApplicationPortalPage() {
         method: 'POST',
         body: formData,
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json()) as {
         ok?: boolean;
         application?: ClientSafeCaseLogin;
         error?: string;

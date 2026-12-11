@@ -12,6 +12,12 @@ import {
   upsertWebsiteOffer,
 } from '@/lib/cms/service';
 
+/** Downstream status writes must land, or the owner is told: an approval that does not reach its record is not done. */
+async function mustWrite(label: string, q: PromiseLike<{ error: { message: string } | null }>): Promise<void> {
+  const { error } = await q;
+  if (error) throw new Error(`Approval recorded but ${label} update failed: ${error.message}`);
+}
+
 interface QueuedWebsitePublishProposal {
   kind: 'offer' | 'banner' | 'rate' | 'revalidate';
   offer?: Parameters<typeof upsertWebsiteOffer>[0] | null;
@@ -84,13 +90,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           : updated.status === 'OWNER_1_APPROVED'
             ? 'OWNER_1_APPROVED'
             : 'REJECTED';
-      await db.from('payout_requests').update({ status: nextStatus }).eq('id', updated.reference_id);
+      await mustWrite('payout_requests', db.from('payout_requests').update({ status: nextStatus }).eq('id', updated.reference_id));
     } else if (updated.reference_table === 'delete_bin_requests') {
       if (updated.status === 'OWNER_1_APPROVED') {
-        await db
-          .from('delete_bin_requests')
-          .update({ status: 'OWNER_1_APPROVED' })
-          .eq('id', updated.reference_id);
+        await mustWrite(
+          'delete_bin_requests',
+          db.from('delete_bin_requests').update({ status: 'OWNER_1_APPROVED' }).eq('id', updated.reference_id),
+        );
       } else if (updated.status === 'APPROVED') {
         const { data: delReq } = await db
           .from('delete_bin_requests')
@@ -156,10 +162,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
               .then(() => undefined, () => undefined);
           }
         }
-        await db
-          .from('delete_bin_requests')
-          .update({ status: 'PURGED', purged_at: new Date().toISOString() })
-          .eq('id', updated.reference_id);
+        await mustWrite(
+          'delete_bin_requests',
+          db.from('delete_bin_requests').update({ status: 'PURGED', purged_at: new Date().toISOString() }).eq('id', updated.reference_id),
+        );
       } else if (updated.status === 'REJECTED') {
         const { data: delReq } = await db
           .from('delete_bin_requests')
@@ -167,24 +173,24 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           .eq('id', updated.reference_id)
           .maybeSingle();
         if (delReq && (delReq.entity_table === 'leads' || delReq.entity_table === 'mortgage_cases')) {
-          await db.from(delReq.entity_table).update({ deleted_soft: false }).eq('id', delReq.entity_id);
+          await mustWrite(delReq.entity_table, db.from(delReq.entity_table).update({ deleted_soft: false }).eq('id', delReq.entity_id));
         }
-        await db
-          .from('delete_bin_requests')
-          .update({ status: 'RESTORED' })
-          .eq('id', updated.reference_id);
+        await mustWrite(
+          'delete_bin_requests',
+          db.from('delete_bin_requests').update({ status: 'RESTORED' }).eq('id', updated.reference_id),
+        );
       }
     } else if (updated.reference_table === 'word_documents') {
       if (updated.status === 'APPROVED') {
-        await db
-          .from('word_documents')
-          .update({ seal_status: 'Sealed', sealed_by: auth.user.id, sealed_at: new Date().toISOString() })
-          .eq('id', updated.reference_id);
+        await mustWrite(
+          'word_documents',
+          db
+            .from('word_documents')
+            .update({ seal_status: 'Sealed', sealed_by: auth.user.id, sealed_at: new Date().toISOString() })
+            .eq('id', updated.reference_id),
+        );
       } else if (updated.status === 'REJECTED') {
-        await db
-          .from('word_documents')
-          .update({ seal_status: 'Rejected' })
-          .eq('id', updated.reference_id);
+        await mustWrite('word_documents', db.from('word_documents').update({ seal_status: 'Rejected' }).eq('id', updated.reference_id));
       }
     }
 
@@ -195,7 +201,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Approval error';
-    const status = msg.includes('DUPLICATE_OWNER_APPROVAL') ? 409 : 400;
+    const status = msg.includes('DUPLICATE_OWNER_APPROVAL') ? 409 : msg.startsWith('Approval recorded but') ? 500 : 400;
     return NextResponse.json({ error: msg }, { status });
   }
 }

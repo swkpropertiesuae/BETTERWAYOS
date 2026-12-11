@@ -60,7 +60,7 @@ export default function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         setError(data.error || 'Invalid work email or password.');
         return;
@@ -321,7 +321,7 @@ export default function LoginPage() {
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ email: em.trim(), password: pw }),
                       });
-                      const data = (await res.json().catch(() => ({}))) as { error?: string };
+                      const data = (await res.json()) as { error?: string };
                       if (!res.ok) return data.error || 'Invalid credentials.';
                       try {
                         window.sessionStorage.removeItem('bw_os_screen_locked');
@@ -371,7 +371,7 @@ export default function LoginPage() {
                     setError('');
                     try {
                       const res = await fetch('/api/v1/auth/demo-account', { method: 'POST' });
-                      const data = (await res.json().catch(() => ({}))) as { error?: string; redirectTo?: string };
+                      const data = (await res.json()) as { error?: string; redirectTo?: string };
                       if (!res.ok) {
                         setError(data.error || 'Unable to launch demo account.');
                         return;

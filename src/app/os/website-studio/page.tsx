@@ -181,7 +181,7 @@ export default function WebsiteStudioPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Publish failed');
       setNotice(
         `${successMsg}${
@@ -208,7 +208,7 @@ export default function WebsiteStudioPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Sync failed');
       setNotice(successMsg);
       toast(successMsg);

@@ -1052,7 +1052,7 @@ export function FreeCertifiedCoursesPanel() {
         delete next[courseId];
       } else {
         next[courseId] = {
-          completedAt: new Date().toISOString().slice(0, 10),
+          completedAt: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()),
           credentialUrl: (draftUrl[courseId] || prev[courseId]?.credentialUrl || '').trim(),
         };
       }

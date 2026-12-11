@@ -220,7 +220,7 @@ export default function BetterwayInHouseIntelligencePage() {
           history: turns.slice(-6).map((t) => ({ role: t.role, content: t.content })),
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Could not generate response');
       setTurns((prev) => [
         ...prev,
@@ -265,7 +265,7 @@ export default function BetterwayInHouseIntelligencePage() {
             .filter(Boolean),
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Could not save case precedent');
       setNotice(`Saved Case Precedent ${j.scenario.scenario_code} ("${j.scenario.title}") to Betterway's Credit Desk Playbook.`);
       setTitle('');

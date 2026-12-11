@@ -126,7 +126,7 @@ export function QrCodeScanLogin({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'create', purpose: mode, deviceLabel }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not generate QR code');
       setChallengeId(data.challengeId);
       setPollSecret(typeof data.pollSecret === 'string' ? data.pollSecret : '');

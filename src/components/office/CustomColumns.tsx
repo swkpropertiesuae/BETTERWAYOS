@@ -34,7 +34,7 @@ export function useCustomRecords(scope: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope, id, values: vals }),
       });
-      const d = (await r.json().catch(() => ({}))) as { values?: Record<string, string>; error?: string };
+      const d = (await r.json()) as { values?: Record<string, string>; error?: string };
       if (!r.ok) {
         toast(d.error || 'Could not save extra fields', 'err');
         return;

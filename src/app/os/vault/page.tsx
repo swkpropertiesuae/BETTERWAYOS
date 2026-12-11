@@ -22,7 +22,7 @@ export default function ClientDocumentVaultPage() {
     try {
       const r = await fetch(`/api/v1/vault/documents${q}`, { signal: ctrl.signal });
       if (r.ok && !ctrl.signal.aborted) {
-        const d = await r.json();
+        const d = await r.json().catch(() => ({}));
         if (!ctrl.signal.aborted) {
           setCases(d.cases ?? []);
           setSelectedCaseId(d.selectedCaseId || '');

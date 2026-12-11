@@ -428,7 +428,7 @@ export function HomeExpensePettyCashHub({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
-        const json = (await res.json().catch(() => ({}))) as { error?: string; data?: ExpenseHubPayload };
+        const json = (await res.json()) as { error?: string; data?: ExpenseHubPayload };
         if (!res.ok) {
           toast(json.error || 'Could not save entry', 'err');
           return false;
@@ -455,7 +455,7 @@ export function HomeExpensePettyCashHub({
         const res = await fetch(`/api/v1/office/expenses-petty-cash?kind=${kind}&id=${encodeURIComponent(id)}`, {
           method: 'DELETE',
         });
-        const json = (await res.json().catch(() => ({}))) as { error?: string; data?: ExpenseHubPayload };
+        const json = (await res.json()) as { error?: string; data?: ExpenseHubPayload };
         if (!res.ok) {
           toast(json.error || 'Could not delete record', 'err');
           return;

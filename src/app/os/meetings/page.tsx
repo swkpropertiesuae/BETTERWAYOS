@@ -552,7 +552,7 @@ export default function MeetingsPage() {
           invitedUserIds: target ? [target.id] : staff.filter((s) => s.id !== user?.id).map((s) => s.id),
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not start call');
       await loadRooms();
       toast(target ? `Ringing ${target.name} in Betterway OS…` : 'Team video room live — invited whole team!');
@@ -589,7 +589,7 @@ export default function MeetingsPage() {
           zoomDefaultPasscode: zoomPassDraft,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not save connectors');
       setConnectors(data.connectors);
       toast('Video network & external connectors saved permanently.');

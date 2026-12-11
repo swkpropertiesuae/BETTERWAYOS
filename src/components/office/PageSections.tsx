@@ -433,7 +433,7 @@ export function PageSections({ children }: { children: React.ReactNode }) {
       }).catch(() => null);
       if (!r?.ok) {
         setSavingState('idle');
-        const errBody = r ? ((await r.json().catch(() => ({}))) as { error?: string }) : {};
+        const errBody = r ? ((await r.json()) as { error?: string }) : {};
         toast(errBody.error || `Could not save page customisation (${r?.status ?? 'network'})`, 'err');
       } else {
         setSavingState('saved');

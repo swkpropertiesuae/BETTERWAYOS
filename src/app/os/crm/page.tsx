@@ -194,7 +194,7 @@ export default function CrmPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Unable to log enquiry', 'err');
       return;
@@ -264,7 +264,7 @@ export default function CrmPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ entityType, entityId, channel }),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'PDPL action denied', 'err');
       return;
@@ -863,7 +863,7 @@ export default function CrmPage() {
                           headers: { 'Content-Type': 'application/json' },
                           body: JSON.stringify({ vaultId: v.id }),
                         });
-                        const out = await r.json();
+                        const out = await r.json().catch(() => ({}));
                         toast(out.message || out.error || 'Blind call initiated', r.ok ? 'ok' : 'err');
                       }}
                       className="px-3 py-1.5 rounded-lg bg-[var(--bw-panel)] text-[var(--bw-primary-bright)] font-bold inline-flex items-center gap-1 cursor-pointer"

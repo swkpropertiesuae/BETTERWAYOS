@@ -84,7 +84,7 @@ export function LegalFormsStudioTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, category, bodyText: renderedBody }),
       });
-      const out = await r.json();
+      const out = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(out.error || 'Failed to save document', 'err');
         return;

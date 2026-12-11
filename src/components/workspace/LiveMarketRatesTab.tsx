@@ -189,7 +189,7 @@ export function LiveMarketRatesTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'sync_live_all' }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not sync live market rates', 'err');
         return;
@@ -217,7 +217,7 @@ export function LiveMarketRatesTab() {
         body: JSON.stringify({
           action: 'update_eibor',
           eibor: {
-            asOfDate: eiborDate || new Date().toISOString().slice(0, 10),
+            asOfDate: eiborDate || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()),
             baseRatePct: Number(eiborBase),
             overnight: Number(eiborOn),
             oneWeek: Number(eibor1w),
@@ -228,7 +228,7 @@ export function LiveMarketRatesTab() {
           },
         }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not publish EIBOR update', 'err');
         return;
@@ -270,7 +270,7 @@ export function LiveMarketRatesTab() {
           },
         }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not publish bank condition update', 'err');
         return;
@@ -290,7 +290,7 @@ export function LiveMarketRatesTab() {
       fd.append('file', file);
       fd.append('mode', 'preview');
       const r = await fetch('/api/v1/rates/sync-sheet', { method: 'POST', body: fd });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not parse Excel/CSV file', 'err');
         return;
@@ -322,7 +322,7 @@ export function LiveMarketRatesTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ googleSheetCsvUrl: sheetUrl.trim(), mode: 'preview', saveUrl: true }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Google Sheet sync failed', 'err');
         return;
@@ -350,7 +350,7 @@ export function LiveMarketRatesTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'save_autosync_config', googleSheetCsvUrl: sheetUrl.trim() }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not save Google Sheet URL', 'err');
         return;
@@ -378,7 +378,7 @@ export function LiveMarketRatesTab() {
           mode: 'preview',
         }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not parse circular text', 'err');
         return;
@@ -411,7 +411,7 @@ export function LiveMarketRatesTab() {
           sourceLabel: circularSource.trim() || 'Bank RM Rate Circular',
         }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not queue draft', 'err');
         return;
@@ -456,7 +456,7 @@ export function LiveMarketRatesTab() {
           }),
         });
       }
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Failed to publish imported rates', 'err');
         return;
@@ -478,7 +478,7 @@ export function LiveMarketRatesTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, draftId }),
       });
-      const d = await r.json();
+      const d = await r.json().catch(() => ({}));
       if (!r.ok) {
         toast(d.error || 'Could not update draft', 'err');
         return;

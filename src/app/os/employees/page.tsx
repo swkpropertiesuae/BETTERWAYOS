@@ -202,7 +202,7 @@ export default function EmployeesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ qrToken: qr.token, latitude, longitude }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'QR Check-In failed');
       setNotice(`Checked in at Oud Metha Reception (${j.dubaiTimeStr}) & posted Check-In card to Betterway Inside #attendance-checkin!`);
       await loadQr();
@@ -231,7 +231,7 @@ export default function EmployeesPage() {
           planTomorrow,
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Daily Close failed');
       if (dailyCloseFiles.length > 0) {
         await uploadFilesToScope(dailyCloseFiles, 'daily-close', `${user?.id || 'staff'}-${Date.now()}`).catch(() => null);
@@ -256,7 +256,7 @@ export default function EmployeesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'checkout' }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Check-out blocked');
       setNotice(`Shift Checked Out cleanly at ${j.dubaiTimeStr}.`);
       await loadQr();
@@ -278,7 +278,7 @@ export default function EmployeesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ leaveType, fromDate, toDate, days: Number(days), reason: leaveReason }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Leave failed');
       await leaveC.commitDraft(j.leave?.id);
       if (leaveFiles.length > 0) {

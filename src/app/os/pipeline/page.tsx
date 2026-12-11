@@ -104,7 +104,7 @@ export default function PipelinePage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
     });
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(d.error || 'Failed to create case', 'err');
       return;

@@ -110,7 +110,7 @@ export default function AccountsPage() {
       fetch('/api/v1/accounts', { cache: 'no-store' }),
       fetch('/api/v1/office/desk-state?scope=accounts_bank_reconcile', { cache: 'no-store' }).catch(() => null),
     ]);
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       setError(j.error || 'Unable to load Accounts');
       return;
@@ -149,7 +149,7 @@ export default function AccountsPage() {
           receivingCorporateIban: invIban,
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Invoice creation failed');
       await invC.commitDraft(j.invoice?.id);
       if (invFiles.length > 0 && j.invoice?.id) {
@@ -182,7 +182,7 @@ export default function AccountsPage() {
           accountCode: expAccount,
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Expense failed');
       await expC.commitDraft(j.expense?.id);
       if (expFiles.length > 0) {
@@ -219,7 +219,7 @@ export default function AccountsPage() {
           bankLetterVerified: payLetterOk,
         }),
       });
-      const j = await r.json();
+      const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'Payout rejected');
       await payC.commitDraft(j.payout?.id);
       if (payFiles.length > 0 && j.payout?.id) {

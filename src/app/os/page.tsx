@@ -178,7 +178,7 @@ export default function OsApplicationsLauncherPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const d = (await r.json().catch(() => ({}))) as { error?: string; store?: CustomModulesStore };
+    const d = (await r.json()) as { error?: string; store?: CustomModulesStore };
     if (!r.ok) {
       toast(d.error || 'Could not update modules', 'err');
       return false;

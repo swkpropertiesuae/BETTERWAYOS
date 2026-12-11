@@ -54,7 +54,7 @@ export function TeamDailyWorkspaceTab() {
         dueDate: taskDue,
       }),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Failed to assign task', 'err');
       return;
@@ -101,7 +101,7 @@ export function TeamDailyWorkspaceTab() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'toggle_verifier', userId, enable: !currentlyEnabled }),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Failed to update verifier authority', 'err');
       return;

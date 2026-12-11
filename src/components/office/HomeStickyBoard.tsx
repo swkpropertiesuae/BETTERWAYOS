@@ -211,7 +211,7 @@ export function HomeStickyBoard({ layout = 'sidebox' }: { layout?: 'sidebox' | '
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
       });
-      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      const d = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(d.error || 'Could not update task');
       invalidateTaskViews();
       await refresh();
@@ -1044,7 +1044,7 @@ function AssignTask({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(f),
       });
-      const d = (await res.json().catch(() => ({}))) as { error?: string; task?: { id: string } };
+      const d = (await res.json()) as { error?: string; task?: { id: string } };
       if (!res.ok) throw new Error(d.error || 'Could not create task');
       if (d.task?.id) {
         await taskCustom.commitDraft(d.task.id);

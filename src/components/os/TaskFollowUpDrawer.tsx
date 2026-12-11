@@ -123,7 +123,7 @@ export function TaskFollowUpDrawer({
     setLoading(true);
     try {
       const res = await fetch(`/api/v1/tasks/${encodeURIComponent(taskId)}/followups`, { cache: 'no-store' });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.meta) {
         const m = data.meta as TaskMetaRecord;
         setMeta(m);
@@ -213,7 +213,7 @@ export function TaskFollowUpDrawer({
           syncDueDate,
         }),
       });
-      const out = await res.json();
+      const out = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast(out.error || 'Could not save follow-up', 'err');
         return;

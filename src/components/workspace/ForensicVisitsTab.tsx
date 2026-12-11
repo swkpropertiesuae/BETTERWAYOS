@@ -154,7 +154,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
         paymentStages: form.outcome === 'Closed' ? payments.filter((p) => p.amountAed > 0 || p.stage.trim()) : [],
       }),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Failed to save forensic mortgage meeting report', 'err');
       return;
@@ -176,7 +176,7 @@ export function ForensicVisitsTab({ compactStaffMode = false }: { compactStaffMo
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'verify', reportId, verificationStatus: status, verificationNotes: verifyNote || `${status} by ${user?.name}` }),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Verification failed', 'err');
       return;

@@ -33,7 +33,7 @@ export default function QrApprovePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'approve', challengeId, secretCode, step: 'confirmed' }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not approve QR check-in');
       setState('done');
       setMessage(

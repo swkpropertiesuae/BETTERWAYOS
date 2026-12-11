@@ -277,7 +277,7 @@ export function ScreenLockGate({ user, demoMode = false }: { user: SessionUser |
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: user.email, password: pw }),
               });
-              const data = await res.json();
+              const data = await res.json().catch(() => ({}));
               if (!res.ok) return data.error || 'Incorrect password';
               await completeUnlock('password');
               return null;

@@ -90,7 +90,7 @@ export function PinToPinClosingsTab() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Failed to create mortgage closing dossier', 'err');
       return;
@@ -115,7 +115,7 @@ export function PinToPinClosingsTab() {
     stages[stageIdx] = {
       ...cur,
       status: nextStatus,
-      completedAt: nextStatus === 'Done' ? new Date().toISOString().slice(0, 10) : '',
+      completedAt: nextStatus === 'Done' ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()) : '',
       ownerName: user?.name || '',
     };
     const r = await fetch('/api/v1/workspace/closings', {

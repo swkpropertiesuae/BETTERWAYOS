@@ -98,7 +98,7 @@ export function amountInWords(amount: number, currency: string): string {
 function blankInvoice(existing: Invoice[]): Invoice {
   const last = existing[0];
   const today = dubaiToday();
-  const due = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const due = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date(Date.now() + 30 * 86_400_000));
   return {
     id: newId('inv'),
     kind: 'Tax Invoice',

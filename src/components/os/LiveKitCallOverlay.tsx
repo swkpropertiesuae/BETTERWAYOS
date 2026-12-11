@@ -406,7 +406,7 @@ export function LiveKitCallOverlay({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, callId: call.id }),
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await res.json()) as {
         call?: CallRecord;
         livekit?: LiveKitJoinPayload | null;
       };

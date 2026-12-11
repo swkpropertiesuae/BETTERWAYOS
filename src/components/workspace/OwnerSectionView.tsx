@@ -170,7 +170,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(ftForm),
     });
-    const out = await res.json();
+    const out = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast(out.error || 'Failed to create Fast-Track job', 'err');
       return;
@@ -196,7 +196,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
         subtotalAed: invSubtotal,
       }),
     });
-    const out = await res.json();
+    const out = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast(out.error || 'Invoice failed', 'err');
       return;
@@ -218,7 +218,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ rawText: bulkText, target: bulkTarget }),
     });
-    const out = await res.json();
+    const out = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast(out.error || 'Bulk upload failed', 'err');
       return;
@@ -238,7 +238,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ decision, note: `${decision} by ${user.name}` }),
     });
-    const out = await res.json();
+    const out = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast(out.error || 'Decision failed', 'err');
       return;
@@ -253,7 +253,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ decision, note: `${decision} by ${user.name}` }),
     });
-    const out = await res.json();
+    const out = await res.json().catch(() => ({}));
     if (!res.ok) {
       toast(out.error || 'Approval error', 'err');
       return;

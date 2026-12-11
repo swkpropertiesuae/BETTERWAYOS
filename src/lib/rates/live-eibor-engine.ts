@@ -173,7 +173,7 @@ export function parseCbuaeEiborHtml(html: string, defaultBaseRatePct = 3.9): Par
       const oneWeek = parseCellNum(idx1w);
       const sixMonth = parseCellNum(idx6m);
       const oneYear = parseCellNum(idx1y);
-      const iso = (idxDate >= 0 ? normalizeCbuaeDate(cells[idxDate]) : null) || new Date().toISOString().slice(0, 10);
+      const iso = (idxDate >= 0 ? normalizeCbuaeDate(cells[idxDate]) : null) || new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
       const valDate = idxValDate >= 0 ? normalizeCbuaeDate(cells[idxValDate]) || undefined : undefined;
 
       const candidate: Partial<LiveEiborTenors> = {
@@ -261,7 +261,7 @@ export function parseExternalEiborJson(payload: unknown, defaultBaseRatePct = 3.
 
   const asOfDate =
     normalizeCbuaeDate(String(nested.asOfDate || nested.date || root.asOfDate || root.date || '')) ||
-    new Date().toISOString().slice(0, 10);
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
   const valueDate = normalizeCbuaeDate(String(nested.valueDate || root.valueDate || '')) || undefined;
 
   return {

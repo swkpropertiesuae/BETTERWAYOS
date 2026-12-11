@@ -61,7 +61,7 @@ export function CommissionsExpensesTab() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(form),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Failed to save entry', 'err');
       return;

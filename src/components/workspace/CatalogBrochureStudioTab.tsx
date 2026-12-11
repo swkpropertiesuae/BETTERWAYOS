@@ -92,7 +92,7 @@ export function CatalogBrochureStudioTab() {
         },
       }),
     });
-    const out = await r.json();
+    const out = await r.json().catch(() => ({}));
     if (!r.ok) {
       toast(out.error || 'Failed to add record', 'err');
       return;
