@@ -1,11 +1,12 @@
 import QRCode from 'qrcode';
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Image } from 'expo-image';
 
 import { Card, Chip, Field, Row, Txt } from '@/components/ui';
 import { COMPANY } from '@/lib/config';
 import { Brand, space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const PRESETS = [
   { label: 'WhatsApp office', value: `https://wa.me/${COMPANY.whatsapp}` },
@@ -34,7 +35,7 @@ export default function QrGenerator() {
   const logo = box * 0.22;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg }} keyboardShouldPersistTaps="handled">
       <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
         {PRESETS.map((p) => (
           <Chip key={p.label} label={p.label} selected={text === p.value} onPress={() => setText(p.value)} />
@@ -62,6 +63,6 @@ export default function QrGenerator() {
           Betterway Mortgages · scan with any phone camera
         </Txt>
       </Card>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

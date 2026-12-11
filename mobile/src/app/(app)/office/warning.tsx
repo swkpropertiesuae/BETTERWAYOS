@@ -8,6 +8,7 @@ import { actOffice, deleteOffice, saveOffice, shareWarningPdf } from '@/lib/offi
 import { WARNING_CATEGORIES, WARNING_LEVELS, dubaiToday, newId, type BoardPayload, type WarningRecord } from '@/lib/shared/office';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 function blank(count: number): WarningRecord {
   const now = new Date().toISOString();
@@ -177,7 +178,7 @@ export default function WarningScreen() {
     ) : null;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }}>
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }}>
       <Card style={{ gap: space.md }}>
         <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <Txt variant="h2" tone="danger" style={{ flex: 1 }}>
@@ -239,6 +240,6 @@ export default function WarningScreen() {
           }
         />
       ) : null}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 export default function DayClose() {
   const t = useTheme();
@@ -52,7 +53,7 @@ export default function DayClose() {
   );
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
       keyboardShouldPersistTaps="handled">
@@ -69,6 +70,6 @@ export default function DayClose() {
       <Field label="Plan for tomorrow" value={plan} onChangeText={setPlan} multiline maxLength={2000} />
       <Button title="Submit & check out" icon="logout" loading={busy === 'out'} disabled={!!busy} onPress={() => submit(true)} />
       <Button title="Submit only" kind="secondary" loading={busy === 'save'} disabled={!!busy} onPress={() => submit(false)} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

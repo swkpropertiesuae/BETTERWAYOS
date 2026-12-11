@@ -4,11 +4,12 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { radius, space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 // Mirrors MORTGAGE_FIELD_MEETING_TYPES / _MET_ROLES / _DEAL_CATEGORIES in the web OS (src/lib/workspace/domain.ts).
 const TYPES = ['Client Consultation', 'Bank RM & FOL Signing', 'Valuation Inspection', 'Developer SOA & NOC', 'DLD Trustee Transfer'];
@@ -104,7 +105,7 @@ export default function FieldReport() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Picker label="Meeting type" options={TYPES} value={reportType} onChange={setReportType} />
       <Picker label="Deal" options={DEALS} value={deal} onChange={setDeal} />
       <Field label="Building or project" value={f.buildingOrProject} onChangeText={set('buildingOrProject')} maxLength={300} />
@@ -164,7 +165,7 @@ export default function FieldReport() {
       <Txt variant="caption" tone="faint">
         Your current location is attached. Owners verify reports on the Command screen.
       </Txt>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }
 

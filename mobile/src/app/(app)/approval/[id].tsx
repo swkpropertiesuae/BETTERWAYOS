@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge, Button, Card, Field, Row, success, Txt, warn } from '@/components/ui';
@@ -11,6 +11,7 @@ import { aed, humanize, timeAgo } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { Approval } from '@/lib/types';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 export default function ApprovalSheet() {
   const t = useTheme();
@@ -70,7 +71,7 @@ export default function ApprovalSheet() {
   };
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
       keyboardShouldPersistTaps="handled">
@@ -130,6 +131,6 @@ export default function ApprovalSheet() {
           Reason: {a.rejection_note}
         </Txt>
       ) : null}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -12,6 +12,7 @@ import { todayDubai } from '@/lib/format';
 import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { DashboardOverview, TaskPriority } from '@/lib/types';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const PRIORITIES: TaskPriority[] = ['Critical', 'High', 'Normal', 'Low'];
 
@@ -107,7 +108,7 @@ export default function NewTask() {
   const targetName = team.find((m) => m.userId === to)?.name ?? user?.name ?? 'Me';
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg, paddingBottom: Math.max(insets.bottom, space.xl) + space.xxl }}
       keyboardShouldPersistTaps="handled">
@@ -242,6 +243,6 @@ export default function NewTask() {
         disabled={!title.trim()}
         onPress={save}
       />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

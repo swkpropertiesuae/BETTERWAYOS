@@ -1,11 +1,12 @@
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { Alert, ScrollView, Share } from 'react-native';
+import { Alert, Share } from 'react-native';
 
 import { Button, Card, Chip, Field, Row, success, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
 import { shareTextAsPdf } from '@/lib/files';
 import { space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 // Same 8 target languages as the web OS glossary (word-studio route MORTGAGE_GLOSSARY).
 const LANGS = [
@@ -41,7 +42,7 @@ export default function Translator() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
         {LANGS.map(([code, label]) => (
           <Chip key={code} label={label} selected={lang === code} onPress={() => setLang(code)} />
@@ -64,6 +65,6 @@ export default function Translator() {
       <Txt variant="caption" tone="faint">
         This locks key mortgage terms (pre-approval, down payment, title deed, valuation, zero broker fee) to Betterway&apos;s approved translations. It does not translate whole sentences.
       </Txt>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

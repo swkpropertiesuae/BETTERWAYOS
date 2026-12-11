@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
@@ -25,6 +25,7 @@ import {
 } from '@/lib/shared/office';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const KINDS: InvoiceKind[] = ['Tax Invoice', 'Proforma Invoice', 'Commission Invoice', 'Credit Note'];
 const STATUSES: InvoiceStatus[] = ['Draft', 'Issued', 'Paid', 'Cancelled'];
@@ -117,7 +118,7 @@ export default function InvoiceEditor() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
       <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
         {KINDS.map((k) => (
           <Chip key={k} label={k} selected={i.kind === k} onPress={() => set('kind', k)} />
@@ -252,6 +253,6 @@ export default function InvoiceEditor() {
           }
         />
       ) : null}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, Share, Switch, View } from 'react-native';
+import { Share, Switch, View } from 'react-native';
 
 import { Button, Card, Chip, Divider, EmptyState, Field, Row, Txt } from '@/components/ui';
 import { calcById } from '@/lib/calculators';
 import { humanize } from '@/lib/format';
 import { space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 export default function Tool() {
   const t = useTheme();
@@ -40,7 +41,7 @@ export default function Tool() {
     });
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: def.title }} />
       {result ? (
         <Card>
@@ -105,6 +106,6 @@ export default function Tool() {
       <Txt variant="caption" tone="faint">
         Same engine as Betterway OS on the web. Planning estimate using CBUAE and land-department rules, not a bank offer.
       </Txt>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

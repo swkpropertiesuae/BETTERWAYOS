@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
 import { space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 // Mirrors ENQUIRY_CHANNELS in the web OS (src/lib/domain/workflow.ts).
 const SOURCES = ['WhatsApp', 'Phone Call', 'Referral', 'Website', 'Walk-in (Oud Metha)', 'Bayut', 'Property Finder', 'Social Media', 'SWK Partner Relay'];
@@ -60,7 +61,7 @@ export default function NewLead() {
   };
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
       keyboardShouldPersistTaps="handled">
@@ -100,6 +101,6 @@ export default function NewLead() {
       <Txt variant="caption" tone="faint" style={{ textAlign: 'center' }}>
         Logged to the CRM with PDPL consent tracking. Phone numbers stay masked for non-owners.
       </Txt>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

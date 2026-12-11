@@ -7,6 +7,7 @@ import { aed } from '@/lib/format';
 import { dbrPct, dubaiCashToClose, maxLtvPct, monthlyPayment, type Residency } from '@/lib/mortgage';
 import { radius, space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const num = (s: string) => Number(s.replace(/[^\d.]/g, '')) || 0;
 
@@ -85,7 +86,7 @@ export default function Calculator() {
   );
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }}
       keyboardShouldPersistTaps="handled"
@@ -186,6 +187,6 @@ export default function Calculator() {
       <Txt variant="caption" tone="faint">
         Planning estimate using CBUAE caps (LTV, 50% DBR) and DLD fees. Not a bank offer. {COMPANY.name} confirms eligibility with lenders in writing.
       </Txt>
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

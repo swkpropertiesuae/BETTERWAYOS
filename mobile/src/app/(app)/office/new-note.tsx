@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Alert, Pressable, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Chip, Field, Row, success, Txt, warn } from '@/components/ui';
@@ -9,6 +9,7 @@ import { saveOffice } from '@/lib/office';
 import { NOTE_BG, NOTE_COLORS, dubaiNowLocal, newId, type BoardPayload, type NoteKind, type OfficeNote } from '@/lib/shared/office';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const KIND_LABEL: Record<NoteKind, string> = { note: 'Sticky note', alert: 'Pop-up alert', alarm: 'Alarm' };
 
@@ -70,7 +71,7 @@ export default function NewNote() {
   };
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: t.bg }}
       contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, paddingBottom: Math.max(insets.bottom, space.xl) + space.xl, gap: space.lg }}
       keyboardShouldPersistTaps="handled">
@@ -131,6 +132,6 @@ export default function NewNote() {
         {kind === 'alert' ? 'Pops up for each person until they dismiss it.' : kind === 'alarm' ? 'Rings as a phone notification at the set time, and pops up in the web OS.' : 'Stays pinned on the home board.'}
       </Txt>
       <Button title={busy ? 'Saving…' : `Add ${KIND_LABEL[kind].toLowerCase()}`} onPress={() => void save()} disabled={busy} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

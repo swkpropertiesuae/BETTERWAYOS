@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import { Button, Card, Field, success, Txt, warn } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -8,6 +8,7 @@ import { nextStageOf, stageOf } from '@/lib/stages';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import type { MortgageCase } from '@/lib/types';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 export default function Advance() {
   const t = useTheme();
@@ -40,7 +41,7 @@ export default function Advance() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
       <View>
         <Txt variant="label" tone="faint">
           {c.borrower_name}
@@ -57,6 +58,6 @@ export default function Advance() {
       </Card>
       <Field label="What was done" value={note} onChangeText={setNote} multiline placeholder="e.g. AIP received from ENBD, ref 44821, valid to 30 Jan" maxLength={2000} autoFocus />
       <Button title={`Confirm move to ${next.shortLabel}`} loading={busy} onPress={submit} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

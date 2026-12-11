@@ -1,9 +1,8 @@
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -38,6 +38,14 @@ export default function SignIn() {
   const [reqName, setReqName] = useState('');
   const [reqEmail, setReqEmail] = useState('');
   const [reqRole, setReqRole] = useState('Mortgage Advisor');
+
+  // Keep the auth card in view above the keyboard while typing.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const cardY = useRef(0);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const revealCard = () => {
+    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, cardY.current - space.lg), animated: true }), 250);
+  };
 
   const submit = async () => {
     if (!email.trim() || !password) {
@@ -92,8 +100,10 @@ export default function SignIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
+          ref={scrollRef}
+          keyboardDismissMode="interactive"
           contentContainerStyle={[
             styles.scroll,
             { paddingTop: insets.top + 24, paddingBottom: insets.bottom + space.xl },
@@ -141,6 +151,9 @@ export default function SignIn() {
 
           {/* Auth card */}
           <View
+            onLayout={(e) => {
+              cardY.current = e.nativeEvent.layout.y;
+            }}
             style={[
               styles.card,
               {
@@ -209,13 +222,18 @@ export default function SignIn() {
                     textContentType="username"
                     value={email}
                     onChangeText={setEmail}
+                    onFocus={revealCard}
                     returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
                   />
                 </View>
 
                 <View style={[styles.inputWrap, { backgroundColor: t.surfaceAlt, borderColor: t.surfaceAlt }]}>
                   <Icon name="lock" size={17} color={t.textFaint} />
                   <TextInput
+                    ref={passwordRef}
+                    onFocus={revealCard}
                     style={[styles.input, { color: t.text }]}
                     placeholder="Password"
                     placeholderTextColor={t.textFaint}
@@ -302,6 +320,7 @@ export default function SignIn() {
                     placeholderTextColor={t.textFaint}
                     value={reqName}
                     onChangeText={setReqName}
+                    onFocus={revealCard}
                   />
                 </View>
 
@@ -315,6 +334,7 @@ export default function SignIn() {
                     keyboardType="email-address"
                     value={reqEmail}
                     onChangeText={setReqEmail}
+                    onFocus={revealCard}
                   />
                 </View>
 

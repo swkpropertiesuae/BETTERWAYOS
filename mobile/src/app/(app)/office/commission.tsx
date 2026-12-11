@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, ErrorBanner, Field, Row, success, Txt, warn } from '@/components/ui';
@@ -22,6 +22,7 @@ import {
 } from '@/lib/shared/office';
 import { space, useTheme } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 const TYPES: AgentCommission['agentType'][] = ['External agent', 'Referral partner', 'Agency', 'In-house advisor'];
 const METHODS: PaymentMethod[] = ['Bank transfer', 'Cheque', 'Cash', 'Card', 'Other'];
@@ -116,7 +117,7 @@ export default function CommissionScreen() {
 
   const ro = !admin;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.md, paddingBottom: 100 }} keyboardShouldPersistTaps="handled">
       <Card style={{ gap: 4 }}>
         <Txt variant="field">
           {x.status}
@@ -252,6 +253,6 @@ export default function CommissionScreen() {
           }
         />
       ) : null}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

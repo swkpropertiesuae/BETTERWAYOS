@@ -8,6 +8,7 @@ import { Button, Card, Divider, Field, Row, Segmented, success, tap, Txt } from 
 import { api } from '@/lib/api';
 import { sharePhotosAsPdf } from '@/lib/files';
 import { radius, space, useTheme } from '@/lib/theme';
+import { KeyboardScroll } from '@/components/keyboard-scroll';
 
 type Mode = 'scan' | 'extract';
 
@@ -60,7 +61,7 @@ export default function Scan() {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <KeyboardScroll style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: space.xl, gap: space.lg, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <Segmented<Mode>
         value={mode}
         onChange={setMode}
@@ -142,7 +143,7 @@ export default function Scan() {
           ) : null}
         </>
       )}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }
 

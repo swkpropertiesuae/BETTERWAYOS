@@ -2,6 +2,9 @@ import { Stack } from 'expo-router';
 
 import { fontFor, useTheme } from '@/lib/theme';
 
+// Screens opened from a notification or deep link sit on top of the tabs, so Back returns to the app instead of closing it.
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function AppLayout() {
   const t = useTheme();
   const sheet = { presentation: 'formSheet' as const, sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] as number[], headerShown: false };
