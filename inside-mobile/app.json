@@ -19,7 +19,57 @@
           "imageWidth": 1242
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Record voice messages and talk on Betterway calls."
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Turn on your camera for video calls.",
+          "microphonePermission": "Talk on Betterway calls."
+        }
+      ],
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      [
+        "expo-callkit-telecom",
+        {
+          "iconTemplateIos": "./assets/adaptive-monochrome.png",
+          "notificationIconAndroid": "./assets/adaptive-monochrome.png",
+          "incomingCallTimeout": 45,
+          "outgoingCallTimeout": 60,
+          "includesCallsInRecents": true,
+          "supportsVideo": true,
+          "microphonePermission": "Talk on Betterway calls."
+        }
+      ],
+      "expo-document-picker",
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/adaptive-monochrome.png",
+          "color": "#0e6954"
+        }
+      ]
     ],
     "ios": {
       "bundleIdentifier": "com.betterwaymortgages.inside",
@@ -29,7 +79,12 @@
       },
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Talk on calls and record voice messages.",
-        "NSCameraUsageDescription": "Send photos and documents in chats."
+        "NSCameraUsageDescription": "Send photos and documents in chats.",
+        "UIBackgroundModes": [
+          "audio",
+          "voip",
+          "remote-notification"
+        ]
       }
     },
     "android": {

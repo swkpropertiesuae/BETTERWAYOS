@@ -7,7 +7,17 @@ export interface ChannelSummary {
   unread?: number;
   muted?: boolean;
 }
+export interface ChatAttachment {
+  id: string;
+  name: string;
+  scope?: string;
+  entityId?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  downloadUrl?: string | null;
+}
 export interface ChatMessage {
+  metadata?: { attachments?: ChatAttachment[] } | null;
   id: string;
   channel: string;
   sender_id: string;

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl } from 'react-native';
+import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { CHANNELS } from '@/lib/channels';
 import { timeAgo } from '@/lib/format';
@@ -26,7 +26,10 @@ export default function Chats() {
 
   return (
     <Screen>
-      <Title sub="Team channels and direct messages">Chats</Title>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 20 }}>
+        <Title sub="Team channels and direct messages">Chats</Title>
+        <Pressable onPress={() => router.push('/team')} hitSlop={10}><Text style={{ color: C.gold, fontWeight: '800', fontSize: 15 }}>Team ›</Text></Pressable>
+      </View>
       <FlatList
         data={rows}
         keyExtractor={(r) => r.id}
