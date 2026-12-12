@@ -10,14 +10,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle,
   Edit3,
   ArrowLeft,
   ArrowRight,
   Bell,
   Calculator,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -292,7 +290,6 @@ function WorkspaceNavigatorPopup({
   numbered,
   user,
   hiddenNavList,
-  pulse,
 }: {
   open: boolean;
   onClose: () => void;
@@ -365,7 +362,7 @@ function WorkspaceNavigatorPopup({
               <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain shrink-0 hidden sm:block" />
               <div className="min-w-0">
                 <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ecd9a2] truncate">
-                  Live Workspace Popup · Currently Open Dedicated Page
+                  Where you are
                 </div>
                 <div className="font-display text-base sm:text-lg font-extrabold text-white truncate">
                   {sectionLabel} — <span className="text-[#ecd9a2]">{pageTitle}</span>
@@ -398,69 +395,6 @@ function WorkspaceNavigatorPopup({
             </div>
           </div>
 
-          {/* Highlighted Live Results Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <Link
-              href="/os/dashboard"
-              onClick={onClose}
-              className="bw-shine-green rounded-2xl px-3.5 py-2 no-underline block"
-            >
-              <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">
-                <span>Ongoing / In Process</span>
-                <CheckCircle2 size={13} />
-              </div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.ongoingLeadsCount}
-              </div>
-              <div className="text-[10.5px] text-emerald-50/90">Highlighted green leads →</div>
-            </Link>
-
-            <Link
-              href="/os/dashboard"
-              onClick={onClose}
-              className={cls(
-                'rounded-2xl px-3.5 py-2 no-underline block',
-                pulse.cancelledLostCount > 0
-                  ? 'bw-shine-red'
-                  : 'border border-white/15 bg-white/10 text-white',
-              )}
-            >
-              <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-red-100">
-                <span>Cancelled / Lost</span>
-                <AlertTriangle size={13} />
-              </div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.cancelledLostCount}
-              </div>
-              <div className="text-[10.5px] text-red-50/90">
-                {pulse.cancelledLostCount > 0 ? 'Red alerts with reasons →' : 'No red alerts right now'}
-              </div>
-            </Link>
-
-            <Link
-              href="/os/coordinator"
-              onClick={onClose}
-              className="rounded-2xl border border-[#d7b158]/45 bg-white/10 px-3.5 py-2 no-underline block"
-            >
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Case Logins</div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.activeLoginsCount}
-              </div>
-              <div className="text-[10.5px] text-emerald-100/85">Active client applications →</div>
-            </Link>
-
-            <Link
-              href="/os#assigned-tasks"
-              onClick={onClose}
-              className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2 no-underline block"
-            >
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Assigned Tasks</div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.openTasksCount}
-              </div>
-              <div className="text-[10.5px] text-emerald-100/85">Open follow-ups &amp; actions →</div>
-            </Link>
-          </div>
         </div>
 
         {/* Fit-to-Screen Scrollable Body */}
@@ -538,7 +472,7 @@ function WorkspaceNavigatorPopup({
           <div className="pt-4 border-t border-[var(--bw-line)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-muted)]">
-                Jump to Any Dedicated Page (Workflow Pinned)
+                All sections
               </span>
               <div className="relative w-full sm:w-64">
                 <Search size={13} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
@@ -830,7 +764,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <div className="swk-top-title">
             <div className="crumb">
               <Link href={START} className="hidden 2xl:inline shrink-0">Betterway OS</Link>
-              {here && (
+              {here && here.section.label !== pageTitle && (
                 <>
                   <ChevronRight size={12} className="hidden 2xl:inline shrink-0" />
                   <button

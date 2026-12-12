@@ -431,34 +431,6 @@ export default function CrmPage() {
         }
       />
 
-      {/* Interactive 3-Stage Betterway Mortgage Lifecycle Architecture Bar */}
-      <div className="grid md:grid-cols-3 gap-3">
-        <div className="bw-card p-3.5 border-s-4 border-s-[var(--bw-panel)] flex items-start justify-between gap-2">
-          <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">Stage 01 · Permanent Ref #</div>
-            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">1. Leads (Cold Calling + All Sources)</div>
-            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Every new lead mints a permanent BW-REF-YYYY-XXXX carried through the entire deal.</div>
-          </div>
-          <StatusPill label={`${data.leads.length} Leads`} tone="navy" />
-        </div>
-        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-gold)] flex items-start justify-between gap-2 no-underline">
-          <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">Stage 02 · Same Ref # Advisory</div>
-            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">2. Enquiry (Eligibility, Stress &amp; Banks)</div>
-            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Proceed with the same permanent Ref # into custom stress DBR &amp; 3-bank quotes.</div>
-          </div>
-          <StatusPill label="Run DBR →" tone="gold" />
-        </Link>
-        <Link href="/os/coordinator" className="bw-card p-3.5 border-s-4 border-s-[var(--bw-primary)] flex items-start justify-between gap-2 no-underline">
-          <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-primary)]">Stage 03 · Same Ref # Application</div>
-            <div className="font-display text-sm font-extrabold text-[var(--bw-ink)] mt-0.5">3. Client (Case Login + Portal)</div>
-            <div className="text-[11px] text-[var(--bw-muted)] mt-0.5">Carry the exact same Ref # into Case Login (Co-Borrower optional) &amp; Client Portal.</div>
-          </div>
-          <StatusPill label={`${cases.length} Active`} tone="emerald" />
-        </Link>
-      </div>
-
       <SubFeatureTabs sectionTitle="CRM" items={CRM_SUB_TABS} activeId={subTab} onSelect={setSubTab} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
