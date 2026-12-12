@@ -39,10 +39,9 @@ describe('Betterway Inside live updates, instant push notifications, and Home qu
     expect(notifier).toContain('BrowserPushToggleButton');
   });
 
-  it('3. Web OS Home highlights QuickInsideHomeWidget right below Welcome Banner and OsShell highlights live Inside unread badge', () => {
+  it('3. Web OS Home stays uncluttered (Inside lives in its own app) and OsShell highlights the live Inside unread badge', () => {
     const home = read('src/app/os/page.tsx');
-    expect(home).toContain("import { QuickInsideHomeWidget } from '@/components/os/QuickInsideHomeWidget'");
-    expect(home).toContain('<QuickInsideHomeWidget />');
+    expect(home).not.toContain('<QuickInsideHomeWidget />');
 
     const quickWidget = read('src/components/os/QuickInsideHomeWidget.tsx');
     expect(quickWidget).toContain('Betterway Inside · Quick Live');

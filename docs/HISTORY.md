@@ -5,6 +5,7 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **OS declutter.** The top bar keeps search, Inside, alerts, Quick Add and the account menu (clock, screen time, guide switch, theme, customise and edit moved into the account menu or off the bar); page headers lose the eyebrow line and logo tile; the page-guide strip shows only while the Visual Guide is on; Home drops the Inside widget, the KPI tiles and the Guide button.
 - **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.
 - **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one
   "Open Betterway Inside" entry that leads to `/inside` (chat, WhatsApp and Cloud PBX calling); the old in-OS softphone

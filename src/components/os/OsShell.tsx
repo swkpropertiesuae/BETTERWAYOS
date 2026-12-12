@@ -39,7 +39,6 @@ import {
   Receipt,
   Search,
   Sun,
-  Timer,
   UserRound,
   Users,
   Video,
@@ -74,26 +73,6 @@ function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
     return () => document.removeEventListener('mousedown', h);
   }, []);
   return ref;
-}
-
-/** Live Dubai time (Gulf Standard Time). */
-function DubaiClock() {
-  const [t, setT] = useState<Date | null>(null);
-  useEffect(() => {
-    setT(new Date());
-    const i = setInterval(() => setT(new Date()), 20000);
-    return () => clearInterval(i);
-  }, []);
-  if (!t) return null;
-  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: true }).format(t).toUpperCase();
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: '2-digit', month: 'short' }).format(t);
-  return (
-    <span className="swk-chip swk-hide-md" title={`Dubai · ${time} · ${day} (GST, UTC+4)`}>
-      <span className="dot" />
-      Dubai <b>{time}</b>
-      <span className="hidden 2xl:inline text-[var(--bw-muted)]">· {day}</span>
-    </span>
-  );
 }
 
 type Notice = { id: string; title: string; body?: string; href?: string; is_read: boolean };
@@ -869,64 +848,11 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex-1 min-w-[4px] lg:hidden" />
-          <DubaiClock />
-          <button
-            type="button"
-            className="swk-tbtn swk-hide-md !w-auto !flex items-center px-2.5 gap-1.5"
-            onClick={() => window.dispatchEvent(new Event(LOCK_OS_EVENT))}
-            title="Today's active OS screen time — click to lock screen & require QR unlock"
-            aria-label="Lock Betterway OS screen"
-          >
-            <Timer size={14} className="text-[var(--bw-primary)]" />
-            <span className="font-mono-num text-[11.5px] font-bold">{formatShortDuration(screenTimeSec)}</span>
-            <Lock size={12} className="opacity-70" />
-          </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={guideMode}
-            data-bw-guide-toggle="1"
-            className="bw-guide-toggle"
-            onClick={toggleGuideMode}
-            title={
-              guideMode
-                ? 'Visual Guide ON — click any ? badge to see what a box does & its visual usage. Click to turn OFF.'
-                : 'Turn ON Visual Guide — shows a ? button on every section & box explaining what it is and how to use it.'
-            }
-            aria-label={guideMode ? 'Turn Visual Guide off' : 'Turn Visual Guide on'}
-          >
-            <HelpCircle size={15} className={guideMode ? 'text-[#d7b158]' : 'text-[#0e6954]'} />
-            <span className="hidden sm:inline">Guide</span>
-            <span className="bw-guide-switch-track" aria-hidden>
-              <span className="bw-guide-switch-knob" />
-            </span>
-            <span className={`bw-guide-status-lbl text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
-              {guideMode ? 'ON' : 'OFF'}
-            </span>
-          </button>
           <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
             <Search size={15} />
             <span className="swk-hide-sm">Search OS…</span>
             <kbd>Ctrl K</kbd>
           </button>
-          {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise UI Studio (Owner & Admin) — 200+ themes, 21st.dev effects, colors, fonts, cards, buttons, tables & stickies">
-              <Palette size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
-            </button>
-          )}
-          {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit UI (Owner & Admin) — click any text, card, section, sticky note, or item inside sticky notes to edit live">
-              <Edit3 size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Edit UI</span>
-            </button>
-          )}
-          <button type="button" className="swk-tbtn swk-hide-sm" onClick={toggleDark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <Link href="/os/meetings" className="swk-tbtn swk-hide-sm" title="Video Calls & Team Meetings (In-House, Meet & Zoom)" aria-label="Video Calls & Team Meetings">
-            <Video size={17} />
-          </Link>
           <InsideTopButton enabled={!!user} />
           <NotificationBell enabled={!!user} />
           <span className="hidden md:inline-flex">
@@ -943,9 +869,31 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
                 <div className="sep" />
-                <button type="button" className="item" onClick={() => { setUserMenu(false); toggleGuideMode(); }}>
-                  <span className="ic"><HelpCircle size={16} /></span>Visual Guide (?) — {guideMode ? 'Turn OFF' : 'Turn ON'}
-                </button>
+                <div className="px-3 py-1.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={guideMode}
+                    data-bw-guide-toggle="1"
+                    className="bw-guide-toggle"
+                    onClick={toggleGuideMode}
+                    title={
+                      guideMode
+                        ? 'Visual Guide ON — click any ? badge to see what a box does & its visual usage. Click to turn OFF.'
+                        : 'Turn ON Visual Guide — shows a ? button on every section & box explaining what it is and how to use it.'
+                    }
+                    aria-label={guideMode ? 'Turn Visual Guide off' : 'Turn Visual Guide on'}
+                  >
+                    <HelpCircle size={15} className={guideMode ? 'text-[#d7b158]' : 'text-[#0e6954]'} />
+                    <span className="hidden sm:inline">Guide</span>
+                    <span className="bw-guide-switch-track" aria-hidden>
+                      <span className="bw-guide-switch-knob" />
+                    </span>
+                    <span className={`bw-guide-status-lbl text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
+                      {guideMode ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                </div>
                 <Link href="/os/sidebar" onClick={() => setUserMenu(false)}>
                   <span className="ic"><LayoutGrid size={16} /></span>Dedicated Sidebar Page
                 </Link>

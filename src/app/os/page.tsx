@@ -22,7 +22,6 @@ import {
   FileSpreadsheet,
   Globe,
   GripVertical,
-  HelpCircle,
   KanbanSquare,
   Landmark,
   Layers,
@@ -43,11 +42,9 @@ import {
 } from '@/components/ui/icons';
 import { useOs } from '@/components/os/OsProvider';
 import { SovereignWelcomeBanner } from '@/components/os/SovereignWelcomeBanner';
-import { QuickInsideHomeWidget } from '@/components/os/QuickInsideHomeWidget';
 import { MobileAppDownloadCard } from '@/components/os/MobileAppDownloadCard';
 import { useInstantApi } from '@/lib/client-cache';
-import { EIBOR_SNAPSHOT } from '@/lib/domain/banks';
-import { canSee, LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
+import { LAUNCHER_CATEGORIES, launcherApps, type AppTone, type LauncherApp } from '@/lib/os-nav';
 import { getRoleHomeGuide } from '@/lib/guide/os-guide-catalog';
 import { HomeStickyBoard } from '@/components/office/HomeStickyBoard';
 import { HomeExpensePettyCashHub } from '@/components/office/HomeExpensePettyCashHub';
@@ -112,7 +109,7 @@ const CAT_SHORT_LABEL: Record<string, string> = {
 };
 
 export default function OsApplicationsLauncherPage() {
-  const { user, setCustomizerOpen, canCustomise, uiConfig, setUiConfig, toast, guideMode, toggleGuideMode } = useOs();
+  const { user, setCustomizerOpen, canCustomise, uiConfig, setUiConfig, toast } = useOs();
   const router = useRouter();
   const [q, setQ] = useState('');
   const [activeCat, setActiveCat] = useState<string>('all');
@@ -128,7 +125,6 @@ export default function OsApplicationsLauncherPage() {
   }>('/api/v1/dashboard/overview');
   const k = overview?.kpis;
   const roleGuide = useMemo(() => getRoleHomeGuide(user, uiConfig.hiddenNav), [user, uiConfig.hiddenNav]);
-  const hasPipelineAccess = canSee('pipeline', user);
 
   // God-Level Module Customizer state (loaded from DB across all devices)
   const [modStore, setModStore] = useState<CustomModulesStore>({
@@ -352,17 +348,6 @@ export default function OsApplicationsLauncherPage() {
             subtitle={roleGuide.welcomeLine}
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={toggleGuideMode}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold cursor-pointer transition ${
-                    guideMode
-                      ? 'bg-[#d7b158] border-[#d7b158] text-[#070e1a]'
-                      : 'bg-white/10 hover:bg-white/18 border-white/20 text-white'
-                  }`}
-                >
-                  <HelpCircle size={13} /> {guideMode ? 'Guide (?) ON' : 'Show ? Guide'}
-                </button>
                 <Link
                   href={roleGuide.primaryCta.href}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#d7b158]/20 hover:bg-[#d7b158]/30 border border-[#d7b158]/50 px-3.5 py-2 text-xs font-bold text-[#ecd9a2] no-underline transition"
@@ -371,69 +356,7 @@ export default function OsApplicationsLauncherPage() {
                 </Link>
               </div>
             }
-            metrics={
-              hasPipelineAccess
-                ? [
-                    {
-                      label: '3M EIBOR Live',
-                      value: `${Number(k?.eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth).toFixed(4)}%`,
-                      sub: k?.eiborAsOfDate ? `CBUAE Fixing · ${k.eiborAsOfDate}` : 'CBUAE Daily Fixing',
-                      tone: 'gold',
-                      href: user?.isOwner ? '/os/place?tab=rates' : '/os/mortgage-desk?tab=matcher',
-                    },
-                    {
-                      label: 'Today Enquiries',
-                      value: k?.todayEnquiriesCount ?? '—',
-                      sub: 'Active advisory desk',
-                      tone: 'emerald',
-                      href: '/os/crm',
-                    },
-                    {
-                      label: 'Team Checked In',
-                      value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—',
-                      sub: 'Oud Metha HQ · QR',
-                      tone: 'neutral',
-                      href: '/os/employees?tab=qr_desk',
-                    },
-                    {
-                      label: 'Approvals Queue',
-                      value: k?.pendingApprovalsCount ?? '—',
-                      sub: user?.isOwner ? 'Owner decisions' : 'SLA governance',
-                      tone: 'gold',
-                      href: user?.isOwner ? '/os/corner?tab=approvals' : '/os/dashboard',
-                    },
-                  ]
-                : [
-                    {
-                      label: 'Team Checked In',
-                      value: k ? `${k.checkedInCount}/${k.totalStaffCount}` : '—',
-                      sub: 'Oud Metha HQ · QR',
-                      tone: 'emerald',
-                      href: '/os/employees?tab=qr_desk',
-                    },
-                    {
-                      label: 'Staff HR Master',
-                      value: k?.totalStaffCount ?? 9,
-                      sub: 'UAE HR dossiers & visas',
-                      tone: 'gold',
-                      href: '/os/staff',
-                    },
-                    {
-                      label: 'Role Access List',
-                      value: '40 Rules',
-                      sub: '7 roles permission checklist',
-                      tone: 'neutral',
-                      href: '/os/roles-access',
-                    },
-                    {
-                      label: user?.role === 'IT_MARKETING' ? 'Website Studio' : 'Expenses Hub',
-                      value: user?.role === 'IT_MARKETING' ? 'Live' : 'Open',
-                      sub: user?.role === 'IT_MARKETING' ? 'Rates & hot offers' : 'Petty cash & claims',
-                      tone: 'gold',
-                      href: user?.role === 'IT_MARKETING' ? '/os/website-studio' : '/os/expenses',
-                    },
-                  ]
-            }
+            metrics={[]}
           >
             <form
               className="relative flex items-center gap-2"
@@ -496,7 +419,6 @@ export default function OsApplicationsLauncherPage() {
           </SovereignWelcomeBanner>
 
           {/* QUICK BETTERWAY INSIDE — LIVE HIGHLIGHTED TEAM CHAT & INSTANT PUSH RIGHT ON HOME */}
-          {!needle && <QuickInsideHomeWidget />}
 
           {/* START HERE — 4 SIMPLE DAILY ACTIONS TAILORED TO THIS ACCOUNT'S ROLE */}
           {!needle && (

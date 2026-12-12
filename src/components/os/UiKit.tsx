@@ -153,23 +153,10 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="bw-page-header-card p-4 sm:p-6">
+    <div className="bw-page-header-card p-5 sm:p-8">
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3.5 max-w-3xl min-w-0">
-          <div
-            className="hidden sm:grid size-12 shrink-0 place-items-center rounded-[14px] border border-[#d7b158]/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_10px_22px_-10px_rgba(4,44,34,0.55)]"
-            style={{
-              background:
-                'linear-gradient(160deg, rgba(255,255,255,0.18) 0%, transparent 48%), linear-gradient(145deg, #10765e 0%, #074435 58%, #04281f 100%)',
-            }}
-          >
-            <img
-              src="/brand/betterway-icon.svg"
-              alt="Betterway"
-              className="size-7 object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.4)]"
-            />
-          </div>
-          <div className="space-y-1 min-w-0">
+          <div className="space-y-2 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               {backHref && (
                 <Link
@@ -179,12 +166,11 @@ export function PageHeader({
                   ← Back
                 </Link>
               )}
-              <div className="inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.15em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-                <span className="inline-block h-3 w-[2px] rounded-full bg-[var(--bw-gold)]" aria-hidden />
+              <div className="sr-only">
                 {eyebrow}
               </div>
             </div>
-            <h1 className="m-0 font-display text-xl sm:text-[29px] font-bold tracking-[-0.032em] leading-[1.14] text-[var(--bw-ink)] break-words">
+            <h1 className="m-0 font-display text-2xl sm:text-[32px] font-bold tracking-[-0.032em] leading-[1.14] text-[var(--bw-ink)] break-words">
               {title}{' '}
               {accent && (
                 <span className="font-editorial italic font-normal text-[var(--bw-primary)] dark:text-[var(--bw-gold-soft)]">
@@ -192,7 +178,7 @@ export function PageHeader({
                 </span>
               )}
             </h1>
-            <p className="m-0 text-[13px] text-[var(--bw-muted)] leading-relaxed">{subtitle}</p>
+            <p className="m-0 text-[14px] text-[var(--bw-muted)] leading-relaxed line-clamp-2">{subtitle}</p>
           </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 no-print shrink-0">{actions}</div>}
