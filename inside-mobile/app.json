@@ -8,11 +8,25 @@
     "scheme": "betterway-inside",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#070e1a",
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#070e1a",
+          "imageWidth": 1242
+        }
+      ],
+      "expo-secure-store"
+    ],
     "ios": {
       "bundleIdentifier": "com.betterwaymortgages.inside",
       "supportsTablet": true,
-      "config": { "usesNonExemptEncryption": false },
+      "config": {
+        "usesNonExemptEncryption": false
+      },
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Talk on calls and record voice messages.",
         "NSCameraUsageDescription": "Send photos and documents in chats."
@@ -22,8 +36,19 @@
       "package": "com.betterwaymortgages.inside",
       "versionCode": 1,
       "allowBackup": false,
-      "permissions": ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "CAMERA", "POST_NOTIFICATIONS"],
-      "adaptiveIcon": { "backgroundColor": "#070e1a", "foregroundImage": "./assets/adaptive-foreground.png", "monochromeImage": "./assets/adaptive-monochrome.png" }
+      "permissions": [
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS",
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#070e1a",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "resize"
     }
   }
 }
