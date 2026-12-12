@@ -90,7 +90,7 @@ export const LAUNCHER_CATEGORIES: Array<{ id: string; title: string; subtitle: s
     id: 'internal',
     title: '2. Executive Dashboard, Owner Suite & Internal Comms',
     subtitle: 'Live lead status (Creator, Manager & Owner), daily team status, internal chat and office phone',
-    keys: ['dashboard', 'shabib_corner', 'command', 'messages', 'phone'],
+    keys: ['dashboard', 'shabib_corner', 'command', 'inside'],
   },
   {
     id: 'erp',
@@ -138,31 +138,11 @@ export const NAV: NavSection[] = [
     ],
   },
   {
-    key: 'messages',
+    key: 'inside',
     label: 'Betterway Inside',
-    // Inside channels (src/app/os/inside/page.tsx INSIDE_CHANNELS); direct messages stay in the page's own list.
+    // Chat, WhatsApp, calls and assigned leads live in the separate Inside app, not in the OS.
     items: [
-      { label: '# attendance-checkin', to: '/os/inside', icon: MessagesSquare, desc: 'Live feed of reception QR check-ins' },
-      { label: '# general-desk', to: '/os/inside?tab=general', icon: MessagesSquare, desc: 'Company announcements and team huddles' },
-      { label: '# bank-rm-updates', to: '/os/inside?tab=bank-desk', icon: Landmark, desc: 'Bank rate changes, promos and RM desk updates' },
-      { label: '# pre-approvals', to: '/os/inside?tab=pre-approvals', icon: FileCheck2, desc: 'Steps 01–06 submissions and pre-approval sign-offs' },
-      { label: '# valuations-and-fol', to: '/os/inside?tab=progression', icon: CalendarClock, desc: 'Steps 07–09 valuations, FOL and developer NOCs' },
-      { label: '# disbursals-payouts', to: '/os/inside?tab=disbursals', icon: Banknote, desc: 'Steps 10–12 transfers, manager cheques and DSA invoices' },
-      { label: '# urgent-alerts-sos', to: '/os/inside?tab=urgent-alerts', icon: ShieldAlert, desc: 'SLA escalations and field SOS alerts' },
-      { label: '# owners-private', to: '/os/inside?tab=owners-private', icon: Crown, access: 'owner', desc: 'Private channel for the Owners' },
-      { label: 'Standalone Inside App', to: '/inside', icon: ExternalLink, desc: 'Full-screen Internal Messaging, Lead Vault, External Lines & Cloud PBX app' },
-    ],
-  },
-  {
-    key: 'phone',
-    label: 'Betterway Phone',
-    items: [
-      { label: 'Betterway Phone & Dialer', to: '/os/sip-calls', icon: PhoneCall, desc: 'Softphone and live dialer with masked calling' },
-      { label: 'Video & Team Meetings', to: '/os/meetings', icon: Video, desc: 'In-house network video calls, team meetings, Google Meet & Zoom' },
-      { label: 'Extensions & bank RMs', to: '/os/sip-calls?tab=directory', icon: Users, desc: 'Staff extensions and direct bank RM numbers' },
-      { label: 'Call history', to: '/os/sip-calls?tab=history', icon: History, desc: 'Call log and recordings' },
-      { label: 'SIP trunk & PBX', to: '/os/sip-calls?tab=trunk', icon: Settings2, desc: 'Trunk and PBX settings' },
-      { label: 'Betterway Cloud PBX App', to: '/inside?view=phone', icon: ExternalLink, desc: 'Standalone Inside Softphone, Extensions & Recordings' },
+      { label: 'Open Betterway Inside', to: '/inside', icon: ExternalLink, desc: 'Team chat, client WhatsApp, calling and assigned leads, in one app' },
     ],
   },
   {
@@ -233,7 +213,10 @@ export const NAV: NavSection[] = [
   {
     key: 'pipeline',
     label: 'Deals board',
-    items: [{ label: 'Deals board', to: '/os/pipeline', icon: KanbanSquare, access: 'pipeline', desc: 'Every mortgage case by stage, from enquiry to disbursal' }],
+    items: [
+      { label: 'Deals board', to: '/os/pipeline', icon: KanbanSquare, access: 'pipeline', desc: 'Every mortgage case by stage, from enquiry to disbursal' },
+      { label: 'My day log', to: '/os/pipeline?tab=daylog', icon: ClipboardList, access: 'pipeline', desc: 'Briefings, presentations, B2B tie-ups, documents, visits, calls and new contacts of the day' },
+    ],
   },
   {
     key: 'clients',
@@ -333,6 +316,7 @@ export const NAV: NavSection[] = [
       { label: 'Role & Access Checklist', to: '/os/roles-access', icon: ShieldCheck, desc: 'Dedicated interactive checklist of roles, 40 permissions & staff access overrides' },
       { label: 'Team Directory', to: '/os/employees', icon: Contact, desc: 'Profiles, bios and role access' },
       { label: 'Staff & HR Records', to: '/os/employees?tab=records', icon: Users, desc: 'Employee master directory' },
+      { label: 'Video & Team Meetings', to: '/os/meetings', icon: Video, desc: 'In-house video rooms, team huddles, Google Meet and Zoom' },
       { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
       { label: 'Fixed QR Scanner & Kiosk', to: '/os/qr-scanner', icon: ScanText, desc: 'Final QR attendance terminal & fixed reception kiosk locked to Betterway_Mortgage Wi-Fi' },
       { label: 'NFC & Digital Cards (Staff Kits)', to: '/os/digital-cards', icon: BadgeCheck, desc: 'Quiet-luxury NFC metal/cotton cards, vCards, email signatures, LinkedIn & video backdrops' },
@@ -363,7 +347,7 @@ export const NAV: NavSection[] = [
     label: 'Tools',
     items: [
       { label: 'All utility tools', to: '/os/utilities', icon: Wrench, desc: 'PDF merge/split, IBAN/EID tools, AED words, QR, OCR & translator' },
-      { label: 'Sales Academy & Video Class', to: '/os/academy', icon: BookOpen, desc: '6 HD sales videos, 12 objection sims, 5 CBUAE deal labs, shared commission lab, 18 free certs, 8 modules, 68 jargons & workbook' },
+      { label: 'Mortgage Academy', to: '/os/academy', icon: BookOpen, desc: 'Decks & books, client languages, 6 HD sales videos, 12 objection sims, 5 CBUAE deal labs, shared commission lab, 18 free certs, 8 modules, 68 jargons & workbook' },
       { label: '16 Niche Demo Scenarios', to: '/os/demo-scenarios', icon: Target, desc: 'Complete UAE mortgage Wins, Rescues, Bank Reverts & Loss case studies' },
       { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: '40+ official mortgage, ops, HR & compliance templates on editable letterhead' },
       { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
@@ -392,8 +376,7 @@ export const NAV: NavSection[] = [
 export const APP_META: Record<string, { blurb: string; icon: LucideIcon; tone: AppTone }> = {
   cold_calling: { blurb: 'Cold calling numbers, remarks column, separate follow-ups & 1-click Lead generation', icon: PhoneCall, tone: 'oasis' },
   expenses: { blurb: 'Dedicated all-time expense sheets, petty cash cashbook, analytics & corporate PDF/CSV reports', icon: Receipt, tone: 'champ' },
-  messages: { blurb: 'Team chats, check-in updates and bank desk channels', icon: MessagesSquare, tone: 'oasis' },
-  phone: { blurb: 'Office phone extension and private-number calling', icon: PhoneCall, tone: 'dune' },
+  inside: { blurb: 'Team chat, client WhatsApp, calling and assigned leads in one app', icon: MessagesSquare, tone: 'oasis' },
   shabib_corner: { blurb: 'Owner command: Overview, Vault, Docs/KYC, APL, Live Rates, Deals & Accounts', icon: Crown, tone: 'champ' },
   command: { blurb: 'Who is in, cases by stage, tasks, alerts and calendar', icon: Radio, tone: 'navy' },
   dashboard: { blurb: 'Live lead statuses (Green/Red), cases by stage, disbursals & alerts', icon: LayoutDashboard, tone: 'ocean' },

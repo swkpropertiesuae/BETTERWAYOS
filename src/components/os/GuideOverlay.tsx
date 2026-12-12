@@ -65,7 +65,8 @@ export function PageQuickGuideBar({ hidden = false }: { hidden?: boolean }) {
 
   const info = useMemo(() => getPageGuide(pathname, search), [pathname, search]);
 
-  if (hidden) return null;
+  // Only shown while the Visual Guide is on, so pages stay calm by default.
+  if (hidden || !guideMode) return null;
 
   const showNext = info.nextStep && canSee(info.nextStep.access, user);
 

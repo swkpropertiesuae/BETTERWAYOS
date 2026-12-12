@@ -349,36 +349,7 @@ export default function DashboardPage() {
             <strong className="text-white">Permanent Ref # Case Logins</strong>.
           </>
         }
-        metrics={[
-          {
-            label: 'Active Loan Book',
-            value: fmtAed(data.kpis?.loanBookAed ?? 0, true),
-            sub: `Expected DSA ${fmtAed(data.kpis?.expectedDsaAed ?? 0, true)}`,
-            tone: 'gold',
-            href: '/os/pipeline',
-          },
-          {
-            label: 'Ongoing Leads (Green)',
-            value: ongoingLeads.length,
-            sub: `${lc.totalClientsLogins} case logins · ${lc.activatedPortalsCount} portals`,
-            tone: 'emerald',
-            href: '/os/crm',
-          },
-          {
-            label: 'Cancelled / Lost Alerts',
-            value: cancelledLostLeads.length,
-            sub: cancelledLostLeads.length > 0 ? 'Red notice & reason below' : 'Zero cancelled alerts',
-            tone: 'neutral',
-            href: '/os/crm',
-          },
-          {
-            label: '3M EIBOR Benchmark',
-            value: `${Number(data.kpis?.eibor3m ?? EIBOR_SNAPSHOT.latest.threeMonth).toFixed(3)}%`,
-            sub: `Team ${data.kpis?.checkedInCount ?? 0}/${data.kpis?.totalStaffCount ?? 9} checked in`,
-            tone: 'gold',
-            href: '/os/mortgage-desk',
-          },
-        ]}
+        metrics={[]}
         actions={
           <>
             <a
@@ -842,56 +813,6 @@ export default function DashboardPage() {
           </form>
         </div>
       )}
-
-      {/* 3-Stage Betterway Mortgage Lifecycle Architecture Strip (1. Leads -> 2. Enquiry -> 3. Client) */}
-      <section data-bw-guide="dash-lifecycle" className="grid md:grid-cols-3 gap-3.5" aria-label="Mortgage lifecycle funnel">
-        <Link href="/os/crm" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-panel)] no-underline space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-muted)]">
-              <span className="grid size-5 place-items-center rounded-md bg-[var(--bw-panel)] text-[#ecd9a2] font-mono-num text-[10px]">01</span>
-              Inbound Capture
-            </span>
-            <StatusPill label={`+${lc.todayLeads} Today`} tone="navy" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">1. Leads</h2>
-            <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-ink)]">{lc.totalLeads}</span>
-          </div>
-          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Cold Calling &amp; all inbound prospects with Permanent BW-REF numbers.</p>
-        </Link>
-
-        <Link href="/os/mortgage-desk?tab=matcher" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-gold)] no-underline space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">
-              <span className="grid size-5 place-items-center rounded-md bg-[#faf5e8] border border-[#e6d6aa] text-[#8a6518] font-mono-num text-[10px]">02</span>
-              Advisory &amp; Structuring
-            </span>
-            <StatusPill label={`+${lc.todayEnquiries} Today`} tone="gold" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)]">2. Enquiry</h2>
-            <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-gold-deep)] dark:text-[var(--bw-gold)]">{lc.totalEnquiries}</span>
-          </div>
-          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">Same Permanent Ref # carried into editable Stress DBR &amp; 3-bank quotes.</p>
-        </Link>
-
-        <Link href="/os/coordinator" className="bw-card p-5 border-t-[3px] border-t-[var(--bw-primary)] no-underline space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bw-primary)]">
-              <span className="grid size-5 place-items-center rounded-md bg-[#edf7f4] border border-[#c5e4da] text-[#0e6954] font-mono-num text-[10px]">03</span>
-              Main Target Application
-            </span>
-            <StatusPill label={`+${lc.todayClientsLogins} Logins Today`} tone="emerald" />
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] group-hover:text-[var(--bw-primary)] transition-colors">3. Client (Case Logins)</h2>
-            <span className="font-display font-mono-num text-[26px] font-bold text-[var(--bw-primary)]">{lc.totalClientsLogins}</span>
-          </div>
-          <p className="text-[12px] text-[var(--bw-muted)] leading-relaxed">
-            Active bank applications (Co-Borrower optional) · {lc.activatedPortalsCount} Client Portals active.
-          </p>
-        </Link>
-      </section>
 
       {/* 4-Column Sovereign Institutional KPI Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Key mortgage numbers">

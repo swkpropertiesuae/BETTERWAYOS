@@ -295,7 +295,7 @@ export async function getZadarmaPublicConfig(): Promise<ZadarmaPublicConfig> {
     blacklist: config.blacklist,
     cachedPbxExtensions: config.cachedPbxExtensions ?? [],
     cachedDirectNumbers: config.cachedDirectNumbers ?? [],
-    cachedBalance: config.cachedBalance ?? null,
+    cachedBalance: null, // balance is never exposed to clients
     updatedAt: config.updatedAt ?? null,
   };
 }

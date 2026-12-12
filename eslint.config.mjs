@@ -10,6 +10,7 @@ const eslintConfig = [
       '.next/**',
       'node_modules/**',
       'mobile/**',
+      'inside-mobile/**',
       'inside-android/**',
       'out/**',
       'dist/**',

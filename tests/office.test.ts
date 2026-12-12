@@ -110,12 +110,12 @@ describe('office: page section keys', () => {
 
 describe('owner-hidden menu entries', () => {
   it('hides apps and screens from staff but not from the Owner', () => {
-    const hidden = ['app:phone', '/os/crm?tab=email'];
+    const hidden = ['app:expenses', '/os/crm?tab=email'];
     const staff = launcherApps({ role: 'ADVISOR', isOwner: false }, hidden);
-    expect(staff.map((a) => a.key)).not.toContain('phone');
+    expect(staff.map((a) => a.key)).not.toContain('expenses');
     expect(staff.find((a) => a.key === 'clients')!.items.map((i) => i.to)).not.toContain('/os/crm?tab=email');
     const owner = launcherApps({ role: 'OWNER', isOwner: true }, hidden);
-    expect(owner.map((a) => a.key)).toContain('phone');
+    expect(owner.map((a) => a.key)).toContain('expenses');
   });
 });
 

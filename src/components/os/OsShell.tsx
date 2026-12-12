@@ -10,14 +10,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  AlertTriangle,
   Edit3,
   ArrowLeft,
   ArrowRight,
   Bell,
   Calculator,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -39,7 +37,6 @@ import {
   Receipt,
   Search,
   Sun,
-  Timer,
   UserRound,
   Users,
   Video,
@@ -74,26 +71,6 @@ function useClickOutside<T extends HTMLElement>(onOutside: () => void) {
     return () => document.removeEventListener('mousedown', h);
   }, []);
   return ref;
-}
-
-/** Live Dubai time (Gulf Standard Time). */
-function DubaiClock() {
-  const [t, setT] = useState<Date | null>(null);
-  useEffect(() => {
-    setT(new Date());
-    const i = setInterval(() => setT(new Date()), 20000);
-    return () => clearInterval(i);
-  }, []);
-  if (!t) return null;
-  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: true }).format(t).toUpperCase();
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: '2-digit', month: 'short' }).format(t);
-  return (
-    <span className="swk-chip swk-hide-md" title={`Dubai · ${time} · ${day} (GST, UTC+4)`}>
-      <span className="dot" />
-      Dubai <b>{time}</b>
-      <span className="hidden 2xl:inline text-[var(--bw-muted)]">· {day}</span>
-    </span>
-  );
 }
 
 type Notice = { id: string; title: string; body?: string; href?: string; is_read: boolean };
@@ -232,10 +209,10 @@ function InsideTopButton({ enabled }: { enabled: boolean }) {
     return () => window.removeEventListener(INSIDE_UNREAD_EVENT, onUnread);
   }, [enabled]);
 
-  const active = Boolean(pathname?.startsWith('/os/inside'));
+  const active = Boolean(pathname?.startsWith('/inside'));
   return (
     <Link
-      href="/os/inside"
+      href="/inside"
       className={cls(
         'swk-tbtn relative !w-auto !flex items-center px-2.5 gap-1.5 no-underline transition',
         unread > 0
@@ -313,7 +290,6 @@ function WorkspaceNavigatorPopup({
   numbered,
   user,
   hiddenNavList,
-  pulse,
 }: {
   open: boolean;
   onClose: () => void;
@@ -386,7 +362,7 @@ function WorkspaceNavigatorPopup({
               <img src="/brand/betterway-icon.svg" alt="" className="size-8 object-contain shrink-0 hidden sm:block" />
               <div className="min-w-0">
                 <div className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ecd9a2] truncate">
-                  Live Workspace Popup · Currently Open Dedicated Page
+                  Where you are
                 </div>
                 <div className="font-display text-base sm:text-lg font-extrabold text-white truncate">
                   {sectionLabel} — <span className="text-[#ecd9a2]">{pageTitle}</span>
@@ -419,69 +395,6 @@ function WorkspaceNavigatorPopup({
             </div>
           </div>
 
-          {/* Highlighted Live Results Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <Link
-              href="/os/dashboard"
-              onClick={onClose}
-              className="bw-shine-green rounded-2xl px-3.5 py-2 no-underline block"
-            >
-              <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-emerald-100">
-                <span>Ongoing / In Process</span>
-                <CheckCircle2 size={13} />
-              </div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.ongoingLeadsCount}
-              </div>
-              <div className="text-[10.5px] text-emerald-50/90">Highlighted green leads →</div>
-            </Link>
-
-            <Link
-              href="/os/dashboard"
-              onClick={onClose}
-              className={cls(
-                'rounded-2xl px-3.5 py-2 no-underline block',
-                pulse.cancelledLostCount > 0
-                  ? 'bw-shine-red'
-                  : 'border border-white/15 bg-white/10 text-white',
-              )}
-            >
-              <div className="flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase tracking-wider text-red-100">
-                <span>Cancelled / Lost</span>
-                <AlertTriangle size={13} />
-              </div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.cancelledLostCount}
-              </div>
-              <div className="text-[10.5px] text-red-50/90">
-                {pulse.cancelledLostCount > 0 ? 'Red alerts with reasons →' : 'No red alerts right now'}
-              </div>
-            </Link>
-
-            <Link
-              href="/os/coordinator"
-              onClick={onClose}
-              className="rounded-2xl border border-[#d7b158]/45 bg-white/10 px-3.5 py-2 no-underline block"
-            >
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Case Logins</div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.activeLoginsCount}
-              </div>
-              <div className="text-[10.5px] text-emerald-100/85">Active client applications →</div>
-            </Link>
-
-            <Link
-              href="/os#assigned-tasks"
-              onClick={onClose}
-              className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2 no-underline block"
-            >
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#ecd9a2]">Assigned Tasks</div>
-              <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-white mt-0.5">
-                {pulse.openTasksCount}
-              </div>
-              <div className="text-[10.5px] text-emerald-100/85">Open follow-ups &amp; actions →</div>
-            </Link>
-          </div>
         </div>
 
         {/* Fit-to-Screen Scrollable Body */}
@@ -559,7 +472,7 @@ function WorkspaceNavigatorPopup({
           <div className="pt-4 border-t border-[var(--bw-line)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-[var(--bw-muted)]">
-                Jump to Any Dedicated Page (Workflow Pinned)
+                All sections
               </span>
               <div className="relative w-full sm:w-64">
                 <Search size={13} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--bw-muted)]" />
@@ -851,7 +764,7 @@ export function OsShell({ children }: { children: React.ReactNode }) {
           <div className="swk-top-title">
             <div className="crumb">
               <Link href={START} className="hidden 2xl:inline shrink-0">Betterway OS</Link>
-              {here && (
+              {here && here.section.label !== pageTitle && (
                 <>
                   <ChevronRight size={12} className="hidden 2xl:inline shrink-0" />
                   <button
@@ -869,64 +782,11 @@ export function OsShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex-1 min-w-[4px] lg:hidden" />
-          <DubaiClock />
-          <button
-            type="button"
-            className="swk-tbtn swk-hide-md !w-auto !flex items-center px-2.5 gap-1.5"
-            onClick={() => window.dispatchEvent(new Event(LOCK_OS_EVENT))}
-            title="Today's active OS screen time — click to lock screen & require QR unlock"
-            aria-label="Lock Betterway OS screen"
-          >
-            <Timer size={14} className="text-[var(--bw-primary)]" />
-            <span className="font-mono-num text-[11.5px] font-bold">{formatShortDuration(screenTimeSec)}</span>
-            <Lock size={12} className="opacity-70" />
-          </button>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={guideMode}
-            data-bw-guide-toggle="1"
-            className="bw-guide-toggle"
-            onClick={toggleGuideMode}
-            title={
-              guideMode
-                ? 'Visual Guide ON — click any ? badge to see what a box does & its visual usage. Click to turn OFF.'
-                : 'Turn ON Visual Guide — shows a ? button on every section & box explaining what it is and how to use it.'
-            }
-            aria-label={guideMode ? 'Turn Visual Guide off' : 'Turn Visual Guide on'}
-          >
-            <HelpCircle size={15} className={guideMode ? 'text-[#d7b158]' : 'text-[#0e6954]'} />
-            <span className="hidden sm:inline">Guide</span>
-            <span className="bw-guide-switch-track" aria-hidden>
-              <span className="bw-guide-switch-knob" />
-            </span>
-            <span className={`bw-guide-status-lbl text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
-              {guideMode ? 'ON' : 'OFF'}
-            </span>
-          </button>
           <button type="button" className="swk-search-pill" onClick={() => setPalette(true)} aria-label="Search (Ctrl K)">
             <Search size={15} />
             <span className="swk-hide-sm">Search OS…</span>
             <kbd>Ctrl K</kbd>
           </button>
-          {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => setCustomizerOpen(true)} title="Customise UI Studio (Owner & Admin) — 200+ themes, 21st.dev effects, colors, fonts, cards, buttons, tables & stickies">
-              <Palette size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Customise UI</span>
-            </button>
-          )}
-          {canCustomise && (
-            <button type="button" className="swk-tbtn swk-hide-sm !w-auto !flex items-center px-2.5 gap-1.5" onClick={() => window.dispatchEvent(new Event(TOGGLE_PAGE_EDIT))} title="Edit UI (Owner & Admin) — click any text, card, section, sticky note, or item inside sticky notes to edit live">
-              <Edit3 size={16} />
-              <span className="hidden xl:inline text-[12px] font-semibold">Edit UI</span>
-            </button>
-          )}
-          <button type="button" className="swk-tbtn swk-hide-sm" onClick={toggleDark} title={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-label="Toggle theme">
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <Link href="/os/meetings" className="swk-tbtn swk-hide-sm" title="Video Calls & Team Meetings (In-House, Meet & Zoom)" aria-label="Video Calls & Team Meetings">
-            <Video size={17} />
-          </Link>
           <InsideTopButton enabled={!!user} />
           <NotificationBell enabled={!!user} />
           <span className="hidden md:inline-flex">
@@ -943,9 +803,31 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                   <div className="text-xs text-[var(--bw-muted)] truncate">{user?.email}</div>
                 </div>
                 <div className="sep" />
-                <button type="button" className="item" onClick={() => { setUserMenu(false); toggleGuideMode(); }}>
-                  <span className="ic"><HelpCircle size={16} /></span>Visual Guide (?) — {guideMode ? 'Turn OFF' : 'Turn ON'}
-                </button>
+                <div className="px-3 py-1.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={guideMode}
+                    data-bw-guide-toggle="1"
+                    className="bw-guide-toggle"
+                    onClick={toggleGuideMode}
+                    title={
+                      guideMode
+                        ? 'Visual Guide ON — click any ? badge to see what a box does & its visual usage. Click to turn OFF.'
+                        : 'Turn ON Visual Guide — shows a ? button on every section & box explaining what it is and how to use it.'
+                    }
+                    aria-label={guideMode ? 'Turn Visual Guide off' : 'Turn Visual Guide on'}
+                  >
+                    <HelpCircle size={15} className={guideMode ? 'text-[#d7b158]' : 'text-[#0e6954]'} />
+                    <span className="hidden sm:inline">Guide</span>
+                    <span className="bw-guide-switch-track" aria-hidden>
+                      <span className="bw-guide-switch-knob" />
+                    </span>
+                    <span className={`bw-guide-status-lbl text-[10px] font-extrabold uppercase tracking-wide ${guideMode ? 'text-[#ecd9a2]' : 'text-[var(--bw-muted)]'}`}>
+                      {guideMode ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                </div>
                 <Link href="/os/sidebar" onClick={() => setUserMenu(false)}>
                   <span className="ic"><LayoutGrid size={16} /></span>Dedicated Sidebar Page
                 </Link>
@@ -961,8 +843,8 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 <Link href="/os/employees?tab=qr_desk" onClick={() => setUserMenu(false)}>
                   <span className="ic"><QrCode size={16} /></span>Office check-in &amp; Screen time
                 </Link>
-                <Link href="/os/sip-calls" onClick={() => setUserMenu(false)}>
-                  <span className="ic"><PhoneCall size={16} /></span>Betterway Phone
+                <Link href="/inside?view=phone" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><PhoneCall size={16} /></span>Betterway Inside (chat &amp; calls)
                 </Link>
                 <Link href="/os/employees" onClick={() => setUserMenu(false)}>
                   <span className="ic"><Users size={16} /></span>Team directory

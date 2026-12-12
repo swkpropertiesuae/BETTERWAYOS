@@ -35,10 +35,6 @@ describe('Deep Audit Regression Contracts — Web UI, 360° Separate Page, SIP/N
   });
 
   it('prevents bottom-area overlap around SIP softphone dock, mobile tabbar, update banner, and toast stack', () => {
-    const sip = read('src/components/os/SipSoftphoneDock.tsx');
-    expect(sip).toContain('bottom-[calc(74px+env(safe-area-inset-bottom,0px))]');
-    expect(sip).toContain('min-[769px]:bottom-5');
-
     const provider = read('src/components/os/OsProvider.tsx');
     expect(provider).toContain('top-[64px]');
 

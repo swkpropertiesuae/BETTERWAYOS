@@ -418,52 +418,16 @@ export function dialViaSip(params: {
   caseRef?: string;
   direction?: SipCallDirection;
 }): void {
-  hydrateFromStorage();
+  // Calling lives in the Inside app; hand the number over instead of starting a call inside the OS.
   const cleanNum = params.number.trim();
-  if (!cleanNum) return;
-  if (connectTimer) clearTimeout(connectTimer);
-
-  const isInternal = /^ext\s*\d{3}$/i.test(cleanNum) || /^\d{3}$/.test(cleanNum);
-  const extMatch = BETTERWAY_EXTENSIONS.find(
-    (e) => e.ext === cleanNum.replace(/^ext\s*/i, '') || e.phone.replace(/\s+/g, '') === cleanNum.replace(/\s+/g, ''),
-  );
-
-  const dir: SipCallDirection = params.direction ?? (isInternal ? 'INTERNAL' : 'OUTBOUND');
-  const category: SipCallCategory = params.category ?? (extMatch || isInternal ? 'Internal Ext' : 'Bank RM');
-  const displayName = params.name || extMatch?.name || cleanNum;
-
-  const call: ActiveSipCall = {
-    id: `CALL-${Date.now().toString(36).toUpperCase()}`,
-    direction: dir,
-    remoteNumber: extMatch && isInternal ? `Ext ${extMatch.ext}` : cleanNum,
-    remoteName: displayName,
-    category,
-    state: dir === 'INBOUND' ? 'RINGING' : 'DIALING',
-    startedAtMs: Date.now(),
-    connectedAtMs: null,
-    muted: false,
-    onHold: false,
-    recording: state.config.autoRecord,
-    dtmfHistory: '',
-    caseRef: params.caseRef || '',
-    notes: '',
-    outcome: 'Connected',
-  };
-
-  state = { ...state, activeCall: call, dockExpanded: true };
-  emit();
-
-  if (dir !== 'INBOUND') {
-    connectTimer = setTimeout(() => {
-      if (state.activeCall?.id === call.id && state.activeCall.state === 'DIALING') {
-        state = {
-          ...state,
-          activeCall: { ...state.activeCall, state: 'CONNECTED', connectedAtMs: Date.now() },
-        };
-        emit();
-      }
-    }, 1150);
+  if (!cleanNum || typeof window === 'undefined') return;
+  // Passed through sessionStorage, not the URL, so a client's number never lands in history or server logs.
+  try {
+    window.sessionStorage.setItem('bw:inside_dial', JSON.stringify({ number: cleanNum, name: params.name, caseRef: params.caseRef }));
+  } catch {
+    /* storage blocked: Inside opens on the dialer without a number */
   }
+  window.location.assign('/inside?view=phone');
 }
 
 export function answerIncomingSipCall(): void {

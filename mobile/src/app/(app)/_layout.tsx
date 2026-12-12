@@ -26,6 +26,7 @@ export default function AppLayout() {
       <Stack.Screen name="new-task" options={sheet} />
       <Stack.Screen name="new-lead" options={sheet} />
       <Stack.Screen name="day-close" options={sheet} />
+      <Stack.Screen name="day-log" options={{ title: 'My day' }} />
       <Stack.Screen name="bio-setup" options={{ ...sheet, sheetAllowedDetents: [0.5] }} />
       <Stack.Screen name="advance" options={{ ...sheet, sheetAllowedDetents: [0.6, 1] }} />
       <Stack.Screen name="check-in" options={{ presentation: 'fullScreenModal', headerShown: false }} />

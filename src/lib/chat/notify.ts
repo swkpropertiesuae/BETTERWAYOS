@@ -24,9 +24,9 @@ interface NewChatMessage {
 
 function insideWebHref(channel: string, senderId: string): string {
   if (normalizeChannel(channel).startsWith('dm:')) {
-    return `/os/inside?dm=${encodeURIComponent(senderId)}`;
+    return `/inside?dm=${encodeURIComponent(senderId)}`;
   }
-  return channel === 'attendance-checkin' ? '/os/inside' : `/os/inside?tab=${encodeURIComponent(channel)}`;
+  return channel === 'attendance-checkin' ? '/inside' : `/inside?tab=${encodeURIComponent(channel)}`;
 }
 
 async function withSoftTimeout<T>(task: Promise<T>, ms: number): Promise<T | undefined> {

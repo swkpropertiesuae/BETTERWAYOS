@@ -15,6 +15,8 @@ import {
   ListChecks,
   MessageSquare,
   Printer,
+  Languages,
+  Download,
   Search,
   ShieldCheck,
   Video,
@@ -37,6 +39,7 @@ import {
   SalesVideoClassPanel,
   SharedCommissionLabPanel,
 } from '@/components/os/academy/SalesAcademySuite';
+import { MortgageLibraryPanel, MortgagePhrasebookPanel } from '@/components/os/academy/MortgageLibraryPanels';
 
 type AcademyTab =
   | 'sales-class'
@@ -48,7 +51,9 @@ type AcademyTab =
   | 'jargons'
   | 'formulas'
   | 'checklists'
-  | 'workbook';
+  | 'workbook'
+  | 'library'
+  | 'language';
 
 const ACADEMY_TABS: ReadonlyArray<SubFeatureItem<AcademyTab>> = [
   { id: 'sales-class', num: '01', label: 'Sales Video Class (6 HD)', icon: Video },
@@ -61,6 +66,8 @@ const ACADEMY_TABS: ReadonlyArray<SubFeatureItem<AcademyTab>> = [
   { id: 'formulas', num: '08', label: 'Formulas & Sandbox', icon: Calculator },
   { id: 'checklists', num: '09', label: 'Staff Checklists', icon: ListChecks },
   { id: 'workbook', num: '10', label: 'Master Workbook', icon: FileText },
+  { id: 'library', num: '11', label: 'Decks & Books', icon: Download },
+  { id: 'language', num: '12', label: 'Client Languages', icon: Languages },
 ];
 
 const PROGRESS_KEY_PREFIX = 'bw_academy_completed_v1';
@@ -197,10 +204,10 @@ export default function AcademyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Full Digital Video Sales Class · Interactive Labs · Shared Commission · 18 Free Certified Courses · UAE Encyclopedia"
-        title="Betterway Sales Academy &"
-        accent="Knowledge Vault"
-        subtitle="Complete in-depth UAE mortgage sales training inside Betterway OS — 6 HD course videos, 12-scenario objection simulator, 5 CBUAE deal labs, all-staff shared-commission calculator, 18 verified free external certifications, 8 core modules, 68 jargons, and printable corporate workbooks."
+        eyebrow="Sales · Compliance · Languages · Decks & Books"
+        title="Betterway Mortgage"
+        accent="Academy"
+        subtitle="Our own training for UAE mortgage advisors: sales videos, practice labs, compliance, client languages, branded decks and books."
         actions={
           <div className="flex items-center gap-2">
             <StatusPill label={`Core Modules: ${progressPct}% (${completedMods.length}/${ACADEMY_MODULES.length})`} tone="emerald" />
@@ -215,7 +222,10 @@ export default function AcademyPage() {
         }
       />
 
-      <SubFeatureTabs sectionTitle="Sales Academy & Knowledge Vault" items={ACADEMY_TABS} activeId={tab} onSelect={setTab} visible />
+      <SubFeatureTabs sectionTitle="Mortgage Academy" items={ACADEMY_TABS} activeId={tab} onSelect={setTab} visible />
+
+      {tab === 'library' && <MortgageLibraryPanel />}
+      {tab === 'language' && <MortgagePhrasebookPanel />}
 
       {/* 01 SALES VIDEO CLASS (6 HD LESSONS + CAPSTONE EXAM) */}
       {tab === 'sales-class' && <SalesVideoClassPanel />}

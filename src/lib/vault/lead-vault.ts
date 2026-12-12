@@ -89,6 +89,8 @@ export interface VaultLeadRecord {
   advisorBrief: string;
   // Access & sharing
   sharedWithUserIds: string[];
+  /** Subset of sharedWithUserIds who may see the client's name, phone and email (the rest stay hard-masked). */
+  unmaskedUserIds?: string[];
   assignedTo?: string;
   sharedByUserId?: string;
   sharedByName?: string;
@@ -126,6 +128,13 @@ export interface VaultLeadMaskedView {
   sharedWithCount: number;
   sharedAt: string | null;
   sharedByName: string | null;
+  /** True when the owner assigned this lead unmasked: name, phone and email are real; everything else stays masked. */
+  revealed?: boolean;
+  /** Only sent to Team Managers, so they can re-assign without dropping existing recipients. */
+  sharedWithUserIds?: string[];
+  unmaskedUserIds?: string[];
+  /** Real number for a revealed lead, so the app can dial or WhatsApp it. */
+  revealedPhone?: string;
   activityLog: VaultLeadActivity[];
   createdAt: string;
   updatedAt: string;
@@ -159,6 +168,7 @@ export interface VaultLeadOwnerView {
   advisorBrief: string;
   assignedTo: string | null;
   sharedWithUserIds: string[];
+  unmaskedUserIds: string[];
   sharedWithCount: number;
   sharedAt: string | null;
   sharedByName: string | null;
@@ -177,6 +187,15 @@ export function isVaultPrivilegedUser(
 ): boolean {
   if (!user) return false;
   return Boolean(user.isOwner || user.role === 'OWNER' || user.role === 'OFFICE_ADMIN');
+}
+
+/** Owners and Office Admin manage the vault; Team Managers may only re-assign leads already handed to them. */
+export function isVaultAssigner(user: { role?: string | null; isOwner?: boolean | null } | null | undefined): boolean {
+  return isVaultPrivilegedUser(user) || user?.role === 'TEAM_MANAGER';
+}
+
+export function isLeadRevealedTo(lead: Pick<VaultLeadRecord, 'unmaskedUserIds' | 'sharedWithUserIds'>, userId?: string | null): boolean {
+  return Boolean(userId && lead.unmaskedUserIds?.includes(userId) && lead.sharedWithUserIds?.includes(userId));
 }
 
 export function canUserAccessVaultLead(
@@ -329,6 +348,7 @@ export function serializeVaultLeadForUser(
       advisorBrief: lead.advisorBrief || '',
       assignedTo: lead.assignedTo || null,
       sharedWithUserIds: [...(lead.sharedWithUserIds || [])],
+      unmaskedUserIds: [...(lead.unmaskedUserIds || [])],
       sharedWithCount: (lead.sharedWithUserIds || []).length,
       sharedAt: lead.sharedAt || null,
       sharedByName: lead.sharedByName || null,
@@ -340,15 +360,20 @@ export function serializeVaultLeadForUser(
     };
   }
 
-  // HARDCODED MASKED ALLOWLIST — ZERO SENSITIVE FIELDS EVER ATTACHED
+  const revealed = isLeadRevealedTo(lead, user.id);
+  // HARDCODED MASKED ALLOWLIST — sensitive fields attached only when the owner assigned this lead unmasked
   return {
     id: lead.id,
     vaultCode: lead.vaultCode,
     masked: true,
     unmasked: false,
-    displayName: buildHardMaskedVaultName(lead),
-    phoneDisplay: VAULT_HARD_MASK_PHONE,
-    emailDisplay: VAULT_HARD_MASK_EMAIL,
+    displayName: revealed ? lead.clientName || buildHardMaskedVaultName(lead) : buildHardMaskedVaultName(lead),
+    phoneDisplay: revealed ? lead.rawPhone : VAULT_HARD_MASK_PHONE,
+    emailDisplay: revealed ? lead.rawEmail || '—' : VAULT_HARD_MASK_EMAIL,
+    ...(revealed ? { revealed: true, revealedPhone: lead.rawPhone } : {}),
+    ...(user.role === 'TEAM_MANAGER'
+      ? { sharedWithUserIds: [...(lead.sharedWithUserIds || [])], unmaskedUserIds: [...(lead.unmaskedUserIds || [])] }
+      : {}),
     emiratesIdDisplay: VAULT_HARD_MASK_DETAIL,
     employerDisplay: VAULT_HARD_MASK_DETAIL,
     addressDisplay: VAULT_HARD_MASK_DETAIL,
@@ -359,7 +384,7 @@ export function serializeVaultLeadForUser(
     loanRangeLabel: lead.loanRangeLabel || 'Confidential Band',
     sourceChannel: lead.sourceChannel || 'Confidential Vault',
     stage: lead.stage || 'New',
-    advisorBrief: redactVaultSecretsFromText(lead.advisorBrief || '', lead),
+    advisorBrief: revealed ? lead.advisorBrief || '' : redactVaultSecretsFromText(lead.advisorBrief || '', lead),
     assignedTo: lead.assignedTo || null,
     sharedWithCount: (lead.sharedWithUserIds || []).length,
     sharedAt: lead.sharedAt || null,
@@ -370,7 +395,7 @@ export function serializeVaultLeadForUser(
       actorId: entry.actorId,
       actorName: entry.actorName,
       action: entry.action,
-      note: redactVaultSecretsFromText(entry.note, lead),
+      note: revealed ? entry.note : redactVaultSecretsFromText(entry.note, lead),
     })),
     createdAt: lead.createdAt,
     updatedAt: lead.updatedAt,
@@ -601,6 +626,7 @@ export interface CreateVaultLeadInput {
   stage?: VaultLeadStage;
   advisorBrief?: string;
   sharedWithUserIds?: string[];
+  unmaskedUserIds?: string[];
   assignedTo?: string;
 }
 
@@ -668,6 +694,7 @@ export async function createVaultLead(
       stage,
       advisorBrief: clampString(input.advisorBrief || '', 1200),
       sharedWithUserIds: shared,
+      unmaskedUserIds: sanitizeStaffIds(input.unmaskedUserIds).filter((id) => shared.includes(id)),
       assignedTo: assignedTo || undefined,
       sharedByUserId: shared.length > 0 ? actor.id : undefined,
       sharedByName: shared.length > 0 ? actor.name : undefined,
@@ -816,8 +843,10 @@ export async function updateVaultLeadOwner(
   idOrToken: string,
   patch: Partial<CreateVaultLeadInput> & { activityNote?: string },
   actor: Pick<SessionUser, 'id' | 'name' | 'role' | 'isOwner'>,
+  opts: { managerShareOnly?: boolean } = {},
 ): Promise<{ record: VaultLeadRecord; newlySharedUserIds: string[] }> {
-  if (!isVaultPrivilegedUser(actor)) {
+  const managerMode = Boolean(opts.managerShareOnly) && actor.role === 'TEAM_MANAGER' && !isVaultPrivilegedUser(actor);
+  if (!isVaultPrivilegedUser(actor) && !managerMode) {
     throw new Error('FORBIDDEN: Only Owners & Office Admin can edit or share Vault Leads.');
   }
   const cleanedId = idOrToken.trim().replace(/^vault:/i, '').toUpperCase();
@@ -835,6 +864,11 @@ export async function updateVaultLeadOwner(
     const targetIdx = list.findIndex((r) => r.id.toUpperCase() === cleanedId || r.vaultCode.toUpperCase() === cleanedId);
     const current = list[targetIdx];
     if (!current) throw new Error('Vault Lead not found.');
+    if (managerMode) {
+      if (!canUserAccessVaultLead(current, actor)) throw new Error('FORBIDDEN: This Vault Lead has not been shared with you.');
+      // A manager hands leads on; they never edit the client's details.
+      patch = { sharedWithUserIds: patch.sharedWithUserIds, assignedTo: patch.assignedTo, unmaskedUserIds: patch.unmaskedUserIds, activityNote: patch.activityNote };
+    }
 
     const prevShared = new Set(current.sharedWithUserIds || []);
     const nextShared =
@@ -853,6 +887,12 @@ export async function updateVaultLeadOwner(
       nextAssigned = current.assignedTo;
     }
 
+    // Unmasked recipients must be recipients; a manager can only reveal what they can see themselves.
+    const requestedReveal = patch.unmaskedUserIds !== undefined ? sanitizeStaffIds(patch.unmaskedUserIds) : current.unmaskedUserIds || [];
+    const managerCanReveal = !managerMode || isLeadRevealedTo(current, actor.id);
+    const keptReveal = (current.unmaskedUserIds || []).filter((id) => requestedReveal.includes(id));
+    const nextUnmasked = (managerCanReveal ? requestedReveal : keptReveal).filter((id) => nextShared.includes(id));
+
     const newlySharedUserIds = nextShared.filter((uid) => !prevShared.has(uid));
     const revokedCount = Array.from(prevShared).filter((uid) => !nextShared.includes(uid)).length;
 
@@ -868,7 +908,7 @@ export async function updateVaultLeadOwner(
         actorId: actor.id,
         actorName: actor.name,
         action: 'SHARED',
-        note: `Shared (hard-masked) with ${names}.`,
+        note: `Shared with ${names} (${nextUnmasked.length ? 'some numbers visible' : 'hard-masked'}).`,
       });
     }
     if (revokedCount > 0) {
@@ -929,6 +969,7 @@ export async function updateVaultLeadOwner(
       advisorBrief:
         patch.advisorBrief !== undefined ? clampString(patch.advisorBrief, 1200) : current.advisorBrief,
       sharedWithUserIds: nextShared,
+      unmaskedUserIds: nextUnmasked,
       assignedTo: nextAssigned || undefined,
       sharedByUserId: newlySharedUserIds.length > 0 ? actor.id : current.sharedByUserId,
       sharedByName: newlySharedUserIds.length > 0 ? actor.name : current.sharedByName,

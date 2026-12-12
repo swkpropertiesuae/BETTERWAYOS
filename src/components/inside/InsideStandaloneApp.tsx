@@ -17,6 +17,7 @@ import {
   PhoneCall,
   PhoneIncoming,
   Pin,
+  ClipboardList,
   Plus,
   RefreshCw,
   Search,
@@ -47,6 +48,7 @@ import { CloudPbxPhoneDesk } from './CloudPbxPhoneDesk';
 import { bootCloudPbxWebRtc, teardownCloudPbxWebRtc } from './CloudPbxWebRtcWidget';
 import { LeadVaultPanel } from './LeadVaultPanel';
 import { InsideIntegrationsPanel } from './InsideIntegrationsPanel';
+import { DailyActivityPanel } from '@/components/workspace/DailyActivityPanel';
 import {
   formatDubaiTime,
   INSIDE_CHANNELS,
@@ -63,7 +65,7 @@ import {
   type WhatsAppConfigDto,
 } from './types';
 
-type InsideView = 'chats' | 'vault' | 'external' | 'phone' | 'contacts' | 'settings';
+type InsideView = 'chats' | 'vault' | 'external' | 'phone' | 'contacts' | 'day' | 'settings';
 type ChatFilter = 'all' | 'unread' | 'dm' | 'groups' | 'channels' | 'pinned';
 type ExternalFilter = 'all' | 'unread' | 'WHATSAPP' | 'PBX_CALL' | 'PBX_SMS';
 
@@ -93,6 +95,7 @@ export function InsideStandaloneApp() {
   // Top-level navigation view
   const [view, setView] = useState<InsideView>('chats');
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [initialDial, setInitialDial] = useState<{ number: string; name?: string; caseRef?: string } | null>(null);
 
   // Internal Messaging state
   const [activeThread, setActiveThread] = useState<string>('general');
@@ -112,6 +115,7 @@ export function InsideStandaloneApp() {
   // Confidential Lead Vault state
   const [vaultLeads, setVaultLeads] = useState<VaultLeadDto[]>([]);
   const [canManageVault, setCanManageVault] = useState(false);
+  const [canAssignVault, setCanAssignVault] = useState(false);
   const [selectedVaultId, setSelectedVaultId] = useState<string | null>(null);
 
   // External Lines state
@@ -217,9 +221,9 @@ export function InsideStandaloneApp() {
   useEffect(() => {
     if (!user) return;
     const v = searchParams.get('view') as InsideView | null;
-    if (v && ['chats', 'vault', 'external', 'phone', 'contacts', 'settings'].includes(v)) {
+    if (v && ['chats', 'vault', 'external', 'phone', 'contacts', 'day', 'settings'].includes(v)) {
       setView(v);
-      if (v === 'vault' || v === 'phone' || v === 'settings') setMobileShowDetail(true);
+      if (v === 'vault' || v === 'phone' || v === 'day' || v === 'settings') setMobileShowDetail(true);
     }
     const vaultId = searchParams.get('vaultId');
     if (vaultId) {
@@ -231,6 +235,20 @@ export function InsideStandaloneApp() {
     const tab = searchParams.get('tab');
     const grp = searchParams.get('group');
     const phone = searchParams.get('phone');
+    try {
+      const raw = window.sessionStorage.getItem('bw:inside_dial');
+      if (raw) {
+        window.sessionStorage.removeItem('bw:inside_dial');
+        const d = JSON.parse(raw) as { number?: string; name?: string; caseRef?: string };
+        if (d.number) {
+          setInitialDial({ number: d.number, name: d.name, caseRef: d.caseRef });
+          setView('phone');
+          setMobileShowDetail(true);
+        }
+      }
+    } catch {
+      /* ignore bad handoff */
+    }
     if (dm && dm !== user.id) {
       setActiveThread(makeDmChannelId(user.id, dm));
       setView('chats');
@@ -287,9 +305,10 @@ export function InsideStandaloneApp() {
     try {
       const res = await fetch('/api/v1/inside/lead-vault', { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { leads?: VaultLeadDto[]; canManage?: boolean };
+      const data = (await res.json()) as { leads?: VaultLeadDto[]; canManage?: boolean; canAssign?: boolean };
       setVaultLeads(data.leads ?? []);
       setCanManageVault(Boolean(data.canManage));
+      setCanAssignVault(Boolean(data.canAssign));
     } catch {
       /* offline */
     }
@@ -1018,6 +1037,7 @@ export function InsideStandaloneApp() {
       dot: Boolean(pbxConfig?.configured && activeCalls.length === 0),
     },
     { key: 'contacts', label: 'Team', icon: Users },
+    { key: 'day', label: 'My day', icon: ClipboardList },
     { key: 'settings', label: 'Setup', icon: Settings },
   ];
 
@@ -1048,7 +1068,7 @@ export function InsideStandaloneApp() {
                   type="button"
                   onClick={() => {
                     setView(item.key);
-                    if (item.key === 'vault' || item.key === 'phone' || item.key === 'settings') {
+                    if (item.key === 'vault' || item.key === 'phone' || item.key === 'day' || item.key === 'settings') {
                       setMobileShowDetail(true);
                     }
                   }}
@@ -1591,6 +1611,7 @@ export function InsideStandaloneApp() {
           <LeadVaultPanel
             leads={vaultLeads}
             canManage={canManageVault}
+            canAssign={canAssignVault}
             selectedVaultId={selectedVaultId}
             myExt={myExt}
             onSelectVaultId={setSelectedVaultId}
@@ -1633,7 +1654,14 @@ export function InsideStandaloneApp() {
             onOpenDm={openDmFromAnywhere}
             onOpenSettings={() => setView('settings')}
             onToast={toast}
+            initialDial={initialDial}
           />
+        )}
+
+        {view === 'day' && (
+          <div className="flex-1 overflow-y-auto bg-white text-[#070E1A] p-4 md:p-8 pb-24 md:pb-8">
+            <DailyActivityPanel />
+          </div>
         )}
 
         {view === 'settings' && (
@@ -1670,7 +1698,7 @@ export function InsideStandaloneApp() {
       )}
 
       {/* === WHATSAPP-STYLE MOBILE BOTTOM NAVIGATION BAR === */}
-      {(!mobileShowDetail || view === 'vault' || view === 'phone' || view === 'settings') && (
+      {(!mobileShowDetail || view === 'vault' || view === 'phone' || view === 'day' || view === 'settings') && (
         <nav
           aria-label="Mobile Inside navigation"
           className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#070E1A]/98 backdrop-blur-md border-t border-white/10 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl"
@@ -1685,7 +1713,7 @@ export function InsideStandaloneApp() {
                 onClick={() => {
                   triggerInsideNativeHaptic('light');
                   setView(item.key);
-                  setMobileShowDetail(item.key === 'vault' || item.key === 'phone' || item.key === 'settings');
+                  setMobileShowDetail(item.key === 'vault' || item.key === 'phone' || item.key === 'day' || item.key === 'settings');
                 }}
                 className={`relative flex-1 py-1 flex flex-col items-center gap-0.5 text-[10px] font-extrabold cursor-pointer transition ${
                   active ? 'text-white' : 'text-slate-400'

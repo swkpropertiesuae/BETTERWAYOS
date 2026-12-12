@@ -61,7 +61,6 @@ export function InsideIntegrationsPanel({
   const [pbxTestResult, setPbxTestResult] = useState<{
     ok: boolean;
     message: string;
-    balance?: string;
     pbxId?: string;
     extensions?: string[];
   } | null>(null);
@@ -172,7 +171,6 @@ export function InsideIntegrationsPanel({
       setPbxTestResult({
         ok: true,
         message: `Connected in ${d.latencyMs || 0}ms`,
-        balance: `${Number(d.balance ?? 0).toFixed(2)} ${d.currency || 'USD'}`,
         pbxId: d.pbxId,
         extensions: d.pbxExtensions,
       });
@@ -335,14 +333,6 @@ export function InsideIntegrationsPanel({
             </div>
           </div>
 
-          {pbxConfig?.cachedBalance && (
-            <div className="px-3.5 py-2 rounded-xl bg-[#070E1A] text-white text-xs">
-              <div className="text-[9.5px] uppercase text-slate-400 font-bold">PBX Balance</div>
-              <div className="font-mono-num text-sm font-extrabold text-[#D7B158]">
-                {pbxConfig.cachedBalance.balance.toFixed(2)} {pbxConfig.cachedBalance.currency}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Copyable Cloud PBX Webhook URL */}
@@ -529,7 +519,6 @@ export function InsideIntegrationsPanel({
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 size={14} />
                 {pbxTestResult.message}
-                {pbxTestResult.balance ? ` · Balance ${pbxTestResult.balance}` : ''}
                 {pbxTestResult.pbxId ? ` · PBX #${pbxTestResult.pbxId}` : ''}
                 {pbxTestResult.extensions?.length ? ` · Extensions: ${pbxTestResult.extensions.join(', ')}` : ''}
               </span>

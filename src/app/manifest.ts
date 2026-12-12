@@ -29,8 +29,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'My Tasks & Follow-Ups', url: '/os/dashboard', description: 'Live Loan Book, Tasks & Attachments' },
-      { name: 'Betterway Inside', url: '/os/inside', description: 'Team Channels & Direct Messages' },
-      { name: 'SIP Call Desk', url: '/os/sip-calls', description: 'Cloud PBX & extensions' },
+      { name: 'Betterway Inside', url: '/inside', description: 'Chat, WhatsApp, calls & assigned leads' },
       { name: 'Mortgage Desk', url: '/os/mortgage-desk', description: 'Proposals, eligibility & valuations' },
       { name: 'Field GPS', url: '/os/field-gps', description: 'Log GPS Mortgage Field Meetings' },
     ],

@@ -296,6 +296,9 @@ export interface VaultLeadDto {
   advisorBrief: string;
   assignedTo: string | null;
   sharedWithUserIds?: string[];
+  unmaskedUserIds?: string[];
+  revealed?: boolean;
+  revealedPhone?: string;
   sharedWithCount: number;
   sharedAt: string | null;
   sharedByName: string | null;

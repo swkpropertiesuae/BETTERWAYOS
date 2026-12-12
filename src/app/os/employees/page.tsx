@@ -348,7 +348,7 @@ export default function EmployeesPage() {
             <Link href="/os/roles-access" className="bw-btn bw-btn-outline text-xs py-2 min-h-[36px] no-underline">
               <Users size={13} /> Role &amp; Access Checklist
             </Link>
-            <Link href="/os/inside" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
+            <Link href="/inside" className="bw-btn bw-btn-obsidian text-xs py-2 min-h-[36px] no-underline">
               <MessagesSquare size={13} className="text-[var(--bw-primary-bright)]" /> Open #attendance-checkin
             </Link>
           </div>
@@ -408,7 +408,7 @@ export default function EmployeesPage() {
                             <PhoneCall size={11} /> Call Ext {ext.ext}
                           </button>
                         )}
-                        <Link href={`/os/inside?dm=${encodeURIComponent(m.id)}`} className="px-3 py-1 rounded-full bg-white/12 text-[var(--bw-gold-soft)] text-[11px] font-bold inline-flex items-center gap-1">
+                        <Link href={`/inside?dm=${encodeURIComponent(m.id)}`} className="px-3 py-1 rounded-full bg-white/12 text-[var(--bw-gold-soft)] text-[11px] font-bold inline-flex items-center gap-1">
                           <MessagesSquare size={11} /> Message
                         </Link>
                       </div>
@@ -454,7 +454,7 @@ export default function EmployeesPage() {
                             <PhoneCall size={11} /> SIP Ext {ext.ext}
                           </button>
                         )}
-                        <Link href={`/os/inside?dm=${encodeURIComponent(m.id)}`} className="flex-1 py-1.5 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] font-bold inline-flex items-center justify-center gap-1">
+                        <Link href={`/inside?dm=${encodeURIComponent(m.id)}`} className="flex-1 py-1.5 rounded-full border border-[var(--bw-line)] bg-[var(--bw-soft)] font-bold inline-flex items-center justify-center gap-1">
                           <MessagesSquare size={11} /> Inside DM
                         </Link>
                       </div>
@@ -571,7 +571,7 @@ export default function EmployeesPage() {
                 <Link href="/os/qr-scanner" className="flex-1 text-center rounded-xl bg-[var(--bw-gold)] text-[#070E1A] py-2 text-[11px] font-extrabold no-underline">
                   Open Full-Screen Kiosk →
                 </Link>
-                <Link href="/os/inside" className="flex-1 text-center rounded-xl bg-white/10 text-white py-2 text-[11px] font-bold no-underline">
+                <Link href="/inside" className="flex-1 text-center rounded-xl bg-white/10 text-white py-2 text-[11px] font-bold no-underline">
                   #attendance-checkin
                 </Link>
               </div>

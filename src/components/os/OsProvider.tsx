@@ -16,7 +16,6 @@ import {
 } from '@/lib/ui-customizer';
 import { CustomiseUiDrawer, FloatingPinnedDock } from './CustomiseUiDrawer';
 import { DocumentPreviewStudio } from './DocumentPreviewStudio';
-import { SipSoftphoneDock } from './SipSoftphoneDock';
 import { LiveKitCallOverlay } from './LiveKitCallOverlay';
 import { InsideLiveNotifier } from './InsideLiveNotifier';
 import { ScreenLockGate } from './ScreenLockGate';
@@ -376,7 +375,6 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
           {!isStandaloneInsideRoute && (
             <>
               <InsideLiveNotifier user={user} onToast={toast} />
-              <SipSoftphoneDock user={user} />
               <ScreenLockGate user={user} demoMode={demoMode} />
               <MobileUpdateNotifier user={user} />
               {user && <AlarmWatcher userId={user.id} />}

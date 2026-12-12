@@ -1413,7 +1413,7 @@ export function CaseLoginWorkbench({
       {!isSeparatePageActive && (
       <>
       {/* ── Simple desk header: what this page is + the one main button ── */}
-      <div data-bw-guide="case-desk-header" className="bw-card p-5 flex flex-wrap items-start justify-between gap-4">
+      <div data-bw-guide="case-desk-header" className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--bw-soft)] border border-[var(--bw-line-strong)] text-[10.5px] font-bold text-[var(--bw-muted)] inline-flex items-center gap-1">
@@ -1426,12 +1426,7 @@ export function CaseLoginWorkbench({
               </span>
             )}
           </div>
-          <h2 className="font-display text-xl font-extrabold text-[var(--bw-ink)]">{deskLabel}</h2>
-          <p className="text-xs text-[var(--bw-muted)] max-w-2xl leading-relaxed">
-            Every client case moves through <strong className="text-[var(--bw-ink)]">5 simple steps</strong>. Each case shows{' '}
-            <strong className="text-[var(--bw-ink)]">who acts next</strong> and gives you <strong className="text-[var(--bw-ink)]">one button</strong> to do it.
-            The right person is alerted automatically.
-          </p>
+          <h2 className="sr-only">{deskLabel}</h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/portal" target="_blank" rel="noopener noreferrer" className="bw-btn bw-btn-outline text-xs">
