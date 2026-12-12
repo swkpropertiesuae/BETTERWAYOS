@@ -56,6 +56,7 @@ const SETTING_AREAS: Array<[prefix: string, area: string | null]> = [
   ['case_login:', 'cases'],
   ['bw_unified_lead', 'leads'],
   ['bw_cold_call', 'cold-calls'],
+  ['bw_day_log:', 'daylog'],
   ['task_meta:', 'tasks'],
   ['bw_attachments:', 'tasks'],
   ['bw_hr_', 'staff'],

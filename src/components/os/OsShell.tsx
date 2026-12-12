@@ -232,10 +232,10 @@ function InsideTopButton({ enabled }: { enabled: boolean }) {
     return () => window.removeEventListener(INSIDE_UNREAD_EVENT, onUnread);
   }, [enabled]);
 
-  const active = Boolean(pathname?.startsWith('/os/inside'));
+  const active = Boolean(pathname?.startsWith('/inside'));
   return (
     <Link
-      href="/os/inside"
+      href="/inside"
       className={cls(
         'swk-tbtn relative !w-auto !flex items-center px-2.5 gap-1.5 no-underline transition',
         unread > 0
@@ -961,8 +961,8 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 <Link href="/os/employees?tab=qr_desk" onClick={() => setUserMenu(false)}>
                   <span className="ic"><QrCode size={16} /></span>Office check-in &amp; Screen time
                 </Link>
-                <Link href="/os/sip-calls" onClick={() => setUserMenu(false)}>
-                  <span className="ic"><PhoneCall size={16} /></span>Betterway Phone
+                <Link href="/inside?view=phone" onClick={() => setUserMenu(false)}>
+                  <span className="ic"><PhoneCall size={16} /></span>Betterway Inside (chat &amp; calls)
                 </Link>
                 <Link href="/os/employees" onClick={() => setUserMenu(false)}>
                   <span className="ic"><Users size={16} /></span>Team directory

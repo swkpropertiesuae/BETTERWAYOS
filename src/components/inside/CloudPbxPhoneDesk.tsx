@@ -74,6 +74,7 @@ interface CloudPbxPhoneDeskProps {
   onOpenDm: (userId: string) => void;
   onOpenSettings: () => void;
   onToast: (msg: string, tone?: 'ok' | 'err' | 'info') => void;
+  initialDial?: { number: string; name?: string; caseRef?: string } | null;
 }
 
 export function CloudPbxPhoneDesk({
@@ -89,11 +90,12 @@ export function CloudPbxPhoneDesk({
   onOpenDm,
   onOpenSettings,
   onToast,
+  initialDial,
 }: CloudPbxPhoneDeskProps) {
   const [subTab, setSubTab] = useState<'dialer' | 'extensions' | 'history'>('dialer');
-  const [dialNumber, setDialNumber] = useState('+971 ');
-  const [dialName, setDialName] = useState('');
-  const [dialCaseRef, setDialCaseRef] = useState('');
+  const [dialNumber, setDialNumber] = useState(initialDial?.number || '+971 ');
+  const [dialName, setDialName] = useState(initialDial?.name || '');
+  const [dialCaseRef, setDialCaseRef] = useState(initialDial?.caseRef || '');
   const [smsDraft, setSmsDraft] = useState('');
   const [showSmsBox, setShowSmsBox] = useState(false);
   const [dialBusy, setDialBusy] = useState(false);
@@ -418,9 +420,7 @@ export function CloudPbxPhoneDesk({
             Ext {myExt?.ext || '100'}
           </div>
           <div className="text-[10.5px] text-[#0E6954] dark:text-[#179373] font-bold truncate">
-            {pbxConfig?.cachedBalance
-              ? `Credit: ${pbxConfig.cachedBalance.balance.toFixed(2)} ${pbxConfig.cachedBalance.currency}`
-              : pbxConfig?.configured
+            {pbxConfig?.configured
                 ? `PBX ${pbxConfig.pbxId || 'Linked'}`
                 : 'Awaiting PBX Setup'}
           </div>

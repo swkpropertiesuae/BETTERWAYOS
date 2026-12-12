@@ -10,6 +10,7 @@ import {
   deleteVaultLead,
   findVaultLeadByIdOrToken,
   isVaultPrivilegedUser,
+  isVaultAssigner,
   listVaultLeadsForUser,
   redactVaultSecretsFromText,
   serializeVaultLeadForUser,
@@ -88,7 +89,7 @@ export async function GET(req: Request) {
         return NextResponse.json({ error: 'Vault Lead not found.' }, { status: 404 });
       }
       return NextResponse.json(
-        { lead: view, canManage: privileged },
+        { lead: view, canManage: privileged, canAssign: isVaultAssigner(auth.user) },
         { headers: { 'Cache-Control': 'no-store' } },
       );
     }
@@ -99,6 +100,7 @@ export async function GET(req: Request) {
         leads,
         totalCount: leads.length,
         canManage: privileged,
+        canAssign: isVaultAssigner(auth.user),
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -190,6 +192,7 @@ export async function POST(req: Request) {
       stage: typeof body.stage === 'string' ? (body.stage as VaultLeadStage) : undefined,
       advisorBrief: typeof body.advisorBrief === 'string' ? body.advisorBrief : undefined,
       sharedWithUserIds: Array.isArray(body.sharedWithUserIds) ? body.sharedWithUserIds.map(String) : [],
+      unmaskedUserIds: Array.isArray(body.unmaskedUserIds) ? body.unmaskedUserIds.map(String) : [],
       assignedTo: typeof body.assignedTo === 'string' ? body.assignedTo : undefined,
     };
 
@@ -237,7 +240,8 @@ export async function PATCH(req: Request) {
     const id = String(body.id ?? body.vaultId ?? '').trim();
     if (!id) return NextResponse.json({ error: 'Vault Lead id is required.' }, { status: 400 });
 
-    if (isVaultPrivilegedUser(auth.user)) {
+    const hasSharingKeys = ['sharedWithUserIds', 'assignedTo', 'unmaskedUserIds'].some((k) => body[k] !== undefined);
+    if (isVaultPrivilegedUser(auth.user) || (isVaultAssigner(auth.user) && hasSharingKeys)) {
       const { record, newlySharedUserIds } = await updateVaultLeadOwner(
         id,
         {
@@ -269,10 +273,12 @@ export async function PATCH(req: Request) {
           stage: typeof body.stage === 'string' ? (body.stage as VaultLeadStage) : undefined,
           advisorBrief: typeof body.advisorBrief === 'string' ? body.advisorBrief : undefined,
           sharedWithUserIds: Array.isArray(body.sharedWithUserIds) ? body.sharedWithUserIds.map(String) : undefined,
+          unmaskedUserIds: Array.isArray(body.unmaskedUserIds) ? body.unmaskedUserIds.map(String) : undefined,
           assignedTo: typeof body.assignedTo === 'string' ? body.assignedTo : undefined,
           activityNote: typeof body.activityNote === 'string' ? body.activityNote : undefined,
         },
         auth.user,
+        { managerShareOnly: !isVaultPrivilegedUser(auth.user) },
       );
       if (body.notifySharedStaff !== false && newlySharedUserIds.length > 0) {
         await notifySharedStaffViaMaskedDm(record, newlySharedUserIds, auth.user);

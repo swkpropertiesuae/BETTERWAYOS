@@ -15,6 +15,7 @@ import type { StageCode } from '@/lib/domain/types';
 import { ExtraChips, ExtraFormFields, ExtraTd, ExtraTh, useCustomRecords } from '@/components/office/CustomColumns';
 import { FormCustomiser } from '@/components/office/FormCustomiser';
 import { CaseLoginWorkbench } from '@/components/workspace/CaseLoginWorkbench';
+import { DailyActivityPanel } from '@/components/workspace/DailyActivityPanel';
 
 const PIPELINE_BUILTINS = [
   { key: 'borrowerProfile', label: 'Borrower profile' },
@@ -120,6 +121,7 @@ export default function PipelinePage() {
     await load();
   };
 
+  const dayLog = searchParams?.get('tab') === 'daylog';
   const isDealSeparatePage = Boolean(dealPageMode && selected);
   const closeDealView = () => {
     setSelected(null);
@@ -186,6 +188,13 @@ export default function PipelinePage() {
         actions={
           <>
             <FormCustomiser form="page:pipeline_cases" builtIns={PIPELINE_BUILTINS} />
+            <button
+              type="button"
+              onClick={() => router.replace(dayLog ? pathname : `${pathname}?tab=daylog`)}
+              className="h-9 px-4 rounded-full border border-[var(--bw-line)] bg-[var(--bw-card)] text-xs font-bold cursor-pointer"
+            >
+              {dayLog ? 'Back to deals' : 'My day log'}
+            </button>
             <div className="inline-flex rounded-full border border-[var(--bw-line)] p-0.5 bg-[var(--bw-card)] text-xs font-bold">
               <button
                 type="button"
@@ -213,6 +222,8 @@ export default function PipelinePage() {
         }
       />
 
+      {dayLog && <DailyActivityPanel />}
+      <div className={dayLog ? 'hidden' : 'space-y-6'}>
       {/* Corporate Pipeline Case Logins, Ops Review & In-Platform Bank Mail Control */}
       <CaseLoginWorkbench deskLabel="Client Case Desk" />
 
@@ -324,6 +335,7 @@ export default function PipelinePage() {
           </table>
         </div>
       )}
+      </div>
       </>
       )}
 

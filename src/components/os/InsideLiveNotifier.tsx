@@ -60,13 +60,13 @@ export function channelHrefForUser(channel: string, myUserId?: string): string {
   if (channel.startsWith('dm:')) {
     const parts = channel.split(':');
     const peerId = parts[1] === myUserId ? parts[2] : parts[1];
-    if (peerId) return `/os/inside?dm=${encodeURIComponent(peerId)}`;
-    return '/os/inside';
+    if (peerId) return `/inside?dm=${encodeURIComponent(peerId)}`;
+    return '/inside';
   }
   if (channel.startsWith('grp:')) {
     return `/inside?group=${encodeURIComponent(channel)}`;
   }
-  return channel === 'attendance-checkin' ? '/os/inside' : `/os/inside?tab=${encodeURIComponent(channel)}`;
+  return channel === 'attendance-checkin' ? '/inside' : `/inside?tab=${encodeURIComponent(channel)}`;
 }
 
 /** Crisp, subtle two-tone chime using Web Audio API (no external audio file dependency). */
@@ -113,7 +113,7 @@ export async function requestBrowserPushPermission(): Promise<NotificationPermis
 
 function getCurrentOpenInsideChannel(myUserId: string): string | null {
   if (typeof window === 'undefined') return null;
-  if (!window.location.pathname.startsWith('/os/inside')) return null;
+  if (!window.location.pathname.startsWith('/inside')) return null;
   const params = new URLSearchParams(window.location.search);
   const dm = params.get('dm');
   if (dm && dm !== myUserId) {

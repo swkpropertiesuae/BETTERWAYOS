@@ -136,17 +136,16 @@ export async function POST(req: Request) {
         ...(result.pbxId ? { pbxId: result.pbxId } : {}),
         cachedPbxExtensions: result.pbxExtensions,
         cachedDirectNumbers: result.directNumbers.map((d) => d.number),
-        cachedBalance: {
-          balance: result.balance,
-          currency: result.currency,
-          checkedAt: new Date().toISOString(),
-        },
       },
       auth.user.id,
     ).catch(() => undefined);
   }
 
-  return NextResponse.json(result, {
+  // The PBX credit balance is never sent to any screen.
+  const { balance: _balance, currency: _currency, ...publicResult } = result as typeof result & { balance?: number; currency?: string };
+  void _balance;
+  void _currency;
+  return NextResponse.json(publicResult, {
     status: result.ok ? 200 : 400,
     headers: { 'Cache-Control': 'no-store' },
   });

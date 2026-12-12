@@ -1095,7 +1095,7 @@ export default function CrmPage() {
           <div className="lg:col-span-6 bw-card p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-extrabold">Scheduled Borrower Callbacks &amp; SIP Queue</h2>
-              <Link href="/os/sip-calls" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open Full SIP Call Desk →</Link>
+              <Link href="/inside?view=phone" className="bw-btn bw-btn-obsidian text-xs py-1.5 min-h-[34px]">Open Betterway Inside →</Link>
             </div>
             <div className="space-y-2 max-h-[480px] overflow-y-auto">
               {data.leads.slice(0, 12).map((l) => (

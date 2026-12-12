@@ -61,9 +61,8 @@ describe('3D App Icon, Mobile Chat Orientation & LiveKit Real Calling Contracts'
     const provider = read('src/components/os/OsProvider.tsx');
     expect(provider).toContain('LiveKitCallOverlay');
 
-    const inside = read('src/app/os/inside/page.tsx');
+    const inside = read('src/components/inside/InsideStandaloneApp.tsx');
     expect(inside).toContain('startLiveKitCall');
-    expect(inside).toContain('Channels &amp; Team');
   });
 
   it('4. Fixes reversed/upside-down "Start the conversation" in Mobile Inside Chat and hardens Mobile LiveKit', () => {

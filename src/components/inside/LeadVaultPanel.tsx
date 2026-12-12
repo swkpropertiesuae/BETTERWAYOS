@@ -47,6 +47,8 @@ const LOAN_BANDS = [
 interface LeadVaultPanelProps {
   leads: VaultLeadDto[];
   canManage: boolean;
+  /** Owners, Office Admin and Team Managers may hand a lead on, masked or with the number visible. */
+  canAssign?: boolean;
   selectedVaultId: string | null;
   myExt: string;
   onSelectVaultId: (id: string | null) => void;
@@ -59,6 +61,7 @@ interface LeadVaultPanelProps {
 export function LeadVaultPanel({
   leads,
   canManage,
+  canAssign: canAssignProp,
   selectedVaultId,
   myExt,
   onSelectVaultId,
@@ -106,6 +109,8 @@ export function LeadVaultPanel({
   // Share modal (Owner / Office Admin only)
   const [shareTarget, setShareTarget] = useState<VaultLeadDto | null>(null);
   const [shareIds, setShareIds] = useState<string[]>([]);
+  const [unmaskIds, setUnmaskIds] = useState<string[]>([]);
+  const canAssign = canAssignProp ?? canManage;
   const [shareBusy, setShareBusy] = useState(false);
 
   // Working progress note / stage update (both Owner/Admin & shared staff)
@@ -285,6 +290,7 @@ export function LeadVaultPanel({
         body: JSON.stringify({
           id: shareTarget.id,
           sharedWithUserIds: shareIds,
+          unmaskedUserIds: unmaskIds.filter((id) => shareIds.includes(id)),
           assignedTo: shareIds[0] || undefined,
           notifySharedStaff: true,
         }),
@@ -296,7 +302,7 @@ export function LeadVaultPanel({
       }
       onToast(
         shareIds.length > 0
-          ? `Shared ${shareTarget.vaultCode} (100% hard-masked) with ${shareIds.length} staff member(s).`
+          ? `Shared ${shareTarget.vaultCode} (${unmaskIds.some((id) => shareIds.includes(id)) ? 'numbers visible to chosen staff' : '100% hard-masked'}) with ${shareIds.length} staff member(s).`
           : `Revoked all staff sharing for ${shareTarget.vaultCode}.`,
       );
       setShareTarget(null);
@@ -639,6 +645,19 @@ export function LeadVaultPanel({
                     >
                       <MessageCircle size={14} /> Blind WhatsApp / SMS
                     </button>
+                    {canAssign && !canManage && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShareTarget(activeLead);
+                          setShareIds(activeLead.sharedWithUserIds || []);
+                          setUnmaskIds(activeLead.unmaskedUserIds || []);
+                        }}
+                        className="px-3 h-9 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Share2 size={13} /> Assign
+                      </button>
+                    )}
                     {canManage && (
                       <>
                         <button
@@ -646,6 +665,7 @@ export function LeadVaultPanel({
                           onClick={() => {
                             setShareTarget(activeLead);
                             setShareIds(activeLead.sharedWithUserIds || []);
+                            setUnmaskIds(activeLead.unmaskedUserIds || []);
                           }}
                           className="px-3 h-9 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                         >
@@ -820,6 +840,7 @@ export function LeadVaultPanel({
                       onClick={() => {
                         setShareTarget(activeLead);
                         setShareIds(activeLead.sharedWithUserIds || []);
+                            setUnmaskIds(activeLead.unmaskedUserIds || []);
                       }}
                       className="text-xs font-extrabold text-[#0E6954] dark:text-[#179373] hover:underline cursor-pointer"
                     >
@@ -1272,7 +1293,7 @@ export function LeadVaultPanel({
       )}
 
       {/* === MODAL: SHARE / REVOKE STAFF ACCESS === */}
-      {shareTarget && canManage && (
+      {shareTarget && canAssign && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form
             onSubmit={submitShareUpdate}
@@ -1294,7 +1315,7 @@ export function LeadVaultPanel({
             <div className="p-5 space-y-3.5">
               <div className="p-3 rounded-xl bg-[#F7F5EE] dark:bg-white/5 border border-[#D7B158]/40 text-[11px] space-y-1">
                 <div className="font-extrabold text-[#8A6518] dark:text-[#D7B158]">
-                  Hardcoded Masking Preview (What Recipients Will See):
+                  By default recipients see this (tick "Show number" to also reveal name, number and email):
                 </div>
                 <div className="font-mono font-bold">
                   {shareTarget.maskedPreviewName || `Vault Client · ${shareTarget.vaultCode}`} · ••••••••••••
@@ -1317,16 +1338,29 @@ export function LeadVaultPanel({
                         <div className="text-[10px] text-[#516075] dark:text-slate-400 truncate">{m.designation}</div>
                       </div>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={shareIds.includes(m.id)}
-                      onChange={() =>
-                        setShareIds((prev) =>
-                          prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id],
-                        )
-                      }
-                      className="size-4 accent-[#0E6954]"
-                    />
+                    <div className="flex items-center gap-3 shrink-0">
+                      {shareIds.includes(m.id) && (
+                        <label className="flex items-center gap-1 text-[10px] font-bold text-[#8A6518] dark:text-[#D7B158] cursor-pointer" title="Let this person see the client's name, number and email">
+                          <input
+                            type="checkbox"
+                            checked={unmaskIds.includes(m.id)}
+                            onChange={() => setUnmaskIds((prev) => (prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id]))}
+                            className="size-3.5 accent-[#D7B158]"
+                          />
+                          Show number
+                        </label>
+                      )}
+                      <input
+                        type="checkbox"
+                        checked={shareIds.includes(m.id)}
+                        onChange={() =>
+                          setShareIds((prev) =>
+                            prev.includes(m.id) ? prev.filter((id) => id !== m.id) : [...prev, m.id],
+                          )
+                        }
+                        className="size-4 accent-[#0E6954]"
+                      />
+                    </div>
                   </label>
                 ))}
               </div>

@@ -93,6 +93,7 @@ export function InsideStandaloneApp() {
   // Top-level navigation view
   const [view, setView] = useState<InsideView>('chats');
   const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [initialDial, setInitialDial] = useState<{ number: string; name?: string; caseRef?: string } | null>(null);
 
   // Internal Messaging state
   const [activeThread, setActiveThread] = useState<string>('general');
@@ -112,6 +113,7 @@ export function InsideStandaloneApp() {
   // Confidential Lead Vault state
   const [vaultLeads, setVaultLeads] = useState<VaultLeadDto[]>([]);
   const [canManageVault, setCanManageVault] = useState(false);
+  const [canAssignVault, setCanAssignVault] = useState(false);
   const [selectedVaultId, setSelectedVaultId] = useState<string | null>(null);
 
   // External Lines state
@@ -231,6 +233,20 @@ export function InsideStandaloneApp() {
     const tab = searchParams.get('tab');
     const grp = searchParams.get('group');
     const phone = searchParams.get('phone');
+    try {
+      const raw = window.sessionStorage.getItem('bw:inside_dial');
+      if (raw) {
+        window.sessionStorage.removeItem('bw:inside_dial');
+        const d = JSON.parse(raw) as { number?: string; name?: string; caseRef?: string };
+        if (d.number) {
+          setInitialDial({ number: d.number, name: d.name, caseRef: d.caseRef });
+          setView('phone');
+          setMobileShowDetail(true);
+        }
+      }
+    } catch {
+      /* ignore bad handoff */
+    }
     if (dm && dm !== user.id) {
       setActiveThread(makeDmChannelId(user.id, dm));
       setView('chats');
@@ -287,9 +303,10 @@ export function InsideStandaloneApp() {
     try {
       const res = await fetch('/api/v1/inside/lead-vault', { cache: 'no-store' });
       if (!res.ok) return;
-      const data = (await res.json()) as { leads?: VaultLeadDto[]; canManage?: boolean };
+      const data = (await res.json()) as { leads?: VaultLeadDto[]; canManage?: boolean; canAssign?: boolean };
       setVaultLeads(data.leads ?? []);
       setCanManageVault(Boolean(data.canManage));
+      setCanAssignVault(Boolean(data.canAssign));
     } catch {
       /* offline */
     }
@@ -1591,6 +1608,7 @@ export function InsideStandaloneApp() {
           <LeadVaultPanel
             leads={vaultLeads}
             canManage={canManageVault}
+            canAssign={canAssignVault}
             selectedVaultId={selectedVaultId}
             myExt={myExt}
             onSelectVaultId={setSelectedVaultId}
@@ -1633,6 +1651,7 @@ export function InsideStandaloneApp() {
             onOpenDm={openDmFromAnywhere}
             onOpenSettings={() => setView('settings')}
             onToast={toast}
+            initialDial={initialDial}
           />
         )}
 

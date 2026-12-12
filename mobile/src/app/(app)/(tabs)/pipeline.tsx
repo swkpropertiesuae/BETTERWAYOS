@@ -59,7 +59,12 @@ export default function Pipeline() {
       <ScreenHeader
         subtitle={view === 'cases' ? `${cases.data?.cases.length ?? '–'} live cases` : `${leads.data?.todayCount ?? 0} new today`}
         title="Pipeline"
-        right={<Button small title="Enquiry" icon="plus" onPress={() => router.push('/new-lead')} />}
+        right={
+          <Row style={{ gap: space.sm }}>
+            <Button small title="My day" kind="secondary" onPress={() => router.push('/day-log')} />
+            <Button small title="Enquiry" icon="plus" onPress={() => router.push('/new-lead')} />
+          </Row>
+        }
       />
       <View style={{ paddingHorizontal: space.xl, gap: space.md }}>
         <Segmented<View_>

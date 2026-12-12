@@ -233,8 +233,8 @@ export default function OsApplicationsLauncherPage() {
       accounts: 'finance',
       'website-studio': 'website',
       employees: 'team',
-      inside: 'messages',
-      'sip-calls': 'phone',
+      inside: 'inside',
+      'sip-calls': 'inside',
       'field-gps': 'field',
       ai: 'ai_lab',
       utilities: 'tools',
@@ -915,7 +915,7 @@ export default function OsApplicationsLauncherPage() {
               <Link href="/os/expenses" className="btn outline sm no-underline">
                 <Receipt size={14} /> Expenses
               </Link>
-              <Link href="/os/inside" className="btn outline sm no-underline">
+              <Link href="/inside" className="btn outline sm no-underline">
                 <MessagesSquare size={14} /> Inside
               </Link>
               {canCustomise && (

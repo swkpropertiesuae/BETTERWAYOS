@@ -56,9 +56,8 @@ describe('Betterway Inside live updates, instant push notifications, and Home qu
     expect(shell).toContain('INSIDE_UNREAD_EVENT');
     expect(shell).toContain("p.event === 'chat' || p.event === 'data'");
 
-    const insidePage = read('src/app/os/inside/page.tsx');
-    expect(insidePage).toContain('BrowserPushToggleButton');
-    expect(insidePage).toContain('2_500');
+    expect(read('src/components/inside/InsideIntegrationsPanel.tsx')).toContain('BrowserPushToggleButton');
+    const insidePage = read('src/components/inside/InternalWhatsAppPane.tsx');
     expect(insidePage).toContain("fetch('/api/v1/chat/state'");
   });
 

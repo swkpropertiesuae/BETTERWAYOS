@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "Betterway Inside",
+    "slug": "betterway-inside",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "betterway-inside",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#070e1a",
+    "plugins": ["expo-router"],
+    "ios": {
+      "bundleIdentifier": "com.betterwaymortgages.inside",
+      "supportsTablet": true,
+      "config": { "usesNonExemptEncryption": false },
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Talk on calls and record voice messages.",
+        "NSCameraUsageDescription": "Send photos and documents in chats."
+      }
+    },
+    "android": {
+      "package": "com.betterwaymortgages.inside",
+      "versionCode": 1,
+      "allowBackup": false,
+      "permissions": ["RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "CAMERA", "POST_NOTIFICATIONS"],
+      "adaptiveIcon": { "backgroundColor": "#070e1a", "foregroundImage": "./assets/adaptive-foreground.png", "monochromeImage": "./assets/adaptive-monochrome.png" }
+    }
+  }
+}

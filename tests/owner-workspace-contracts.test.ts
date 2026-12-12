@@ -485,7 +485,7 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(fs.existsSync(path.join(process.cwd(), 'src/app/os/calculators/page.tsx'))).toBe(true);
     expect(fs.existsSync(path.join(process.cwd(), 'src/app/os/inside/page.tsx'))).toBe(true);
     expect(fs.existsSync(path.join(process.cwd(), 'src/app/os/sip-calls/page.tsx'))).toBe(true);
-    expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/SipSoftphoneDock.tsx'))).toBe(true);
+    expect(fs.existsSync(path.join(process.cwd(), 'src/components/os/SipSoftphoneDock.tsx'))).toBe(false);
     expect(fs.existsSync(path.join(process.cwd(), 'src/lib/sip-store.ts'))).toBe(true);
   });
 
@@ -496,10 +496,10 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
     expect(sip.formatCallDuration(125)).toBe('02:05');
     expect(sip.formatPhoneForDisplay('+971551554680', true)).toContain('•••');
 
-    const insideSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/os/inside/page.tsx'), 'utf8');
+    const insideSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/inside/InsideStandaloneApp.tsx'), 'utf8');
     expect(insideSrc).toContain('Betterway');
     expect(insideSrc).toContain('Inside');
-    expect(insideSrc).toContain('dialViaSip');
+    expect(fs.readFileSync(path.join(process.cwd(), 'src/lib/sip-store.ts'), 'utf8')).toContain('/inside?view=phone');
 
     // Calm luxury marquee speeds (>= 75s) & clean 21st.dev ModernAnimatedSignIn on /login
     const cssSrc = fs.readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8');
@@ -694,7 +694,6 @@ describe('Warda & Shabib UAE Mortgage Command Suite — Offline Domain, Schema &
       'src/app/os/sales/page.tsx',
       'src/app/os/field-gps/page.tsx',
       'src/app/os/mortgage-desk/page.tsx',
-      'src/app/os/inside/page.tsx',
       'src/components/workspace/ForensicVisitsTab.tsx',
       'src/components/workspace/PinToPinClosingsTab.tsx',
       'src/components/workspace/CommissionsExpensesTab.tsx',

@@ -5,6 +5,13 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one
+  "Open Betterway Inside" entry that leads to `/inside` (chat, WhatsApp and Cloud PBX calling); the old in-OS softphone
+  dock and `/os/inside`, `/os/sip-calls` pages redirect. Cloud PBX balance is no longer stored or shown. Managers can
+  assign vault leads masked or unmasked per recipient (`unmaskedUserIds`). New daily activity log
+  (`/api/v1/day-log`, `/os/pipeline?tab=daylog`, mobile "My day"). The Academy is now "Mortgage Academy" with
+  Decks & Books and Client Languages tabs; content lives in `src/lib/academy/mortgage-academy-library.json` and
+  `python3 scripts/build-academy-library.py` rebuilds the PPTX/PDF files in `public/academy/library/`.
 - **Full-repository security, CBUAE math, concurrency, mobile & infra hardening (migrations `012`–`014`).** Fixed
   critical and high-priority flaws across authentication, Vault Shield, private group isolation, HR access controls,
   Case Logins, financial math, Cloud PBX, mobile apps, Android APK, CI workflows, and frontend UX:

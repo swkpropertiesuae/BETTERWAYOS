@@ -99,7 +99,7 @@ describe('Home Layout, Card Hover Defaults, Fit-Screen Sidebars & AWS/Cloudflare
     expect(docStudio).toContain('100dvh');
     expect(docStudio).toContain('Back');
 
-    const inside = read('src/app/os/inside/page.tsx');
+    const inside = read('src/components/inside/InsideStandaloneApp.tsx');
     expect(inside).toContain('100dvh');
     expect(inside).toContain('Back');
   });
