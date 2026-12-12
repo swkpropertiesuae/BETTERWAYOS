@@ -5,6 +5,7 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.
 - **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one
   "Open Betterway Inside" entry that leads to `/inside` (chat, WhatsApp and Cloud PBX calling); the old in-OS softphone
   dock and `/os/inside`, `/os/sip-calls` pages redirect. Cloud PBX balance is no longer stored or shown. Managers can

@@ -74,7 +74,7 @@
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 18px clamp(16px, 2vw, 28px) 92px;
+    padding: 28px clamp(18px, 3vw, 48px) 110px;
     position: relative;
     scroll-behavior: smooth;
     min-width: 0;

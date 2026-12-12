@@ -337,11 +337,11 @@ export default function OsApplicationsLauncherPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1360px] space-y-6 pb-10">
+    <div className="mx-auto max-w-[1360px] space-y-8 pb-12">
       {/* Main 2-Column Workspace: Left (Welcome Hero + All Sections) · Right Side Box (Today Live Pulse -> Office Reminders -> Assigned Tasks -> Pinned Mortgage Workflow) */}
       <div className="grid gap-5 lg:grid-cols-12 items-start">
         {/* LEFT MAIN COLUMN: Welcome Hero + All Sections */}
-        <div className="lg:col-span-8 space-y-6 min-w-0">
+        <div className="lg:col-span-8 space-y-8 min-w-0">
           <SovereignWelcomeBanner
             guideId="home-hero"
             className="flex flex-col justify-between"
@@ -668,7 +668,7 @@ export default function OsApplicationsLauncherPage() {
                         data-tone={TONE[a.tone]}
                         data-pinned={isPinned ? 'true' : undefined}
                         data-bw-guide={`app:${a.key}`}
-                        className="swk-tone swk-tint-card swk-app-card flex h-full items-center gap-3 p-3.5 no-underline"
+                        className="swk-tone swk-tint-card swk-app-card flex h-full items-center gap-4 p-5 no-underline"
                       >
                         {cardBody}
                       </Link>
@@ -724,7 +724,7 @@ export default function OsApplicationsLauncherPage() {
                   return (
                     <section
                       aria-label="Apps"
-                      className="swk-apps-grid grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3"
+                      className="swk-apps-grid grid grid-cols-1 gap-5 sm:grid-cols-2 2xl:grid-cols-3"
                     >
                       {shown.map(renderModuleCard)}
                     </section>
@@ -820,7 +820,7 @@ export default function OsApplicationsLauncherPage() {
                             {cat.items.length} {cat.items.length === 1 ? 'module' : 'modules'}
                           </span>
                         </div>
-                        <div className="swk-apps-grid grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                        <div className="swk-apps-grid grid grid-cols-1 gap-5 sm:grid-cols-2 2xl:grid-cols-3">
                           {cat.items.map(renderModuleCard)}
                         </div>
                       </div>
@@ -841,7 +841,7 @@ export default function OsApplicationsLauncherPage() {
                             {customModules.length} custom
                           </span>
                         </div>
-                        <div className="swk-apps-grid grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                        <div className="swk-apps-grid grid grid-cols-1 gap-5 sm:grid-cols-2 2xl:grid-cols-3">
                           {customModules.map(renderModuleCard)}
                           {editModules && canCustomise && (
                             <button

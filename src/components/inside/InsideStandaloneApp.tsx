@@ -17,6 +17,7 @@ import {
   PhoneCall,
   PhoneIncoming,
   Pin,
+  ClipboardList,
   Plus,
   RefreshCw,
   Search,
@@ -47,6 +48,7 @@ import { CloudPbxPhoneDesk } from './CloudPbxPhoneDesk';
 import { bootCloudPbxWebRtc, teardownCloudPbxWebRtc } from './CloudPbxWebRtcWidget';
 import { LeadVaultPanel } from './LeadVaultPanel';
 import { InsideIntegrationsPanel } from './InsideIntegrationsPanel';
+import { DailyActivityPanel } from '@/components/workspace/DailyActivityPanel';
 import {
   formatDubaiTime,
   INSIDE_CHANNELS,
@@ -63,7 +65,7 @@ import {
   type WhatsAppConfigDto,
 } from './types';
 
-type InsideView = 'chats' | 'vault' | 'external' | 'phone' | 'contacts' | 'settings';
+type InsideView = 'chats' | 'vault' | 'external' | 'phone' | 'contacts' | 'day' | 'settings';
 type ChatFilter = 'all' | 'unread' | 'dm' | 'groups' | 'channels' | 'pinned';
 type ExternalFilter = 'all' | 'unread' | 'WHATSAPP' | 'PBX_CALL' | 'PBX_SMS';
 
@@ -219,9 +221,9 @@ export function InsideStandaloneApp() {
   useEffect(() => {
     if (!user) return;
     const v = searchParams.get('view') as InsideView | null;
-    if (v && ['chats', 'vault', 'external', 'phone', 'contacts', 'settings'].includes(v)) {
+    if (v && ['chats', 'vault', 'external', 'phone', 'contacts', 'day', 'settings'].includes(v)) {
       setView(v);
-      if (v === 'vault' || v === 'phone' || v === 'settings') setMobileShowDetail(true);
+      if (v === 'vault' || v === 'phone' || v === 'day' || v === 'settings') setMobileShowDetail(true);
     }
     const vaultId = searchParams.get('vaultId');
     if (vaultId) {
@@ -1035,6 +1037,7 @@ export function InsideStandaloneApp() {
       dot: Boolean(pbxConfig?.configured && activeCalls.length === 0),
     },
     { key: 'contacts', label: 'Team', icon: Users },
+    { key: 'day', label: 'My day', icon: ClipboardList },
     { key: 'settings', label: 'Setup', icon: Settings },
   ];
 
@@ -1065,7 +1068,7 @@ export function InsideStandaloneApp() {
                   type="button"
                   onClick={() => {
                     setView(item.key);
-                    if (item.key === 'vault' || item.key === 'phone' || item.key === 'settings') {
+                    if (item.key === 'vault' || item.key === 'phone' || item.key === 'day' || item.key === 'settings') {
                       setMobileShowDetail(true);
                     }
                   }}
@@ -1655,6 +1658,12 @@ export function InsideStandaloneApp() {
           />
         )}
 
+        {view === 'day' && (
+          <div className="flex-1 overflow-y-auto bg-white text-[#070E1A] p-4 md:p-8 pb-24 md:pb-8">
+            <DailyActivityPanel />
+          </div>
+        )}
+
         {view === 'settings' && (
           <InsideIntegrationsPanel
             pbxConfig={pbxConfig}
@@ -1689,7 +1698,7 @@ export function InsideStandaloneApp() {
       )}
 
       {/* === WHATSAPP-STYLE MOBILE BOTTOM NAVIGATION BAR === */}
-      {(!mobileShowDetail || view === 'vault' || view === 'phone' || view === 'settings') && (
+      {(!mobileShowDetail || view === 'vault' || view === 'phone' || view === 'day' || view === 'settings') && (
         <nav
           aria-label="Mobile Inside navigation"
           className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#070E1A]/98 backdrop-blur-md border-t border-white/10 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl"
@@ -1704,7 +1713,7 @@ export function InsideStandaloneApp() {
                 onClick={() => {
                   triggerInsideNativeHaptic('light');
                   setView(item.key);
-                  setMobileShowDetail(item.key === 'vault' || item.key === 'phone' || item.key === 'settings');
+                  setMobileShowDetail(item.key === 'vault' || item.key === 'phone' || item.key === 'day' || item.key === 'settings');
                 }}
                 className={`relative flex-1 py-1 flex flex-col items-center gap-0.5 text-[10px] font-extrabold cursor-pointer transition ${
                   active ? 'text-white' : 'text-slate-400'
