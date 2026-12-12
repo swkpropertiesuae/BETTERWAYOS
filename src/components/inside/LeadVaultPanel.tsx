@@ -1315,7 +1315,7 @@ export function LeadVaultPanel({
             <div className="p-5 space-y-3.5">
               <div className="p-3 rounded-xl bg-[#F7F5EE] dark:bg-white/5 border border-[#D7B158]/40 text-[11px] space-y-1">
                 <div className="font-extrabold text-[#8A6518] dark:text-[#D7B158]">
-                  By default recipients see this (tick "Show number" to also reveal name, number and email):
+                  By default recipients see this (tick &ldquo;Show number&rdquo; to also reveal name, number and email):
                 </div>
                 <div className="font-mono font-bold">
                   {shareTarget.maskedPreviewName || `Vault Client · ${shareTarget.vaultCode}`} · ••••••••••••
