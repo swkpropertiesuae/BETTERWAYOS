@@ -7,10 +7,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: 'cover',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f1213' },
-  ],
+  // One light theme everywhere, so the phone's status bar matches the app bar.
+  themeColor: '#ffffff',
+  colorScheme: 'light',
 };
 
 export const metadata: Metadata = {
@@ -20,7 +19,8 @@ export const metadata: Metadata = {
   applicationName: 'Betterway Mortgages OS',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    // 'default' lets iOS draw its own light status bar, so the app bar is never under the clock.
+    statusBarStyle: 'default',
     title: 'Betterway OS',
   },
   icons: {
@@ -29,6 +29,10 @@ export const metadata: Metadata = {
       { url: '/brand/favicon-4k.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: [{ url: '/apple-touch-icon.png', sizes: '1024x1024', type: 'image/png' }],
+  },
+  formatDetection: { telephone: false },
+  other: {
+    'mobile-web-app-capable': 'yes',
   },
 };
 

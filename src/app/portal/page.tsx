@@ -457,8 +457,8 @@ export default function ClientApplicationPortalPage() {
         : docStats.prop;
 
   return (
-    <div className={`relative min-h-screen overflow-x-hidden ${application ? 'bg-[#F1EFE9] text-[#070E1A]' : 'bg-[#04251d] text-[#070E1A]'}`}>
-      <LogoAmbientBackground variant={application ? 'os' : 'login'} enabled />
+    <div className={`relative min-h-dvh overflow-x-hidden bg-[#F1EFE9] text-[#070E1A]`}>
+      <LogoAmbientBackground variant="os" enabled />
 
       {/* Glossy Institutional Emerald Top Navigation */}
       <header className="relative z-10 border-b border-[#d7b158]/30 bg-[linear-gradient(90deg,rgba(4,42,33,0.94),rgba(7,68,53,0.92),rgba(4,42,33,0.94))] backdrop-blur-md text-white">

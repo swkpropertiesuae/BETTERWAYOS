@@ -12,7 +12,6 @@ import {
   Lock,
   MessageCircle,
   MessagesSquare,
-  Moon,
   Phone,
   PhoneCall,
   PhoneIncoming,
@@ -24,7 +23,6 @@ import {
   Settings,
   ShieldCheck,
   Smartphone,
-  Sun,
   UserPlus,
   Users,
   Video,
@@ -971,10 +969,10 @@ export function InsideStandaloneApp() {
   // --- Auth Loading / Signed Out states (Zero spinners) ---
   if (loading) {
     return (
-      <div className="h-[100dvh] w-full bg-[#070E1A] flex items-center justify-center p-6">
-        <div className="max-w-sm w-full rounded-2xl bg-[#0F1929] border border-[#D7B158]/30 p-6 text-center space-y-4 shadow-2xl">
+      <div className="bw-light-chrome h-[100dvh] w-full bg-[#070E1A] flex items-center justify-center p-6">
+        <div className="bw-light-chrome max-w-sm w-full rounded-2xl bg-[#0F1929] border border-[#D7B158]/30 p-6 text-center space-y-4 shadow-2xl">
           <img
-            src="/brand/betterway-logo-horizontal-dark-transparent.svg"
+            src="/brand/betterway-logo-horizontal-light-transparent.svg"
             alt="Betterway Mortgages LLC"
             className="h-9 mx-auto object-contain"
           />
@@ -992,10 +990,10 @@ export function InsideStandaloneApp() {
 
   if (!user) {
     return (
-      <div className="h-[100dvh] w-full bg-[#070E1A] flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl bg-[#0F1929] border border-[#D7B158]/30 p-8 text-center space-y-5 shadow-2xl">
+      <div className="bw-light-chrome h-[100dvh] w-full bg-[#070E1A] flex items-center justify-center p-6">
+        <div className="bw-light-chrome max-w-md w-full rounded-2xl bg-[#0F1929] border border-[#D7B158]/30 p-8 text-center space-y-5 shadow-2xl">
           <img
-            src="/brand/betterway-logo-horizontal-dark-transparent.svg"
+            src="/brand/betterway-logo-horizontal-light-transparent.svg"
             alt="Betterway Mortgages LLC"
             className="h-10 mx-auto object-contain"
           />
@@ -1044,7 +1042,7 @@ export function InsideStandaloneApp() {
   return (
     <div className="h-[100dvh] w-full overflow-hidden flex flex-col md:flex-row bg-[#F1EFE9] dark:bg-[#0B1320] text-[#070E1A] dark:text-slate-100">
       {/* === 1. DESKTOP LEFT APP RAIL === */}
-      <aside className="hidden md:flex w-[72px] shrink-0 flex-col items-center justify-between bg-[#070E1A] text-white border-r border-white/10 py-3.5 select-none">
+      <aside className="bw-light-chrome hidden md:flex w-[72px] shrink-0 flex-col items-center justify-between bg-[#070E1A] text-white border-r border-white/10 py-3.5 select-none">
         <div className="flex flex-col items-center gap-3.5 w-full">
           <button
             type="button"
@@ -1115,14 +1113,6 @@ export function InsideStandaloneApp() {
             <Smartphone size={14} />
             APK
           </Link>
-          <button
-            type="button"
-            onClick={toggleDark}
-            title={dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className="size-9 rounded-xl text-slate-300 hover:bg-white/10 flex items-center justify-center cursor-pointer"
-          >
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
           <Link
             href="/os/dashboard"
             title="Open Betterway OS ERP"
@@ -1152,11 +1142,11 @@ export function InsideStandaloneApp() {
           } w-full md:w-[340px] lg:w-[370px] shrink-0 flex-col bg-white dark:bg-[#0F1929] border-r border-slate-200 dark:border-white/10 h-full overflow-hidden`}
         >
           {/* List Header */}
-          <div className="shrink-0 bg-[#070E1A] text-white px-4 py-3 border-b border-white/10">
+          <div className="bw-light-chrome shrink-0 bg-[#070E1A] text-white px-4 py-3 border-b border-white/10">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <img
-                  src="/brand/betterway-logo-horizontal-dark-transparent.svg"
+                  src="/brand/betterway-logo-horizontal-light-transparent.svg"
                   alt="Betterway Mortgages LLC"
                   className="h-6 object-contain shrink-0"
                 />
@@ -1283,7 +1273,7 @@ export function InsideStandaloneApp() {
           </div>
 
           {/* List Body */}
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pb-16 md:pb-2">
+          <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-2">
             {view === 'chats' && (
               <>
                 {unifiedChatRows.length === 0 ? (
@@ -1691,7 +1681,7 @@ export function InsideStandaloneApp() {
           }}
           aria-label={view === 'chats' ? 'New Staff Group or Chat' : 'New External WhatsApp, SMS or Call'}
           title={view === 'chats' ? 'New Staff Group' : 'New External Chat / Call'}
-          className="md:hidden fixed right-4 bottom-20 z-30 size-14 rounded-2xl bg-[#0E6954] hover:bg-[#179373] active:scale-95 text-white shadow-xl border border-[#D7B158]/40 flex items-center justify-center transition cursor-pointer"
+          className="md:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 size-14 rounded-2xl bg-[#0E6954] hover:bg-[#179373] active:scale-95 text-white shadow-xl border border-[#D7B158]/40 flex items-center justify-center transition cursor-pointer"
         >
           {view === 'chats' ? <MessagesSquare size={22} /> : <MessageCircle size={22} />}
         </button>
@@ -1701,7 +1691,7 @@ export function InsideStandaloneApp() {
       {(!mobileShowDetail || view === 'vault' || view === 'phone' || view === 'day' || view === 'settings') && (
         <nav
           aria-label="Mobile Inside navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#070E1A]/98 backdrop-blur-md border-t border-white/10 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl"
+          className="bw-light-chrome md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#070E1A]/98 backdrop-blur-md border-t border-white/10 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-2xl"
         >
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -1817,7 +1807,7 @@ export function InsideStandaloneApp() {
             onSubmit={handleCreateGroup}
             className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0F1929] border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-3.5 bg-[#070E1A] text-white flex items-center justify-between">
+            <div className="bw-light-chrome px-5 py-3.5 bg-[#070E1A] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users size={16} className="text-[#D7B158]" />
                 <span className="text-sm font-extrabold">New Internal Staff Group</span>
@@ -1934,7 +1924,7 @@ export function InsideStandaloneApp() {
             onSubmit={handleCreateExternal}
             className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0F1929] border border-slate-200 dark:border-white/15 shadow-2xl overflow-hidden"
           >
-            <div className="px-5 py-3.5 bg-[#070E1A] text-white flex items-center justify-between">
+            <div className="bw-light-chrome px-5 py-3.5 bg-[#070E1A] text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <UserPlus size={16} className="text-[#179373]" />
                 <span className="text-sm font-extrabold">New External Line Communication</span>

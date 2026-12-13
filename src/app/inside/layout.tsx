@@ -5,7 +5,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: 'cover',
-  themeColor: '#070E1A',
+  themeColor: '#ffffff',
 };
 
 export const metadata: Metadata = {
@@ -16,15 +16,15 @@ export const metadata: Metadata = {
   manifest: '/inside/manifest.webmanifest',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'Betterway Inside',
   },
   icons: {
     icon: [
       { url: '/brand/betterway-favicon.svg', type: 'image/svg+xml' },
-      { url: '/brand/betterway-app-icon-dark-squircle-512x512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
     ],
-    apple: [{ url: '/brand/betterway-app-icon-dark-squircle-512x512.png', sizes: '512x512', type: 'image/png' }],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '1024x1024', type: 'image/png' }],
   },
 };
 

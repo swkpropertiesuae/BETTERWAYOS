@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useDialogBehaviour } from '@/components/ui/use-dialog';
 import { createPortal } from 'react-dom';
 import { X } from '@/components/ui/icons';
 import type { CustomField } from '@/lib/office/types';
@@ -92,28 +93,27 @@ export function Btn({
 }
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', k);
-    return () => document.removeEventListener('keydown', k);
-  }, [onClose]);
+  const panelRef = useDialogBehaviour<HTMLDivElement>(onClose);
   const content = (
-    <div className="fixed inset-0 z-[125] grid place-items-center overflow-y-auto p-3 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#04241c]/65 backdrop-blur-sm border-0" />
-      <div className={`relative w-full ${wide ? 'max-w-6xl' : 'max-w-2xl'} max-h-[92dvh] overflow-y-auto rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] p-4 sm:p-6 shadow-[0_32px_76px_-22px_rgba(4,36,28,0.58)]`}>
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[22px] bg-[linear-gradient(90deg,#053b2e,#0e6954,#d7b158,#074435)]" />
-        <div className="mb-4 flex items-center justify-between gap-3 pb-3 border-b border-[var(--bw-line)]">
-          <h2 className="m-0 font-display text-[17px] sm:text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] break-words">{title}</h2>
+    <div className="fixed inset-0 z-[125] grid place-items-end sm:place-items-center p-0 sm:p-6 no-print" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default bg-[#0b1320]/45 backdrop-blur-[2px] border-0" />
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`relative flex w-full ${wide ? 'sm:max-w-6xl' : 'sm:max-w-2xl'} max-h-[calc(100dvh-env(safe-area-inset-top)-12px)] sm:max-h-[92dvh] flex-col overflow-hidden rounded-t-[22px] sm:rounded-[22px] border border-[var(--bw-line-strong)] bg-[var(--bw-card)] shadow-[0_32px_76px_-22px_rgba(11,19,32,0.35)] outline-none`}
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--bw-line)] bg-[var(--bw-card)] px-4 py-3 sm:px-6">
+          <h2 className="m-0 min-w-0 font-display text-[17px] sm:text-[19px] font-bold tracking-[-0.025em] text-[var(--bw-ink)] break-words">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer transition"
+            className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--bw-line-strong)] bg-[var(--bw-soft)] text-[var(--bw-muted)] hover:text-[var(--bw-ink)] cursor-pointer transition"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">{children}</div>
       </div>
     </div>
   );

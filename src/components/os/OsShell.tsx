@@ -29,14 +29,12 @@ import {
   LogOut,
   Menu,
   MessagesSquare,
-  Moon,
   Palette,
   PhoneCall,
   Plus,
   QrCode,
   Receipt,
   Search,
-  Sun,
   UserRound,
   Users,
   Video,
@@ -851,9 +849,6 @@ export function OsShell({ children }: { children: React.ReactNode }) {
                 </Link>
                 <button type="button" className="item" onClick={() => { setUserMenu(false); toggleRtl(); }}>
                   <span className="ic"><Languages size={16} /></span>English / Arabic
-                </button>
-                <button type="button" className="item" onClick={() => { setUserMenu(false); toggleDark(); }}>
-                  <span className="ic">{dark ? <Sun size={16} /> : <Moon size={16} />}</span>{dark ? 'Light mode' : 'Dark mode'}
                 </button>
                 {canCustomise && (
                   <button type="button" className="item" onClick={() => { setUserMenu(false); setCustomizerOpen(true); }}>

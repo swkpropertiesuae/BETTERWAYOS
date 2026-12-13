@@ -39,6 +39,7 @@ const PUBLIC_PREFIXES = [
   '/api/v1/live-chat/',
   '/api/v1/public/',
   '/brand/',
+  '/icons/',
   '/banks/',
   '/fonts/',
   '/staff/',

@@ -5,6 +5,17 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Phase 2: one light theme, every screen fits (audit).** Dark mode is removed (toggles gone; an old saved dark
+  setting is cleared); the iPhone status bar is the normal light one, so the top bar is never under the clock; one
+  light `themeColor` and light manifest colours, with new 192/512 and maskable icons in `public/icons/` (public in the
+  middleware). Fields are 16px on touch screens, so iPhone no longer zooms in. Every centred popup is capped to the
+  visible screen and scrolls inside; the shared `Modal` gains a focus trap, page scroll lock, return focus, a fixed
+  header with a 40px close button and a bottom-sheet layout on phones (`src/components/ui/use-dialog.ts`). The lock
+  screen sits above every popup and message preview. Toasts are announced to screen readers and sit under the top bar.
+  Inside's sidebar, phone header, bottom bar, sign-in cards and popup headers are light; its floating buttons clear
+  the iPhone home bar. The client portal sign-in is light. New `loading`, `not-found` and `global-error` pages, and
+  error pages for `/inside` and `/portal`. The menu loses duplicate entries and jargon labels.
+
 - **OS declutter.** The top bar keeps search, Inside, alerts, Quick Add and the account menu (clock, screen time, guide switch, theme, customise and edit moved into the account menu or off the bar); page headers lose the eyebrow line and logo tile; the page-guide strip shows only while the Visual Guide is on; Home drops the Inside widget, the KPI tiles and the Guide button.
 - **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.
 - **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one
