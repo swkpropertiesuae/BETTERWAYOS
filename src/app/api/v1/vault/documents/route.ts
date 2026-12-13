@@ -149,6 +149,19 @@ export async function POST(req: Request) {
       .maybeSingle();
     if (!docRow) return NextResponse.json({ error: 'Document slot not found' }, { status: 404 });
     await assertCaseAccess(docRow.case_id, auth.user);
+    // Same Lead Vault check as GET: a case whose client is a restricted vault lead stays hidden.
+    if (!isVaultPrivilegedUser(auth.user)) {
+      const { data: caseRow } = await db
+        .from('mortgage_cases')
+        .select('borrower_phone')
+        .eq('id', docRow.case_id)
+        .maybeSingle();
+      const idx = await buildVaultPhoneIndex();
+      const hit = matchPhoneInVaultIndex(idx, (caseRow?.borrower_phone as string | null | undefined) ?? null);
+      if (hit && !canUserAccessVaultLead(hit, auth.user)) {
+        return NextResponse.json({ error: 'Document slot not found' }, { status: 404 });
+      }
+    }
 
     if (body.action === 'download_url') {
       if (!docRow.storage_path) return NextResponse.json({ error: 'No file uploaded yet' }, { status: 404 });

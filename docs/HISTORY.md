@@ -19,6 +19,10 @@ a variable or a deployment step.
   period (`from`, `to`; default the current Dubai quarter) and counts every Owner's fast-track invoices in the totals.
   The scheduled backup fails instead of saving a partial file, and uploads its JSON snapshot next to the workbook.
   The PBX webhook echo returns only safe characters.
+  Also: website, live-chat and WhatsApp intake answer 503 (so senders retry) instead of 400 on server errors; a field
+  SOS now pushes to phones; vault document download and verify apply the Lead Vault check; an approved QR sign-in
+  cannot be scanned again or by a second account; non-resident self-employed cases keep their residency; commission
+  splits over 100% are scaled so payouts never exceed the gross.
 
 - **OS declutter.** The top bar keeps search, Inside, alerts, Quick Add and the account menu (clock, screen time, guide switch, theme, customise and edit moved into the account menu or off the bar); page headers lose the eyebrow line and logo tile; the page-guide strip shows only while the Visual Guide is on; Home drops the Inside widget, the KPI tiles and the Guide button.
 - **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.

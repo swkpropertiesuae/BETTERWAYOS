@@ -1,6 +1,7 @@
 import type { SessionUser } from '@/lib/domain/types';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { notifyOwners } from '@/lib/auth/approvals';
+import { notifyNewChatMessage } from '@/lib/chat/notify';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
 import { withSharedLock } from '@/lib/office/store';
 
@@ -130,7 +131,7 @@ export async function triggerFieldSos(visitId: string, reason: string, actor: Se
       'critical',
     );
 
-    await db.from('chat_messages').insert({
+    const { data: sosMessage } = await db.from('chat_messages').insert({
       channel: 'urgent-alerts',
       sender_id: actor.id,
       sender_name: actor.name,
@@ -139,7 +140,13 @@ export async function triggerFieldSos(visitId: string, reason: string, actor: Se
       message_kind: 'SOS',
       body: `SOS ALERT from ${actor.name} at ${data.destination_label}: ${safeReason} · GPS (${Number(data.last_lat).toFixed(4)}, ${Number(data.last_lng).toFixed(4)})`,
       metadata: { visitId, lat: data.last_lat, lng: data.last_lng, mapsLink },
-    });
+    }).select('*').single();
+    // Push the SOS to phones too (the bell alone never reaches a closed app).
+    if (sosMessage) {
+      await notifyNewChatMessage(sosMessage).catch((err) =>
+        console.error('[field-gps] SOS push failed', err instanceof Error ? err.message : err),
+      );
+    }
 
     return data;
   });
