@@ -718,7 +718,7 @@ export function OwnerSectionView({ mode }: { mode: 'place' | 'corner' }) {
             <MetricTile label="Standard Ledger Revenue" value={fmtAed(vat.standardRevenueAed)} hint={`Output VAT: ${fmtAed(vat.standardOutputVatAed)}`} />
             <MetricTile label="Privacy Fast Track Revenue" value={fmtAed(vat.fastTrackRevenueAed)} hint={`Output VAT: ${fmtAed(vat.fastTrackOutputVatAed)}`} tone="navy" />
             <MetricTile label="Consolidated Output VAT (5%)" value={fmtAed(vat.consolidatedOutputVatAed)} hint={`Less Input VAT: ${fmtAed(vat.inputVatRecoverableAed)}`} tone="gold" />
-            <MetricTile label="Net FTA VAT 201 Payable" value={fmtAed(vat.netFtaVatPayableAed)} hint={`Consolidated Net Profit: ${fmtAed(vat.consolidatedNetProfitAed)}`} tone="emerald" />
+            <MetricTile label="Net FTA VAT 201 Payable" value={fmtAed(vat.netFtaVatPayableAed)} hint={`${vat.periodFrom ? `Quarter ${vat.periodFrom} to ${vat.periodTo} · ` : ""}Net profit: ${fmtAed(vat.consolidatedNetProfitAed)}`} tone="emerald" />
           </div>
         </div>
       )}

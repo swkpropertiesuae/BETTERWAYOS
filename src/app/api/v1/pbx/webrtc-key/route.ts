@@ -27,6 +27,18 @@ export async function GET() {
     );
   }
 
+  if (!myExt.assigned) {
+    return NextResponse.json(
+      {
+        configured: true,
+        ok: false,
+        extension: myExt,
+        error: 'No phone extension is assigned to you yet. Ask the Office Admin to assign one in Inside Setup.',
+      },
+      { status: 403, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
   if (!myExt.webrtcEnabled) {
     return NextResponse.json(
       {

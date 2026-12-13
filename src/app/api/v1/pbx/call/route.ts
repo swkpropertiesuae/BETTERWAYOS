@@ -103,6 +103,12 @@ export async function POST(req: Request) {
       privileged && body.fromExtOverride?.trim()
         ? body.fromExtOverride.trim().replace(/[^0-9]/g, '').slice(0, 6) || myExt.ext
         : myExt.ext;
+    if (!fromExt) {
+      return NextResponse.json(
+        { error: 'No phone extension is assigned to you yet. Ask the Office Admin to assign one in Inside Setup.' },
+        { status: 403 },
+      );
+    }
 
     const isInternalExt = !vaultLead && /^(?:ext\s*)?\d{2,4}$/i.test(rawTo);
     const cleanToDigits = isInternalExt

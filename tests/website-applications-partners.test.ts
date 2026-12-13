@@ -156,6 +156,13 @@ describe('partner accounts', () => {
     const paid = await partners.recordPartnerPayout(owner, p.id, { payoutId: withPayout.payouts[0].id, status: 'paid' });
     expect(paid.payouts[0].status).toBe('paid');
     expect(paid.payouts[0].paidAt).toBeTruthy();
+
+    // Editing only the note keeps the payout paid (it used to fall back to "pending").
+    const noted = await partners.recordPartnerPayout(owner, p.id, { payoutId: withPayout.payouts[0].id, note: 'Bank ref 123' });
+    expect(noted.payouts[0]).toMatchObject({ status: 'paid', note: 'Bank ref 123' });
+    expect(noted.payouts[0].paidAt).toBeTruthy();
+    // One payout per case.
+    await expect(partners.recordPartnerPayout(owner, p.id, { caseRefId: record.refId, amountAed: 100 })).rejects.toThrow(/already recorded/);
   });
 
   it('signs partner sessions and rejects tampered ones', () => {

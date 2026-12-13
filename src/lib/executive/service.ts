@@ -247,9 +247,31 @@ export async function createFastTrackDoc(
  * Option A Owner-Only Consolidated P&L & UAE VAT 201 summary:
  * Merges Standard Company Ledger + Segregated Owner Privacy Fast Track Invoices privately for Warda & Shabib.
  */
-export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
+/** The current UAE VAT quarter (calendar quarters, Asia/Dubai), as YYYY-MM-DD bounds. */
+export function currentVatQuarter(now = new Date()): { from: string; to: string } {
+  const dubai = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+  const y = dubai.getUTCFullYear();
+  const q = Math.floor(dubai.getUTCMonth() / 3);
+  const from = new Date(Date.UTC(y, q * 3, 1));
+  const to = new Date(Date.UTC(y, q * 3 + 3, 0));
+  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function getOwnerConsolidatedVatSummary(
+  owner: SessionUser,
+  period?: { from?: string | null; to?: string | null },
+) {
   assertOwner(owner);
   const db = await getSupabaseAdmin();
+  const quarter = currentVatQuarter();
+  const periodFrom = period?.from && ISO_DATE.test(period.from) ? period.from : quarter.from;
+  const periodTo = period?.to && ISO_DATE.test(period.to) ? period.to : quarter.to;
+  if (periodFrom > periodTo) throw new Error('BAD_REQUEST: The period start is after its end.');
+  // Invoices are dated by issue time (UTC column); widen to the whole Dubai day on both ends.
+  const fromTs = new Date(`${periodFrom}T00:00:00+04:00`).toISOString();
+  const toTs = new Date(`${periodTo}T23:59:59.999+04:00`).toISOString();
 
   const fetchAll = async <T extends Record<string, unknown>>(
     build: () => {
@@ -259,7 +281,11 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
     },
   ): Promise<T[]> => {
     const out: T[] = [];
-    for (let offset = 0; offset < 25_000; offset += 1000) {
+    for (let offset = 0; ; offset += 1000) {
+      if (offset >= 100_000) {
+        // Never return a silently cut-off total for a tax return.
+        throw new Error('VAT ledger has more than 100,000 rows in this period; narrow the period.');
+      }
       const { data, error } = await build().order('id', { ascending: true }).range(offset, offset + 999);
       if (error) throw new Error(`VAT ledger query failed: ${error.message}`);
       if (!data || data.length === 0) break;
@@ -270,13 +296,24 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   };
 
   const [stdInvoices, stdExpenses, ftInvoices] = await Promise.all([
-    fetchAll(() => db.from('invoices').select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type')),
-    fetchAll(() => db.from('expenses').select('amount_aed,vat_aed')),
+    fetchAll(() =>
+      db
+        .from('invoices')
+        .select('subtotal_aed,vat_amount_aed,total_aed,status,invoice_type')
+        .gte('created_at', fromTs)
+        .lte('created_at', toTs),
+    ),
+    fetchAll(() =>
+      db.from('expenses').select('amount_aed,vat_aed').gte('expense_date', periodFrom).lte('expense_date', periodTo),
+    ),
+    // VAT is owed by the company as a whole, so every Owner's fast-track invoices count toward the
+    // totals. Only these sums are returned; no private invoice detail leaves this function.
     fetchAll(() =>
       db
         .from('privacy_fast_track_invoices')
         .select('subtotal_aed,vat_amount_aed,total_aed,status')
-        .or(`private_to_owner_id.is.null,private_to_owner_id.eq.${owner.id}`),
+        .gte('created_at', fromTs)
+        .lte('created_at', toTs),
     ),
   ]);
 
@@ -305,6 +342,8 @@ export async function getOwnerConsolidatedVatSummary(owner: SessionUser) {
   const consolidatedNetProfitAed = Number((consolidatedRevenueAed - standardExpensesAed).toFixed(2));
 
   return {
+    periodFrom,
+    periodTo,
     standardRevenueAed,
     standardOutputVatAed,
     fastTrackRevenueAed,

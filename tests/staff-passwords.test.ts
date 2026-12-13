@@ -118,6 +118,11 @@ describe('password rules', () => {
     expect(policy.canResetPasswordFor('HR_MANAGER', 'OWNER')).toBe(false);
     expect(policy.canResetPasswordFor('OFFICE_ADMIN', 'ADVISOR')).toBe(true);
     expect(policy.canResetPasswordFor('ADVISOR', 'ADVISOR')).toBe(false);
+    // Admin-tier accounts are Owner-only, so HR and the Office Admin cannot take over each other.
+    expect(policy.canResetPasswordFor('HR_MANAGER', 'OFFICE_ADMIN')).toBe(false);
+    expect(policy.canResetPasswordFor('OFFICE_ADMIN', 'HR_MANAGER')).toBe(false);
+    expect(policy.canResetPasswordFor('HR_MANAGER', 'TEAM_MANAGER')).toBe(false);
+    expect(policy.canResetPasswordFor('OWNER', 'OFFICE_ADMIN')).toBe(true);
   });
 });
 

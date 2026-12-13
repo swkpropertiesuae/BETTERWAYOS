@@ -448,6 +448,11 @@ export function RoleAccessChecklistClient() {
                     </span>
                   )}
                 </div>
+                <p role="note" className="m-0 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] leading-relaxed text-amber-900">
+                  A person&apos;s <strong>role</strong> decides what they can open, and a role change takes effect on their
+                  next click. The ticks below are kept as the office&apos;s record of who should do what; they do not yet
+                  switch individual screens on or off.
+                </p>
 
                 {visibleModules.map((mod) => {
                   const checkedInMod = mod.perms.filter((p) => roleDraft[p.key]).length;

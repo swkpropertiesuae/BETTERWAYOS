@@ -5,6 +5,21 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Phase 1 safety fixes (audit).** Role changes in Role & Access now update the sign-in account, so a demotion takes
+  effect on the person's next request (individual permission ticks are still records only, and the screen says so).
+  Call recordings are released only for the one call record that passed the checks. Staff with no PBX extension no
+  longer borrow extension 100; calling and the browser phone return "No phone extension is assigned". The
+  metadata-only `POST /api/v1/portal/documents` is retired (410); clients upload through `/documents/file`. Editing a
+  partner payout keeps its status, and one payout per case. Private fast-track attachments are limited to their Owner.
+  HR and the Office Admin can no longer reset admin-tier passwords (each other, managers, Owners). Staff claim edits run
+  under the expenses lock. Eligibility overrides may only tighten CBUAE caps (LTV, 50% DBR, age, card factor, stress
+  buffer, income multiple). Pipeline stages move one at a time (Developer NOC may be skipped; Owners can override) and
+  stage 05 and later need every mandatory document verified. Bank-mail analysis never marks a disbursed or offered loan
+  "Declined" and moves a loan to Disbursed only from Final Offer. `GET /api/v1/executive/consolidated-vat` covers one
+  period (`from`, `to`; default the current Dubai quarter) and counts every Owner's fast-track invoices in the totals.
+  The scheduled backup fails instead of saving a partial file, and uploads its JSON snapshot next to the workbook.
+  The PBX webhook echo returns only safe characters.
+
 - **OS declutter.** The top bar keeps search, Inside, alerts, Quick Add and the account menu (clock, screen time, guide switch, theme, customise and edit moved into the account menu or off the bar); page headers lose the eyebrow line and logo tile; the page-guide strip shows only while the Visual Guide is on; Home drops the Inside widget, the KPI tiles and the Guide button.
 - **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.
 - **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one

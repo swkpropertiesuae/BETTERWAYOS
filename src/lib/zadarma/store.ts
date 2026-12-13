@@ -401,17 +401,38 @@ function sanitizeExtensionMap(
 export function resolveStaffZadarmaExtension(
   config: Pick<ZadarmaStoredConfig, 'pbxId' | 'defaultDid' | 'extensionMap'>,
   userId: string,
-): { ext: string; sipLogin: string; did: string; displayName: string; webrtcEnabled: boolean } {
+): {
+  ext: string;
+  sipLogin: string;
+  did: string;
+  displayName: string;
+  webrtcEnabled: boolean;
+  /** false when this person has no extension in the map. They must not borrow another line. */
+  assigned: boolean;
+} {
   const mapped = config.extensionMap[userId];
   const roster = OFFICIAL_ROSTER.find((m) => m.id === userId);
-  const ext = mapped?.ext || '100';
-  const sipLogin = mapped?.sipLogin?.trim() || (config.pbxId ? `${config.pbxId}-${ext}` : ext);
+  const ext = (mapped?.ext || '').trim();
+  if (!mapped || !ext) {
+    // Never fall back to a shared line (such as reception 100): an unmapped person would
+    // otherwise take inbound client calls and log outbound calls against someone else.
+    return {
+      ext: '',
+      sipLogin: '',
+      did: config.defaultDid || '',
+      displayName: roster?.name || 'No extension assigned',
+      webrtcEnabled: false,
+      assigned: false,
+    };
+  }
+  const sipLogin = mapped.sipLogin?.trim() || (config.pbxId ? `${config.pbxId}-${ext}` : ext);
   return {
     ext,
     sipLogin,
-    did: mapped?.did || config.defaultDid || '',
-    displayName: mapped?.displayName || roster?.name || `Ext ${ext}`,
-    webrtcEnabled: mapped?.webrtcEnabled !== false,
+    did: mapped.did || config.defaultDid || '',
+    displayName: mapped.displayName || roster?.name || `Ext ${ext}`,
+    webrtcEnabled: mapped.webrtcEnabled !== false,
+    assigned: true,
   };
 }
 

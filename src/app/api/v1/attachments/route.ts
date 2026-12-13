@@ -133,7 +133,22 @@ async function assertScopeAccess(
   scope: string,
   entityId: string,
 ): Promise<{ ok: true } | { error: NextResponse }> {
-  if (user.role === 'OWNER') return { ok: true };
+  if (user.role === 'OWNER') {
+    // A fast-track job marked "private to me" belongs to one Owner only; the other Owner must
+    // not reach its files by guessing or copying the job id from the audit log.
+    if (scope.toLowerCase().startsWith('fast-track') && entityId && entityId !== 'default') {
+      const { data: job } = await db
+        .from('privacy_fast_track_jobs')
+        .select('private_to_owner_id')
+        .eq('id', entityId)
+        .maybeSingle();
+      const privateTo = (job as { private_to_owner_id?: string | null } | null)?.private_to_owner_id;
+      if (privateTo && privateTo !== user.id) {
+        return { error: NextResponse.json({ error: 'FORBIDDEN: This file belongs to a private fast-track job.' }, { status: 403 }) };
+      }
+    }
+    return { ok: true };
+  }
   const s = scope.toLowerCase();
   const caps = getCapabilitiesForRole(user.role);
 

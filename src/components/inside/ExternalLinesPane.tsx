@@ -330,7 +330,7 @@ export function ExternalLinesPane({
             type="button"
             onClick={triggerCall}
             className="h-8 px-3 rounded-xl bg-[#070E1A] hover:bg-[#13223A] text-[#D7B158] text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-            title={`Call via Cloud PBX Ext ${pbxConfig?.myExtension.ext || '100'}`}
+            title={`Call via Cloud PBX Ext ${pbxConfig?.myExtension.ext || 'not assigned'}`}
           >
             <PhoneCall size={12} /> {isHardMaskedVault ? 'Blind PBX Call' : 'Cloud PBX Call'}
           </button>
@@ -561,7 +561,7 @@ export function ExternalLinesPane({
             onClick={triggerCall}
             className="text-[11px] font-extrabold text-[#0E6954] hover:underline inline-flex items-center gap-1 cursor-pointer"
           >
-            <Phone size={12} /> {isHardMaskedVault ? 'Blind Call' : 'Call'} via Ext {pbxConfig?.myExtension.ext || '100'}
+            <Phone size={12} /> {isHardMaskedVault ? 'Blind Call' : 'Call'} via Ext {pbxConfig?.myExtension.ext || 'not assigned'}
           </button>
         </div>
 
