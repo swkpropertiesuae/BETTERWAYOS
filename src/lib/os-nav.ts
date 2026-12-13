@@ -131,8 +131,8 @@ export const NAV: NavSection[] = [
     key: 'expenses',
     label: 'Expenses & Reports',
     items: [
-      { label: 'All-Time Expense Hub', to: '/os/expenses', icon: Receipt, desc: 'Personal claims, all-staff Owner desk, company expense sheet & petty cash' },
-      { label: 'All-Time Reports & Analytics', to: '/os/expenses?tab=reports', icon: FileSpreadsheet, desc: 'All-time monthly breakdown, category spend, staff totals & letterhead exports' },
+      { label: 'Expenses', to: '/os/expenses', icon: Receipt, desc: 'Personal claims, all-staff Owner desk, company expense sheet & petty cash' },
+      { label: 'Expense reports', to: '/os/expenses?tab=reports', icon: FileSpreadsheet, desc: 'All-time monthly breakdown, category spend, staff totals & letterhead exports' },
       { label: 'Company Expense Sheet', to: '/os/expenses?tab=company_sheet', icon: Building2, access: 'admin', desc: 'Company operating spend & UAE 5% input VAT ledger' },
       { label: 'Petty Cash Cashbook', to: '/os/expenses?tab=petty_cash', icon: Wallet, access: 'admin', desc: 'Live running cash-in-hand float & vouchers' },
     ],
@@ -171,7 +171,7 @@ export const NAV: NavSection[] = [
 
       // 5. Live Bank Rates, CTO & Average Balance
       { group: '5. Live Rates & Credit Tools', label: 'Live Bank Rates & Sync', to: '/os/place?tab=rates', icon: Landmark, access: 'owner', desc: 'Updated 14-bank rates, live FX & EIBOR sync' },
-      { group: '5. Live Rates & Credit Tools', label: 'Salaried/SE, CTO & Avg Bal', to: '/os/place?tab=credit-tools', icon: Calculator, access: 'owner', desc: 'Required client info, 6M CTO & daily average balance' },
+      { group: '5. Live Rates & Credit Tools', label: 'Income checks (salaried and self-employed)', to: '/os/place?tab=credit-tools', icon: Calculator, access: 'owner', desc: 'Required client info, 6M CTO & daily average balance' },
 
       // 6. Finance, Commissions & VAT
       { group: '6. Finance & Accounts', label: 'Commissions & Expenses', to: '/os/place?tab=commissions', icon: Percent, access: 'owner', desc: 'Bank DSA payouts, advisor shares and expenses' },
@@ -268,7 +268,7 @@ export const NAV: NavSection[] = [
     key: 'vault',
     label: 'Documents',
     items: [
-      { label: 'Document Studio (40+ Templates)', to: '/os/documents', icon: FileSignature, desc: 'Every mortgage, company, HR & compliance doc with editable letterhead & address' },
+      { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: 'Every mortgage, company, HR & compliance doc with editable letterhead & address' },
       { label: 'Client documents', to: '/os/vault', icon: FileLock2, access: 'pipeline', desc: 'Each client’s passport, Emirates ID, payslips and statements' },
       { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID, passport or salary certificate, merge & split PDFs' },
     ],
@@ -279,7 +279,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: 'Tax Invoices', to: '/os/accounts', icon: Receipt, access: 'admin', desc: 'Bank and client VAT invoices' },
       { label: 'Receipts', to: '/os/accounts?tab=receipts', icon: HandCoins, access: 'admin', desc: 'Confirmed bank receipts' },
-      { label: 'Commissions (50/50)', to: '/os/accounts?tab=commissions', icon: Percent, access: 'admin', desc: 'Advisor commission splits and payouts' },
+      { label: 'Commissions', to: '/os/accounts?tab=commissions', icon: Percent, access: 'admin', desc: 'Advisor commission splits and payouts' },
       { label: 'Supplier Bills', to: '/os/accounts?tab=bills', icon: FileText, access: 'admin', desc: 'Incoming vendor bills' },
       { label: 'Payments', to: '/os/accounts?tab=payments', icon: Banknote, access: 'admin', desc: 'Outgoing company transfers' },
       { label: 'Bank Matching', to: '/os/accounts?tab=matching', icon: Scale, access: 'admin', desc: 'Statement reconciliation' },
@@ -312,14 +312,13 @@ export const NAV: NavSection[] = [
     key: 'team',
     label: 'Team',
     items: [
-      { label: 'Staff Master List & Full HR', to: '/os/staff', icon: ClipboardCheck, desc: 'Dedicated staff list with complete UAE HR dossiers, visas, WPS, docs & access' },
-      { label: 'Role & Access Checklist', to: '/os/roles-access', icon: ShieldCheck, desc: 'Dedicated interactive checklist of roles, 40 permissions & staff access overrides' },
+      { label: 'Staff list and HR files', to: '/os/staff', icon: ClipboardCheck, desc: 'Dedicated staff list with complete UAE HR dossiers, visas, WPS, docs & access' },
       { label: 'Team Directory', to: '/os/employees', icon: Contact, desc: 'Profiles, bios and role access' },
       { label: 'Staff & HR Records', to: '/os/employees?tab=records', icon: Users, desc: 'Employee master directory' },
       { label: 'Video & Team Meetings', to: '/os/meetings', icon: Video, desc: 'In-house video rooms, team huddles, Google Meet and Zoom' },
       { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
-      { label: 'Fixed QR Scanner & Kiosk', to: '/os/qr-scanner', icon: ScanText, desc: 'Final QR attendance terminal & fixed reception kiosk locked to Betterway_Mortgage Wi-Fi' },
-      { label: 'NFC & Digital Cards (Staff Kits)', to: '/os/digital-cards', icon: BadgeCheck, desc: 'Quiet-luxury NFC metal/cotton cards, vCards, email signatures, LinkedIn & video backdrops' },
+      { label: 'Reception kiosk', to: '/os/qr-scanner', icon: ScanText, desc: 'Final QR attendance terminal & fixed reception kiosk locked to Betterway_Mortgage Wi-Fi' },
+      { label: 'Business cards', to: '/os/digital-cards', icon: BadgeCheck, desc: 'Quiet-luxury NFC metal/cotton cards, vCards, email signatures, LinkedIn & video backdrops' },
       { label: 'Attendance Log', to: '/os/employees?tab=attendance_log', icon: Clock, desc: 'Daily check-in and check-out log' },
       { label: 'Leave Requests', to: '/os/employees?tab=leaves', icon: Plane, desc: 'Annual and sick leave approvals' },
       { label: 'Visas & Emirates IDs', to: '/os/employees?tab=visas', icon: FileText, desc: 'Visa and EID expiry tracking' },
@@ -334,13 +333,12 @@ export const NAV: NavSection[] = [
     label: 'Field visits',
     items: [
       { label: 'Start a field visit', to: '/os/field-gps', icon: Navigation, desc: 'Share location at a bank, valuation or trustee; SOS button' },
-      { label: 'Office check-in', to: '/os/employees?tab=qr_desk', icon: QrCode, desc: 'Reception QR code for daily attendance' },
     ],
   },
   {
     key: 'ai_lab',
     label: 'In-House AI',
-    items: [{ label: 'Betterway In-House Intelligence', to: '/os/ai', icon: BookOpen, desc: 'Free local WebGPU AI, Ollama, free cloud failover & UAE credit playbook' }],
+    items: [{ label: 'AI assistant', to: '/os/ai', icon: BookOpen, desc: 'Free local WebGPU AI, Ollama, free cloud failover & UAE credit playbook' }],
   },
   {
     key: 'tools',
@@ -348,11 +346,9 @@ export const NAV: NavSection[] = [
     items: [
       { label: 'All utility tools', to: '/os/utilities', icon: Wrench, desc: 'PDF merge/split, IBAN/EID tools, AED words, QR, OCR & translator' },
       { label: 'Mortgage Academy', to: '/os/academy', icon: BookOpen, desc: 'Decks & books, client languages, 6 HD sales videos, 12 objection sims, 5 CBUAE deal labs, shared commission lab, 18 free certs, 8 modules, 68 jargons & workbook' },
-      { label: '16 Niche Demo Scenarios', to: '/os/demo-scenarios', icon: Target, desc: 'Complete UAE mortgage Wins, Rescues, Bank Reverts & Loss case studies' },
-      { label: 'Document Studio', to: '/os/documents', icon: FileSignature, desc: '40+ official mortgage, ops, HR & compliance templates on editable letterhead' },
+      { label: 'Practice case studies', to: '/os/demo-scenarios', icon: Target, desc: 'Complete UAE mortgage Wins, Rescues, Bank Reverts & Loss case studies' },
       { label: 'Word editor', to: '/os/utilities?tab=word', icon: FileCode2, desc: 'Letters on letterhead, saved as Word or PDF' },
       { label: 'Document templates', to: '/os/utilities?tab=letters', icon: FileText, desc: 'Bank letters, quotes and agreements' },
-      { label: 'PDF & scan tools', to: '/os/utilities?tab=ocr', icon: ScanText, desc: 'Read Emirates ID, passport or salary certificate, merge & split PDFs' },
       { label: 'Translator', to: '/os/utilities?tab=translate', icon: Languages, desc: 'Translate with UAE mortgage terms' },
       { label: 'Calculators', to: '/os/calculators', icon: Calculator, desc: 'EMI, DBR, LTV, DLD cash-to-close and buyout' },
       { label: 'UAE Tools & QR', to: '/os/utilities?tab=calc_qr', icon: QrCode, desc: 'IBAN/EID validator, AED in words, SLA dates, FX & WhatsApp QR' },
@@ -366,8 +362,8 @@ export const NAV: NavSection[] = [
     label: 'Settings',
     items: [
       { label: 'Company settings', to: '/os/settings', icon: Settings, access: 'admin', desc: 'Office Wi-Fi, geofence, reception QR and website sync' },
-      { label: 'Role & Access Checklist', to: '/os/roles-access', icon: ShieldCheck, access: 'admin', desc: 'Interactive 40-permission checklist for all 7 roles & individual staff' },
-      { label: 'Roles & access', to: '/os/master-log/roles_permissions', icon: Settings2, access: 'admin', desc: 'Master Log role permission registry' },
+      { label: 'Roles and access', to: '/os/roles-access', icon: ShieldCheck, access: 'admin', desc: 'Interactive 40-permission checklist for all 7 roles & individual staff' },
+      { label: 'Role permission records', to: '/os/master-log/roles_permissions', icon: Settings2, access: 'admin', desc: 'Master Log role permission registry' },
       { label: 'My password', to: '/os/account', icon: Lock, desc: 'Change your sign-in password; Owners, HR and Office Admin can reset staff passwords' },
     ],
   },

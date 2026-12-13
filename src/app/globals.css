@@ -1817,3 +1817,132 @@ html[data-bw-card-motion='on'] .bw-welcome-hero::after {
   box-shadow: 0 0 0 8px rgba(215, 177, 88, 0.22) !important;
   transition: box-shadow 0.25s ease, outline-color 0.25s ease;
 }
+
+/* ==========================================================================================
+   Light theme and fit-every-screen layer.
+   These rules sit outside any @layer on purpose: unlayered CSS wins over Tailwind utilities,
+   so one rule here fixes every page without editing each component.
+   ========================================================================================== */
+:root {
+  color-scheme: light;
+  /* One stacking order for the whole app. The lock screen sits above everything. */
+  --z-tabbar: 55;
+  --z-drawer: 105;
+  --z-modal: 125;
+  --z-toast: 140;
+  --z-lock: 250;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+/* iPhone Safari zooms the page when a field under 16px gets focus. Keep fields at 16px on touch screens. */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Landscape phones with a notch: keep the top bar and page content out from under it. */
+.swk-top {
+  padding-left: max(clamp(12px, 1.4vw, 20px), env(safe-area-inset-left));
+  padding-right: max(clamp(12px, 1.4vw, 20px), env(safe-area-inset-right));
+}
+.swk-main {
+  padding-left: max(clamp(18px, 3vw, 48px), env(safe-area-inset-left));
+  padding-right: max(clamp(18px, 3vw, 48px), env(safe-area-inset-right));
+}
+@media (max-width: 480px) {
+  .swk-main {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+}
+
+/* Toasts sit just under the top bar on every screen. */
+.bw-toast-stack {
+  top: calc(var(--bw-shell-top, 58px) + env(safe-area-inset-top) + 8px);
+}
+
+/* Every centred popup fits the screen: never taller or wider than the visible area, and its
+   content scrolls inside it instead of pushing the buttons off screen (short phones, open keyboard). */
+.fixed.inset-0:is(.items-center, .items-end, .place-items-center, .justify-center)
+  > :not(.absolute):not(.fixed):not([class*='h-full']):not([class*='h-screen']):not([class*='h-dvh']) {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[role='dialog'],
+[role='alertdialog'] {
+  max-width: calc(100vw - 16px);
+}
+
+/* Comfortable touch targets on phones (Apple and Google both ask for about 44px). */
+@media (pointer: coarse) {
+  .swk-top button,
+  .swk-top a,
+  .swk-tabbar a,
+  .swk-tabbar button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+}
+
+/* Very narrow phones (320px): drop the logo word so the top bar never pushes the account menu off screen. */
+@media (max-width: 359px) {
+  .swk-top-brand .word {
+    display: none;
+  }
+  .swk-top {
+    gap: 4px;
+  }
+}
+
+/* Long words, links and figures wrap instead of widening the page. */
+.swk-main :is(p, li, td, th, dd, dt, h1, h2, h3, h4, label) {
+  overflow-wrap: break-word;
+}
+.swk-main :is(img, video, canvas, iframe) {
+  max-width: 100%;
+}
+
+/* Light versions of panels that were built dark (Inside app chrome, popups headers, sign-in cards).
+   Elements that carry their own coloured background (active tabs, badges) keep their colours. */
+.bw-light-chrome {
+  background: var(--bw-card) !important;
+  color: var(--bw-ink) !important;
+  border-color: var(--bw-line) !important;
+}
+.bw-light-chrome:is(.h-\[100dvh\]) {
+  background: var(--bw-bg) !important;
+}
+.bw-light-chrome :is(.text-white, .text-slate-200, .text-slate-300):not([class*='bg-']) {
+  color: var(--bw-ink);
+}
+.bw-light-chrome :is(.text-slate-400, .text-slate-500) {
+  color: var(--bw-muted);
+}
+.bw-light-chrome .text-\[\#D7B158\]:not([class*='bg-\[#0']):not([class*='bg-\[#1']) {
+  color: #8a6518;
+}
+.bw-light-chrome :is([class*='border-white'], [class*='border-t'], [class*='border-b'], [class*='border-r']) {
+  border-color: var(--bw-line);
+}
+.bw-light-chrome :is(.bg-white\/10, .bg-white\/5, .bg-\[\#0F1929\]) {
+  background: var(--bw-soft);
+}
+.bw-light-chrome :is(.hover\:bg-white\/10, .hover\:bg-white\/15, .hover\:text-white):hover {
+  background: var(--bw-hover);
+  color: var(--bw-ink);
+}
+.bw-light-chrome :is(.bg-\[\#070E1A\], .bg-\[\#070e1a\]):not(.bw-light-chrome) {
+  background: var(--bw-primary);
+}

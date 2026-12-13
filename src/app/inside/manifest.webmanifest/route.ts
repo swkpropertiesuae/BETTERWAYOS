@@ -17,22 +17,14 @@ export function GET() {
     display: 'standalone',
     display_override: ['window-controls-overlay', 'standalone'],
     orientation: 'any',
-    background_color: '#070E1A',
-    theme_color: '#070E1A',
+    background_color: '#ffffff',
+    theme_color: '#ffffff',
     categories: ['communication', 'business', 'productivity'],
     icons: [
-      {
-        src: '/brand/betterway-app-icon-dark-squircle-512x512.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'any',
-      },
-      {
-        src: '/brand/betterway-icon-4k-transparent.png',
-        sizes: '1024x1024',
-        type: 'image/png',
-        purpose: 'maskable',
-      },
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+      { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
       { name: 'Team Chats', url: '/inside?view=chats', description: 'Internal Messaging & Channels' },

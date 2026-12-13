@@ -18,12 +18,12 @@ export default function OsWorkspaceError({
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-6">
       <div className="w-full max-w-lg rounded-2xl border border-[var(--bw-line-strong)] bg-[var(--bw-card)] shadow-lg overflow-hidden">
-        <div className="bg-[#070e1a] text-white px-5 py-4 border-b border-[#d7b158]/30 flex items-center gap-3">
-          <div className="size-9 rounded-xl bg-amber-500/20 border border-[#d7b158]/50 flex items-center justify-center text-[#ecd9a2]">
+        <div className="bg-[var(--bw-soft)] text-[var(--bw-ink)] px-5 py-4 border-b border-[var(--bw-line)] flex items-center gap-3">
+          <div className="size-9 rounded-xl bg-amber-500/20 border border-[#d7b158]/50 flex items-center justify-center text-[var(--bw-muted)]">
             <AlertTriangle size={18} />
           </div>
           <div>
-            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#ecd9a2]">
+            <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--bw-muted)]">
               Betterway Mortgages OS · Recovery Guard
             </div>
             <h2 className="font-display text-base font-extrabold">This Workspace Module Encountered an Error</h2>

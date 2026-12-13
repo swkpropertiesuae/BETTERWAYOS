@@ -218,10 +218,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     markClientHydrated();
-    let savedDark = false;
+    const savedDark = false;
     let savedRtl = false;
     try {
-      savedDark = window.localStorage.getItem('bw.theme.dark') === '1';
+      // The app has one light theme. Clear any dark setting saved by an earlier version.
+      window.localStorage.removeItem('bw.theme.dark');
       savedRtl = window.localStorage.getItem('bw.dir.rtl') === '1';
       setDark(savedDark);
       setRtl(savedRtl);
@@ -349,7 +350,7 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
         loading,
         dark,
         rtl,
-        toggleDark: () => setDark((v) => !v),
+        toggleDark: () => setDark(false),
         toggleRtl: () => setRtl((v) => !v),
         refreshUser,
         logout,
@@ -398,7 +399,11 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
           )}
         </>
       )}
-      <div className="fixed top-[64px] end-3 sm:end-5 z-[140] flex flex-col items-end gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-sm pointer-events-none no-print">
+      <div
+        role="status"
+        aria-live="polite"
+        className="bw-toast-stack fixed end-3 sm:end-5 z-[140] flex flex-col items-end gap-2 max-w-[calc(100vw-1.5rem)] sm:max-w-sm pointer-events-none no-print"
+      >
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -406,8 +411,8 @@ export function OsProvider({ children }: { children: React.ReactNode }) {
               t.tone === 'err'
                 ? 'bg-[var(--bw-danger)] text-white border-[var(--bw-danger)]'
                 : t.tone === 'info'
-                  ? 'bg-[var(--bw-panel)]/95 text-[var(--bw-gold-soft)] border-[var(--bw-gold)]/45'
-                  : 'bg-[var(--bw-panel)]/95 text-white border-white/15'
+                  ? 'bg-white text-[var(--bw-ink)] border-[var(--bw-line-strong)]'
+                  : 'bg-white text-[var(--bw-ink)] border-[var(--bw-primary)]/40'
             }`}
           >
             {t.text}

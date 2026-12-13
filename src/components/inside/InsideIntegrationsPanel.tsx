@@ -8,13 +8,11 @@ import {
   ExternalLink,
   LogOut,
   MessageCircle,
-  Moon,
   Radio,
   RefreshCw,
   Save,
   ShieldCheck,
   Smartphone,
-  Sun,
   Trash2,
 } from '@/components/ui/icons';
 import { OFFICIAL_ROSTER } from '@/lib/domain/staff';
@@ -37,9 +35,9 @@ interface InsideIntegrationsPanelProps {
 export function InsideIntegrationsPanel({
   pbxConfig,
   whatsappConfig,
-  dark,
+  dark: _dark,
   canInstallPwa,
-  onToggleDark,
+  onToggleDark: _onToggleDark,
   onInstallPwa,
   onLogout,
   onReloadConfigs,
@@ -264,14 +262,6 @@ export function InsideIntegrationsPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           <BrowserPushToggleButton onToast={onToast} />
-          <button
-            type="button"
-            onClick={onToggleDark}
-            className="h-9 px-3 rounded-xl bg-white dark:bg-[#111C2E] border border-[#070E1A]/12 dark:border-white/12 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            {dark ? <Sun size={14} className="text-[#D7B158]" /> : <Moon size={14} />}
-            {dark ? 'Light Mode' : 'Dark Mode'}
-          </button>
           <Link
             href="/inside/download"
             className="h-9 px-3.5 rounded-xl bg-[#0E6954] hover:bg-[#179373] text-white text-xs font-extrabold inline-flex items-center gap-1.5"

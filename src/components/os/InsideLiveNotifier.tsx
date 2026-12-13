@@ -333,7 +333,7 @@ export function InsideLiveNotifier({
 
   return (
     <div
-      className="fixed bottom-20 sm:bottom-5 end-3 sm:end-5 z-[145] flex flex-col gap-2.5 w-[min(370px,calc(100vw-1.5rem))] pointer-events-none no-print"
+      className="fixed bottom-[calc(var(--bw-shell-bottom,0px)+12px)] sm:bottom-5 end-3 sm:end-5 z-[145] flex flex-col gap-2.5 w-[min(370px,calc(100vw-1.5rem))] pointer-events-none no-print"
       aria-live="polite"
       aria-label="Betterway Inside live message notifications"
     >

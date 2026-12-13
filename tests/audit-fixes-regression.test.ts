@@ -36,7 +36,9 @@ describe('Deep Audit Regression Contracts — Web UI, 360° Separate Page, SIP/N
 
   it('prevents bottom-area overlap around SIP softphone dock, mobile tabbar, update banner, and toast stack', () => {
     const provider = read('src/components/os/OsProvider.tsx');
-    expect(provider).toContain('top-[64px]');
+    // Toasts sit under the top bar through the .bw-toast-stack rule in globals.css (top bar height + safe area).
+    expect(provider).toContain('bw-toast-stack');
+    expect(read('src/app/globals.css')).toMatch(/\.bw-toast-stack \{\s*top: calc\(var\(--bw-shell-top/);
 
     const notifier = read('src/components/os/MobileUpdateNotifier.tsx');
     expect(notifier).toContain('bottom-[calc(126px+env(safe-area-inset-bottom,0px))]');
