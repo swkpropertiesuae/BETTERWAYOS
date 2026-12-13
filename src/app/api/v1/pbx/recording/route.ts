@@ -26,6 +26,12 @@ export async function GET(req: Request) {
   if (!callId && !pbxCallId) {
     return NextResponse.json({ error: 'call_id or pbx_call_id is required.' }, { status: 400 });
   }
+  if (callId && pbxCallId) {
+    // Only one identifier is accepted, so a request cannot pair an allowed id with someone else's.
+    return NextResponse.json({ error: 'Send either call_id or pbx_call_id, not both.' }, { status: 400 });
+  }
+  let lookupCallId = callId;
+  let lookupPbxCallId = pbxCallId;
 
   // Enforce fail-closed Lead Vault + ownership check on CDR before exposing or streaming any recording
   const privileged = isVaultPrivilegedUser(auth.user);
@@ -59,6 +65,9 @@ export async function GET(req: Request) {
         { status: 403 },
       );
     }
+    // Fetch the recording with the identifiers of the call record that passed the checks above.
+    lookupCallId = callId ? cdr.callIdWithRec || callId : '';
+    lookupPbxCallId = pbxCallId ? cdr.pbxCallId || pbxCallId : '';
   }
 
   const { creds } = await resolveZadarmaCredentials();
@@ -71,8 +80,8 @@ export async function GET(req: Request) {
 
   try {
     const rec = await zadarmaApi.requestCallRecording(creds, {
-      callId: callId || undefined,
-      pbxCallId: pbxCallId || undefined,
+      callId: lookupCallId || undefined,
+      pbxCallId: lookupPbxCallId || undefined,
       lifetime: 3600,
     });
     const upstreamLink = rec.link || rec.links?.[0] || null;

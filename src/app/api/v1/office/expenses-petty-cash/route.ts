@@ -326,7 +326,20 @@ export async function POST(req: Request) {
         updatedAt: now,
       };
 
-      await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
+      // Re-check inside the same lock that an Owner's decision uses, so an edit never overwrites a decision
+      // made while this request was running.
+      const conflict = await withSharedLock('expenses_petty_cash', async () => {
+        const fresh = await readSetting<StaffExpenseClaim | null>(`${CLAIM_PREFIX}${id}`, null);
+        if (!fresh) return 'This expense claim no longer exists.';
+        if (fresh.status !== existing.status || fresh.updatedAt !== existing.updatedAt) {
+          return 'This claim was changed by someone else just now. Reload it and try again.';
+        }
+        await writeSetting(`${CLAIM_PREFIX}${id}`, updated, auth.user.id);
+        return null;
+      });
+      if (conflict) {
+        return NextResponse.json({ error: conflict }, { status: 409 });
+      }
       if (updated.linkedPettyCashId) {
         const linkedPc = await readSetting<PettyCashEntry | null>(`${PETTY_PREFIX}${updated.linkedPettyCashId}`, null);
         if (linkedPc) {

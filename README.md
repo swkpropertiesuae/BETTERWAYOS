@@ -69,6 +69,7 @@ roles are managed in the OS (Team → Staff master list), not in this repository
 | [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Applications, client portal, partner portal and leads from the website |
 | [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Locked brand, lifecycle terms and CBUAE formulas |
 | [docs/HISTORY.md](docs/HISTORY.md) | What changed, release by release |
+| [docs/AUDIT_2026-12.md](docs/AUDIT_2026-12.md) | December 2026 audit and the phased fix plan |
 | [mobile/README.md](mobile/README.md), [mobile/LAUNCH.md](mobile/LAUNCH.md) | Mobile app, and launching it on the stores |
 | [tools/hikvision-relay/README.md](tools/hikvision-relay/README.md) | Office door fingerprint terminal to attendance |
 

@@ -92,7 +92,13 @@ export async function POST(req: Request) {
       reply:
         'Thank you for messaging Betterway Mortgages Dubai. Your message has been logged with our Oud Metha advisory desk — an advisor will respond shortly.',
     });
-  } catch {
-    return NextResponse.json({ error: 'Invalid live chat payload.' }, { status: 400 });
+  } catch (err) {
+    // A malformed body is the sender's fault (400, no retry). Anything else is ours, so answer 503 and the
+    // website or Meta retries instead of dropping the lead.
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: 'Invalid live chat payload.' }, { status: 400 });
+    }
+    console.error('[intake] failed', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'The chat message could not be saved right now. Please retry.' }, { status: 503 });
   }
 }

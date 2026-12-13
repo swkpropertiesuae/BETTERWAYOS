@@ -217,12 +217,19 @@ async function recordPartnerPayoutUnlocked(
     if (input.payoutId) {
       const idx = payouts.findIndex((x) => x.id === input.payoutId);
       if (idx < 0) throw new Error('NOT_FOUND: Payout not found.');
+      // An edit that sends no status keeps the current one, so a note change never un-pays a payout.
+      const current = payouts[idx].status;
+      const nextStatus: PayoutStatus = input.status === undefined ? current : status;
+      const rank: Record<PayoutStatus, number> = { pending: 0, approved: 1, paid: 2 };
+      if (rank[nextStatus] < rank[current] && actor.role !== 'OWNER') {
+        throw new Error('FORBIDDEN: Only Owners can move a payout back to an earlier status.');
+      }
       payouts[idx] = {
         ...payouts[idx],
-        status,
+        status: nextStatus,
         note: input.note !== undefined ? clampString(input.note, 300) || undefined : payouts[idx].note,
         updatedAt: now,
-        paidAt: status === 'paid' ? payouts[idx].paidAt ?? now : undefined,
+        paidAt: nextStatus === 'paid' ? payouts[idx].paidAt ?? now : undefined,
         recordedBy: actor.name,
       };
     } else {

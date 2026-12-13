@@ -5,6 +5,7 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Audit phase 1: security and data-loss fixes.** See [AUDIT_2026-12.md](AUDIT_2026-12.md). Call recordings are fetched only with the ids of the checked call; partner payout edits keep their status; expense edits can no longer overwrite an Owner decision; `POST /api/v1/portal/documents` (metadata only) is retired with 410; intake and live-chat routes answer 503 on server errors so senders retry; field SOS pushes to phones; vault document actions apply the Lead Vault check; approved QR sign-ins cannot be re-scanned; non-resident self-employed residency is stored correctly; commission splits over 100% are scaled down.
 - **OS declutter.** The top bar keeps search, Inside, alerts, Quick Add and the account menu (clock, screen time, guide switch, theme, customise and edit moved into the account menu or off the bar); page headers lose the eyebrow line and logo tile; the page-guide strip shows only while the Visual Guide is on; Home drops the Inside widget, the KPI tiles and the Guide button.
 - **Native Inside app (`inside-mobile/`), day log in Inside web, roomier OS spacing.** The new Expo app has chats with files and voice notes, WhatsApp, phone, leads, day log and in-app LiveKit calls; Inside web gets a "My day" view; OS pages get wider padding and gaps.
 - **Inside moved out of the OS; day log; masked-lead assignment; Mortgage Academy library.** The OS menu now has one
