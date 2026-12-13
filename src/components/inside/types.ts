@@ -143,6 +143,7 @@ export interface PbxConfigDto {
     did: string;
     displayName: string;
     webrtcEnabled: boolean;
+    assigned?: boolean;
   };
 }
 

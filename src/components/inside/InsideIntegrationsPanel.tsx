@@ -566,7 +566,7 @@ export function InsideIntegrationsPanel({
           ) : (
             <div className="text-[11px] font-semibold text-[#516075]">
               Only Owners &amp; Office Admin can modify Cloud PBX credentials. Your assigned extension is{' '}
-              <strong className="font-mono-num text-[#0E6954]">Ext {pbxConfig?.myExtension.ext || '100'}</strong>.
+              <strong className="font-mono-num text-[#0E6954]">Ext {pbxConfig?.myExtension.ext || 'not assigned'}</strong>.
             </div>
           )}
         </form>

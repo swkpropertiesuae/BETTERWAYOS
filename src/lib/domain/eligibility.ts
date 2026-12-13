@@ -231,9 +231,11 @@ function assessInputIncome(i: EligibilityInput): IncomeAssessmentResult {
 
 function resolveUnderwritingRules(i: EligibilityInput, propVal: number) {
   const defaultMaxAge = i.employment === 'self_employed' || i.residency === 'uae_national' ? 70 : 65;
+  // Overrides may only make the rules stricter than CBUAE's. A looser value is ignored, so the
+  // verdict a client sees can never rest on a cap the regulations do not allow.
   const maxAge =
     i.customMaxAgeYears != null && Number.isFinite(i.customMaxAgeYears) && i.customMaxAgeYears >= 40
-      ? Math.min(85, Math.max(40, i.customMaxAgeYears))
+      ? Math.min(defaultMaxAge, Math.max(40, i.customMaxAgeYears))
       : defaultMaxAge;
   const rawAgeRemaining = i.ageYears != null && Number.isFinite(i.ageYears) ? maxAge - i.ageYears : 25;
   const underAge = i.ageYears != null && Number.isFinite(i.ageYears) && i.ageYears < 21;
@@ -249,23 +251,23 @@ function resolveUnderwritingRules(i: EligibilityInput, propVal: number) {
   });
   const ltvCap =
     i.customLtvCapPct != null && Number.isFinite(i.customLtvCapPct) && i.customLtvCapPct > 0
-      ? Math.min(95, Math.max(10, i.customLtvCapPct))
+      ? Math.min(defaultLtvCap, Math.max(10, i.customLtvCapPct))
       : defaultLtvCap;
 
   const dbrCapPct =
     i.dbrCapPct != null && Number.isFinite(i.dbrCapPct) && i.dbrCapPct > 0
-      ? Math.min(80, Math.max(10, i.dbrCapPct))
+      ? Math.min(50, Math.max(10, i.dbrCapPct))
       : 50;
   const cardLimitFactorPct =
     i.cardLimitFactorPct != null && Number.isFinite(i.cardLimitFactorPct) && i.cardLimitFactorPct >= 0
-      ? Math.min(25, Math.max(0, i.cardLimitFactorPct))
+      ? Math.min(25, Math.max(CARD_LIMIT_FACTOR * 100, i.cardLimitFactorPct))
       : CARD_LIMIT_FACTOR * 100;
   const cardFactor = cardLimitFactorPct / 100;
 
   const stressMode: 'buffer' | 'fixed' = i.stressMode === 'fixed' ? 'fixed' : 'buffer';
   const stressAddPct =
     i.stressAddPct != null && Number.isFinite(i.stressAddPct)
-      ? Math.min(10, Math.max(0, i.stressAddPct))
+      ? Math.min(10, Math.max(STRESS_ADD_PCT, i.stressAddPct))
       : STRESS_ADD_PCT;
   const customStressRatePct =
     stressMode === 'fixed' && i.customStressRatePct != null && Number.isFinite(i.customStressRatePct) && i.customStressRatePct > 0
@@ -279,7 +281,7 @@ function resolveUnderwritingRules(i: EligibilityInput, propVal: number) {
   const defaultIncomeMultiple = i.residency === 'uae_national' ? 8 : 7;
   const incomeMultipleCap =
     i.customIncomeMultiple != null && Number.isFinite(i.customIncomeMultiple) && i.customIncomeMultiple > 0
-      ? Math.min(15, Math.max(2, i.customIncomeMultiple))
+      ? Math.min(defaultIncomeMultiple, Math.max(2, i.customIncomeMultiple))
       : defaultIncomeMultiple;
 
   const bonusCreditPct =

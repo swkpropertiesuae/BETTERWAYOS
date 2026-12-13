@@ -212,11 +212,22 @@ async function recordPartnerPayoutUnlocked(
     const p = await getPartner(partnerId);
     if (!p) throw new Error('NOT_FOUND: Partner not found.');
     const now = new Date().toISOString();
-    const status: PayoutStatus = requestedStatus;
     let payouts = [...(p.payouts ?? [])];
     if (input.payoutId) {
       const idx = payouts.findIndex((x) => x.id === input.payoutId);
       if (idx < 0) throw new Error('NOT_FOUND: Payout not found.');
+      const current = payouts[idx].status;
+      // An edit that names no status keeps the current one, so editing a note never undoes an approval.
+      const nextStatus: PayoutStatus =
+        input.status === 'approved' || input.status === 'paid' || input.status === 'pending' ? input.status : current;
+      // Only an Owner may change a payout that is already approved or paid, including moving it back.
+      if (current !== 'pending' && actor.role !== 'OWNER') {
+        throw new Error('FORBIDDEN: Only Owners can change a payout that is already approved or paid.');
+      }
+      if (nextStatus !== current && nextStatus !== 'pending' && actor.role !== 'OWNER') {
+        throw new Error('FORBIDDEN: Only Owners can approve or mark partner payouts as paid.');
+      }
+      const status = nextStatus;
       payouts[idx] = {
         ...payouts[idx],
         status,
@@ -232,6 +243,10 @@ async function recordPartnerPayoutUnlocked(
       if (!match) throw new Error('BAD_REQUEST: That case reference is not one of this partner’s referrals.');
       const amountAed = parseFiniteNumber(input.amountAed, { fallback: 0, min: 0, max: 10_000_000 });
       if (!amountAed) throw new Error('BAD_REQUEST: Enter the payout amount.');
+      if (payouts.some((x) => x.caseRefId.toUpperCase() === match.refId.toUpperCase())) {
+        throw new Error('CONFLICT: A payout is already recorded for this case. Edit that payout instead.');
+      }
+      const status = requestedStatus;
       payouts = [
         {
           id: `pay-${crypto.randomUUID().slice(0, 10)}`,

@@ -1017,7 +1017,7 @@ export function InsideStandaloneApp() {
   }
 
   const showMiddleList = view === 'chats' || view === 'external' || view === 'contacts';
-  const myExt = pbxConfig?.myExtension?.ext || '100';
+  const myExt = pbxConfig?.myExtension?.ext || 'not assigned';
 
   const navItems: Array<{
     key: InsideView;

@@ -45,6 +45,9 @@ function addSafeRow(ws: ExcelJS.Worksheet, cells: unknown[]) {
   ws.addRow(sanitizeSpreadsheetRow(cells));
 }
 
+/** Set on a result array when it stopped at its row cap, so a backup can refuse to run short. */
+const HIT_ROW_CAP = Symbol('hitRowCap');
+
 async function runPaginatedQuery(buildQuery: () => unknown, limit = 10_000): Promise<any[]> {
   const pageSize = Math.min(1000, Math.max(1, limit));
   const out: any[] = [];
@@ -60,6 +63,7 @@ async function runPaginatedQuery(buildQuery: () => unknown, limit = 10_000): Pro
       if (!Array.isArray(data)) break;
       out.push(...data);
       if (data.length < to - offset + 1) break;
+      if (out.length >= limit) (out as any)[HIT_ROW_CAP] = true;
     } else if (typeof q?.limit === 'function') {
       const { data, error } = await q.limit(limit);
       if (error) throw new Error(`Backup query failed: ${error.message}`);
@@ -106,6 +110,15 @@ export async function buildMasterBackupWorkbook(
   }
 
   const isSystemCron = Boolean(opts.systemCron && !viewer);
+  // A scheduled backup must never report success over an empty or partial sheet: record every
+  // loader that failed and refuse to finish. Staff exports keep the old forgiving behaviour.
+  const loaderFailures: string[] = [];
+  const soft =
+    <T,>(label: string, fallback: T) =>
+    (err: unknown): T => {
+      loaderFailures.push(`${label}: ${err instanceof Error ? err.message : String(err)}`);
+      return fallback;
+    };
   const isOwner = isSystemCron || viewer?.role === 'OWNER';
   const isOwnerOrAdmin = isSystemCron || viewer?.role === 'OWNER' || viewer?.role === 'OFFICE_ADMIN';
   const canReadHrMaster =
@@ -203,25 +216,39 @@ export async function buildMasterBackupWorkbook(
     safeSelect(db, 'property_units', '*', 10_000),
     isOwnerOrAdmin ? safeSelect(db, 'compliance_checks', '*', 10_000) : Promise.resolve([]),
     isOwnerOrAdmin ? safeSelect(db, 'audit_events', '*', 10_000) : Promise.resolve([]),
-    canReadPipeline ? listCaseLoginsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
-    canReadPipeline ? listUnifiedLeadsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
-    canReadPipeline ? listColdCallsForUser(effectiveViewer).catch(() => []) : Promise.resolve([]),
-    isOwner ? listSettings<StaffExpenseClaim>('office:exp_claim:').catch(() => ({})) : Promise.resolve({}),
-    isOwnerOrAdmin ? listSettings<CompanyExpenseRecord>('office:cmp_expense:').catch(() => ({})) : Promise.resolve({}),
-    isOwnerOrAdmin ? listSettings<PettyCashEntry>('office:petty_cash:').catch(() => ({})) : Promise.resolve({}),
-    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('invoices').catch(() => []) : Promise.resolve([]),
-    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('commissions').catch(() => []) : Promise.resolve([]),
-    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('warnings').catch(() => []) : Promise.resolve([]),
-    canReadHrMaster ? listStaffHrRecords(effectiveViewer).catch(() => null) : Promise.resolve(null),
+    canReadPipeline ? listCaseLoginsForUser(effectiveViewer).catch(soft('case logins', [] as Awaited<ReturnType<typeof listCaseLoginsForUser>>)) : Promise.resolve([]),
+    canReadPipeline ? listUnifiedLeadsForUser(effectiveViewer).catch(soft('leads', [] as Awaited<ReturnType<typeof listUnifiedLeadsForUser>>)) : Promise.resolve([]),
+    canReadPipeline ? listColdCallsForUser(effectiveViewer).catch(soft('cold calls', [] as Awaited<ReturnType<typeof listColdCallsForUser>>)) : Promise.resolve([]),
+    isOwner ? listSettings<StaffExpenseClaim>('office:exp_claim:').catch(soft('expense claims', {} as Record<string, StaffExpenseClaim>)) : Promise.resolve({}),
+    isOwnerOrAdmin ? listSettings<CompanyExpenseRecord>('office:cmp_expense:').catch(soft('company expenses', {} as Record<string, CompanyExpenseRecord>)) : Promise.resolve({}),
+    isOwnerOrAdmin ? listSettings<PettyCashEntry>('office:petty_cash:').catch(soft('petty cash', {} as Record<string, PettyCashEntry>)) : Promise.resolve({}),
+    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('invoices').catch(soft('office invoices', [] as Array<{ id: string } & Record<string, unknown>>)) : Promise.resolve([]),
+    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('commissions').catch(soft('office commissions', [] as Array<{ id: string } & Record<string, unknown>>)) : Promise.resolve([]),
+    isOwnerOrAdmin ? readCollection<{ id: string } & Record<string, unknown>>('warnings').catch(soft('warnings', [] as Array<{ id: string } & Record<string, unknown>>)) : Promise.resolve([]),
+    canReadHrMaster ? listStaffHrRecords(effectiveViewer).catch(soft('staff HR records', null as Awaited<ReturnType<typeof listStaffHrRecords>> | null)) : Promise.resolve(null),
     isOwner
       ? Promise.resolve(null)
       : buildVaultPhoneIndex().catch(() => ({ byTail: new Map(), byId: new Map(), byLegacyId: new Map(), all: [] })),
   ]);
 
+  if (isSystemCron) {
+    const loaded: Record<string, unknown> = {
+      users, leads, cases, submissions, valuations, scheduleEvents, fieldReports, closings, cheques,
+      commissions, tasks, invoices, reraBrokers, communities, developers, properties, units,
+      complianceChecks, auditEvents,
+    };
+    for (const [name, rows] of Object.entries(loaded)) {
+      if (Array.isArray(rows) && (rows as any)[HIT_ROW_CAP]) loaderFailures.push(`${name}: reached its row cap`);
+    }
+    if (loaderFailures.length) {
+      throw new Error(`Backup is incomplete, so it was not saved. ${loaderFailures.join(' | ')}`);
+    }
+  }
+
   const vaultPrivileged = isOwner || isVaultPrivilegedUser(viewer);
-  const expClaims = Object.values(claimsMap);
-  const cmpExpenses = Object.values(companyExpensesMap);
-  const pettyCashEntries = Object.values(pettyCashMap);
+  const expClaims = Object.values(claimsMap) as StaffExpenseClaim[];
+  const cmpExpenses = Object.values(companyExpensesMap) as CompanyExpenseRecord[];
+  const pettyCashEntries = Object.values(pettyCashMap) as PettyCashEntry[];
   const hrStaffList = hrStaffResult?.staff ?? [];
 
   const dubaiDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());

@@ -42,11 +42,19 @@ export function clientPortalPasswordProblem(password: string, refId = ''): strin
   return null;
 }
 
-/** Whether `actorRole` may reset the password of someone with `targetRole`. Only Owners reset Owners. */
+/** Roles whose accounts reach client data or staff records broadly; only an Owner resets them. */
+const ADMIN_TIER_ROLES = new Set(['OWNER', 'TEAM_MANAGER', 'OPERATIONS_MANAGER', 'HR_MANAGER', 'OFFICE_ADMIN']);
+
+/**
+ * Whether `actorRole` may reset the password of someone with `targetRole`.
+ * Owners reset anyone. HR and the Office Admin reset everyone else, but never an admin-tier account
+ * (each other, managers or Owners), because the reset hands them the new password or link and so
+ * would let them sign in as someone with wider access.
+ */
 export function canResetPasswordFor(actorRole: string, targetRole: string): boolean {
   if (!(PASSWORD_RESET_ROLES as readonly string[]).includes(actorRole)) return false;
-  if (targetRole === 'OWNER') return actorRole === 'OWNER';
-  return true;
+  if (actorRole === 'OWNER') return true;
+  return !ADMIN_TIER_ROLES.has(targetRole);
 }
 
 const TEMP_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';

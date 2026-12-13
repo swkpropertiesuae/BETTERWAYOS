@@ -34,6 +34,16 @@ async function main() {
   }
   const cloudStoragePath = `supabase://daily-backups/${result.filename}`;
 
+  // The machine-readable snapshot goes to the same private bucket, so a restore does not depend
+  // on the runner's disk (GitHub Actions runners are wiped after every job).
+  const jsonName = result.filename.replace(/\.xlsx$/i, '.json');
+  const { error: jsonUploadErr } = await db.storage
+    .from('daily-backups')
+    .upload(jsonName, Buffer.from(JSON.stringify(result.snapshotJson)), { contentType: 'application/json', upsert: true });
+  if (jsonUploadErr) {
+    throw new Error(`Daily backup snapshot upload failed: ${jsonUploadErr.message}`);
+  }
+
   const { error: auditErr } = await db.from('audit_events').insert({
     actor_id: 'SYSTEM_CRON',
     actor_name: 'Automated 00:00 Dubai GST Daily Backup Script',
@@ -49,6 +59,7 @@ async function main() {
       sha256: result.sha256,
       localSavedPath: `backups/daily/${result.filename}`,
       cloudStoragePath,
+      cloudSnapshotPath: `supabase://daily-backups/${jsonName}`,
       counts: result.counts,
     },
   });

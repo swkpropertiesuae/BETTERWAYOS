@@ -321,7 +321,8 @@ describe('Betterway OS v2 Comprehensive Workflow & Customisation Upgrades', () =
     expect(strictSummary.appliedRules.dbrCapPct).toBe(20);
     expect(strictSummary.appliedRules.cardLimitFactorPct).toBe(10);
 
-    // Custom LTV override (90%) + generous DBR cap (65%) + custom stress buffer (0.5%)
+    // Overrides looser than CBUAE (90% LTV, 65% DBR, 0.5% stress buffer) are ignored: the verdict
+    // a client sees can never rest on a cap the regulations do not allow.
     const customLtvInput: EligibilityInput = {
       ...baseInput,
       monthlyIncomeAed: 80_000,
@@ -330,9 +331,15 @@ describe('Betterway OS v2 Comprehensive Workflow & Customisation Upgrades', () =
       customLtvCapPct: 90,
     };
     const customLtvSummary = buildEligibilitySummary(customLtvInput, evaluateBanks(customLtvInput));
-    expect(customLtvSummary.ltvCapPct).toBe(90);
-    expect(customLtvSummary.overallStatus).toBe('Eligible');
-    expect(customLtvSummary.recommendedLoanAed).toBe(2_250_000);
+    expect(customLtvSummary.ltvCapPct).toBe(80);
+    expect(customLtvSummary.appliedRules.dbrCapPct).toBe(50);
+    expect(customLtvSummary.appliedRules.stressAddPct).toBe(2);
+    expect(customLtvSummary.recommendedLoanAed).toBeLessThanOrEqual(2_000_000);
+
+    // A stricter LTV override (60%) is still applied.
+    const tighterLtvInput: EligibilityInput = { ...baseInput, monthlyIncomeAed: 80_000, customLtvCapPct: 60 };
+    const tighterLtvSummary = buildEligibilitySummary(tighterLtvInput, evaluateBanks(tighterLtvInput));
+    expect(tighterLtvSummary.ltvCapPct).toBe(60);
   });
 
   it('4. UI & Shell contracts: popup replaces sidebar, compact/full expenses hub, no daily tasks/closings sticky, shining red/green eligibility & dashboard monitor', () => {

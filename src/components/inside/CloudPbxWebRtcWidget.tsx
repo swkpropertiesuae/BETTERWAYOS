@@ -301,7 +301,7 @@ export function CloudPbxWebRtcWidget({
                 {status === 'active'
                   ? 'WebRTC Live'
                   : pbxConfig?.configured
-                    ? `Ext ${ext?.ext || '100'} Ready`
+                    ? `Ext ${ext?.ext || '—'} Ready`
                     : 'Not Linked'}
               </span>
             </div>

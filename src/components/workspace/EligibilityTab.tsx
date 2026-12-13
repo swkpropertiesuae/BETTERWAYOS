@@ -769,31 +769,31 @@ export function EligibilityTab() {
               />
             </Field>
 
-            <Field label="DBR Ceiling Cap % (CBUAE 50%)">
+            <Field label="DBR cap % (CBUAE 50%; can only lower it)">
               <input
                 type="number"
                 step="1"
                 min={10}
-                max={80}
+                max={50}
                 value={dbrCapPct}
-                onChange={(e) => setDbrCapPct(Math.max(10, Math.min(80, Number(e.target.value) || 50)))}
+                onChange={(e) => setDbrCapPct(Math.max(10, Math.min(50, Number(e.target.value) || 50)))}
                 className={`${input} font-mono-num font-bold`}
               />
             </Field>
 
-            <Field label="Credit Card Factor % (Standard 5%)">
+            <Field label="Credit card factor % (CBUAE 5%; can only raise it)">
               <input
                 type="number"
                 step="0.5"
-                min={0}
+                min={5}
                 max={20}
                 value={cardLimitFactorPct}
-                onChange={(e) => setCardLimitFactorPct(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+                onChange={(e) => setCardLimitFactorPct(Math.max(5, Math.min(20, Number(e.target.value) || 5)))}
                 className={`${input} font-mono-num`}
               />
             </Field>
 
-            <Field label="Custom LTV Cap % (blank = CBUAE)">
+            <Field label="Stricter LTV cap % (blank = CBUAE; can only lower it)">
               <input
                 type="number"
                 step="1"

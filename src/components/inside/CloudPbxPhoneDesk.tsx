@@ -417,7 +417,7 @@ export function CloudPbxPhoneDesk({
         <div className="rounded-2xl bg-white dark:bg-[#111C2E] border border-[#070E1A]/10 dark:border-white/10 p-3.5">
           <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#516075] dark:text-slate-400">Your PBX Ext</div>
           <div className="text-lg font-extrabold font-mono-num text-[#070E1A] dark:text-white mt-0.5">
-            Ext {myExt?.ext || '100'}
+            Ext {myExt?.ext || 'not assigned'}
           </div>
           <div className="text-[10.5px] text-[#0E6954] dark:text-[#179373] font-bold truncate">
             {pbxConfig?.configured
@@ -452,11 +452,11 @@ export function CloudPbxPhoneDesk({
               <div>
                 <h2 className="text-sm font-extrabold text-[#070E1A] dark:text-white">Cloud PBX Click-to-Call Dialpad</h2>
                 <p className="text-[11px] text-[#516075] dark:text-slate-400">
-                  Rings Ext {myExt?.ext || '100'} &amp; bridges to client with company Caller ID
+                  Rings Ext {myExt?.ext || 'not assigned'} &amp; bridges to client with company Caller ID
                 </p>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-[#0E6954]/12 text-[#0E6954] dark:text-[#179373] text-[10.5px] font-extrabold font-mono-num">
-                Ext {myExt?.ext || '100'}
+                Ext {myExt?.ext || 'not assigned'}
               </span>
             </div>
 

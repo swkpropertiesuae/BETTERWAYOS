@@ -41,11 +41,14 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const echo = url.searchParams.get('zd_echo');
   if (echo !== null) {
-    return new NextResponse(echo, {
+    // Zadarma's check sends a short token; echo only safe characters so the endpoint cannot be
+    // used to serve arbitrary text from this domain.
+    return new NextResponse(echo.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 128), {
       status: 200,
       headers: {
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
       },
     });
   }
@@ -159,9 +162,11 @@ export async function POST(req: Request) {
     const assignedOwnerId = vaultMatch?.assignedTo || crmMatch?.assignedUserId;
     if (config.autoRouteToAdvisor && assignedOwnerId) {
       const resolvedExt = resolveStaffZadarmaExtension(config, assignedOwnerId);
-      redirectExt = resolvedExt.ext;
-      targetUserId = assignedOwnerId;
-      targetStaffName = resolvedExt.displayName;
+      if (resolvedExt.assigned) {
+        redirectExt = resolvedExt.ext;
+        targetUserId = assignedOwnerId;
+        targetStaffName = resolvedExt.displayName;
+      }
     }
 
     await upsertZadarmaActiveCall({

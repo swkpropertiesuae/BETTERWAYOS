@@ -305,6 +305,12 @@ export async function POST(req: Request) {
         if (rec.expectedUserId && rec.expectedUserId !== user.id) {
           return NextResponse.json({ error: 'This unlock QR belongs to a different signed-in staff account.' }, { status: 403 });
         }
+        if (rec.status === 'confirmed' && step === 'scanned') {
+          return NextResponse.json({ error: 'This QR sign-in is already approved.' }, { status: 409 });
+        }
+        if (rec.approvedUserId && rec.approvedUserId !== user.id) {
+          return NextResponse.json({ error: 'Another account already scanned this QR code.' }, { status: 409 });
+        }
 
         const updated: QrChallengeRecord = {
           ...rec,

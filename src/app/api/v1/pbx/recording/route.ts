@@ -31,10 +31,17 @@ export async function GET(req: Request) {
   const privileged = isVaultPrivilegedUser(auth.user);
   const isSupervisor =
     privileged || auth.user.role === 'TEAM_MANAGER' || auth.user.role === 'OPERATIONS_MANAGER';
+  // The ids sent upstream. For non-privileged users these come only from the call record
+  // that passed the checks below, so a second id cannot be smuggled in next to a permitted one.
+  let upstreamCallId: string | undefined = callId || undefined;
+  let upstreamPbxCallId: string | undefined = pbxCallId || undefined;
   if (!privileged) {
     const [cdrs, vaultIdx] = await Promise.all([listZadarmaCdrs(500), buildVaultPhoneIndex()]);
+    // Every id the caller supplied must belong to the SAME call record.
     const cdr = cdrs.find(
-      (c) => (pbxCallId && c.pbxCallId === pbxCallId) || (callId && c.callIdWithRec === callId),
+      (c) =>
+        (!pbxCallId || c.pbxCallId === pbxCallId) &&
+        (!callId || c.callIdWithRec === callId),
     );
     if (!cdr) {
       return NextResponse.json(
@@ -59,6 +66,8 @@ export async function GET(req: Request) {
         { status: 403 },
       );
     }
+    upstreamCallId = cdr.callIdWithRec || undefined;
+    upstreamPbxCallId = cdr.pbxCallId || undefined;
   }
 
   const { creds } = await resolveZadarmaCredentials();
@@ -71,8 +80,8 @@ export async function GET(req: Request) {
 
   try {
     const rec = await zadarmaApi.requestCallRecording(creds, {
-      callId: callId || undefined,
-      pbxCallId: pbxCallId || undefined,
+      callId: upstreamCallId,
+      pbxCallId: upstreamPbxCallId,
       lifetime: 3600,
     });
     const upstreamLink = rec.link || rec.links?.[0] || null;

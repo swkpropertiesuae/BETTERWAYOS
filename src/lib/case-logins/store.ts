@@ -1320,9 +1320,12 @@ async function applyInboundBankRevertInternal(
     } else if (analysis.intent === 'FOL_ISSUED') {
       if (matchedBl.status !== 'Disbursed') matchedBl.status = 'FOL Issued';
     } else if (analysis.intent === 'DISBURSAL_CONFIRMED') {
-      matchedBl.status = 'Disbursed';
+      // Keyword matching alone is not proof of payout: only a loan that already has its final
+      // offer moves to Disbursed. Anything earlier stays put and Operations confirm it by hand.
+      if (matchedBl.status === 'FOL Issued') matchedBl.status = 'Disbursed';
     } else if (analysis.intent === 'DECLINED_OR_RISK') {
-      matchedBl.status = 'Declined';
+      // Words like "rejected" appear in ordinary bank mail; never undo an offer or a payout.
+      if (matchedBl.status !== 'Disbursed' && matchedBl.status !== 'FOL Issued') matchedBl.status = 'Declined';
     }
   }
 
@@ -1345,9 +1348,13 @@ async function applyInboundBankRevertInternal(
     FOL_ISSUED: '08_FOL',
     DISBURSAL_CONFIRMED: '10_DISBURSAL',
   };
+  const mailStage =
+    analysis.intent === 'DISBURSAL_CONFIRMED' && matchedBl?.status !== 'Disbursed'
+      ? undefined
+      : stageFromIntent[analysis.intent];
   advancePipelineStageMonotonic(
     next,
-    stageFromIntent[analysis.intent],
+    mailStage,
     `${bankName} (Mail Analysis)`,
     analysis.ownerBriefingHeadline,
     nowIso,

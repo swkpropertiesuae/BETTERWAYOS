@@ -7,6 +7,7 @@ import { OFFICIAL_ROSTER, type StaffProfileSeed } from '@/lib/domain/staff';
 import { calculateUaeEosbGratuity } from '@/lib/compliance/statutory';
 import { clampString, parseFiniteNumber } from '@/lib/security/guards';
 import { usesSharedDatabase } from '@/lib/supabase/configured';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
 import { deleteSetting, listSettings, readSetting, withSharedLock, writeSetting } from '@/lib/office/store';
 import {
   ALL_ROLES,
@@ -758,10 +759,25 @@ async function loadAllStaffRaw(): Promise<StaffHrMasterRecord[]> {
   return [...readLocalStaff()];
 }
 
+/**
+ * Sign-in reads a person's role from the `users` table, not from the HR record. Without this,
+ * changing someone's role in HR (for example demoting a departing manager) was saved and shown
+ * but left their real access unchanged. The new role applies from their next request.
+ */
+async function syncSignInRole(record: StaffHrMasterRecord): Promise<void> {
+  const db = await getSupabaseAdmin();
+  const { data, error } = await db.from('users').select('id,role').eq('id', record.id).maybeSingle();
+  if (error) throw new Error(`Could not read the sign-in account: ${error.message}`);
+  if (!data || data.role === record.role) return;
+  const { error: updateError } = await db.from('users').update({ role: record.role }).eq('id', record.id);
+  if (updateError) throw new Error(`The role was not applied to the sign-in account: ${updateError.message}`);
+}
+
 async function writeSingleStaffRecord(record: StaffHrMasterRecord, updatedBy: string): Promise<void> {
   const computed = computeDerivedFields(record);
   if (isSupabaseConfigured()) {
     await migrateLegacyStaffIfNeeded(updatedBy);
+    await syncSignInRole(computed);
     await writeSetting(`${STAFF_PREFIX}${computed.id}`, computed, updatedBy);
     return;
   }

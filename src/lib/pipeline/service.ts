@@ -259,7 +259,8 @@ export async function createMortgageCaseWithVault(
   const assignedAdvisorId = scope === 'OWN' ? actor.id : input.advisorId || actor.id;
 
   const profile: BorrowerProfileType = input.borrowerProfile || 'salaried';
-  const residency = input.residencyStatus || (profile === 'non_resident' ? 'non_resident' : 'expat_resident');
+  const residency =
+    input.residencyStatus || (String(profile).startsWith('non_resident') ? 'non_resident' : 'expat_resident');
   const borrowerAge = Math.round(parseFiniteNumber(input.borrowerAge, { fallback: 35, min: 1, max: 95 }));
   const mortgageTypeClean = clampString(input.mortgageType || 'Resale Purchase (Secondary)', 80);
   const isFirstHome = input.isFirstHome ?? true;
@@ -349,6 +350,9 @@ export async function createMortgageCaseWithVault(
   return { mortgageCase, documents: docs ?? [] };
 }
 
+/** Stages a case may pass over: the developer NOC only applies to some purchases. */
+const SKIPPABLE_STAGES = new Set<StageCode>(['09_DEVELOPER_NOC']);
+
 export async function advanceMortgageStage(
   caseId: string,
   nextStage: StageCode,
@@ -373,8 +377,33 @@ export async function advanceMortgageStage(
       `BAD_REQUEST: Stage cannot move backward (${existing.stage_code} -> ${nextStage}) without Owner rollback override.`,
     );
   }
+  const ownerOverride = actor.role === 'OWNER' && opts?.allowRollback === true;
+  if (nextOrder > currentOrder && !ownerOverride) {
+    const skipped = PIPELINE_STAGES.filter((st) => st.order > currentOrder && st.order < nextOrder).map((st) => st.code);
+    const blocked = skipped.filter((code) => !SKIPPABLE_STAGES.has(code));
+    if (blocked.length) {
+      throw new Error(
+        `BAD_REQUEST: Move one stage at a time. ${existing.stage_code} -> ${nextStage} would skip ${blocked.join(', ')}. An Owner can override.`,
+      );
+    }
+  }
 
   const db = await getSupabaseAdmin();
+
+  // Nothing goes to a bank (stage 05 and later) until every mandatory document is verified.
+  if (nextOrder >= (STAGE_ORDER_MAP['05_SUBMIT'] ?? 5) && currentOrder < nextOrder && !ownerOverride) {
+    const { data: docs, error: docsError } = await db
+      .from('case_documents')
+      .select('doc_name,status,mandatory')
+      .eq('case_id', caseId);
+    if (docsError) throw new Error(`Could not check the case documents: ${docsError.message}`);
+    const missing = (docs ?? []).filter((d) => d.mandatory && d.status !== 'Verified').map((d) => d.doc_name as string);
+    if (missing.length) {
+      throw new Error(
+        `BAD_REQUEST: Verify every mandatory document before submitting to a bank. Still open: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ` and ${missing.length - 6} more` : ''}.`,
+      );
+    }
+  }
 
   const prevLog = Array.isArray(existing.stage_evidence_log) ? existing.stage_evidence_log : [];
   const nextLog = [

@@ -174,7 +174,13 @@ export async function POST(req: Request) {
       },
       { status: 201 },
     );
-  } catch {
-    return NextResponse.json({ error: 'WhatsApp intake failed' }, { status: 400 });
+  } catch (err) {
+    // A malformed body is the sender's fault (400, no retry). Anything else is ours, so answer 503 and the
+    // website or Meta retries instead of dropping the lead.
+    if (err instanceof SyntaxError) {
+      return NextResponse.json({ error: 'WhatsApp intake failed' }, { status: 400 });
+    }
+    console.error('[intake] failed', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'WhatsApp intake failed. Please retry.' }, { status: 503 });
   }
 }
