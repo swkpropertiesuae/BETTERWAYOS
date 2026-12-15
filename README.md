@@ -8,7 +8,7 @@ portal that clients and agents use on the public website.
 |---|---|
 | Stack | Next.js 15 (App Router), React 19, TypeScript, Supabase (Postgres, Auth, Storage), Node 22 |
 | Live address | `https://os.betterwaymortgages.ae` (behind Cloudflare) |
-| Hosting | AWS Amplify, connected to this repository: each merge to `main` goes live at `os.betterwaymortgages.ae` (DNS on Cloudflare), and pull requests get an Amplify preview. An optional ECS Fargate stack (`infra/aws/betterway-os-ecs.yaml`) is described in [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). |
+| Hosting | AWS Amplify, connected to this repository: each merge to `main` goes live at `os.betterwaymortgages.ae` (DNS on Cloudflare), and pull requests get an Amplify preview. A single EC2 or Lightsail server with automatic HTTPS is in [deploy/aws](deploy/aws/README.md). An optional ECS Fargate stack (`infra/aws/betterway-os-ecs.yaml`) is described in [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md). |
 | Mobile | Native Android app in [`mobile/`](mobile/README.md) using the same API; iPhone runs the same OS from Safari (Share → Add to Home Screen) |
 | Website | betterwaymortgages.ae (separate repository) relays applications, portal and partner requests here; see [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) |
 
@@ -65,6 +65,8 @@ roles are managed in the OS (Team → Staff master list), not in this repository
 | Document | What it covers |
 |---|---|
 | [SECURITY.md](SECURITY.md) | Access model, controls, production checklist |
+| [deploy/aws/README.md](deploy/aws/README.md) | One EC2 or Lightsail server: Docker, automatic HTTPS, backups, updates |
+| [docs/SWKOS_PARITY.md](docs/SWKOS_PARITY.md) | What matches and differs between this OS and the SWK property OS |
 | [docs/AWS_CLOUDFLARE_DEPLOYMENT.md](docs/AWS_CLOUDFLARE_DEPLOYMENT.md) | Hosting on AWS ECS Fargate behind Cloudflare, runtime secret, scheduled jobs |
 | [docs/WEBSITE_INTEGRATION.md](docs/WEBSITE_INTEGRATION.md) | Applications, client portal, partner portal and leads from the website |
 | [docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md](docs/BETTERWAY_OS_LOCKED_BASELINE_RECORD.md) | Locked brand, lifecycle terms and CBUAE formulas |

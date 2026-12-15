@@ -15,6 +15,8 @@ Phone app / browser ──► Cloudflare (os.betterwaymortgages.ae, proxied, SSL
 `os.betterwaymortgages.ae` (a DNS-only Cloudflare CNAME to the Amplify app), and pull requests get an
 Amplify preview. Nothing below is needed for that.
 
+For one plain EC2 or Lightsail server without ECS, see `deploy/aws/README.md`.
+
 The rest of this guide is an optional move to ECS Fargate. Everything for it is one CloudFormation
 stack: `infra/aws/betterway-os-ecs.yaml`. There is no deploy workflow for it: build the Docker image,
 push it to ECR as `:latest` and force a new ECS deployment yourself (or add a workflow back).

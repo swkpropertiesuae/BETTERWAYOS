@@ -5,6 +5,7 @@ a variable or a deployment step.
 
 ## December 2026
 
+- **Single-server AWS kit and SWK OS comparison.** `deploy/aws` runs the OS on one EC2 or Lightsail Ubuntu server (Docker, Caddy with automatic HTTPS, optional nightly database dump to S3, `setup-ubuntu.sh` for first install and updates). `docs/SWKOS_PARITY.md` lists what matches the SWK OS and what stays different. New file: `deploy/aws/.env` (see `.env.aws.example`).
 - **Audit fixes, one Android app, plainer menus.** Security and data-loss fixes; light app chrome and phone fit rules;
   Inside screens (client WhatsApp, office phone, leads) moved into the single Android app and `inside-mobile/` removed;
   iPhone uses the Safari home-screen app with web push; push alerts for owner approvals, new enquiries, field reports,

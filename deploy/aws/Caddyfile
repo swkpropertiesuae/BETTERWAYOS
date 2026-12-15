@@ -1,0 +1,23 @@
+{
+  email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+  encode zstd gzip
+
+  request_body {
+    max_size 60MB
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+
+  # No response buffering: live chat, notifications and call signalling stream through here.
+  reverse_proxy betterway-os:3001 {
+    flush_interval -1
+  }
+}

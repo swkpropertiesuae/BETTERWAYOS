@@ -1,0 +1,103 @@
+# Betterway OS on one AWS EC2 or Lightsail Ubuntu server: app + Caddy (automatic HTTPS) + optional S3 backups.
+# Database and file storage stay in Supabase, so nothing here holds data worth losing.
+#   docker compose --env-file .env up -d --build
+#   docker compose --env-file .env --profile backup up -d --build   # also run the nightly database dump
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  betterway-os:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:?Set NEXT_PUBLIC_SUPABASE_URL in deploy/aws/.env}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:?Set NEXT_PUBLIC_SUPABASE_ANON_KEY in deploy/aws/.env}
+        NEXT_PUBLIC_APP_URL: https://${DOMAIN:?Set DOMAIN in deploy/aws/.env}
+        NEXT_PUBLIC_DEMO_MODE: "false"
+    restart: unless-stopped
+    logging: *logging
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+      # Caddy is the only proxy in front of the app; Cloudflare is not (see README for the Cloudflare option).
+      BW_TRUST_PROXY: "true"
+      BW_TRUST_CLOUDFLARE: "false"
+      NEXT_PUBLIC_APP_URL: https://${DOMAIN}
+      BW_ALLOWED_ORIGINS: ${BW_ALLOWED_ORIGINS:-https://${DOMAIN}}
+      NODE_OPTIONS: --max-old-space-size=${NODE_HEAP_MB:-1024}
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache
+      - /app/backups
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    expose:
+      - "3001"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health?mode=live >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      betterway-os:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/aws/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  # Nightly pg_dump of the Supabase database; the last 14 days stay on this server and each dump is copied to S3
+  # when BACKUP_S3_BUCKET is set.
+  backup:
+    image: postgres:16-alpine
+    profiles: ["backup"]
+    restart: unless-stopped
+    logging: *logging
+    env_file:
+      - .env
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache aws-cli >/dev/null 2>&1 || true
+        umask 077
+        while true; do
+          TS=$$(date +%F_%H%M)
+          if pg_dump "$$DATABASE_URL" --no-owner --no-privileges | gzip > "/backups/betterway-db-$$TS.sql.gz"; then
+            echo "[backup] saved betterway-db-$$TS.sql.gz"
+            [ -n "$$BACKUP_S3_BUCKET" ] && aws s3 cp "/backups/betterway-db-$$TS.sql.gz" "s3://$$BACKUP_S3_BUCKET/db/" --storage-class STANDARD_IA || true
+          else
+            echo "[backup] pg_dump FAILED"
+          fi
+          find /backups -type f -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes:
+  caddy-data:
+  caddy-config:
