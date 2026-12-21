@@ -58,6 +58,13 @@ const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy', value: cspDirectives },
         ],
       },
+      {
+        source: '/brand/:path*',
+        headers: [
+          { key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' },
+          { key: 'Cache-Control', value: 'public, max-age=86400' },
+        ],
+      },
     ];
   },
 };

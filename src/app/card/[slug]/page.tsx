@@ -1,9 +1,49 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BETTERWAY_WEBSITE_CORP_DATA } from '@/lib/domain/staff';
 import { formatDisplayPhone, getStaffBySlug } from '@/lib/assets/staff-digital-assets';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const staff = getStaffBySlug(slug);
+  if (!staff) return { title: 'Betterway Mortgages — Verified Advisor Card' };
+  const title = `${staff.name} — ${staff.designation} | Betterway Mortgages`;
+  const description = `Verified digital business card for ${staff.name}, ${staff.designation} at Betterway Mortgage Broker L.L.C (Dubai DET 1193921).`;
+  return {
+    title,
+    description,
+    openGraph: {
+      type: 'website',
+      siteName: 'Betterway Mortgages',
+      locale: 'en_AE',
+      url: `/card/${encodeURIComponent(staff.slug)}`,
+      title,
+      description,
+      images: [
+        {
+          url: '/brand/og-betterway-os.jpg?v=20261221',
+          width: 1200,
+          height: 630,
+          type: 'image/jpeg',
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: ['/brand/og-betterway-os.jpg?v=20261221'],
+    },
+  };
+}
 
 export default async function PublicStaffNfcCardPage({
   params,

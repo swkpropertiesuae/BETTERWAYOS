@@ -12,10 +12,13 @@ export const viewport: Viewport = {
   themeColor: '#ffffff',
 };
 
+const APP_ORIGIN = (process.env.NEXT_PUBLIC_APP_URL || 'https://os.betterwaymortgages.ae').trim().replace(/\/+$/, '');
+
 export const metadata: Metadata = {
-  title: 'Betterway Mortgages OS v3 — Executive Operating System',
+  metadataBase: new URL(APP_ORIGIN),
+  title: 'Betterway Mortgages OS — Executive Operating System',
   description:
-    'UAE Mortgage Brokerage Operating System for Betterway Mortgages LLC (Al Nasr Plaza, Oud Metha, Dubai) — 3-Bank Proposals, 12-Step Pipeline, Warda & Shabib Executive Workspace, Full Excel Backups & Native Mobile App.',
+    'Betterway Mortgage Broker L.L.C (Dubai DET 1193921) — private client portal, BetterHub partner portal, and UAE mortgage advisory workspace.',
   applicationName: 'Betterway Mortgages OS',
   appleWebApp: {
     capable: true,
@@ -28,6 +31,31 @@ export const metadata: Metadata = {
       { url: '/brand/favicon-4k.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  openGraph: {
+    type: 'website',
+    siteName: 'Betterway Mortgages',
+    locale: 'en_AE',
+    url: '/',
+    title: 'Betterway Mortgages · Business Workspace',
+    description:
+      'Betterway Mortgage Broker L.L.C (Dubai DET 1193921) — private client portal, BetterHub partner portal, and UAE mortgage advisory workspace.',
+    images: [
+      {
+        url: '/brand/og-betterway-os.jpg?v=20261221',
+        width: 1200,
+        height: 630,
+        type: 'image/jpeg',
+        alt: 'Betterway Mortgages — Structured UAE Mortgage Advisory, Start to Keys',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Betterway Mortgages · Business Workspace',
+    description:
+      'Betterway Mortgage Broker L.L.C (Dubai DET 1193921) — private client portal, BetterHub partner portal, and UAE mortgage advisory workspace.',
+    images: ['/brand/og-betterway-os.jpg?v=20261221'],
   },
 };
 
